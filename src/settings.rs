@@ -4,9 +4,12 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::theme::ThemeKind;
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Settings {
     pub locale: Option<String>,
+    pub theme: Option<String>,
 }
 
 fn settings_path() -> PathBuf {
@@ -37,5 +40,16 @@ impl Settings {
 
     pub fn set_locale(&mut self, locale: &str) {
         self.locale = Some(locale.to_string());
+    }
+
+    pub fn theme_kind(&self) -> ThemeKind {
+        self.theme
+            .as_deref()
+            .map(ThemeKind::from_key)
+            .unwrap_or(ThemeKind::Grass)
+    }
+
+    pub fn set_theme(&mut self, kind: ThemeKind) {
+        self.theme = Some(kind.key().to_string());
     }
 }

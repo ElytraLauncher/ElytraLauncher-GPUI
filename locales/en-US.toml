@@ -5,6 +5,7 @@ downloadDetail = "Tasks"
 settings = "Settings"
 
 [common.action]
+save = "Save"
 copy = "Copy"
 select = "Select"
 
@@ -32,7 +33,27 @@ loader = "Loader"
 versionCount = "%{count} items"
 versionJson = "Version JSON"
 
+
+
+action = { downloadGame = "Download game", launch = "Launch game", selectVersion = "Manage instances" }
+status = { noVersion = "No game instance found" }
+
+[launch.auth]
+external = "Third-party"
+externalNotLoggedIn = "Third-party account not signed in"
+loginExternal = "Sign in"
+noOfflineNames = "No recent usernames"
+removeUsername = "Remove this username"
+premium = "Microsoft"
+offline = "Offline"
+notLoggedIn = "Not signed in"
+loginMicrosoft = "Sign in with Microsoft"
+usernamePlaceholder = "Username"
+history = "Recent usernames"
+pendingMigration = "Microsoft sign-in not migrated yet"
+
 [settings]
+theme = "Theme"
 languageZh = "Chinese"
 languageEn = "English"
 language = "Language"

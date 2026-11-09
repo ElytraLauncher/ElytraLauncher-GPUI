@@ -9,6 +9,7 @@ gpui-kit = "0.9.0"
 image = "0.25"
 rust-i18n = "4.2.4"
 serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 single-instance = "0.3.3"
 toml = "1.2.1"
 windows = { version = "0.58", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
@@ -23,3 +24,6 @@ gpui-pre-platform = { opt-level = 3 }
 rustybuzz = { opt-level = 3 }
 taffy = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
+
+[build-dependencies]
+winresource = "0.1.34"

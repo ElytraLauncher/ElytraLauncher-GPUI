@@ -26,4 +26,6 @@ $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
 $bmp.Save('C:\project\elytra-gpui\shot.png', [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose()
 $bmp.Dispose()
+# 恢复非置顶，避免调试脚本改变窗口的长期状态
+[Win32]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0040) | Out-Null
 Write-Output 'saved'

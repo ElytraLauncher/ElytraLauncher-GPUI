@@ -5,6 +5,7 @@ downloadDetail = "任务中心"
 settings = "设置"
 
 [common.action]
+save = "保存"
 copy = "复制"
 select = "请选择"
 
@@ -32,7 +33,27 @@ loader = "Loader"
 versionCount = "%{count} 个"
 versionJson = "版本 JSON"
 
+
+
+action = { downloadGame = "下载游戏", launch = "启动游戏", selectVersion = "实例管理" }
+status = { noVersion = "未找到可用的游戏实例" }
+
+[launch.auth]
+external = "第三方"
+externalNotLoggedIn = "未登录第三方账号"
+loginExternal = "去登录"
+noOfflineNames = "暂无历史用户名"
+removeUsername = "移除该用户名"
+premium = "微软"
+offline = "离线"
+notLoggedIn = "未登录"
+loginMicrosoft = "登录微软账号"
+usernamePlaceholder = "输入用户名"
+history = "历史用户名"
+pendingMigration = "微软登录待迁移"
+
 [settings]
+theme = "主题"
 languageZh = "中文"
 languageEn = "English"
 language = "语言"
