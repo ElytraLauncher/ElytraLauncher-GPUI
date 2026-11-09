@@ -159,6 +159,7 @@ players = "玩家（%{count}）"
 roleHost = "主机"
 roleSelf = "我"
 roleGuest = "房客"
+title = "联机"
 [community]
 searchPlaceholder = "搜索 Mod、整合包、资源包…"
 empty = "输入关键词搜索社区资源"

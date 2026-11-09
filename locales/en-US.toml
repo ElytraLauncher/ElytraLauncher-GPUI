@@ -159,6 +159,7 @@ players = "Players (%{count})"
 roleHost = "Host"
 roleSelf = "Me"
 roleGuest = "Guest"
+title = "Multiplayer"
 [community]
 searchPlaceholder = "Search mods, modpacks, resource packs…"
 empty = "Search community resources"
