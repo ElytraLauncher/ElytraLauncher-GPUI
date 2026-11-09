@@ -1,180 +1,295 @@
-mod skin;
-
-use std::sync::Arc;
-use std::time::Instant;
+//! 主界面骨架：无边框窗口 + 自绘标题栏 + 左右分栏。
+//! 视觉 token 对齐 Elytra 的 App.vue（Grass 主题）。
 
 use gpui_kit::*;
-use image::Frame;
-use skin::{Canvas, RenderOptions, Texture};
 
-const SKIN_PATH: &str = "assets/steve.png";
-const CANVAS_SIZE: usize = 512;
-const DISPLAY_SIZE: f32 = 400.0;
+const TITLEBAR_H: f32 = 48.0;
+const WINDOW_W: f32 = 1008.0;
+const WINDOW_H: f32 = 648.0;
 
-struct SkinProbe {
-	yaw: f32,
-	pitch: f32,
-	canvas: Canvas,
-	skin: Vec<u8>,
-	skin_width: usize,
-	skin_height: usize,
-	image: Option<Arc<RenderImage>>,
-	last_render_ms: f32,
-	needs_render: bool,
-	last_pos: Option<Point<Pixels>>,
-	samples: Vec<f32>,
+const BRAND: u32 = 0x059669;
+const BRAND_DARK: u32 = 0x047857;
+const BRAND_LIGHT: u32 = 0x10B981;
+const SURFACE_PAGE: u32 = 0xF2F6F3;
+const SURFACE_CARD: u32 = 0xFFFFFF;
+const BORDER_DEFAULT: u32 = 0xDFE5E1;
+const TEXT_PRIMARY: u32 = 0x1F2937;
+const TEXT_SECONDARY: u32 = 0x6B7280;
+const TEXT_TERTIARY: u32 = 0x9CA3AF;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Nav {
+    Launch,
+    Download,
+    Tasks,
+    Settings,
 }
 
-impl SkinProbe {
-	fn new() -> Self {
-		let img = image::open(SKIN_PATH)
-			.unwrap_or_else(|e| panic!("无法读取 {SKIN_PATH}: {e}"))
-			.to_rgba8();
-		let (w, h) = img.dimensions();
-		Self {
-			yaw: 30.0,
-			pitch: 15.0,
-			canvas: Canvas::new(CANVAS_SIZE, CANVAS_SIZE),
-			skin: img.into_raw(),
-			skin_width: w as usize,
-			skin_height: h as usize,
-			image: None,
-			last_render_ms: 0.0,
-			needs_render: true,
-			last_pos: None,
-			samples: Vec::new(),
-		}
-	}
+impl Nav {
+    fn all() -> [Nav; 4] {
+        [Nav::Launch, Nav::Download, Nav::Tasks, Nav::Settings]
+    }
 
-	fn render_skin(&mut self) {
-		let start = Instant::now();
-		let boxes = skin::build_player(false, self.skin_height < 64);
-		let tex = Texture {
-			data: &self.skin,
-			width: self.skin_width,
-			height: self.skin_height,
-		};
-		let opts = RenderOptions {
-			yaw_deg: self.yaw,
-			pitch_deg: self.pitch,
-			..Default::default()
-		};
-		skin::render(&mut self.canvas, tex, &boxes, &opts);
+    fn label(self) -> &'static str {
+        match self {
+            Nav::Launch => "启动",
+            Nav::Download => "下载",
+            Nav::Tasks => "任务中心",
+            Nav::Settings => "设置",
+        }
+    }
 
-		let buffer = image::RgbaImage::from_raw(
-			self.canvas.width as u32,
-			self.canvas.height as u32,
-			{
-				// GPUI 的 RenderImage 按 BGRA 解释字节；光栅器输出 RGBA，此处交换 R/B
-				let mut pixels = self.canvas.rgba.clone();
-				for px in pixels.chunks_exact_mut(4) {
-					px.swap(0, 2);
-				}
-				pixels
-			},
-		)
-		.expect("皮肤缓冲尺寸不匹配");
-		let frame = Frame::new(buffer);
-		self.image = Some(Arc::new(RenderImage::new(vec![frame])));
-		self.last_render_ms = start.elapsed().as_secs_f32() * 1000.0;
-	}
+    fn icon(self) -> &'static str {
+        match self {
+            Nav::Launch => "▶",
+            Nav::Download => "↓",
+            Nav::Tasks => "☰",
+            Nav::Settings => "⚙",
+        }
+    }
 }
 
-impl Render for SkinProbe {
-	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		if self.needs_render {
-			self.render_skin();
-			self.samples.push(self.last_render_ms);
-			self.needs_render = false;
-		}
+struct Shell {
+    active: Nav,
+}
 
-		let source = self
-			.image
-			.clone()
-			.map(ImageSource::Render)
-			.unwrap_or_else(|| ImageSource::from(""));
+impl Shell {
+    fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .items_center()
+            .h(px(TITLEBAR_H))
+            .px(px(12.))
+            .gap(px(16.))
+            .bg(linear_gradient(
+                135.0,
+                LinearColorStop {
+                    color: rgb(BRAND).into(),
+                    percentage: 0.0,
+                },
+                LinearColorStop {
+                    color: rgb(BRAND_LIGHT).into(),
+                    percentage: 1.0,
+                },
+            ))
+            .shadow_sm()
+            .window_control_area(WindowControlArea::Drag)
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .px(px(10.))
+                    .h(px(30.))
+                    .rounded(px(6.))
+                    .bg(rgba(0xFFFFFFF2))
+                    .child(
+                        div()
+                            .text_size(px(18.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(BRAND_DARK))
+                            .child("Elytra"),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(4.))
+                    .children(Nav::all().map(|nav| Self::nav_item(nav, self.active == nav, &*cx))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(Self::window_button("—", false, cx))
+                    .child(Self::window_button("✕", true, cx)),
+            )
+    }
 
-		div()
-			.flex()
-			.flex_col()
-			.size_full()
-			.bg(rgb(0x111318))
-			.on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, _, _| {
-				this.last_pos = Some(event.position);
-				this.samples.clear();
-			}))
-			.on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| {
-				this.last_pos = None;
-				let n = this.samples.len();
-				if n > 0 {
-					let sum: f32 = this.samples.iter().sum();
-					let min = this.samples.iter().copied().fold(f32::INFINITY, f32::min);
-					let max = this.samples.iter().copied().fold(0.0f32, f32::max);
-					let report = format!("frames={n} avg={:.2}ms min={:.2}ms max={:.2}ms", sum / n as f32, min, max);
-					println!("{report}");
-					let _ = std::fs::write("drag-stats.txt", &report);
-					this.samples.clear();
-				}
-			}))
-			.on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-				if event.pressed_button != Some(MouseButton::Left) {
-					this.last_pos = None;
-					return;
-				}
-				let (dx, dy) = match this.last_pos {
-					Some(prev) => (
-						event.position.x.as_f32() - prev.x.as_f32(),
-						event.position.y.as_f32() - prev.y.as_f32(),
-					),
-					None => (0.0, 0.0),
-				};
-				this.last_pos = Some(event.position);
-				this.yaw += dx * 0.4;
-				this.pitch = (this.pitch - dy * 0.4).clamp(-89.0, 89.0);
-				this.needs_render = true;
-				cx.notify();
-			}))
-			.child(
-				div()
-					.flex()
-					.items_center()
-					.justify_center()
-					.flex_1()
-					.child(
-						img(source)
-							.id("skin")
-							.w(px(DISPLAY_SIZE))
-							.h(px(DISPLAY_SIZE)),
-					),
-			)
-			.child(
-				div()
-					.flex()
-					.gap_4()
-					.p_3()
-					.text_sm()
-					.text_color(rgb(0xc8ccd4))
-					.child(format!("yaw {:.0}°  pitch {:.0}°", self.yaw, self.pitch))
-					.child(format!("render {:.2} ms", self.last_render_ms))
-					.child("拖动旋转"),
-			)
-	}
+    fn nav_item(nav: Nav, active: bool, cx: &Context<Self>) -> impl IntoElement {
+        div()
+            .id(nav.label())
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(14.))
+            .py(px(6.))
+            .rounded(px(6.))
+            .cursor_pointer()
+            .text_size(px(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if active {
+                rgba(0xFFFFFFFF)
+            } else {
+                rgba(0xFFFFFFB3)
+            })
+            .bg(if active {
+                rgba(0xFFFFFF38)
+            } else {
+                rgba(0x00000000)
+            })
+            .hover(|style| style.bg(rgba(0xFFFFFF24)))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.active = nav;
+                cx.notify();
+            }))
+            .child(div().text_size(px(12.)).child(nav.icon()))
+            .child(nav.label())
+    }
+
+    fn window_button(symbol: &'static str, close: bool, cx: &Context<Self>) -> impl IntoElement {
+        div()
+            .id(symbol)
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(30.))
+            .rounded(px(6.))
+            .cursor_pointer()
+            .text_size(px(13.))
+            .text_color(rgba(0xFFFFFFA6))
+            .hover(move |style| {
+                if close {
+                    style.bg(rgba(0xFFFFFF3D)).text_color(rgba(0xFFFFFFFF))
+                } else {
+                    style.bg(rgba(0xFFFFFF29)).text_color(rgba(0xFFFFFFFF))
+                }
+            })
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |_, _, window, cx| {
+                if close {
+                    cx.quit();
+                } else {
+                    window.minimize_window();
+                }
+            }))
+            .child(symbol)
+    }
+
+    fn content(&self) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .w(px(WINDOW_W * 0.35))
+                    .min_w(px(280.))
+                    .h_full()
+                    .bg(rgb(SURFACE_CARD))
+                    .border_r_1()
+                    .border_color(rgb(BORDER_DEFAULT))
+                    .p(px(20.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(16.))
+                            .child(self.section_title("启动"))
+                            .child(self.placeholder_card("账号", "微软登录 / 离线模式"))
+                            .child(self.placeholder_card("版本", "选择实例并启动"))
+                            .child(self.placeholder_card("联机", "房间码或局域网发现")),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .h_full()
+                    .bg(rgb(SURFACE_PAGE))
+                    .p(px(24.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(16.))
+                            .child(self.section_title(match self.active {
+                                Nav::Launch => "实例详情",
+                                Nav::Download => "下载",
+                                Nav::Tasks => "任务中心",
+                                Nav::Settings => "设置",
+                            }))
+                            .child(self.placeholder_card("内容区", "骨架阶段占位，后续按页面填充")),
+                    ),
+            )
+    }
+
+    fn section_title(&self, text: &'static str) -> impl IntoElement {
+        div()
+            .text_size(px(16.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(TEXT_PRIMARY))
+            .child(text)
+    }
+
+    fn placeholder_card(&self, title: &'static str, hint: &'static str) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .p(px(14.))
+            .rounded(px(8.))
+            .bg(rgb(SURFACE_CARD))
+            .border_1()
+            .border_color(rgb(BORDER_DEFAULT))
+            .shadow_sm()
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(TEXT_PRIMARY))
+                    .child(title),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(TEXT_TERTIARY))
+                    .child(hint),
+            )
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(rgb(SURFACE_PAGE))
+            .text_color(rgb(TEXT_SECONDARY))
+            .child(self.titlebar(cx))
+            .child(self.content())
+    }
 }
 
 fn main() {
-	application()
-		.with_assets(assets::Assets)
-		.run(|cx| {
-			init(cx);
-			let options = WindowOptions {
-				window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-					None,
-					size(px(560.0), px(600.0)),
-					cx,
-				))),
-				..Default::default()
-			};
-			open_window(options, cx, |_, cx| cx.new(|_| SkinProbe::new()))
-				.expect("Failed to open window");
-		});
+    application().with_assets(assets::Assets).run(|cx| {
+        init(cx);
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                appears_transparent: true,
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                point(px(80.0), px(80.0)),
+                size(px(WINDOW_W), px(WINDOW_H)),
+            ))),
+            is_resizable: false,
+            is_movable: true,
+            is_minimizable: true,
+            app_owns_titlebar_drag: true,
+            ..Default::default()
+        };
+        open_window(options, cx, |_, cx| {
+            cx.new(|_| Shell {
+                active: Nav::Launch,
+            })
+        })
+        .expect("Failed to open window");
+    });
 }
