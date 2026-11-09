@@ -1,0 +1,77 @@
+[nav]
+launch = "Launch"
+download = "Resources"
+downloadDetail = "Tasks"
+settings = "Settings"
+
+[common.action]
+copy = "Copy"
+select = "Select"
+
+[common.status]
+loading = "Loading…"
+
+[launch]
+emptySelect = "Select a game instance"
+account = "Account"
+accountHint = "Microsoft login / Offline"
+version = "Version"
+versionHint = "Choose an instance to launch"
+online = "Multiplayer"
+onlineHint = "Room code or LAN discovery"
+detail = "Instance details"
+jsonReady = "Ready"
+jsonMissing = "Missing"
+noVersion = "No game instances found"
+noSelection = "No version selected"
+start = "Launch"
+selected = "Selected %{name}"
+launchPlaceholder = "Launch %{name} (placeholder: core not wired)"
+mcVersion = "Minecraft"
+loader = "Loader"
+versionCount = "%{count} items"
+versionJson = "Version JSON"
+
+[settings]
+languageZh = "Chinese"
+languageEn = "English"
+language = "Language"
+title = "Settings & probes"
+
+[probe.ime]
+singleChange = "Single Change → %{value}"
+singleFocus = "Single Focus"
+singleBlur = "Single Blur"
+singleEnter = "Single Enter (secondary=%{secondary}, shift=%{shift})"
+multiChange = "Multi Change → %{value}"
+multiFocus = "Multi Focus"
+multiBlur = "Multi Blur"
+multiEnter = "Multi Enter (secondary=%{secondary}, shift=%{shift})"
+
+title = "IME probe (temporary)"
+singlePlaceholder = "Single line: type Chinese and watch the candidate window"
+multiPlaceholder = "Multi-line: continuous input / Enter / Backspace on preedit"
+
+[probe.system]
+openedUrl = "Requested browser open"
+notified = "System notification submitted"
+copied = "Copied to clipboard"
+clipboard = "Clipboard: %{text}"
+notificationTitle = "Elytra probe"
+notificationBody = "System notification channel works"
+
+title = "System integration (temporary)"
+singleInstance = "Single instance enabled"
+pickFile = "Pick file"
+pickFolder = "Pick folder"
+openUrl = "Open URL"
+notify = "System notification"
+copy = "Copy"
+readClipboard = "Read clipboard"
+cancelled = "%{label}: cancelled"
+picked = "%{label}: %{path}"
+failed = "%{label}: failed %{error}"
+
+[placeholder]
+content = "Content"
+pending = "Placeholder: fill pages later"

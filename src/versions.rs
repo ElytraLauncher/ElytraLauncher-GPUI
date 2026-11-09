@@ -105,7 +105,10 @@ mod tests {
             classify("26.3-neoforge-21.1.248"),
             ("26.3".into(), "neoforge".into(), "21.1.248".into())
         );
-        assert_eq!(classify("1.12.2"), ("1.12.2".into(), "vanilla".into(), String::new()));
+        assert_eq!(
+            classify("1.12.2"),
+            ("1.12.2".into(), "vanilla".into(), String::new())
+        );
     }
 
     #[test]
@@ -116,7 +119,11 @@ mod tests {
 
     #[test]
     fn sorts_newer_versions_first() {
-        let mut v = vec!["1.20.1".to_string(), "26.3".to_string(), "1.21.4".to_string()];
+        let mut v = vec![
+            "1.20.1".to_string(),
+            "26.3".to_string(),
+            "1.21.4".to_string(),
+        ];
         v.sort_by_key(|x| std::cmp::Reverse(version_key(x)));
         assert_eq!(v, vec!["26.3", "1.21.4", "1.20.1"]);
     }

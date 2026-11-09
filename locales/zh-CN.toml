@@ -1,0 +1,77 @@
+[nav]
+launch = "启动"
+download = "资源中心"
+downloadDetail = "任务中心"
+settings = "设置"
+
+[common.action]
+copy = "复制"
+select = "请选择"
+
+[common.status]
+loading = "加载中…"
+
+[launch]
+emptySelect = "选择一个游戏实例"
+account = "账号"
+accountHint = "微软登录 / 离线模式"
+version = "版本"
+versionHint = "选择实例并启动"
+online = "联机"
+onlineHint = "房间码或局域网发现"
+detail = "实例详情"
+jsonReady = "就绪"
+jsonMissing = "缺失"
+noVersion = "未找到可用的游戏实例"
+noSelection = "未选择版本"
+start = "启动"
+selected = "已选择 %{name}"
+launchPlaceholder = "启动 %{name}（占位：领域层未接入）"
+mcVersion = "Minecraft"
+loader = "Loader"
+versionCount = "%{count} 个"
+versionJson = "版本 JSON"
+
+[settings]
+languageZh = "中文"
+languageEn = "English"
+language = "语言"
+title = "设置与探针"
+
+[probe.ime]
+singleChange = "单行 Change → %{value}"
+singleFocus = "单行 Focus"
+singleBlur = "单行 Blur"
+singleEnter = "单行 Enter (secondary=%{secondary}, shift=%{shift})"
+multiChange = "多行 Change → %{value}"
+multiFocus = "多行 Focus"
+multiBlur = "多行 Blur"
+multiEnter = "多行 Enter (secondary=%{secondary}, shift=%{shift})"
+
+title = "IME 探针（临时）"
+singlePlaceholder = "单行：输入中文，观察候选窗位置与上屏"
+multiPlaceholder = "多行：连续输入 / Enter 换行 / Backspace 删 preedit"
+
+[probe.system]
+openedUrl = "已请求打开浏览器"
+notified = "已提交系统通知"
+copied = "已写入剪贴板"
+clipboard = "剪贴板: %{text}"
+notificationTitle = "Elytra 探针"
+notificationBody = "系统通知通道正常"
+
+title = "系统集成（临时）"
+singleInstance = "单实例已启用"
+pickFile = "选择文件"
+pickFolder = "选择文件夹"
+openUrl = "打开 URL"
+notify = "系统通知"
+copy = "复制"
+readClipboard = "读取剪贴板"
+cancelled = "%{label}: 已取消"
+picked = "%{label}: %{path}"
+failed = "%{label}: 失败 %{error}"
+
+[placeholder]
+content = "内容区"
+pending = "骨架阶段占位，后续按页面填充"

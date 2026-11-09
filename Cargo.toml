@@ -7,7 +7,10 @@ publish = false
 [dependencies]
 gpui-kit = "0.9.0"
 image = "0.25"
+rust-i18n = "4.2.4"
+serde = { version = "1.0.229", features = ["derive"] }
 single-instance = "0.3.3"
+toml = "1.2.1"
 windows = { version = "0.58", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
 # Debug 下 GPUI/布局/文本 shaping 未优化会导致运行时明显卡顿，仅优化框架依赖

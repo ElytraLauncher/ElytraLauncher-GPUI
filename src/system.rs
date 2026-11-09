@@ -10,7 +10,7 @@ static INSTANCE: OnceLock<SingleInstance> = OnceLock::new();
 
 /// 返回是否首个实例。非首个实例由调用方激活已有窗口后退出。
 pub fn acquire_single_instance(name: &str) -> bool {
-    let instance = SingleInstance::new(name).expect("单实例互斥量创建失败");
+    let instance = SingleInstance::new(name).expect("failed to create single-instance mutex");
     let first = instance.is_single();
     let _ = INSTANCE.set(instance);
     first
