@@ -2,7 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::input::{Input, InputState, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -1815,9 +1815,558 @@ impl Shell {
         .into_any_element()
     }
 
+    fn tool_motd_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        const COLORS: [(u32, &str); 16] = [
+            (0x000000FF, "0"),
+            (0x0000AAFF, "1"),
+            (0x00AA00FF, "2"),
+            (0x00AAAAFF, "3"),
+            (0xAA0000FF, "4"),
+            (0xAA00AAFF, "5"),
+            (0xFFAA00FF, "6"),
+            (0xAAAAAAFF, "7"),
+            (0x555555FF, "8"),
+            (0x5555FFFF, "9"),
+            (0x55FF55FF, "a"),
+            (0x55FFFFFF, "b"),
+            (0xFF5555FF, "c"),
+            (0xFF55FFFF, "d"),
+            (0xFFFF55FF, "e"),
+            (0xFFFFFFFF, "f"),
+        ];
+        let swatches: Vec<AnyElement> = COLORS
+            .iter()
+            .map(|(color, code)| {
+                let code = code.to_string();
+                div()
+                    .id(SharedString::from(format!("motd-color-{code}")))
+                    .size(px(22.))
+                    .rounded(px(4.))
+                    .bg(rgba(*color))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let mut text = this.motd_input.read(cx).value().to_string();
+                        text.push_str(&format!("§{code}"));
+                        this.motd_input.update(cx, |state, cx| {
+                            state.set_value(text.clone(), window, cx);
+                        });
+                        this.motd_text = text;
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        let style_button = |icon: IconName, code: &'static str, this: &Shell| -> AnyElement {
+            let _ = this;
+            let button = div()
+                .id(SharedString::from(format!("motd-style-{code}")))
+                .size(px(26.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(radius::SM))
+                .border_1()
+                .border_color(rgba(0x00000000))
+                .cursor_pointer()
+                .text_color(rgba(0x6B7280FF))
+                .hover(|style| style.bg(rgba(0x0000000A)))
+                .child(Icon::new(icon).size(px(14.)));
+            button.into_any_element()
+        };
+        let _ = style_button;
+        let style_codes: [(&'static str, IconName); 6] = [
+            ("l", IconName::Bold),
+            ("o", IconName::Italic),
+            ("n", IconName::Underline),
+            ("m", IconName::Strikethrough),
+            ("k", IconName::Sparkles),
+            ("r", IconName::Eraser),
+        ];
+        let style_buttons: Vec<AnyElement> = style_codes
+            .iter()
+            .map(|(code, icon)| {
+                let code = code.to_string();
+                div()
+                    .id(SharedString::from(format!("motd-style-{code}")))
+                    .size(px(26.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_color(rgba(self.palette.text_secondary))
+                    .hover(|style| style.bg(rgba(0x0000000A)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let mut text = this.motd_input.read(cx).value().to_string();
+                        text.push_str(&format!("§{code}"));
+                        this.motd_input.update(cx, |state, cx| {
+                            state.set_value(text.clone(), window, cx);
+                        });
+                        this.motd_text = text;
+                        cx.notify();
+                    }))
+                    .child(Icon::new(*icon).size(px(14.)))
+                    .into_any_element()
+            })
+            .collect();
+        let clear = self.tool_button(
+            "motd-clear",
+            IconName::Eraser,
+            t!("tools.motd.clearFormat").to_string(),
+            cx,
+        );
+        let copy_raw = self.tool_button(
+            "motd-copy-raw",
+            IconName::Copy,
+            t!("tools.motd.copyRaw").to_string(),
+            cx,
+        );
+        let copy_escaped = self.tool_button(
+            "motd-copy-escaped",
+            IconName::Copy,
+            t!("tools.motd.copyEscaped").to_string(),
+            cx,
+        );
+        let count = self.motd_text.chars().count();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .min_h(px(84.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .p(px(spacing::SM))
+                    .child(Textarea::new(&self.motd_input)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .w(px(48.))
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.motd.color").to_string()),
+                    )
+                    .children(swatches),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .w(px(48.))
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.motd.style").to_string()),
+                    )
+                    .children(style_buttons)
+                    .child(clear),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::LG))
+                    .child(
+                        div()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(format!(
+                                "{} {}",
+                                t!("tools.motd.preview").to_string(),
+                                t!("tools.motd.charCount", count = count).to_string()
+                            )),
+                    )
+                    .child(copy_raw)
+                    .child(copy_escaped),
+            )
+            .into_any_element()
+    }
+
+    fn tool_download_panel(&self, _cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .min_h(px(84.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .p(px(spacing::SM))
+                    .child(Textarea::new(&self.tool_dl_urls_input)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .child(
+                        div()
+                            .w(px(72.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.download.saveDir").to_string()),
+                    )
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.tool_dl_dir_input)
+                                .appearance(false)
+                                .h(px(30.)),
+                        ),
+                    )
+                    .child(self.tool_button(
+                        "tdl-pick-dir",
+                        IconName::FolderOpen,
+                        t!("tools.download.chooseDir").to_string(),
+                        _cx,
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::LG))
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.download.concurrent").to_string()),
+                    )
+                    .child(
+                        div()
+                            .h(px(30.))
+                            .px(px(spacing::SM))
+                            .flex()
+                            .items_center()
+                            .rounded(px(radius::SM))
+                            .border_1()
+                            .border_color(rgba(self.palette.border_default))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_primary))
+                            .child(self.tool_dl_max_files.to_string()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.download.segments").to_string()),
+                    )
+                    .child(
+                        div()
+                            .h(px(30.))
+                            .px(px(spacing::SM))
+                            .flex()
+                            .items_center()
+                            .rounded(px(radius::SM))
+                            .border_1()
+                            .border_color(rgba(self.palette.border_default))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_primary))
+                            .child(self.tool_dl_segments.to_string()),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .child(self.tool_button(
+                        "tdl-start",
+                        IconName::Download,
+                        t!("tools.download.start").to_string(),
+                        _cx,
+                    ))
+                    .child(self.tool_button(
+                        "tdl-clear",
+                        IconName::Trash,
+                        t!("tools.download.clearFinished").to_string(),
+                        _cx,
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(120.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("tools.download.empty").to_string()),
+            )
+            .into_any_element()
+    }
+
+    fn tool_value_panel(
+        &self,
+        cx: &mut Context<Self>,
+        label_key: &'static str,
+        placeholder_key: &'static str,
+        action_key: &'static str,
+        input: &Entity<InputState>,
+    ) -> AnyElement {
+        let _ = placeholder_key;
+        let action = self.tool_button(
+            "tool-value-generate",
+            IconName::Play,
+            t!(action_key).to_string(),
+            cx,
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .child(
+                        div()
+                            .w(px(96.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!(label_key).to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(Input::new(input).appearance(false).h(px(30.))),
+                    )
+                    .child(action),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(140.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("settings.tools.pending").to_string()),
+            )
+            .into_any_element()
+    }
+
+    fn tool_skinpaint_panel(&self, _cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(280.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .bg(rgba(0x0000000A))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("settings.tools.pending").to_string()),
+            )
+            .into_any_element()
+    }
+
+    fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let view = self.tool_button(
+            "seedmap-view",
+            IconName::Map,
+            t!("tools.seedmap.view").to_string(),
+            cx,
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .child(
+                        div()
+                            .w(px(96.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.seedmap.seedLabel").to_string()),
+                    )
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.tool_seed_input)
+                                .appearance(false)
+                                .h(px(30.)),
+                        ),
+                    )
+                    .child(view),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(280.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("tools.seedmap.empty").to_string()),
+            )
+            .into_any_element()
+    }
+
+    fn tool_worldpreview_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let pick = self.tool_button(
+            "worldpreview-pick",
+            IconName::FolderOpen,
+            t!("tools.worldpreview.chooseFolder").to_string(),
+            cx,
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(pick)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(280.))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("tools.worldpreview.empty").to_string()),
+            )
+            .into_any_element()
+    }
+
+    fn tool_status_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let edition = self.tool_status_edition.clone();
+        let edition_label = if edition == "bedrock" {
+            t!("tools.status.editionBedrock").to_string()
+        } else {
+            t!("tools.status.editionJava").to_string()
+        };
+        let edition_select = controls::select_field(
+            self,
+            "status-edition",
+            edition_label,
+            vec![
+                ("java".into(), t!("tools.status.editionJava").to_string()),
+                (
+                    "bedrock".into(),
+                    t!("tools.status.editionBedrock").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                this.tool_status_edition = if index == 1 { "bedrock" } else { "java" }.into();
+                cx.notify();
+            }),
+            cx,
+        );
+        let check = self.tool_button(
+            "status-check",
+            IconName::RefreshCw,
+            t!("tools.status.check").to_string(),
+            cx,
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.tool_status_input)
+                                .appearance(false)
+                                .h(px(30.)),
+                        ),
+                    )
+                    .child(div().w(px(120.)).child(edition_select))
+                    .child(check),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(font::XS))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(Icon::new(IconName::Radio).size(px(13.)))
+                    .child(t!("tools.status.hint").to_string()),
+            )
+            .into_any_element()
+    }
+
     fn settings_tools_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(index) = self.settings_tool {
             let tool = &TOOLS[index];
+            let content = match index {
+                0 => self.tool_status_panel(cx),
+                1 => self.tool_motd_panel(cx),
+                2 => self.tool_value_panel(
+                    cx,
+                    "tools.give.item",
+                    "tools.give.itemPlaceholder",
+                    "tools.give.generate",
+                    &self.tool_give_input,
+                ),
+                3 => self.tool_value_panel(
+                    cx,
+                    "tools.entity.type",
+                    "tools.entity.typePlaceholder",
+                    "tools.entity.generate",
+                    &self.tool_entity_input,
+                ),
+                4 => self.tool_value_panel(
+                    cx,
+                    "tools.command.input",
+                    "tools.command.inputPlaceholder",
+                    "tools.command.generate",
+                    &self.tool_command_input,
+                ),
+                5 => self.tool_skinpaint_panel(cx),
+                6 => self.tool_seedmap_panel(cx),
+                7 => self.tool_worldpreview_panel(cx),
+                8 => self.tool_download_panel(cx),
+                _ => div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(240.))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("settings.tools.pending").to_string())
+                    .into_any_element(),
+            };
             return div()
                 .flex()
                 .flex_col()
@@ -1849,22 +2398,11 @@ impl Shell {
                     .child(Icon::new(IconName::ArrowLeft).size(px(14.)))
                     .child(t!("settings.tools.back").to_string()),
                 )
-                .child(
-                    self.settings_card(
-                        t!(tool.title_key).to_string(),
-                        t!(tool.desc_key).to_string(),
-                        div()
-                            .flex_1()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .min_h(px(240.))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.tools.pending").to_string())
-                            .into_any_element(),
-                    ),
-                )
+                .child(self.settings_card(
+                    t!(tool.title_key).to_string(),
+                    t!(tool.desc_key).to_string(),
+                    content,
+                ))
                 .into_any_element();
         }
         let cards: Vec<AnyElement> = TOOLS

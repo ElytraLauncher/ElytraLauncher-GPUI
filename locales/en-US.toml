@@ -428,18 +428,46 @@ worldpreview = "World Preview"
 [tools.status]
 subtitle = "Check the online status, version, player count and MOTD of any Java or Bedrock server"
 
+
+editionJava = "Java Edition"
+editionBedrock = "Bedrock Edition"
+addressPlaceholder = "Server address[:port], e.g. play.example.com or 1.2.3.4:25565"
+check = "Check"
+checking = "Checking…"
+hint = "Use it while playing to confirm the host's game port is open; omit the port to use Java 25565 / Bedrock 19132 by default."
 [tools.motd]
 subtitle = "Edit the server welcome message / LAN broadcast name with 16 colors, styles and 1.16+ gradients (§x codes)"
 
+
+placeholder = "Enter the MOTD; § color/style codes are supported"
+color = "Color"
+style = "Style"
+preview = "Preview"
+charCount = "%{count} chars"
+clearFormat = "Clear formatting"
+copyRaw = "Copy raw"
+copyEscaped = "Copy escaped"
 [tools.give]
 subtitle = "Build an item stack fragment for the command generator and other NBT scenarios"
 
+
+item = "Item"
+itemPlaceholder = "Item id, e.g. minecraft:diamond_sword"
+generate = "Generate"
 [tools.entity]
 subtitle = "Build an entity NBT fragment (including villager profession/trades) for the command generator and more"
 
+
+type = "Entity"
+typePlaceholder = "Entity id, e.g. minecraft:zombie"
+generate = "Generate"
 [tools.command]
 subtitle = "Visual generator for vanilla Java commands"
 
+
+input = "Command"
+inputPlaceholder = "/give @p diamond 1"
+generate = "Generate"
 [tools.skinpainter]
 subtitle = "Pixel editing on the unfolded texture plus direct 3D painting"
 
@@ -449,5 +477,19 @@ subtitle = "Preview Overworld biomes and candidate structures from a world seed 
 [tools.worldpreview]
 subtitle = "Choose a save folder"
 
+
+chooseFolder = "Choose a save folder"
+empty = "No world selected yet"
 [tools.download]
 subtitle = "Paste links to download in parallel: queue concurrent files, then split large files via HTTP Range"
+
+urlsPlaceholder = "One download link per line, e.g.:\nhttps://example.com/file.jar"
+saveDir = "Save directory"
+saveDirPlaceholder = "Choose where downloaded files are saved"
+chooseDir = "Choose directory"
+concurrent = "Concurrent"
+segments = "Segments"
+submitting = "Submitting…"
+start = "Start download"
+clearFinished = "Clear finished"
+empty = "No download tasks"

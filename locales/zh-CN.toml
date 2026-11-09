@@ -428,18 +428,46 @@ worldpreview = "世界预览"
 [tools.status]
 subtitle = "探测任意 Java / 基岩版服务器的在线状态、版本、人数与 MOTD"
 
+
+editionJava = "Java 版"
+editionBedrock = "基岩版"
+addressPlaceholder = "服务器地址[:端口]，如 play.example.com 或 1.2.3.4:25565"
+check = "检测"
+checking = "检测中…"
+hint = "联机时可用它确认主机游戏端口是否已开放；地址不填端口时默认 Java 25565 / 基岩版 19132。"
 [tools.motd]
 subtitle = "编辑服务器欢迎语 / 联机广播名，支持 16 色、样式与 1.16+ 渐变（§x 代码）"
 
+
+placeholder = "输入服务器 MOTD，支持 § 颜色/样式代码"
+color = "颜色"
+style = "样式"
+preview = "预览"
+charCount = "%{count} 字符"
+clearFormat = "清除格式"
+copyRaw = "复制原文"
+copyEscaped = "复制转义"
 [tools.give]
 subtitle = "给予玩家物品（附加段可贴「物品 NBT 生成」的修饰内容）"
 
+
+item = "物品"
+itemPlaceholder = "物品 ID，如 minecraft:diamond_sword"
+generate = "生成"
 [tools.entity]
 subtitle = "构造实体 NBT 片段（含村民职业/交易），供指令生成器等场景引用"
 
+
+type = "实体"
+typePlaceholder = "实体 ID，如 minecraft:zombie"
+generate = "生成"
 [tools.command]
 subtitle = "原版 Java 指令可视化生成"
 
+
+input = "指令"
+inputPlaceholder = "/give @p diamond 1"
+generate = "生成"
 [tools.skinpainter]
 subtitle = "展开图逐像素 + 3D 直绘双模式"
 
@@ -449,5 +477,19 @@ subtitle = "输入世界种子，预览主世界群系与结构候选（26.3 参
 [tools.worldpreview]
 subtitle = "选择存档文件夹"
 
+
+chooseFolder = "选择存档文件夹"
+empty = "尚未选择世界"
 [tools.download]
 subtitle = "粘贴链接即可多线程下载：队列内多个文件并发，单个大文件再按 HTTP Range 分段"
+
+urlsPlaceholder = "每行一个下载链接，例如：\nhttps://example.com/file.jar"
+saveDir = "保存目录"
+saveDirPlaceholder = "选择下载文件的保存位置"
+chooseDir = "选择目录"
+concurrent = "同时下载"
+segments = "单文件线程"
+submitting = "提交中…"
+start = "开始下载"
+clearFinished = "清除已完成"
+empty = "暂无下载任务"

@@ -99,6 +99,18 @@ pub(crate) struct Shell {
     pub(crate) online_broadcast_input: Entity<InputState>,
     pub(crate) online_nickname_input: Entity<InputState>,
     pub(crate) online_room_input: Entity<InputState>,
+    pub(crate) tool_status_input: Entity<InputState>,
+    pub(crate) motd_input: Entity<TextareaState>,
+    pub(crate) motd_text: String,
+    pub(crate) tool_dl_urls_input: Entity<TextareaState>,
+    pub(crate) tool_dl_dir_input: Entity<InputState>,
+    pub(crate) tool_dl_max_files: u32,
+    pub(crate) tool_dl_segments: u32,
+    pub(crate) tool_give_input: Entity<InputState>,
+    pub(crate) tool_entity_input: Entity<InputState>,
+    pub(crate) tool_command_input: Entity<InputState>,
+    pub(crate) tool_seed_input: Entity<InputState>,
+    pub(crate) tool_status_edition: String,
     pub(crate) settings_tool: Option<usize>,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
@@ -211,6 +223,34 @@ impl Shell {
         });
         let online_room_input = cx
             .new(|cx| InputState::new(window, cx).placeholder("U/XXXX-XXXX-XXXX-XXXX".to_string()));
+        let tool_status_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("tools.status.addressPlaceholder").to_string())
+        });
+        let motd_input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(3)
+                .placeholder(t!("tools.motd.placeholder").to_string())
+        });
+        let tool_dl_urls_input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(3)
+                .placeholder(t!("tools.download.urlsPlaceholder").to_string())
+        });
+        let tool_dl_dir_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("tools.download.saveDirPlaceholder").to_string())
+        });
+        let tool_give_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("minecraft:diamond_sword".to_string())
+        });
+        let tool_entity_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("minecraft:zombie".to_string()));
+        let tool_command_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("/give @p diamond 1".to_string()));
+        let tool_seed_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("tools.seedmap.seedPlaceholder").to_string())
+        });
         let theme_kind = settings.theme_kind();
         let palette = *theme_kind.palette();
         let offline = OfflineAccounts::load();
@@ -254,6 +294,16 @@ impl Shell {
             |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.sync_launch_inputs(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &motd_input,
+            window,
+            |this, state, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.motd_text = state.read(cx).value().to_string();
+                    cx.notify();
                 }
             },
         ));
@@ -332,6 +382,18 @@ impl Shell {
             online_broadcast_input,
             online_nickname_input,
             online_room_input,
+            tool_status_input,
+            tool_status_edition: "java".into(),
+            motd_input,
+            motd_text: String::new(),
+            tool_dl_urls_input,
+            tool_dl_dir_input,
+            tool_dl_max_files: 3,
+            tool_dl_segments: 8,
+            tool_give_input,
+            tool_entity_input,
+            tool_command_input,
+            tool_seed_input,
             settings_tool: None,
             rename_error: None,
             rename_state,
