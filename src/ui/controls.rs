@@ -134,7 +134,6 @@ pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElemen
         .h(px(30.))
         .flex()
         .items_center()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(Input::new(input).h(px(30.)))
         .into_any_element()
 }
@@ -145,7 +144,6 @@ pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> An
         .h(px(30.))
         .flex()
         .items_center()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(Input::new(input).mask_toggle().h(px(30.)))
         .into_any_element()
 }
