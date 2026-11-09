@@ -7,6 +7,7 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::theme::{color, *};
+use crate::ui::controls;
 use crate::utils::format::fmt_count;
 
 impl Shell {
@@ -148,7 +149,11 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(spacing::SM))
-                            .child(div().flex_1().child(Input::new(&self.search_input)))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(controls::text_field(self, &self.search_input)),
+                            )
                             .child(
                                 Button::new("community-search")
                                     .label(t!("common.action.search").to_string())

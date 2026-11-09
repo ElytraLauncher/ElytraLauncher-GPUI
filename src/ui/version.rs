@@ -638,17 +638,10 @@ impl Shell {
                                             .text_color(rgba(self.palette.text_secondary))
                                             .child(t!("tools.online.roomCode").to_string()),
                                     )
-                                    .child(
-                                        div().flex_1().child(
-                                            gpui_kit::component::input::Input::new(
-                                                &self.online_room_input,
-                                            )
-                                            .appearance(false)
-                                            .bordered(true)
-                                            .focus_bordered(false)
-                                            .h(px(30.)),
-                                        ),
-                                    )
+                                    .child(div().flex_1().child(crate::ui::controls::text_field(
+                                        self,
+                                        &self.online_room_input,
+                                    )))
                                     .child(secondary(
                                         "online-join",
                                         IconName::Link,

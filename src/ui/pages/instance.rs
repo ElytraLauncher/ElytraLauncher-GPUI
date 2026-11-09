@@ -185,7 +185,11 @@ impl Shell {
                     .min_h_0()
                     .bg(rgba(self.palette.surface_page))
                     .p(px(spacing::XL))
-                    .child(div().w(px(360.)).child(Input::new(&self.instance_search)))
+                    .child(
+                        div()
+                            .w(px(360.))
+                            .child(crate::ui::controls::text_field(self, &self.instance_search)),
+                    )
                     .child(
                         div()
                             .flex()

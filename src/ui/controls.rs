@@ -140,7 +140,8 @@ pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElemen
             Input::new(input)
                 .appearance(false)
                 .bordered(false)
-                .focus_bordered(false),
+                .focus_bordered(false)
+                .h(px(30.)),
         )
         .into_any_element()
 }
@@ -159,7 +160,8 @@ pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> An
                 .appearance(false)
                 .bordered(false)
                 .focus_bordered(false)
-                .mask_toggle(),
+                .mask_toggle()
+                .h(px(30.)),
         )
         .into_any_element()
 }

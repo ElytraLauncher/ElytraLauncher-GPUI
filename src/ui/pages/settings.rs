@@ -2115,15 +2115,7 @@ impl Shell {
                             .text_color(rgba(self.palette.text_secondary))
                             .child(t!(label_key).to_string()),
                     )
-                    .child(
-                        div().flex_1().child(
-                            Input::new(input)
-                                .appearance(false)
-                                .bordered(true)
-                                .focus_bordered(false)
-                                .h(px(30.)),
-                        ),
-                    )
+                    .child(div().flex_1().child(controls::text_field(self, input)))
                     .child(action),
             )
             .child(

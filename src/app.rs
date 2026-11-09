@@ -583,23 +583,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::MD))
-            .child(
-                div()
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .px(px(spacing::MD))
-                    .py(px(4.))
-                    .child(
-                        Input::new(&self.rename_state)
-                            .appearance(false)
-                            .bordered(true)
-                            .focus_bordered(false)
-                            .appearance(false)
-                            .bordered(false)
-                            .focus_bordered(false),
-                    ),
-            )
+            .child(crate::ui::controls::text_field(self, &self.rename_state))
             .child(if let Some(err) = self.rename_error.clone() {
                 div()
                     .text_size(px(font::XS))
