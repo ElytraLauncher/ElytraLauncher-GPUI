@@ -89,7 +89,7 @@ pub const ICE: Palette = Palette {
     success: 0x10B981FF,
 };
 
-fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
+pub(crate) fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
     let channel = |shift: u32| {
         let x = ((a >> shift) & 0xFF) as f32;
         let y = ((b >> shift) & 0xFF) as f32;
@@ -220,9 +220,11 @@ pub mod font {
 pub mod motion {
     use std::time::Duration;
 
-    pub const FAST: Duration = Duration::from_millis(120);
-    pub const NORMAL: Duration = Duration::from_millis(150);
-    pub const SLOW: Duration = Duration::from_millis(200);
+    pub const FAST: Duration = Duration::from_millis(160);
+    pub const NORMAL: Duration = Duration::from_millis(220);
+    pub const SLOW: Duration = Duration::from_millis(320);
+    /// 标题栏/页面整体切换：对应原版 bar-slide 的 out-in 双段节奏
+    pub const SWITCH: Duration = Duration::from_millis(280);
 
     /// smoothstep：0..1 的 ease-in-out，用于透明度/位移补间。
     pub fn ease(t: f32) -> f32 {

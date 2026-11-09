@@ -5,6 +5,7 @@ downloadDetail = "任务中心"
 settings = "设置"
 
 [common.action]
+search = "搜索"
 save = "保存"
 copy = "复制"
 select = "请选择"
@@ -16,7 +17,7 @@ loading = "加载中…"
 emptySelect = "选择一个游戏实例"
 account = "账号"
 accountHint = "微软登录 / 离线模式"
-version = "版本"
+versionLabel = "版本"
 versionHint = "选择实例并启动"
 online = "联机"
 onlineHint = "房间码或局域网发现"
@@ -35,8 +36,17 @@ versionJson = "版本 JSON"
 
 
 
-action = { downloadGame = "下载游戏", launch = "启动游戏", selectVersion = "实例管理" }
-status = { noVersion = "未找到可用的游戏实例" }
+
+[launch.action]
+downloadGame = "下载游戏"
+launch = "启动游戏"
+selectVersion = "实例管理"
+gameFolder = "游戏文件夹"
+repair = "修复"
+openSaves = "打开存档"
+
+[launch.status]
+noVersion = "未找到可用的游戏实例"
 
 [launch.auth]
 external = "第三方"
@@ -96,3 +106,57 @@ failed = "%{label}: 失败 %{error}"
 [placeholder]
 content = "内容区"
 pending = "骨架阶段占位，后续按页面填充"
+
+[launch.version]
+vanilla = "原版"
+emptyWorlds = "还没有存档"
+emptyMods = "没有安装 Mod"
+emptyResourcepacks = "没有资源包"
+emptyDatapacks = "没有数据包"
+emptyShaderpacks = "没有光影包"
+
+[launch.version.tabs]
+worlds = "存档"
+mods = "Mod"
+resourcepacks = "资源包"
+datapacks = "数据包"
+shaderpacks = "光影包"
+
+
+gameFolder = "游戏文件夹"
+repair = "修复"
+openSaves = "打开存档"
+
+[tools.online]
+statusIdle = "未联机"
+
+[community]
+searchPlaceholder = "搜索 Mod、整合包、资源包…"
+empty = "输入关键词搜索社区资源"
+loading = "搜索中…"
+downloads = "%{count} 次下载"
+
+[settings.version.select]
+rename = "重命名"
+open = "打开"
+delete = "删除"
+refresh = "刷新"
+importModpack = "导入整合包"
+gameList = "游戏列表"
+addOrImport = "添加或导入"
+addExistingDir = "添加现有目录"
+emptyTitle = "暂无游戏目录"
+emptyHint = "添加一个包含 .minecraft 的目录"
+moreActions = "更多操作"
+allVersions = "全部版本"
+searchPlaceholder = "搜索版本…"
+noMatch = "没有匹配的版本：%{query}"
+versionSetup = "版本设置"
+deleteVersion = "删除版本"
+noVersions = "未找到可用的游戏实例"
+renameLabel = "输入该游戏在左侧列表中显示的名称"
+nameRequired = "名称不能为空"
+
+[settings.version.setup.common]
+confirm = "确认"
+cancel = "取消"

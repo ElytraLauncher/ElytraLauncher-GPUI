@@ -8,7 +8,6 @@ pub struct VersionEntry {
     pub mc_version: String,
     pub loader: String,
     pub loader_version: String,
-    pub has_json: bool,
 }
 
 pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
@@ -24,13 +23,11 @@ pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
         }
         let id = entry.file_name().to_string_lossy().to_string();
         let (mc_version, loader, loader_version) = classify(&id);
-        let has_json = entry.path().join(format!("{id}.json")).is_file();
         out.push(VersionEntry {
             id,
             mc_version,
             loader,
             loader_version,
-            has_json,
         });
     }
 

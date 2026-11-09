@@ -5,6 +5,7 @@ downloadDetail = "Tasks"
 settings = "Settings"
 
 [common.action]
+search = "Search"
 save = "Save"
 copy = "Copy"
 select = "Select"
@@ -16,7 +17,7 @@ loading = "Loading…"
 emptySelect = "Select a game instance"
 account = "Account"
 accountHint = "Microsoft login / Offline"
-version = "Version"
+versionLabel = "Version"
 versionHint = "Choose an instance to launch"
 online = "Multiplayer"
 onlineHint = "Room code or LAN discovery"
@@ -35,8 +36,17 @@ versionJson = "Version JSON"
 
 
 
-action = { downloadGame = "Download game", launch = "Launch game", selectVersion = "Manage instances" }
-status = { noVersion = "No game instance found" }
+
+[launch.action]
+downloadGame = "Download game"
+launch = "Launch game"
+selectVersion = "Manage instances"
+gameFolder = "Game folder"
+repair = "Repair"
+openSaves = "Open saves"
+
+[launch.status]
+noVersion = "No game instance found"
 
 [launch.auth]
 external = "Third-party"
@@ -96,3 +106,57 @@ failed = "%{label}: failed %{error}"
 [placeholder]
 content = "Content"
 pending = "Placeholder: fill pages later"
+
+[launch.version]
+vanilla = "Vanilla"
+emptyWorlds = "No worlds yet"
+emptyMods = "No mods installed"
+emptyResourcepacks = "No resource packs"
+emptyDatapacks = "No data packs"
+emptyShaderpacks = "No shader packs"
+
+[launch.version.tabs]
+worlds = "Worlds"
+mods = "Mods"
+resourcepacks = "Resource packs"
+datapacks = "Data packs"
+shaderpacks = "Shader packs"
+
+
+gameFolder = "Game folder"
+repair = "Repair"
+openSaves = "Open saves"
+
+[tools.online]
+statusIdle = "Not connected"
+
+[community]
+searchPlaceholder = "Search mods, modpacks, resource packs…"
+empty = "Search community resources"
+loading = "Searching…"
+downloads = "%{count} downloads"
+
+[settings.version.select]
+rename = "Rename"
+open = "Open"
+delete = "Delete"
+refresh = "Refresh"
+importModpack = "Import modpack"
+gameList = "Game list"
+addOrImport = "Add or import"
+addExistingDir = "Add existing folder"
+emptyTitle = "No game folder"
+emptyHint = "Add a folder containing .minecraft"
+moreActions = "More actions"
+allVersions = "All versions"
+searchPlaceholder = "Search versions…"
+noMatch = "No matching versions: %{query}"
+versionSetup = "Version settings"
+deleteVersion = "Delete version"
+noVersions = "No game instances found"
+renameLabel = "Enter the name shown for this game in the left list"
+nameRequired = "Name is required"
+
+[settings.version.setup.common]
+confirm = "Confirm"
+cancel = "Cancel"

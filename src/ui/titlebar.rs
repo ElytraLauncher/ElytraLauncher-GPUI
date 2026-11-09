@@ -1,6 +1,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::*;
+use rust_i18n::t;
 
 use crate::app::{Nav, Shell};
 use crate::theme::*;
@@ -8,6 +9,63 @@ use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let detail = self.active.is_detail();
+        let left: AnyElement = if detail {
+            self.hoverable(
+                "titlebar-back",
+                HoverConfig::new()
+                    .bg(0x00000000, color::WHITE_HOVER)
+                    .radius(radius::SM),
+                cx,
+            )
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(10.))
+            .py(px(4.))
+            .text_color(rgba(color::WHITE_FAINT))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.active = Nav::Launch;
+                cx.notify();
+            }))
+            .child(Icon::new(IconName::ArrowLeft).size(px(18.)))
+            .child(
+                div()
+                    .text_size(px(font::MD))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t!("launch.action.selectVersion").to_string()),
+            )
+            .into_any_element()
+        } else {
+            div()
+                .flex()
+                .items_center()
+                .px(px(10.))
+                .h(px(size::LOGO_H))
+                .rounded(px(6.))
+                .bg(rgba(color::LOGO_BG))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            Icon::new(IconName::Feather)
+                                .size(px(15.))
+                                .text_color(rgba(self.palette.brand_dark)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(18.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgba(self.palette.brand_dark))
+                                .child("Elytra"),
+                        ),
+                )
+                .into_any_element()
+        };
+
         div()
             .flex()
             .items_center()
@@ -28,42 +86,27 @@ impl Shell {
             .shadow_sm()
             .window_control_area(WindowControlArea::Drag)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .px(px(10.))
-                    .h(px(size::LOGO_H))
-                    .rounded(px(6.))
-                    .bg(rgba(color::LOGO_BG))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                Icon::new(IconName::Feather)
-                                    .size(px(15.))
-                                    .text_color(rgba(self.palette.brand_dark)),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(18.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgba(self.palette.brand_dark))
-                                    .child("Elytra"),
-                            ),
-                    ),
-            )
-            .child(
+            .child(div().child(left).with_animation(
+                SharedString::from(if detail {
+                    "titlebar-detail"
+                } else {
+                    "titlebar-main"
+                }),
+                Animation::new(motion::SWITCH).with_easing(motion::ease),
+                |el, delta| el.opacity(delta).ml(px(24.0 * (1.0 - delta))),
+            ))
+            .child(if detail {
+                div().flex_1().into_any_element()
+            } else {
                 div()
                     .flex()
                     .flex_1()
                     .items_center()
                     .justify_center()
                     .gap(px(4.))
-                    .children(Nav::all().map(|nav| self.nav_item(nav, self.active == nav, cx))),
-            )
+                    .children(Nav::all().map(|nav| self.nav_item(nav, self.active == nav, cx)))
+                    .into_any_element()
+            })
             .child(
                 div()
                     .flex()

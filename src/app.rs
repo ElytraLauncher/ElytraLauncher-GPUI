@@ -1,18 +1,22 @@
 //! 应用主体：状态、导航与页面组合。
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::accounts::OfflineAccounts;
 use crate::avatar::steve_avatar;
+use crate::resources::ResourceItem;
 use crate::settings::Settings;
 use crate::theme::*;
+use crate::ui::dialog;
 use crate::ui::motion::HoverState;
+use crate::ui::version::DetailTab;
 use crate::versions::{self, VersionEntry};
 
 /// 探针默认游戏目录；正式化后改读配置。
@@ -31,6 +35,7 @@ pub(crate) enum Nav {
     Download,
     Tasks,
     Settings,
+    InstanceManage,
 }
 
 impl Nav {
@@ -44,7 +49,12 @@ impl Nav {
             Nav::Download => t!("nav.download").to_string(),
             Nav::Tasks => t!("nav.downloadDetail").to_string(),
             Nav::Settings => t!("nav.settings").to_string(),
+            Nav::InstanceManage => t!("launch.action.selectVersion").to_string(),
         }
+    }
+
+    pub(crate) fn is_detail(self) -> bool {
+        matches!(self, Nav::InstanceManage)
     }
 
     pub(crate) fn icon(self) -> IconName {
@@ -53,12 +63,28 @@ impl Nav {
             Nav::Download => IconName::Download,
             Nav::Tasks => IconName::ListChecks,
             Nav::Settings => IconName::Settings,
+            Nav::InstanceManage => IconName::LayoutGrid,
         }
     }
 }
 
 pub(crate) struct Shell {
     pub(crate) active: Nav,
+    pub(crate) detail_tab: DetailTab,
+    pub(crate) game_dir: PathBuf,
+    pub(crate) detail_items: Vec<ResourceItem>,
+    pub(crate) search_input: Entity<InputState>,
+    pub(crate) instance_search: Entity<InputState>,
+    pub(crate) instance_expanded: bool,
+    pub(crate) dir_menu_open: bool,
+    pub(crate) rename_open: bool,
+    pub(crate) game_dir_name: String,
+    pub(crate) rename_target: Option<String>,
+    pub(crate) rename_error: Option<String>,
+    pub(crate) rename_state: Entity<InputState>,
+    pub(crate) search_results: Vec<crate::community::Project>,
+    pub(crate) search_error: Option<String>,
+    pub(crate) searching: bool,
     pub(crate) palette: Palette,
     pub(crate) theme_kind: ThemeKind,
     pub(crate) auth_mode: AuthMode,
@@ -82,7 +108,7 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>, settings: Settings) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>, mut settings: Settings) -> Self {
         let ime_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("probe.ime.singlePlaceholder").to_string())
         });
@@ -92,9 +118,29 @@ impl Shell {
                 .placeholder(t!("probe.ime.multiPlaceholder").to_string())
         });
 
-        let game_dir = std::env::var_os("ELY_GAME_DIR")
+        let default_dir = std::env::var_os("ELY_GAME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_GAME_DIR));
+        let game_dir = settings
+            .active_dir
+            .as_deref()
+            .map(std::path::PathBuf::from)
+            .unwrap_or(default_dir);
+        settings.ensure_dir(&game_dir.display().to_string());
+        settings.save();
+        let game_dir_name = settings
+            .dir_name_of(&game_dir.display().to_string())
+            .map(str::to_string)
+            .unwrap_or_else(|| {
+                game_dir
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            });
+        let rename_state = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.version.select.renameLabel").to_string())
+        });
         let theme_kind = settings.theme_kind();
         let palette = *theme_kind.palette();
         let offline = OfflineAccounts::load();
@@ -102,11 +148,27 @@ impl Shell {
             InputState::new(window, cx)
                 .placeholder(t!("launch.auth.usernamePlaceholder").to_string())
         });
+        let instance_search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.version.select.searchPlaceholder").to_string())
+        });
+        let search_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("community.searchPlaceholder").to_string())
+        });
         let avatar = steve_avatar();
         let versions = versions::scan_versions(&game_dir);
         let selected = (!versions.is_empty()).then_some(0);
 
         let mut subs = Vec::new();
+        subs.push(cx.subscribe_in(
+            &instance_search,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
         subs.push(cx.subscribe_in(
             &offline_input,
             window,
@@ -174,8 +236,23 @@ impl Shell {
             },
         ));
 
-        Self {
+        let mut shell = Self {
             active: Nav::Launch,
+            detail_tab: DetailTab::Worlds,
+            game_dir,
+            detail_items: Vec::new(),
+            search_input,
+            instance_search,
+            instance_expanded: true,
+            dir_menu_open: false,
+            rename_open: false,
+            game_dir_name,
+            rename_target: None,
+            rename_error: None,
+            rename_state,
+            search_results: Vec::new(),
+            search_error: None,
+            searching: false,
             palette,
             theme_kind,
             auth_mode: AuthMode::Offline,
@@ -196,7 +273,32 @@ impl Shell {
             ime_textarea,
             ime_log: Vec::new(),
             _subs: subs,
-        }
+        };
+        shell.refresh_detail_items();
+        shell
+    }
+
+    pub(crate) fn set_game_dir(&mut self, path: PathBuf) {
+        self.settings.ensure_dir(&path.display().to_string());
+        self.settings.save();
+        self.game_dir_name = self
+            .settings
+            .dir_name_of(&path.display().to_string())
+            .unwrap_or_default()
+            .to_string();
+        self.game_dir = path;
+        self.versions = crate::versions::scan_versions(&self.game_dir);
+        self.selected = (!self.versions.is_empty()).then_some(0);
+        self.refresh_detail_items();
+    }
+
+    pub(crate) fn refresh_detail_items(&mut self) {
+        let Some(version) = self.selected.and_then(|index| self.versions.get(index)) else {
+            self.detail_items.clear();
+            return;
+        };
+        let dir = self.game_dir.join("versions").join(&version.id);
+        self.detail_items = crate::resources::scan_resources(&dir, self.detail_tab.dir_name());
     }
 
     pub(crate) fn apply_theme(&mut self, kind: ThemeKind, cx: &mut Context<Self>) {
@@ -228,101 +330,97 @@ impl Shell {
         .detach();
     }
 
-    pub(crate) fn content(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = match self.active {
-            Nav::Launch => self.version_detail(),
-            Nav::Settings => div()
-                .flex()
-                .flex_col()
-                .gap(px(16.))
-                .child(self.language_row(cx))
-                .child(self.theme_row(cx))
-                .child(self.ime_probe())
-                .child(self.system_probe(cx))
-                .into_any_element(),
-            _ => div()
-                .flex()
-                .flex_col()
-                .gap(px(16.))
-                .child(self.placeholder_card(
-                    t!("placeholder.content").to_string(),
-                    t!("placeholder.pending").to_string(),
-                ))
-                .into_any_element(),
-        };
+    fn rename_dialog(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .child(
+                div()
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .px(px(spacing::MD))
+                    .py(px(4.))
+                    .child(
+                        Input::new(&self.rename_state)
+                            .appearance(false)
+                            .bordered(false)
+                            .focus_bordered(false),
+                    ),
+            )
+            .child(if let Some(err) = self.rename_error.clone() {
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(0xE5484DFF))
+                    .child(err)
+                    .into_any_element()
+            } else {
+                div().into_any_element()
+            });
+        let footer = vec![
+            dialog::cancel_button(
+                t!("settings.version.setup.common.cancel").to_string(),
+                cx.listener(|this, _, _, cx| {
+                    this.rename_open = false;
+                    cx.notify();
+                }),
+            ),
+            dialog::confirm_button(
+                t!("settings.version.setup.common.confirm").to_string(),
+                &self.palette,
+                cx.listener(|this, _, _, cx| {
+                    let name = this.rename_state.read(cx).value().trim().to_string();
+                    let Some(path) = this.rename_target.clone() else {
+                        return;
+                    };
+                    match this.settings.rename_dir(&path, &name) {
+                        Ok(()) => {
+                            this.settings.save();
+                            this.game_dir_name = name;
+                            this.rename_open = false;
+                            this.rename_error = None;
+                        }
+                        Err(err) => this.rename_error = Some(err),
+                    }
+                    cx.notify();
+                }),
+            ),
+        ];
+        dialog::overlay(
+            dialog::DialogSpec {
+                title: t!("settings.version.select.rename").to_string().into(),
+                body: body.into_any_element(),
+                footer,
+            },
+            window,
+            &self.palette,
+            cx.listener(|this, _, _, cx| {
+                this.rename_open = false;
+                cx.notify();
+            }),
+        )
+    }
 
+    pub(crate) fn content(&self, _window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = match self.active {
+            Nav::Launch => self.launch_page(cx),
+            Nav::Download => self.download_page(cx),
+            Nav::Tasks => self.tasks_page(cx),
+            Nav::Settings => self.settings_page(cx),
+            Nav::InstanceManage => self.instance_page(cx),
+        };
+        let page = div().flex().flex_1().min_h_0().child(page);
         div()
+            .relative()
             .flex()
             .flex_1()
             .min_h_0()
-            .child(
-                div()
-                    .w(px(WINDOW_W * 0.35))
-                    .min_w(px(280.))
-                    .h_full()
-                    .flex()
-                    .flex_col()
-                    .bg(rgba(self.palette.surface_card))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, window, cx| {
-                            if this.offline_open {
-                                this.offline_open = false;
-                                this.chevron_key += 1;
-                            }
-                            window.blur(cx);
-                            cx.notify();
-                        }),
-                    )
-                    .border_r_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .p(px(20.))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(16.))
-                            .flex_1()
-                            .child(self.account_card(cx))
-                            .child(self.launch_area(cx)),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .h_full()
-                    .bg(rgba(self.palette.surface_page))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, window, cx| {
-                            if this.offline_open {
-                                this.offline_open = false;
-                                this.chevron_key += 1;
-                            }
-                            window.blur(cx);
-                            cx.notify();
-                        }),
-                    )
-                    .p(px(24.))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(16.))
-                            .child(self.section_title(match self.active {
-                                Nav::Launch => t!("launch.detail").to_string(),
-                                Nav::Download => t!("nav.download").to_string(),
-                                Nav::Tasks => t!("nav.downloadDetail").to_string(),
-                                Nav::Settings => t!("settings.title").to_string(),
-                            }))
-                            .child(self.transition(
-                                SharedString::from(format!("page-{}", self.active as u8)),
-                                motion::NORMAL,
-                                body,
-                            )),
-                    ),
-            )
+            .child(page.with_animation(
+                SharedString::from(format!("page-{}", self.active as u8)),
+                Animation::new(motion::SWITCH).with_easing(motion::ease),
+                |el, delta| el.opacity(delta).ml(px(24.0 * (1.0 - delta))),
+            ))
     }
 
     pub(crate) fn push_sys_log(&mut self, line: String) {
@@ -372,14 +470,21 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
             .size_full()
             .bg(rgba(self.palette.surface_page))
+            .rounded(px(radius::XL))
+            .overflow_hidden()
             .text_color(rgba(self.palette.text_secondary))
             .child(self.titlebar(cx))
-            .child(self.content(cx))
+            .child(self.content(window, cx))
+            .child(if self.rename_open {
+                self.rename_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
     }
 }

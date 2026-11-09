@@ -94,6 +94,8 @@ impl Shell {
                     .left_0()
                     .right_0()
                     .bottom_0()
+                    .rounded(px(config.radius))
+                    .cursor_pointer()
                     .bg(rgba(base))
                     .child(
                         div()
@@ -102,18 +104,13 @@ impl Shell {
                             .left_0()
                             .right_0()
                             .bottom_0()
+                            .rounded(px(config.radius))
                             .bg(rgba(hover))
                             .with_animation(
                                 SharedString::from(format!("hover-bg-{key}")),
                                 Animation::new(config.duration).with_easing(motion::ease),
                                 move |el, delta| {
-                                    let opacity = if key == 0 {
-                                        0.0
-                                    } else if hovered {
-                                        delta
-                                    } else {
-                                        1.0 - delta
-                                    };
+                                    let opacity = if hovered && key > 0 { delta } else { 0.0 };
                                     el.opacity(opacity)
                                 },
                             ),
@@ -146,13 +143,7 @@ impl Shell {
                                 SharedString::from(format!("hover-border-{key}")),
                                 Animation::new(config.duration).with_easing(motion::ease),
                                 move |el, delta| {
-                                    let opacity = if key == 0 {
-                                        0.0
-                                    } else if hovered {
-                                        delta
-                                    } else {
-                                        1.0 - delta
-                                    };
+                                    let opacity = if hovered && key > 0 { delta } else { 0.0 };
                                     el.opacity(opacity)
                                 },
                             ),

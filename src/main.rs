@@ -5,14 +5,18 @@
 mod accounts;
 mod app;
 mod avatar;
+mod community;
+mod resources;
 mod settings;
 mod system;
 mod theme;
 mod ui;
+mod utils;
 mod versions;
 
 use std::sync::Arc;
 
+use gpui_kit::component::Root;
 use gpui_kit::*;
 
 use app::Shell;
@@ -33,6 +37,9 @@ fn main() {
 
     application().with_assets(assets::AllAssets).run(|cx| {
         init(cx);
+
+        // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关
+        cx.set_reduce_motion(false);
         cx.set_app_identity("xyz.bridgefish.elytra.probe", "Elytra Probe");
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions {
@@ -48,6 +55,7 @@ fn main() {
             icon: image::open("assets/icon.png")
                 .ok()
                 .map(|image| Arc::new(image.to_rgba8())),
+            window_background: WindowBackgroundAppearance::Transparent,
             is_resizable: false,
             is_movable: true,
             is_minimizable: true,
@@ -55,7 +63,8 @@ fn main() {
             ..Default::default()
         };
         open_window(options, cx, |window, cx| {
-            cx.new(|cx| Shell::new(window, cx, settings))
+            let shell = cx.new(|cx| Shell::new(window, cx, settings));
+            cx.new(|cx| Root::new(shell, window, cx))
         })
         .expect("Failed to open window");
     });
