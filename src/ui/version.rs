@@ -491,127 +491,171 @@ impl Shell {
     }
 
     fn online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let primary = |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
-            simple_button(self, SharedString::from(id), icon, label, true, cx)
-        };
-        let secondary =
-            |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
-                simple_button(self, SharedString::from(id), icon, label, false, cx)
-            };
-        div()
+        let expanded = self.online_expanded;
+        let chevron = Icon::new(IconName::ChevronDown)
+            .size(px(14.))
+            .text_color(rgba(self.palette.text_tertiary))
+            .with_animation(
+                SharedString::from(format!("online-chevron-{expanded}")),
+                Animation::new(motion::FAST).with_easing(motion::ease),
+                move |icon, delta| {
+                    let angle = if expanded {
+                        std::f32::consts::PI * delta
+                    } else {
+                        std::f32::consts::PI * (1.0 - delta)
+                    };
+                    icon.rotate(radians(angle))
+                },
+            );
+        let header = self
+            .hoverable(
+                "online-header",
+                HoverConfig::new()
+                    .bg(self.palette.surface_page, self.palette.surface_hover)
+                    .radius(0.0),
+                cx,
+            )
             .flex()
-            .flex_col()
+            .items_center()
             .gap(px(spacing::SM))
             .p(px(spacing::MD))
             .border_t_1()
             .border_color(rgba(self.palette.border_default))
-            .bg(rgba(self.palette.surface_page))
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.online_expanded = !this.online_expanded;
+                cx.notify();
+            }))
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::SM))
-                    .child(
-                        div()
-                            .size(px(7.))
-                            .rounded_full()
-                            .bg(rgba(self.palette.text_tertiary)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.online.statusIdle").to_string()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.online.protocol").to_string()),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronDown)
-                            .size(px(14.))
-                            .text_color(rgba(self.palette.text_tertiary)),
-                    ),
+                    .size(px(7.))
+                    .rounded_full()
+                    .bg(rgba(self.palette.text_tertiary)),
             )
             .child(
                 div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.online.hostSection").to_string()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.online.hostDesc1").to_string()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.online.hostDesc2").to_string()),
-                    )
-                    .child(primary(
-                        "online-start-host",
-                        IconName::Link,
-                        t!("tools.online.startHost").to_string(),
-                        cx,
-                    )),
+                    .text_size(px(font::SM))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgba(self.palette.text_secondary))
+                    .child(t!("tools.online.statusIdle").to_string()),
             )
             .child(
                 div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.online.joinSection").to_string()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.online.joinDesc").to_string()),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::SM))
-                            .child(
-                                div()
-                                    .w(px(52.))
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .child(t!("tools.online.roomCode").to_string()),
-                            )
-                            .child(
-                                div().flex_1().child(
-                                    gpui_kit::component::input::Input::new(&self.online_room_input)
+                    .flex_1()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("tools.online.protocol").to_string()),
+            )
+            .child(chevron);
+        let body = if expanded {
+            let primary =
+                |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
+                    simple_button(self, SharedString::from(id), icon, label, true, cx)
+                };
+            let secondary =
+                |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
+                    simple_button(self, SharedString::from(id), icon, label, false, cx)
+                };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::MD))
+                .p(px(spacing::MD))
+                .border_t_1()
+                .border_color(rgba(self.palette.border_default))
+                .bg(rgba(self.palette.surface_page))
+                .with_animation(
+                    SharedString::from("online-body"),
+                    Animation::new(motion::NORMAL).with_easing(motion::ease),
+                    |el, delta| el.opacity(delta).mt(px(4.0 * (1.0 - delta))),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(self.palette.text_secondary))
+                                .child(t!("tools.online.hostSection").to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(font::XS))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("tools.online.hostDesc1").to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(font::XS))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("tools.online.hostDesc2").to_string()),
+                        )
+                        .child(primary(
+                            "online-start-host",
+                            IconName::Link,
+                            t!("tools.online.startHost").to_string(),
+                            cx,
+                        )),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(self.palette.text_secondary))
+                                .child(t!("tools.online.joinSection").to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(font::XS))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("tools.online.joinDesc").to_string()),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(spacing::SM))
+                                .child(
+                                    div()
+                                        .w(px(52.))
+                                        .text_size(px(font::SM))
+                                        .text_color(rgba(self.palette.text_secondary))
+                                        .child(t!("tools.online.roomCode").to_string()),
+                                )
+                                .child(
+                                    div().flex_1().child(
+                                        gpui_kit::component::input::Input::new(
+                                            &self.online_room_input,
+                                        )
                                         .h(px(30.)),
-                                ),
-                            )
-                            .child(secondary(
-                                "online-join",
-                                IconName::Link,
-                                t!("tools.online.join").to_string(),
-                                cx,
-                            )),
-                    ),
-            )
+                                    ),
+                                )
+                                .child(secondary(
+                                    "online-join",
+                                    IconName::Link,
+                                    t!("tools.online.join").to_string(),
+                                    cx,
+                                )),
+                        ),
+                )
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_shrink_0()
+            .child(header)
+            .child(body)
             .into_any_element()
     }
 

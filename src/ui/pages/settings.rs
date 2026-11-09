@@ -1928,15 +1928,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::MD))
-            .child(
-                div()
-                    .min_h(px(84.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .p(px(spacing::SM))
-                    .child(Textarea::new(&self.motd_input)),
-            )
+            .child(div().min_h(px(84.)).child(Textarea::new(&self.motd_input)))
             .child(
                 div()
                     .flex()
@@ -1995,10 +1987,6 @@ impl Shell {
             .child(
                 div()
                     .min_h(px(84.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .p(px(spacing::SM))
                     .child(Textarea::new(&self.tool_dl_urls_input)),
             )
             .child(
