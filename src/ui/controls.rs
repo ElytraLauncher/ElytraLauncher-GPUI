@@ -168,20 +168,17 @@ pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> An
 
 /// 单层边框多行输入：容器负责边框/背景，Textarea 仅负责编辑。
 pub(crate) fn text_area(
-    shell: &Shell,
+    _shell: &Shell,
     input: &Entity<TextareaState>,
     min_height: f32,
 ) -> AnyElement {
+    // Textarea 聚焦时自绘内层 focus 边框，外层再包边框会叠成双框，
+    // 因此只保留组件自身外观。
     div()
         .min_h(px(min_height))
         .flex()
         .flex_col()
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .bg(rgba(shell.palette.surface_card))
-        .p(px(spacing::SM))
-        .child(Textarea::new(input).appearance(false).bordered(false))
+        .child(Textarea::new(input))
         .into_any_element()
 }
 
