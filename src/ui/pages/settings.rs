@@ -1981,11 +1981,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::MD))
-            .child(
-                div()
-                    .min_h(px(84.))
-                    .child(Textarea::new(&self.tool_dl_urls_input)),
-            )
+            .child(controls::text_area(self, &self.tool_dl_urls_input, 84.))
             .child(
                 div()
                     .flex()

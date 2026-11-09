@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 
 use crate::app::Shell;
@@ -130,7 +130,6 @@ fn hover_row(
 pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
     div()
         .h(px(30.))
-        .px(px(spacing::SM))
         .flex()
         .items_center()
         .rounded(px(radius::SM))
@@ -149,7 +148,6 @@ pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElemen
 pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
     div()
         .h(px(30.))
-        .px(px(spacing::SM))
         .flex()
         .items_center()
         .rounded(px(radius::SM))
@@ -163,6 +161,25 @@ pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> An
                 .focus_bordered(false)
                 .mask_toggle(),
         )
+        .into_any_element()
+}
+
+/// 单层边框多行输入：容器负责边框/背景，Textarea 仅负责编辑。
+pub(crate) fn text_area(
+    shell: &Shell,
+    input: &Entity<TextareaState>,
+    min_height: f32,
+) -> AnyElement {
+    div()
+        .min_h(px(min_height))
+        .flex()
+        .flex_col()
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(rgba(shell.palette.border_default))
+        .bg(rgba(shell.palette.surface_card))
+        .p(px(spacing::SM))
+        .child(Textarea::new(input).appearance(false).bordered(false))
         .into_any_element()
 }
 
