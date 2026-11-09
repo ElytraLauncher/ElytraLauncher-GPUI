@@ -14,6 +14,11 @@ use crate::versions::{VersionEntry, loader_title};
 
 impl Shell {
     fn instance_detail_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let direction = if self.instance_nav_forward {
+            24.0
+        } else {
+            -24.0
+        };
         div()
             .flex()
             .flex_col()
@@ -54,6 +59,11 @@ impl Shell {
                     .min_h_0()
                     .child(self.version_detail_card(cx)),
             )
+            .with_animation(
+                SharedString::from("instance-detail"),
+                Animation::new(motion::NORMAL).with_easing(motion::ease),
+                move |el, delta| el.opacity(delta).ml(px(direction * (1.0 - delta))),
+            )
             .into_any_element()
     }
 
@@ -61,6 +71,11 @@ impl Shell {
         if self.instance_detail {
             return self.instance_detail_panel(cx);
         }
+        let list_direction = if self.instance_nav_forward {
+            -24.0
+        } else {
+            24.0
+        };
         let query = self
             .instance_search
             .read(cx)
@@ -242,6 +257,11 @@ impl Shell {
                     } else {
                         div().into_any_element()
                     }),
+            )
+            .with_animation(
+                SharedString::from("instance-list"),
+                Animation::new(motion::NORMAL).with_easing(motion::ease),
+                move |el, delta| el.opacity(delta).ml(px(list_direction * (1.0 - delta))),
             )
             .into_any_element()
     }

@@ -601,7 +601,6 @@ impl Shell {
                             .child(
                                 div().flex_1().child(
                                     gpui_kit::component::input::Input::new(&self.online_room_input)
-                                        .appearance(false)
                                         .h(px(30.)),
                                 ),
                             )

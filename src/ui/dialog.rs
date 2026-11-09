@@ -59,7 +59,12 @@ pub(crate) fn overlay(
             .justify_center()
             .bg(rgba(0x00000040))
             .on_mouse_down(MouseButton::Left, dismiss)
-            .child(card),
+            .child(card)
+            .with_animation(
+                SharedString::from("dialog-overlay"),
+                Animation::new(motion::FAST).with_easing(motion::ease),
+                |el, delta| el.opacity(delta),
+            ),
     )
     .into_any_element()
 }

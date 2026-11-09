@@ -142,16 +142,30 @@ impl Shell {
                     .bg(rgba(self.palette.surface_page))
                     .p(px(spacing::XXL))
                     .overflow_y_scroll()
-                    .child(match self.settings_tab {
-                        SettingsTab::Launch => self.settings_launch_panel(cx),
-                        SettingsTab::External => self.settings_external_panel(cx),
-                        SettingsTab::Download => self.settings_download_panel(cx),
-                        SettingsTab::Appearance => self.settings_appearance_panel(cx),
-                        SettingsTab::Online => self.settings_online_panel(cx),
-                        SettingsTab::Log => self.settings_log_panel(cx),
-                        SettingsTab::Tools => self.settings_tools_panel(cx),
-                        SettingsTab::About => self.settings_about_panel(cx),
-                    }),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(spacing::LG))
+                            .child(match self.settings_tab {
+                                SettingsTab::Launch => self.settings_launch_panel(cx),
+                                SettingsTab::External => self.settings_external_panel(cx),
+                                SettingsTab::Download => self.settings_download_panel(cx),
+                                SettingsTab::Appearance => self.settings_appearance_panel(cx),
+                                SettingsTab::Online => self.settings_online_panel(cx),
+                                SettingsTab::Log => self.settings_log_panel(cx),
+                                SettingsTab::Tools => self.settings_tools_panel(cx),
+                                SettingsTab::About => self.settings_about_panel(cx),
+                            })
+                            .with_animation(
+                                SharedString::from(format!(
+                                    "settings-panel-{}",
+                                    self.settings_tab.key()
+                                )),
+                                Animation::new(motion::NORMAL).with_easing(motion::ease),
+                                |el, delta| el.opacity(delta).mt(px(6.0 * (1.0 - delta))),
+                            ),
+                    ),
             )
             .into_any_element()
     }
@@ -341,14 +355,14 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::SM))
-                .child(Input::new(&self.win_w_input).appearance(false).h(px(30.)))
+                .child(Input::new(&self.win_w_input).h(px(30.)))
                 .child(
                     div()
                         .text_size(px(font::SM))
                         .text_color(rgba(self.palette.text_tertiary))
                         .child("×"),
                 )
-                .child(Input::new(&self.win_h_input).appearance(false).h(px(30.)))
+                .child(Input::new(&self.win_h_input).h(px(30.)))
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -404,7 +418,6 @@ impl Shell {
                     self.settings_field_row(
                         t!("settings.launch.windowTitle").to_string(),
                         Input::new(&self.launch_title_input)
-                            .appearance(false)
                             .h(px(30.))
                             .into_any_element(),
                     ),
@@ -873,53 +886,47 @@ impl Shell {
             t!("settings.external.login").to_string(),
             cx,
         );
-        let login_card = self.settings_card(
-            t!("settings.external.title").to_string(),
-            t!("settings.external.subtitle").to_string(),
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(spacing::LG))
-                .child(
-                    self.settings_field_row(
-                        t!("settings.external.server").to_string(),
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::SM))
-                            .child(div().w(px(260.)).child(server_select))
-                            .child(open_site)
-                            .into_any_element(),
-                    ),
-                )
-                .child(
-                    self.settings_field_row(
-                        t!("settings.external.presetTitle").to_string(),
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::SM))
-                            .child(
-                                div().flex_1().child(
-                                    Input::new(&self.ext_user_input)
-                                        .appearance(false)
-                                        .h(px(30.)),
-                                ),
-                            )
-                            .child(
-                                div().w(px(180.)).child(
-                                    Input::new(&self.ext_pass_input)
-                                        .appearance(false)
-                                        .mask_toggle()
-                                        .h(px(30.)),
-                                ),
-                            )
-                            .child(login_button)
-                            .into_any_element(),
-                    ),
-                )
-                .into_any_element(),
-        );
+        let login_card =
+            self.settings_card(
+                t!("settings.external.title").to_string(),
+                t!("settings.external.subtitle").to_string(),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(spacing::LG))
+                    .child(
+                        self.settings_field_row(
+                            t!("settings.external.server").to_string(),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(spacing::SM))
+                                .child(div().w(px(260.)).child(server_select))
+                                .child(open_site)
+                                .into_any_element(),
+                        ),
+                    )
+                    .child(
+                        self.settings_field_row(
+                            t!("settings.external.presetTitle").to_string(),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(spacing::SM))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .child(Input::new(&self.ext_user_input).h(px(30.))),
+                                )
+                                .child(div().w(px(180.)).child(
+                                    Input::new(&self.ext_pass_input).mask_toggle().h(px(30.)),
+                                ))
+                                .child(login_button)
+                                .into_any_element(),
+                        ),
+                    )
+                    .into_any_element(),
+            );
         let preset_rows: Vec<AnyElement> = presets
             .iter()
             .enumerate()
@@ -986,18 +993,14 @@ impl Shell {
                         .items_center()
                         .gap(px(spacing::SM))
                         .child(
-                            div().w(px(160.)).child(
-                                Input::new(&self.preset_label_input)
-                                    .appearance(false)
-                                    .h(px(30.)),
-                            ),
+                            div()
+                                .w(px(160.))
+                                .child(Input::new(&self.preset_label_input).h(px(30.))),
                         )
                         .child(
-                            div().flex_1().child(
-                                Input::new(&self.preset_value_input)
-                                    .appearance(false)
-                                    .h(px(30.)),
-                            ),
+                            div()
+                                .flex_1()
+                                .child(Input::new(&self.preset_value_input).h(px(30.))),
                         )
                         .child(add_button)
                         .into_any_element(),
@@ -1228,12 +1231,9 @@ impl Shell {
             .items_center()
             .gap(px(spacing::SM))
             .child(
-                div().flex_1().child(
-                    Input::new(&self.cf_key_input)
-                        .appearance(false)
-                        .mask_toggle()
-                        .h(px(30.)),
-                ),
+                div()
+                    .flex_1()
+                    .child(Input::new(&self.cf_key_input).mask_toggle().h(px(30.))),
             )
             .child(save_key)
             .into_any_element();
@@ -1405,11 +1405,9 @@ impl Shell {
                         .items_center()
                         .gap(px(spacing::SM))
                         .child(
-                            div().flex_1().child(
-                                Input::new(&self.online_node_input)
-                                    .appearance(false)
-                                    .h(px(30.)),
-                            ),
+                            div()
+                                .flex_1()
+                                .child(Input::new(&self.online_node_input).h(px(30.))),
                         )
                         .child(add_node)
                         .into_any_element(),
@@ -1430,11 +1428,9 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::SM))
                 .child(
-                    div().flex_1().child(
-                        Input::new(&self.online_broadcast_input)
-                            .appearance(false)
-                            .h(px(30.)),
-                    ),
+                    div()
+                        .flex_1()
+                        .child(Input::new(&self.online_broadcast_input).h(px(30.))),
                 )
                 .child(save_broadcast)
                 .into_any_element(),
@@ -1453,11 +1449,9 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::SM))
                 .child(
-                    div().w(px(320.)).child(
-                        Input::new(&self.online_nickname_input)
-                            .appearance(false)
-                            .h(px(30.)),
-                    ),
+                    div()
+                        .w(px(320.))
+                        .child(Input::new(&self.online_nickname_input).h(px(30.))),
                 )
                 .child(save_nickname)
                 .into_any_element(),
@@ -2020,11 +2014,9 @@ impl Shell {
                             .child(t!("tools.download.saveDir").to_string()),
                     )
                     .child(
-                        div().flex_1().child(
-                            Input::new(&self.tool_dl_dir_input)
-                                .appearance(false)
-                                .h(px(30.)),
-                        ),
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.tool_dl_dir_input).h(px(30.))),
                     )
                     .child(self.tool_button(
                         "tdl-pick-dir",
@@ -2142,11 +2134,7 @@ impl Shell {
                             .text_color(rgba(self.palette.text_secondary))
                             .child(t!(label_key).to_string()),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(input).appearance(false).h(px(30.))),
-                    )
+                    .child(div().flex_1().child(Input::new(input).h(px(30.))))
                     .child(action),
             )
             .child(
@@ -2211,11 +2199,9 @@ impl Shell {
                             .child(t!("tools.seedmap.seedLabel").to_string()),
                     )
                     .child(
-                        div().flex_1().child(
-                            Input::new(&self.tool_seed_input)
-                                .appearance(false)
-                                .h(px(30.)),
-                        ),
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.tool_seed_input).h(px(30.))),
                     )
                     .child(view),
             )
@@ -2303,11 +2289,9 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::SM))
                     .child(
-                        div().flex_1().child(
-                            Input::new(&self.tool_status_input)
-                                .appearance(false)
-                                .h(px(30.)),
-                        ),
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.tool_status_input).h(px(30.))),
                     )
                     .child(div().w(px(120.)).child(edition_select))
                     .child(check),
@@ -2328,6 +2312,7 @@ impl Shell {
     fn settings_tools_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(index) = self.settings_tool {
             let tool = &TOOLS[index];
+            let direction = if self.tool_nav_forward { 24.0 } else { -24.0 };
             let content = match index {
                 0 => self.tool_status_panel(cx),
                 1 => self.tool_motd_panel(cx),
@@ -2373,6 +2358,11 @@ impl Shell {
                 .gap(px(spacing::LG))
                 .h_full()
                 .min_h(px(0.))
+                .with_animation(
+                    SharedString::from(format!("tool-detail-{index}")),
+                    Animation::new(motion::NORMAL).with_easing(motion::ease),
+                    move |el, delta| el.opacity(delta).ml(px(direction * (1.0 - delta))),
+                )
                 .child(
                     self.hoverable(
                         "tool-back",
@@ -2393,6 +2383,7 @@ impl Shell {
                     .text_color(rgba(self.palette.text_secondary))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.settings_tool = None;
+                        this.tool_nav_forward = false;
                         cx.notify();
                     }))
                     .child(Icon::new(IconName::ArrowLeft).size(px(14.)))
@@ -2446,6 +2437,7 @@ impl Shell {
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings_tool = Some(index);
+                    this.tool_nav_forward = true;
                     cx.notify();
                 }))
                 .into_any_element()

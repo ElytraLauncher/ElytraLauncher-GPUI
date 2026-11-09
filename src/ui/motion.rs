@@ -205,7 +205,7 @@ impl Shell {
         div().child(element).with_animation(
             id,
             Animation::new(duration).with_easing(motion::ease),
-            |el, delta| el.opacity(delta),
+            |el, delta| el.opacity(delta).mt(px(10.0 * (1.0 - delta))),
         )
     }
 }
