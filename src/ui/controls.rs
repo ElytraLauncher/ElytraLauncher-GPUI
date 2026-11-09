@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::*;
 
 use crate::app::Shell;
@@ -123,6 +124,46 @@ fn hover_row(
         .text_size(px(font::SM))
         .text_color(rgba(shell.palette.text_primary))
         .child(label)
+}
+
+/// 单层边框输入框：容器负责边框/背景，Input 仅负责编辑。
+pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
+    div()
+        .h(px(30.))
+        .px(px(spacing::SM))
+        .flex()
+        .items_center()
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(rgba(shell.palette.border_default))
+        .bg(rgba(shell.palette.surface_card))
+        .child(
+            Input::new(input)
+                .appearance(false)
+                .bordered(false)
+                .focus_bordered(false),
+        )
+        .into_any_element()
+}
+
+pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
+    div()
+        .h(px(30.))
+        .px(px(spacing::SM))
+        .flex()
+        .items_center()
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(rgba(shell.palette.border_default))
+        .bg(rgba(shell.palette.surface_card))
+        .child(
+            Input::new(input)
+                .appearance(false)
+                .bordered(false)
+                .focus_bordered(false)
+                .mask_toggle(),
+        )
+        .into_any_element()
 }
 
 pub(crate) fn check_toggle(

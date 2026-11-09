@@ -593,6 +593,9 @@ impl Shell {
                     .child(
                         Input::new(&self.rename_state)
                             .appearance(false)
+                            .bordered(true)
+                            .focus_bordered(false)
+                            .appearance(false)
                             .bordered(false)
                             .focus_bordered(false),
                     ),

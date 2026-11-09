@@ -355,14 +355,14 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::SM))
-                .child(Input::new(&self.win_w_input).h(px(30.)))
+                .child(controls::text_field(self, &self.win_w_input))
                 .child(
                     div()
                         .text_size(px(font::SM))
                         .text_color(rgba(self.palette.text_tertiary))
                         .child("×"),
                 )
-                .child(Input::new(&self.win_h_input).h(px(30.)))
+                .child(controls::text_field(self, &self.win_h_input))
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -414,14 +414,10 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .gap(px(spacing::LG))
-                .child(
-                    self.settings_field_row(
-                        t!("settings.launch.windowTitle").to_string(),
-                        Input::new(&self.launch_title_input)
-                            .h(px(30.))
-                            .into_any_element(),
-                    ),
-                )
+                .child(self.settings_field_row(
+                    t!("settings.launch.windowTitle").to_string(),
+                    controls::text_field(self, &self.launch_title_input).into_any_element(),
+                ))
                 .child(self.settings_field_row(
                     t!("settings.launch.priority").to_string(),
                     div().w(px(220.)).child(priority_select).into_any_element(),
@@ -886,47 +882,48 @@ impl Shell {
             t!("settings.external.login").to_string(),
             cx,
         );
-        let login_card =
-            self.settings_card(
-                t!("settings.external.title").to_string(),
-                t!("settings.external.subtitle").to_string(),
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::LG))
-                    .child(
-                        self.settings_field_row(
-                            t!("settings.external.server").to_string(),
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(spacing::SM))
-                                .child(div().w(px(260.)).child(server_select))
-                                .child(open_site)
-                                .into_any_element(),
-                        ),
-                    )
-                    .child(
-                        self.settings_field_row(
-                            t!("settings.external.presetTitle").to_string(),
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(spacing::SM))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .child(Input::new(&self.ext_user_input).h(px(30.))),
-                                )
-                                .child(div().w(px(180.)).child(
-                                    Input::new(&self.ext_pass_input).mask_toggle().h(px(30.)),
-                                ))
-                                .child(login_button)
-                                .into_any_element(),
-                        ),
-                    )
-                    .into_any_element(),
-            );
+        let login_card = self.settings_card(
+            t!("settings.external.title").to_string(),
+            t!("settings.external.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.external.server").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(div().w(px(260.)).child(server_select))
+                            .child(open_site)
+                            .into_any_element(),
+                    ),
+                )
+                .child(
+                    self.settings_field_row(
+                        t!("settings.external.presetTitle").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(controls::text_field(self, &self.ext_user_input)),
+                            )
+                            .child(
+                                div()
+                                    .w(px(180.))
+                                    .child(controls::text_field_masked(self, &self.ext_pass_input)),
+                            )
+                            .child(login_button)
+                            .into_any_element(),
+                    ),
+                )
+                .into_any_element(),
+        );
         let preset_rows: Vec<AnyElement> = presets
             .iter()
             .enumerate()
@@ -995,12 +992,12 @@ impl Shell {
                         .child(
                             div()
                                 .w(px(160.))
-                                .child(Input::new(&self.preset_label_input).h(px(30.))),
+                                .child(controls::text_field(self, &self.preset_label_input)),
                         )
                         .child(
                             div()
                                 .flex_1()
-                                .child(Input::new(&self.preset_value_input).h(px(30.))),
+                                .child(controls::text_field(self, &self.preset_value_input)),
                         )
                         .child(add_button)
                         .into_any_element(),
@@ -1233,7 +1230,7 @@ impl Shell {
             .child(
                 div()
                     .flex_1()
-                    .child(Input::new(&self.cf_key_input).mask_toggle().h(px(30.))),
+                    .child(controls::text_field_masked(self, &self.cf_key_input)),
             )
             .child(save_key)
             .into_any_element();
@@ -1407,7 +1404,7 @@ impl Shell {
                         .child(
                             div()
                                 .flex_1()
-                                .child(Input::new(&self.online_node_input).h(px(30.))),
+                                .child(controls::text_field(self, &self.online_node_input)),
                         )
                         .child(add_node)
                         .into_any_element(),
@@ -1430,7 +1427,7 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
-                        .child(Input::new(&self.online_broadcast_input).h(px(30.))),
+                        .child(controls::text_field(self, &self.online_broadcast_input)),
                 )
                 .child(save_broadcast)
                 .into_any_element(),
@@ -1451,7 +1448,7 @@ impl Shell {
                 .child(
                     div()
                         .w(px(320.))
-                        .child(Input::new(&self.online_nickname_input).h(px(30.))),
+                        .child(controls::text_field(self, &self.online_nickname_input)),
                 )
                 .child(save_nickname)
                 .into_any_element(),
@@ -2004,7 +2001,7 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .child(Input::new(&self.tool_dl_dir_input).h(px(30.))),
+                            .child(controls::text_field(self, &self.tool_dl_dir_input)),
                     )
                     .child(self.tool_button(
                         "tdl-pick-dir",
@@ -2122,7 +2119,15 @@ impl Shell {
                             .text_color(rgba(self.palette.text_secondary))
                             .child(t!(label_key).to_string()),
                     )
-                    .child(div().flex_1().child(Input::new(input).h(px(30.))))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(input)
+                                .appearance(false)
+                                .bordered(true)
+                                .focus_bordered(false)
+                                .h(px(30.)),
+                        ),
+                    )
                     .child(action),
             )
             .child(
@@ -2189,7 +2194,7 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .child(Input::new(&self.tool_seed_input).h(px(30.))),
+                            .child(controls::text_field(self, &self.tool_seed_input)),
                     )
                     .child(view),
             )
@@ -2279,7 +2284,7 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .child(Input::new(&self.tool_status_input).h(px(30.))),
+                            .child(controls::text_field(self, &self.tool_status_input)),
                     )
                     .child(div().w(px(120.)).child(edition_select))
                     .child(check),
