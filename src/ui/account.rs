@@ -151,6 +151,13 @@ impl Shell {
                 .flex_col()
                 .items_center()
                 .gap(px(6.))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child(t!("launch.auth.notLoggedIn").to_string()),
+                )
                 .child(self.act_button(
                     "ms-login",
                     IconName::ShieldCheck,
@@ -163,7 +170,13 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap(px(6.))
+                .gap(px(10.))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child(t!("launch.auth.externalNotLoggedIn").to_string()),
+                )
                 .child(self.act_button(
                     "ext-login",
                     IconName::Link,

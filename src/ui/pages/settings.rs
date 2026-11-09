@@ -1,28 +1,1968 @@
+//! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::theme::*;
+use crate::ui::controls;
+use crate::ui::motion::HoverConfig;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SettingsTab {
+    Launch,
+    External,
+    Download,
+    Appearance,
+    Online,
+    Log,
+    Tools,
+    About,
+}
+
+impl SettingsTab {
+    pub(crate) fn all() -> [SettingsTab; 8] {
+        [
+            SettingsTab::Launch,
+            SettingsTab::External,
+            SettingsTab::Download,
+            SettingsTab::Appearance,
+            SettingsTab::Online,
+            SettingsTab::Log,
+            SettingsTab::Tools,
+            SettingsTab::About,
+        ]
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            SettingsTab::Launch => "launch",
+            SettingsTab::External => "external",
+            SettingsTab::Download => "download",
+            SettingsTab::Appearance => "appearance",
+            SettingsTab::Online => "online",
+            SettingsTab::Log => "log",
+            SettingsTab::Tools => "tools",
+            SettingsTab::About => "about",
+        }
+    }
+
+    fn label(self) -> String {
+        t!(format!("settings.tabs.{}", self.key())).to_string()
+    }
+
+    fn icon(self) -> IconName {
+        match self {
+            SettingsTab::Launch => IconName::SlidersHorizontal,
+            SettingsTab::External => IconName::KeyRound,
+            SettingsTab::Download => IconName::Download,
+            SettingsTab::Appearance => IconName::Palette,
+            SettingsTab::Online => IconName::Link2,
+            SettingsTab::Log => IconName::FileText,
+            SettingsTab::Tools => IconName::Wrench,
+            SettingsTab::About => IconName::Info,
+        }
+    }
+}
+
+struct ToolDef {
+    icon: IconName,
+    title_key: &'static str,
+    desc_key: &'static str,
+}
+
+const TOOLS: [ToolDef; 9] = [
+    ToolDef {
+        icon: IconName::Server,
+        title_key: "tools.tabs.status",
+        desc_key: "tools.status.subtitle",
+    },
+    ToolDef {
+        icon: IconName::Type,
+        title_key: "tools.tabs.motd",
+        desc_key: "tools.motd.subtitle",
+    },
+    ToolDef {
+        icon: IconName::Sword,
+        title_key: "tools.tabs.give",
+        desc_key: "tools.give.subtitle",
+    },
+    ToolDef {
+        icon: IconName::PawPrint,
+        title_key: "tools.tabs.entity",
+        desc_key: "tools.entity.subtitle",
+    },
+    ToolDef {
+        icon: IconName::Terminal,
+        title_key: "tools.tabs.command",
+        desc_key: "tools.command.subtitle",
+    },
+    ToolDef {
+        icon: IconName::Paintbrush,
+        title_key: "tools.tabs.skinpaint",
+        desc_key: "tools.skinpainter.subtitle",
+    },
+    ToolDef {
+        icon: IconName::Map,
+        title_key: "tools.tabs.seedmap",
+        desc_key: "tools.seedmap.subtitle",
+    },
+    ToolDef {
+        icon: IconName::MapPin,
+        title_key: "tools.tabs.worldpreview",
+        desc_key: "tools.worldpreview.subtitle",
+    },
+    ToolDef {
+        icon: IconName::Download,
+        title_key: "tools.tabs.download",
+        desc_key: "tools.download.subtitle",
+    },
+];
 
 impl Shell {
     pub(crate) fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .flex()
             .flex_1()
+            .min_h_0()
             .h_full()
-            .bg(rgba(self.palette.surface_page))
-            .p(px(spacing::XXL))
+            .child(self.settings_nav(cx))
+            .child(
+                div()
+                    .id("settings-body")
+                    .flex()
+                    .flex_col()
+                    .gap(px(spacing::LG))
+                    .flex_1()
+                    .min_h_0()
+                    .h_full()
+                    .bg(rgba(self.palette.surface_page))
+                    .p(px(spacing::XXL))
+                    .overflow_y_scroll()
+                    .child(match self.settings_tab {
+                        SettingsTab::Launch => self.settings_launch_panel(cx),
+                        SettingsTab::External => self.settings_external_panel(cx),
+                        SettingsTab::Download => self.settings_download_panel(cx),
+                        SettingsTab::Appearance => self.settings_appearance_panel(cx),
+                        SettingsTab::Online => self.settings_online_panel(cx),
+                        SettingsTab::Log => self.settings_log_panel(cx),
+                        SettingsTab::Tools => self.settings_tools_panel(cx),
+                        SettingsTab::About => self.settings_about_panel(cx),
+                    }),
+            )
+            .into_any_element()
+    }
+
+    fn settings_nav(&self, cx: &mut Context<Self>) -> AnyElement {
+        let tabs: Vec<AnyElement> = SettingsTab::all()
+            .into_iter()
+            .map(|tab| {
+                let active = self.settings_tab == tab;
+                self.hoverable(
+                    SharedString::from(format!("settings-tab-{}", tab.key())),
+                    HoverConfig::new()
+                        .bg(
+                            if active {
+                                self.palette.brand_bg
+                            } else {
+                                0x00000000
+                            },
+                            self.palette.surface_hover,
+                        )
+                        .radius(radius::SM),
+                    cx,
+                )
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(px(radius::SM))
+                .text_size(px(font::SM))
+                .font_weight(FontWeight::MEDIUM)
+                .cursor_pointer()
+                .text_color(if active {
+                    rgba(self.palette.brand)
+                } else {
+                    rgba(self.palette.text_secondary)
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings_tab = tab;
+                    this.settings_tool = None;
+                    cx.notify();
+                }))
+                .child(Icon::new(tab.icon()).size(px(16.)))
+                .child(tab.label())
+                .into_any_element()
+            })
+            .collect();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .w(px(180.))
+            .h_full()
+            .bg(rgba(self.palette.surface_card))
+            .border_r_1()
+            .border_color(rgba(self.palette.border_default))
+            .p(px(spacing::SM))
+            .child(
+                div()
+                    .px(px(12.))
+                    .py(px(8.))
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("nav.settings").to_string()),
+            )
+            .children(tabs)
+            .into_any_element()
+    }
+
+    fn settings_card(&self, title: String, subtitle: String, body: AnyElement) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .p(px(spacing::XL))
+            .bg(rgba(self.palette.surface_card))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .rounded(px(radius::LG))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(spacing::LG))
-                    .child(self.section_title(t!("settings.title").to_string()))
-                    .child(self.language_row(cx))
-                    .child(self.theme_row(cx))
-                    .child(self.ime_probe())
-                    .child(self.system_probe(cx)),
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgba(self.palette.text_primary))
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(subtitle),
+                    ),
+            )
+            .child(body)
+            .into_any_element()
+    }
+
+    fn settings_field_row(&self, label: String, control: AnyElement) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(spacing::MD))
+            .min_h(px(32.))
+            .child(
+                div()
+                    .w(px(96.))
+                    .flex_none()
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_secondary))
+                    .child(label),
+            )
+            .child(div().flex_1().child(control))
+            .into_any_element()
+    }
+
+    fn settings_launch_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let priority = self.settings.launch.priority.clone();
+        let priority_label = match priority.as_str() {
+            "low" => t!("settings.launch.priorityLow").to_string(),
+            "high" => t!("settings.launch.priorityHigh").to_string(),
+            "realtime" => t!("settings.launch.priorityRealtime").to_string(),
+            _ => t!("settings.launch.priorityNormal").to_string(),
+        };
+        let priority_select = controls::select_field(
+            self,
+            "lo-priority",
+            priority_label,
+            vec![
+                ("low".into(), t!("settings.launch.priorityLow").to_string()),
+                (
+                    "normal".into(),
+                    t!("settings.launch.priorityNormal").to_string(),
+                ),
+                (
+                    "high".into(),
+                    t!("settings.launch.priorityHigh").to_string(),
+                ),
+                (
+                    "realtime".into(),
+                    t!("settings.launch.priorityRealtime").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["low", "normal", "high", "realtime"];
+                this.settings.launch.priority = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let win_mode = self.settings.launch.win_mode.clone();
+        let win_label = if win_mode == "Custom" {
+            t!("settings.launch.windowCustom").to_string()
+        } else {
+            t!("settings.launch.windowDefault").to_string()
+        };
+        let win_select = controls::select_field(
+            self,
+            "lo-winsize",
+            win_label,
+            vec![
+                (
+                    "Default".into(),
+                    t!("settings.launch.windowDefault").to_string(),
+                ),
+                (
+                    "Custom".into(),
+                    t!("settings.launch.windowCustom").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                this.settings.launch.win_mode =
+                    if index == 1 { "Custom" } else { "Default" }.into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let win_extra = if win_mode == "Custom" {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(spacing::SM))
+                .child(Input::new(&self.win_w_input).appearance(false).h(px(30.)))
+                .child(
+                    div()
+                        .text_size(px(font::SM))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child("×"),
+                )
+                .child(Input::new(&self.win_h_input).appearance(false).h(px(30.)))
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        };
+        let game_lang = self.settings.launch.game_lang.clone();
+        let lang_label = match game_lang.as_str() {
+            "zh_CN" => t!("settings.launch.gameLanguageAuto").to_string(),
+            "en_US" => "English".to_string(),
+            "ja_JP" => "日本語".to_string(),
+            _ => t!("settings.launch.gameLanguageAuto").to_string(),
+        };
+        let lang_select = controls::select_field(
+            self,
+            "lo-lang",
+            lang_label,
+            vec![
+                (
+                    "auto".into(),
+                    t!("settings.launch.gameLanguageAuto").to_string(),
+                ),
+                ("zh_CN".into(), "简体中文".to_string()),
+                ("en_US".into(), "English".to_string()),
+                ("ja_JP".into(), "日本語".to_string()),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "zh_CN", "en_US", "ja_JP"];
+                this.settings.launch.game_lang = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let verify_ssl = controls::check_toggle(
+            self,
+            SharedString::from("lo-verify"),
+            self.settings.launch.verify_ssl,
+            t!("settings.launch.verifySsl").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.verify_ssl = !this.settings.launch.verify_ssl;
+            this.settings.save();
+            cx.notify();
+        }));
+        let launch = self.settings_card(
+            t!("settings.launch.title").to_string(),
+            t!("settings.launch.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.launch.windowTitle").to_string(),
+                        Input::new(&self.launch_title_input)
+                            .appearance(false)
+                            .h(px(30.))
+                            .into_any_element(),
+                    ),
+                )
+                .child(self.settings_field_row(
+                    t!("settings.launch.priority").to_string(),
+                    div().w(px(220.)).child(priority_select).into_any_element(),
+                ))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.launch.windowSize").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(div().w(px(220.)).child(win_select))
+                            .child(win_extra)
+                            .into_any_element(),
+                    ),
+                )
+                .child(self.settings_field_row(
+                    t!("settings.launch.gameLanguage").to_string(),
+                    div().w(px(220.)).child(lang_select).into_any_element(),
+                ))
+                .child(verify_ssl)
+                .into_any_element(),
+        );
+
+        let mem_custom = self.settings.launch.mem_mode == "Custom";
+        let mem_auto = controls::check_toggle(
+            self,
+            SharedString::from("mem-auto"),
+            !mem_custom,
+            t!("settings.launch.memoryAuto").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.mem_mode = "Auto".into();
+            this.settings.save();
+            cx.notify();
+        }));
+        let mem_mode_custom = controls::check_toggle(
+            self,
+            SharedString::from("mem-custom"),
+            mem_custom,
+            t!("settings.launch.memoryCustom").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.mem_mode = "Custom".into();
+            this.settings.save();
+            cx.notify();
+        }));
+        let mem_slider = controls::slider(
+            self,
+            "mem",
+            self.settings.launch.mem_mb as f32,
+            1024.0,
+            32768.0,
+            mem_custom,
+            std::rc::Rc::new(|value, this, cx| {
+                this.settings.launch.mem_mb = ((value / 256.0).round() as u32) * 256;
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let min_mem_on = self.settings.launch.min_mem.is_some();
+        let min_toggle = controls::check_toggle(
+            self,
+            SharedString::from("mem-min"),
+            min_mem_on,
+            t!("settings.launch.minMemory").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.min_mem = if this.settings.launch.min_mem.is_some() {
+                None
+            } else {
+                Some(1024)
+            };
+            this.settings.save();
+            cx.notify();
+        }));
+        let min_slider = if let Some(min_mem) = self.settings.launch.min_mem {
+            controls::slider(
+                self,
+                "mem-min",
+                min_mem as f32,
+                256.0,
+                self.settings.launch.mem_mb as f32,
+                mem_custom,
+                std::rc::Rc::new(|value, this, cx| {
+                    this.settings.launch.min_mem = Some(((value / 128.0).round() as u32) * 128);
+                    this.settings.save();
+                    cx.notify();
+                }),
+                cx,
+            )
+        } else {
+            div().into_any_element()
+        };
+        let min_value = self
+            .settings
+            .launch
+            .min_mem
+            .map(|value| format!("{value} MB"))
+            .unwrap_or_default();
+        let optimize = controls::check_toggle(
+            self,
+            SharedString::from("mem-optimize"),
+            self.settings.launch.mem_optimize,
+            t!("settings.launch.memoryOptimize").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.mem_optimize = !this.settings.launch.mem_optimize;
+            this.settings.save();
+            cx.notify();
+        }));
+        let mem_value = format!("{:.1} GB", self.settings.launch.mem_mb as f32 / 1024.0);
+        let memory = self.settings_card(
+            t!("settings.launch.memoryTitle").to_string(),
+            t!("settings.launch.memorySubtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .child(mem_auto)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::MD))
+                        .child(mem_mode_custom)
+                        .child(mem_slider)
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .text_color(if mem_custom {
+                                    rgba(self.palette.text_primary)
+                                } else {
+                                    rgba(self.palette.text_tertiary)
+                                })
+                                .child(mem_value),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::MD))
+                        .child(min_toggle)
+                        .child(min_slider)
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(min_value),
+                        ),
+                )
+                .child(optimize)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .h(px(8.))
+                                .w_full()
+                                .rounded_full()
+                                .bg(rgba(self.palette.surface_hover)),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .justify_between()
+                                .text_size(px(font::XS))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("settings.launch.memoryUsed", size = "—").to_string())
+                                .child("— / —"),
+                        ),
+                )
+                .into_any_element(),
+        );
+        let autotasks = self.settings_card(
+            t!("settings.autoTasks.title").to_string(),
+            t!("settings.autoTasks.desc").to_string(),
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .min_h(px(64.))
+                .text_size(px(font::SM))
+                .text_color(rgba(self.palette.text_tertiary))
+                .child(t!("settings.tools.pending").to_string())
+                .into_any_element(),
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::LG))
+            .child(launch)
+            .child(memory)
+            .child(self.settings_jdk_panel(cx))
+            .child(autotasks)
+            .into_any_element()
+    }
+
+    fn settings_jdk_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let jdk_select = controls::select_field(
+            self,
+            "jdk-select",
+            t!("settings.jdk.autoLabel").to_string(),
+            vec![("auto".into(), t!("settings.jdk.autoLabel").to_string())],
+            std::rc::Rc::new(|_index, _this, _cx| {}),
+            cx,
+        );
+        let refresh = self.tool_button(
+            "jdk-refresh",
+            IconName::RefreshCw,
+            t!("settings.jdk.refresh").to_string(),
+            cx,
+        );
+        let custom_dir = self.tool_button(
+            "jdk-custom",
+            IconName::FolderPlus,
+            t!("settings.jdk.customDir").to_string(),
+            cx,
+        );
+        let gc = self.settings.launch.gc.clone();
+        let gc_label = gc_label(&gc);
+        let gc_select = controls::select_field(
+            self,
+            "jdk-gc",
+            gc_label,
+            vec![
+                (
+                    "prefer_zgc".into(),
+                    t!("settings.jdk.gc.preferZgc").to_string(),
+                ),
+                (
+                    "prefer_gen_zgc".into(),
+                    t!("settings.jdk.gc.preferGenerationalZgc").to_string(),
+                ),
+                (
+                    "standard_g1".into(),
+                    t!("settings.jdk.gc.standardG1").to_string(),
+                ),
+                ("tuned_g1".into(), t!("settings.jdk.gc.tunedG1").to_string()),
+                ("custom".into(), t!("settings.jdk.gc.custom").to_string()),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = [
+                    "prefer_zgc",
+                    "prefer_gen_zgc",
+                    "standard_g1",
+                    "tuned_g1",
+                    "custom",
+                ];
+                this.settings.launch.gc = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let wrapper = controls::check_toggle(
+            self,
+            SharedString::from("jdk-wrapper"),
+            self.settings.launch.disable_wrapper,
+            t!("settings.jdk.disableWrapper").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.disable_wrapper = !this.settings.launch.disable_wrapper;
+            this.settings.save();
+            cx.notify();
+        }));
+        let agent = controls::check_toggle(
+            self,
+            SharedString::from("jdk-agent"),
+            self.settings.launch.disable_agent,
+            t!("settings.jdk.disableAgent").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.disable_agent = !this.settings.launch.disable_agent;
+            this.settings.save();
+            cx.notify();
+        }));
+        let gpu = controls::check_toggle(
+            self,
+            SharedString::from("jdk-gpu"),
+            self.settings.launch.high_gpu,
+            t!("settings.jdk.highGpu").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.high_gpu = !this.settings.launch.high_gpu;
+            this.settings.save();
+            cx.notify();
+        }));
+        self.settings_card(
+            t!("settings.jdk.title").to_string(),
+            t!("settings.jdk.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::SM))
+                        .child(div().w(px(260.)).child(jdk_select))
+                        .child(refresh)
+                        .child(custom_dir),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::MD))
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("settings.jdk.downloadMissing").to_string()),
+                        )
+                        .child(
+                            div()
+                                .h(px(30.))
+                                .px(px(spacing::SM))
+                                .flex()
+                                .items_center()
+                                .rounded(px(radius::SM))
+                                .border_1()
+                                .border_color(rgba(self.palette.border_default))
+                                .text_size(px(font::SM))
+                                .text_color(rgba(self.palette.text_primary))
+                                .child("21"),
+                        )
+                        .child(self.tool_button(
+                            "jdk-download",
+                            IconName::Download,
+                            t!("settings.jdk.download").to_string(),
+                            cx,
+                        )),
+                )
+                .child(
+                    self.settings_field_row(
+                        t!("settings.jdk.jvmArgs").to_string(),
+                        div()
+                            .min_h(px(96.))
+                            .rounded(px(radius::SM))
+                            .border_1()
+                            .border_color(rgba(self.palette.border_default))
+                            .p(px(spacing::SM))
+                            .child(Textarea::new(&self.jvm_args_input))
+                            .into_any_element(),
+                    ),
+                )
+                .child(
+                    self.settings_field_row(
+                        t!("settings.jdk.gameArgs").to_string(),
+                        div()
+                            .min_h(px(64.))
+                            .rounded(px(radius::SM))
+                            .border_1()
+                            .border_color(rgba(self.palette.border_default))
+                            .p(px(spacing::SM))
+                            .child(Textarea::new(&self.game_args_input))
+                            .into_any_element(),
+                    ),
+                )
+                .child(self.settings_field_row(
+                    t!("settings.jdk.memoryManagement").to_string(),
+                    div().w(px(240.)).child(gc_select).into_any_element(),
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::LG))
+                        .child(wrapper)
+                        .child(agent)
+                        .child(gpu),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn tool_button(
+        &self,
+        id: &'static str,
+        icon: IconName,
+        label: String,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let label_for_log = label.clone();
+        self.hoverable(
+            SharedString::from(format!("tool-btn-{id}")),
+            HoverConfig::new()
+                .bg(self.palette.surface_card, self.palette.surface_card)
+                .border(self.palette.border_default, self.palette.brand)
+                .radius(radius::MD),
+            cx,
+        )
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(spacing::LG))
+        .py(px(8.))
+        .rounded(px(radius::MD))
+        .border_1()
+        .border_color(rgba(self.palette.border_default))
+        .cursor_pointer()
+        .text_size(px(font::SM))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgba(self.palette.text_secondary))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.push_sys_log(format!("{label_for_log}（迁移中）"));
+            cx.notify();
+        }))
+        .child(Icon::new(icon).size(px(14.)))
+        .child(label)
+        .into_any_element()
+    }
+
+    fn settings_external_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let presets = self.settings.external.presets.clone();
+        let current = self.settings.external.server.clone();
+        let server_label = presets
+            .iter()
+            .find(|preset| preset.value == current)
+            .map(|preset| preset.label.clone())
+            .unwrap_or_else(|| t!("settings.external.selectServer").to_string());
+        let server_options: Vec<(String, String)> = presets
+            .iter()
+            .map(|preset| (preset.value.clone(), preset.label.clone()))
+            .collect();
+        let server_select = controls::select_field(
+            self,
+            "ext-server",
+            server_label,
+            server_options,
+            std::rc::Rc::new(|index, this, cx| {
+                if let Some(preset) = this.settings.external.presets.get(index) {
+                    this.settings.external.server = preset.value.clone();
+                    this.settings.save();
+                }
+                cx.notify();
+            }),
+            cx,
+        );
+        let open_site = self.tool_button(
+            "ext-open-site",
+            IconName::ExternalLink,
+            t!("settings.external.openSite").to_string(),
+            cx,
+        );
+        let login_button = self.tool_button(
+            "ext-login",
+            IconName::LogIn,
+            t!("settings.external.login").to_string(),
+            cx,
+        );
+        let login_card = self.settings_card(
+            t!("settings.external.title").to_string(),
+            t!("settings.external.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.external.server").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(div().w(px(260.)).child(server_select))
+                            .child(open_site)
+                            .into_any_element(),
+                    ),
+                )
+                .child(
+                    self.settings_field_row(
+                        t!("settings.external.presetTitle").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(
+                                div().flex_1().child(
+                                    Input::new(&self.ext_user_input)
+                                        .appearance(false)
+                                        .h(px(30.)),
+                                ),
+                            )
+                            .child(
+                                div().w(px(180.)).child(
+                                    Input::new(&self.ext_pass_input)
+                                        .appearance(false)
+                                        .mask_toggle()
+                                        .h(px(30.)),
+                                ),
+                            )
+                            .child(login_button)
+                            .into_any_element(),
+                    ),
+                )
+                .into_any_element(),
+        );
+        let preset_rows: Vec<AnyElement> = presets
+            .iter()
+            .enumerate()
+            .map(|(index, preset)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .h(px(30.))
+                    .child(
+                        div()
+                            .w(px(160.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_primary))
+                            .child(preset.label.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .overflow_hidden()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(preset.value.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("preset-del-{index}")))
+                            .size(px(24.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .hover(|style| style.bg(rgba(0xE5484D1F)).text_color(rgba(0xE5484DFF)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.settings.external.presets.remove(index);
+                                this.settings.save();
+                                cx.notify();
+                            }))
+                            .child(Icon::new(IconName::Trash).size(px(13.)))
+                            .into_any_element(),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        let add_button = self.tool_button(
+            "preset-add",
+            IconName::Plus,
+            t!("settings.external.add").to_string(),
+            cx,
+        );
+        let preset_card = self.settings_card(
+            t!("settings.external.presetTitle").to_string(),
+            t!("settings.external.presetSubtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::SM))
+                .children(preset_rows)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::SM))
+                        .child(
+                            div().w(px(160.)).child(
+                                Input::new(&self.preset_label_input)
+                                    .appearance(false)
+                                    .h(px(30.)),
+                            ),
+                        )
+                        .child(
+                            div().flex_1().child(
+                                Input::new(&self.preset_value_input)
+                                    .appearance(false)
+                                    .h(px(30.)),
+                            ),
+                        )
+                        .child(add_button)
+                        .into_any_element(),
+                )
+                .into_any_element(),
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::LG))
+            .child(login_card)
+            .child(preset_card)
+            .into_any_element()
+    }
+
+    fn settings_download_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let dl = self.settings.download.clone();
+        let mode_label = |mode: &str| -> String {
+            match mode {
+                "official_only" => {
+                    t!("settings.download.sourceMode.officialOnly.label").to_string()
+                }
+                "mirror_only" => t!("settings.download.sourceMode.mirrorOnly.label").to_string(),
+                _ => t!("settings.download.sourceMode.auto.label").to_string(),
+            }
+        };
+        let mode_options = || -> Vec<(String, String)> {
+            vec![
+                (
+                    "auto".into(),
+                    t!("settings.download.sourceMode.auto.label").to_string(),
+                ),
+                (
+                    "official_only".into(),
+                    t!("settings.download.sourceMode.officialOnly.label").to_string(),
+                ),
+                (
+                    "mirror_only".into(),
+                    t!("settings.download.sourceMode.mirrorOnly.label").to_string(),
+                ),
+            ]
+        };
+        let source_select = controls::select_field(
+            self,
+            "dl-source",
+            mode_label(&dl.source_mode),
+            mode_options(),
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.source_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let game_select = controls::select_field(
+            self,
+            "dl-game",
+            mode_label(&dl.source_mode),
+            mode_options(),
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.source_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let community_select = controls::select_field(
+            self,
+            "dl-community",
+            mode_label(&dl.community_mode),
+            vec![
+                (
+                    "auto".into(),
+                    t!("settings.download.communityMode.auto.label").to_string(),
+                ),
+                (
+                    "official_only".into(),
+                    t!("settings.download.communityMode.officialOnly.label").to_string(),
+                ),
+                (
+                    "mirror_only".into(),
+                    t!("settings.download.communityMode.mirrorOnly.label").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.community_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let jdk_select = controls::select_field(
+            self,
+            "dl-jdk",
+            mode_label(&dl.jdk_mode),
+            vec![
+                (
+                    "auto".into(),
+                    t!("settings.download.jdkMode.auto.label").to_string(),
+                ),
+                (
+                    "official_only".into(),
+                    t!("settings.download.jdkMode.officialOnly.label").to_string(),
+                ),
+                (
+                    "mirror_only".into(),
+                    t!("settings.download.jdkMode.mirrorOnly.label").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.jdk_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let network_select = controls::select_field(
+            self,
+            "dl-network",
+            match dl.network_mode.as_str() {
+                "system" => t!("settings.download.networkMode.system.label").to_string(),
+                "direct" => t!("settings.download.networkMode.direct.label").to_string(),
+                _ => t!("settings.download.networkMode.auto.label").to_string(),
+            },
+            vec![
+                (
+                    "auto".into(),
+                    t!("settings.download.networkMode.auto.label").to_string(),
+                ),
+                (
+                    "system".into(),
+                    t!("settings.download.networkMode.system.label").to_string(),
+                ),
+                (
+                    "direct".into(),
+                    t!("settings.download.networkMode.direct.label").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "system", "direct"];
+                this.settings.download.network_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let translate_select = controls::select_field(
+            self,
+            "dl-translate",
+            match dl.translate_mode.as_str() {
+                "en" => t!("settings.download.translateMode.en.label").to_string(),
+                _ => t!("settings.download.translateMode.zh.label").to_string(),
+            },
+            vec![
+                (
+                    "zh".into(),
+                    t!("settings.download.translateMode.zh.label").to_string(),
+                ),
+                (
+                    "en".into(),
+                    t!("settings.download.translateMode.en.label").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                this.settings.download.translate_mode = if index == 1 { "en" } else { "zh" }.into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let release_only = controls::check_toggle(
+            self,
+            SharedString::from("dl-release"),
+            dl.show_release_only,
+            t!("settings.download.releaseOnly").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.download.show_release_only = !this.settings.download.show_release_only;
+            this.settings.save();
+            cx.notify();
+        }));
+        let threads_slider = controls::slider(
+            self,
+            "dl-threads",
+            dl.concurrency as f32,
+            1.0,
+            256.0,
+            true,
+            std::rc::Rc::new(|value, this, cx| {
+                this.settings.download.concurrency = value.round().clamp(1.0, 256.0) as u32;
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let speed_slider = controls::slider(
+            self,
+            "dl-speed",
+            dl.max_speed_kb as f32,
+            0.0,
+            10240.0,
+            true,
+            std::rc::Rc::new(|value, this, cx| {
+                this.settings.download.max_speed_kb = ((value / 256.0).round() as u32) * 256;
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let speed_label = if dl.max_speed_kb == 0 {
+            t!("settings.download.unlimited").to_string()
+        } else {
+            format!("{:.1} MB/s", dl.max_speed_kb as f32 / 1024.0)
+        };
+        let save_key = self.tool_button(
+            "cf-save",
+            IconName::Check,
+            t!("settings.download.curseforgeKey.save").to_string(),
+            cx,
+        );
+        let cf_row = div()
+            .flex()
+            .items_center()
+            .gap(px(spacing::SM))
+            .child(
+                div().flex_1().child(
+                    Input::new(&self.cf_key_input)
+                        .appearance(false)
+                        .mask_toggle()
+                        .h(px(30.)),
+                ),
+            )
+            .child(save_key)
+            .into_any_element();
+        let get_key = div()
+            .id("cf-get-key")
+            .text_size(px(font::XS))
+            .text_color(rgba(self.palette.brand))
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.push_sys_log("请在 CurseForge 控制台获取 API Key".into());
+                cx.notify();
+            }))
+            .child(t!("settings.download.curseforgeKey.getKey").to_string());
+        self.settings_card(
+            t!("settings.download.title").to_string(),
+            t!("settings.download.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .child(self.settings_field_row(
+                    t!("settings.download.source").to_string(),
+                    div().w(px(260.)).child(source_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.download.gameSource").to_string(),
+                    div().w(px(260.)).child(game_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.download.communitySource").to_string(),
+                    div().w(px(260.)).child(community_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.download.jdkSource").to_string(),
+                    div().w(px(260.)).child(jdk_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.download.curseforgeKey.label").to_string(),
+                    cf_row,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::SM))
+                        .child(
+                            div()
+                                .text_size(px(font::XS))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("settings.download.curseforgeKey.hint").to_string()),
+                        )
+                        .child(get_key)
+                        .into_any_element(),
+                )
+                .child(self.settings_field_row(
+                    t!("settings.download.network").to_string(),
+                    div().w(px(260.)).child(network_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.download.translate").to_string(),
+                    div().w(px(260.)).child(translate_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.download.releaseOnlyLabel").to_string(),
+                    release_only.into_any_element(),
+                ))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.download.threads").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(threads_slider)
+                            .child(
+                                div()
+                                    .text_size(px(font::SM))
+                                    .text_color(rgba(self.palette.text_tertiary))
+                                    .child(format!("{} / 256", dl.concurrency)),
+                            )
+                            .into_any_element(),
+                    ),
+                )
+                .child(
+                    self.settings_field_row(
+                        t!("settings.download.speedLimit").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(speed_slider)
+                            .child(
+                                div()
+                                    .text_size(px(font::SM))
+                                    .text_color(rgba(self.palette.text_tertiary))
+                                    .child(speed_label),
+                            )
+                            .into_any_element(),
+                    ),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child(t!("settings.download.autoNote").to_string()),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn settings_online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let nodes = self.settings.online.nodes.clone();
+        let rows: Vec<AnyElement> = nodes
+            .iter()
+            .enumerate()
+            .map(|(index, node)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .h(px(30.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .overflow_hidden()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(node.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("online-node-del-{index}")))
+                            .size(px(24.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .hover(|style| style.bg(rgba(0xE5484D1F)).text_color(rgba(0xE5484DFF)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.settings.online.nodes.remove(index);
+                                this.settings.save();
+                                cx.notify();
+                            }))
+                            .child(Icon::new(IconName::Trash).size(px(13.)))
+                            .into_any_element(),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        let add_node = self.tool_button(
+            "online-add",
+            IconName::Plus,
+            t!("settings.online.addNode").to_string(),
+            cx,
+        );
+        let coord_card = self.settings_card(
+            t!("settings.online.coordTitle").to_string(),
+            t!("settings.online.coordDesc").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::SM))
+                .children(rows)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::SM))
+                        .child(
+                            div().flex_1().child(
+                                Input::new(&self.online_node_input)
+                                    .appearance(false)
+                                    .h(px(30.)),
+                            ),
+                        )
+                        .child(add_node)
+                        .into_any_element(),
+                )
+                .into_any_element(),
+        );
+        let save_broadcast = self.tool_button(
+            "online-save-broadcast",
+            IconName::Check,
+            t!("settings.download.curseforgeKey.save").to_string(),
+            cx,
+        );
+        let broadcast_card = self.settings_card(
+            t!("settings.online.motdTitle").to_string(),
+            t!("settings.online.motdDesc").to_string(),
+            div()
+                .flex()
+                .items_center()
+                .gap(px(spacing::SM))
+                .child(
+                    div().flex_1().child(
+                        Input::new(&self.online_broadcast_input)
+                            .appearance(false)
+                            .h(px(30.)),
+                    ),
+                )
+                .child(save_broadcast)
+                .into_any_element(),
+        );
+        let save_nickname = self.tool_button(
+            "online-save-nickname",
+            IconName::Check,
+            t!("settings.download.curseforgeKey.save").to_string(),
+            cx,
+        );
+        let nickname_card = self.settings_card(
+            t!("settings.online.nicknameTitle").to_string(),
+            t!("settings.online.nicknameDesc").to_string(),
+            div()
+                .flex()
+                .items_center()
+                .gap(px(spacing::SM))
+                .child(
+                    div().w(px(320.)).child(
+                        Input::new(&self.online_nickname_input)
+                            .appearance(false)
+                            .h(px(30.)),
+                    ),
+                )
+                .child(save_nickname)
+                .into_any_element(),
+        );
+        let relay = controls::check_toggle(
+            self,
+            SharedString::from("online-relay"),
+            self.settings.online.allow_relay,
+            t!("settings.online.relayToggle").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.online.allow_relay = !this.settings.online.allow_relay;
+            this.settings.save();
+            cx.notify();
+        }));
+        let relay_card = self.settings_card(
+            t!("settings.online.relayTitle").to_string(),
+            t!("settings.online.relayDesc").to_string(),
+            relay.into_any_element(),
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::LG))
+            .child(coord_card)
+            .child(broadcast_card)
+            .child(nickname_card)
+            .child(relay_card)
+            .into_any_element()
+    }
+
+    fn settings_log_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let open_dir = self.tool_button(
+            "log-open-dir",
+            IconName::FolderOpen,
+            t!("settings.log.openDir").to_string(),
+            cx,
+        );
+        let refresh = self.tool_button(
+            "log-refresh",
+            IconName::RefreshCw,
+            t!("settings.log.refresh").to_string(),
+            cx,
+        );
+        let lines: Vec<AnyElement> = if self.sys_log.is_empty() {
+            vec![
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("settings.log.empty").to_string())
+                    .into_any_element(),
+            ]
+        } else {
+            self.sys_log
+                .iter()
+                .map(|line| {
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_secondary))
+                        .child(line.clone())
+                        .into_any_element()
+                })
+                .collect()
+        };
+        self.settings_card(
+            t!("settings.log.title").to_string(),
+            t!("settings.log.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::SM))
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap(px(spacing::SM))
+                        .child(open_dir)
+                        .child(refresh),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .min_h(px(220.))
+                        .p(px(spacing::SM))
+                        .rounded(px(radius::SM))
+                        .bg(rgba(0x0000000A))
+                        .children(lines),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn settings_about_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let link = |label: String, url: &'static str| -> AnyElement {
+            div()
+                .id(SharedString::from(format!("about-{url}")))
+                .text_size(px(font::SM))
+                .text_color(rgba(self.palette.brand))
+                .cursor_pointer()
+                .on_click(cx.listener(move |_this, _, _window, cx| {
+                    cx.open_url(url);
+                    cx.notify();
+                }))
+                .child(label)
+                .into_any_element()
+        };
+        let card = self.settings_card(
+            t!("settings.about.title").to_string(),
+            t!("settings.about.tagline").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::MD))
+                .child(
+                    div()
+                        .text_size(px(font::BASE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(self.palette.text_primary))
+                        .child("Elytra Launcher 1.1.0"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(spacing::LG))
+                        .child(link(
+                            "GitHub".into(),
+                            "https://github.com/nefelibetas/ElytraLauncher",
+                        ))
+                        .child(link(
+                            t!("settings.about.issues").to_string(),
+                            "https://github.com/nefelibetas/ElytraLauncher/issues",
+                        ))
+                        .child(link(
+                            t!("settings.about.releases").to_string(),
+                            "https://github.com/nefelibetas/ElytraLauncher/releases",
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child(t!("settings.about.specialThanks").to_string()),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child("PCL2 · HMCL · EasyTier · Terracotta · cubiomes · GPUI / GPUI Kit"),
+                )
+                .into_any_element(),
+        );
+        card
+    }
+
+    fn settings_appearance_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let themes: Vec<AnyElement> = ThemeKind::all()
+            .into_iter()
+            .map(|kind| {
+                let active = self.theme_kind == kind;
+                let (label, desc) = theme_copy(kind);
+                self.hoverable(
+                    SharedString::from(format!("theme-card-{}", kind.key())),
+                    HoverConfig::new()
+                        .bg(
+                            if active {
+                                self.palette.brand_bg
+                            } else {
+                                self.palette.surface_card
+                            },
+                            self.palette.brand_bg,
+                        )
+                        .border(
+                            if active {
+                                self.palette.brand
+                            } else {
+                                self.palette.border_default
+                            },
+                            self.palette.brand,
+                        )
+                        .radius(radius::LG),
+                    cx,
+                )
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(10.))
+                .aspect_ratio(1.0)
+                .rounded(px(radius::LG))
+                .border_1()
+                .border_color(if active {
+                    rgba(self.palette.brand)
+                } else {
+                    rgba(self.palette.border_default)
+                })
+                .cursor_pointer()
+                .child(
+                    div()
+                        .size(px(56.))
+                        .rounded(px(radius::MD))
+                        .bg(rgba(kind.palette().brand)),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::BASE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(if active {
+                            rgba(self.palette.brand)
+                        } else {
+                            rgba(self.palette.text_primary)
+                        })
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child(desc),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.apply_theme(kind, cx);
+                    cx.notify();
+                }))
+                .into_any_element()
+            })
+            .collect();
+        let add_custom = self
+            .hoverable(
+                "theme-add",
+                HoverConfig::new()
+                    .bg(self.palette.surface_card, self.palette.brand_bg)
+                    .border(self.palette.border_default, self.palette.brand)
+                    .radius(radius::LG),
+                cx,
+            )
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(10.))
+            .aspect_ratio(1.0)
+            .rounded(px(radius::LG))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .cursor_pointer()
+            .child(
+                Icon::new(IconName::Plus)
+                    .size(px(26.))
+                    .text_color(rgba(self.palette.text_tertiary)),
+            )
+            .child(
+                div()
+                    .text_size(px(font::BASE))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgba(self.palette.text_secondary))
+                    .child(t!("settings.appearance.addCustom").to_string()),
+            )
+            .child(
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("settings.appearance.addCustomDesc").to_string()),
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.push_sys_log("自定义主题编辑器迁移中".into());
+                cx.notify();
+            }))
+            .into_any_element();
+        let theme_card = self.settings_card(
+            t!("settings.appearance.title").to_string(),
+            t!("settings.appearance.subtitle").to_string(),
+            div()
+                .grid()
+                .grid_cols(4)
+                .gap(px(spacing::MD))
+                .children(themes)
+                .child(add_custom)
+                .into_any_element(),
+        );
+        let lang_card = self.settings_card(
+            t!("common.language.title").to_string(),
+            t!("common.language.desc").to_string(),
+            div()
+                .flex()
+                .gap(px(spacing::SM))
+                .child(self.locale_button("zh-CN", t!("common.language.zhCN").to_string(), cx))
+                .child(self.locale_button("en-US", t!("common.language.enUS").to_string(), cx))
+                .into_any_element(),
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::LG))
+            .overflow_hidden()
+            .child(theme_card)
+            .child(lang_card)
+            .into_any_element()
+    }
+
+    fn locale_button(
+        &self,
+        locale: &'static str,
+        label: String,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self.settings.locale() == locale;
+        self.hoverable(
+            SharedString::from(format!("locale-{locale}")),
+            HoverConfig::new()
+                .bg(
+                    if active {
+                        self.palette.brand_bg
+                    } else {
+                        self.palette.surface_card
+                    },
+                    self.palette.surface_hover,
+                )
+                .border(
+                    if active {
+                        self.palette.brand
+                    } else {
+                        self.palette.border_default
+                    },
+                    self.palette.brand,
+                )
+                .radius(radius::SM),
+            cx,
+        )
+        .px(px(spacing::LG))
+        .py(px(6.))
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(if active {
+            rgba(self.palette.brand)
+        } else {
+            rgba(self.palette.border_default)
+        })
+        .cursor_pointer()
+        .text_size(px(font::SM))
+        .text_color(if active {
+            rgba(self.palette.brand)
+        } else {
+            rgba(self.palette.text_secondary)
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            rust_i18n::set_locale(locale);
+            this.settings.set_locale(locale);
+            this.settings.save();
+            cx.notify();
+        }))
+        .child(label)
+        .into_any_element()
+    }
+
+    fn settings_tools_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(index) = self.settings_tool {
+            let tool = &TOOLS[index];
+            return div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::LG))
+                .h_full()
+                .min_h(px(0.))
+                .child(
+                    self.hoverable(
+                        "tool-back",
+                        HoverConfig::new()
+                            .bg(0x00000000, self.palette.surface_hover)
+                            .radius(radius::SM),
+                        cx,
+                    )
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .px(px(spacing::SM))
+                    .py(px(4.))
+                    .w(px(96.))
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_secondary))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.settings_tool = None;
+                        cx.notify();
+                    }))
+                    .child(Icon::new(IconName::ArrowLeft).size(px(14.)))
+                    .child(t!("settings.tools.back").to_string()),
+                )
+                .child(
+                    self.settings_card(
+                        t!(tool.title_key).to_string(),
+                        t!(tool.desc_key).to_string(),
+                        div()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .min_h(px(240.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("settings.tools.pending").to_string())
+                            .into_any_element(),
+                    ),
+                )
+                .into_any_element();
+        }
+        let cards: Vec<AnyElement> = TOOLS
+            .iter()
+            .enumerate()
+            .map(|(index, tool)| {
+                self.hoverable(
+                    SharedString::from(format!("tool-card-{index}")),
+                    HoverConfig::new()
+                        .bg(self.palette.surface_card, self.palette.brand_bg)
+                        .border(self.palette.border_default, self.palette.brand)
+                        .radius(radius::LG),
+                    cx,
+                )
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap(px(spacing::SM))
+                .p(px(spacing::LG))
+                .rounded(px(radius::LG))
+                .border_1()
+                .border_color(rgba(self.palette.border_default))
+                .cursor_pointer()
+                .child(
+                    Icon::new(tool.icon)
+                        .size(px(20.))
+                        .text_color(rgba(self.palette.brand)),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::BASE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(self.palette.text_primary))
+                        .child(t!(tool.title_key).to_string()),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .child(t!(tool.desc_key).to_string()),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings_tool = Some(index);
+                    cx.notify();
+                }))
+                .into_any_element()
+            })
+            .collect();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::LG))
+            .overflow_hidden()
+            .child(
+                div()
+                    .text_size(px(17.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgba(self.palette.text_primary))
+                    .child(t!("tools.tabs.title").to_string()),
+            )
+            .child(
+                div()
+                    .grid()
+                    .grid_cols(3)
+                    .gap(px(spacing::MD))
+                    .children(cards),
             )
             .into_any_element()
+    }
+}
+
+fn gc_label(gc: &str) -> String {
+    match gc {
+        "prefer_zgc" => t!("settings.jdk.gc.preferZgc").to_string(),
+        "prefer_gen_zgc" => t!("settings.jdk.gc.preferGenerationalZgc").to_string(),
+        "standard_g1" => t!("settings.jdk.gc.standardG1").to_string(),
+        "custom" => t!("settings.jdk.gc.custom").to_string(),
+        _ => t!("settings.jdk.gc.tunedG1").to_string(),
+    }
+}
+
+fn theme_copy(kind: ThemeKind) -> (String, String) {
+    match kind {
+        ThemeKind::Grass => (
+            t!("settings.appearance.theme.grass.label").to_string(),
+            t!("settings.appearance.theme.grass.desc").to_string(),
+        ),
+        ThemeKind::End => (
+            t!("settings.appearance.theme.end.label").to_string(),
+            t!("settings.appearance.theme.end.desc").to_string(),
+        ),
+        ThemeKind::Nether => (
+            t!("settings.appearance.theme.nether.label").to_string(),
+            t!("settings.appearance.theme.nether.desc").to_string(),
+        ),
+        ThemeKind::Ice => (
+            t!("settings.appearance.theme.ice.label").to_string(),
+            t!("settings.appearance.theme.ice.desc").to_string(),
+        ),
     }
 }

@@ -97,6 +97,7 @@ impl Shell {
             loader_title(&version.loader),
             version.loader_version
         );
+        let online = self.online_panel(cx);
         let cx_ref = &*cx;
 
         div()
@@ -304,34 +305,146 @@ impl Shell {
                                     .flex_col()
                                     .overflow_hidden()
                                     .children(self.detail_items.iter().take(50).map(|item| {
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(spacing::SM))
-                                            .px(px(spacing::MD))
-                                            .py(px(spacing::SM))
-                                            .child(
-                                                Icon::new(if item.is_dir {
-                                                    IconName::Folder
-                                                } else {
-                                                    IconName::File
-                                                })
-                                                .size(px(15.))
-                                                .text_color(rgba(self.palette.text_tertiary)),
-                                            )
-                                            .child(
+                                        let item_name = item.name.clone();
+                                        let kind = tab.dir_name().to_string();
+                                        let row_id =
+                                            SharedString::from(format!("res-{kind}-{}", item.name));
+                                        let state = self
+                                            .hover_states
+                                            .get(&row_id)
+                                            .copied()
+                                            .unwrap_or_default();
+                                        let enabled = item.enabled;
+                                        let is_dir = item.is_dir;
+                                        let size = item.size;
+                                        let toggle_kind = kind.clone();
+                                        let toggle_name = item_name.clone();
+                                        let delete_kind = kind.clone();
+                                        let delete_name = item_name.clone();
+                                        let name_color = if enabled {
+                                            self.palette.text_primary
+                                        } else {
+                                            self.palette.text_tertiary
+                                        };
+                                        self.hoverable(
+                                            row_id,
+                                            HoverConfig::new()
+                                                .bg(0x00000000, self.palette.surface_hover),
+                                            cx_ref,
+                                        )
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(spacing::SM))
+                                        .px(px(spacing::MD))
+                                        .py(px(spacing::SM))
+                                        .child(
+                                            Icon::new(if is_dir {
+                                                IconName::Folder
+                                            } else {
+                                                IconName::File
+                                            })
+                                            .size(px(15.))
+                                            .text_color(rgba(self.palette.text_tertiary)),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .text_size(px(font::SM))
+                                                .text_color(rgba(name_color))
+                                                .child(item_name.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(px(font::XS))
+                                                .text_color(rgba(self.palette.text_tertiary))
+                                                .child(fmt_size(size)),
+                                        )
+                                        .child(
+                                            if state.hovered {
                                                 div()
-                                                    .flex_1()
-                                                    .text_size(px(font::SM))
-                                                    .text_color(rgba(self.palette.text_primary))
-                                                    .child(item.name.clone()),
-                                            )
-                                            .child(
-                                                div()
-                                                    .text_size(px(font::XS))
-                                                    .text_color(rgba(self.palette.text_tertiary))
-                                                    .child(fmt_size(item.size)),
-                                            )
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(2.))
+                                                    .child(
+                                                        div()
+                                                            .id(SharedString::from(format!(
+                                                                "res-toggle-{kind}-{item_name}"
+                                                            )))
+                                                            .size(px(22.))
+                                                            .flex()
+                                                            .items_center()
+                                                            .justify_center()
+                                                            .rounded(px(radius::SM))
+                                                            .cursor_pointer()
+                                                            .text_color(rgba(
+                                                                self.palette.text_secondary,
+                                                            ))
+                                                            .hover(|style| {
+                                                                style
+                                                                    .bg(rgba(
+                                                                        self.palette.surface_hover,
+                                                                    ))
+                                                                    .text_color(rgba(
+                                                                        self.palette.brand,
+                                                                    ))
+                                                            })
+                                                            .on_click(cx_ref.listener(
+                                                                move |this, _, _, cx| {
+                                                                    this.toggle_resource(
+                                                                        &toggle_kind,
+                                                                        &toggle_name,
+                                                                    );
+                                                                    cx.notify();
+                                                                },
+                                                            ))
+                                                            .child(
+                                                                Icon::new(if enabled {
+                                                                    IconName::EyeOff
+                                                                } else {
+                                                                    IconName::Eye
+                                                                })
+                                                                .size(px(14.)),
+                                                            ),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .id(SharedString::from(format!(
+                                                                "res-delete-{kind}-{item_name}"
+                                                            )))
+                                                            .size(px(22.))
+                                                            .flex()
+                                                            .items_center()
+                                                            .justify_center()
+                                                            .rounded(px(radius::SM))
+                                                            .cursor_pointer()
+                                                            .text_color(rgba(
+                                                                self.palette.text_secondary,
+                                                            ))
+                                                            .hover(|style| {
+                                                                style
+                                                                    .bg(rgba(0xE5484D1F))
+                                                                    .text_color(rgba(0xE5484DFF))
+                                                            })
+                                                            .on_click(cx_ref.listener(
+                                                                move |this, _, _, cx| {
+                                                                    this.pending_delete = Some((
+                                                                        delete_kind.clone(),
+                                                                        delete_name.clone(),
+                                                                    ));
+                                                                    cx.notify();
+                                                                },
+                                                            ))
+                                                            .child(
+                                                                Icon::new(IconName::Trash)
+                                                                    .size(px(14.)),
+                                                            ),
+                                                    )
+                                                    .into_any_element()
+                                            } else {
+                                                div().into_any_element()
+                                            },
+                                        )
                                     }))
                                     .child(if self.detail_items.len() > 50 {
                                         div()
@@ -353,47 +466,7 @@ impl Shell {
                             ),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::SM))
-                    .h(px(38.))
-                    .px(px(spacing::MD))
-                    .border_t_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .bg(rgba(self.palette.surface_page))
-                    .child(
-                        Icon::new(IconName::Users)
-                            .size(px(15.))
-                            .text_color(rgba(self.palette.text_secondary)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("launch.online").to_string()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.online.statusIdle").to_string()),
-                    )
-                    .child(
-                        div()
-                            .size(px(7.))
-                            .rounded_full()
-                            .bg(rgba(self.palette.text_tertiary)),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronDown)
-                            .size(px(14.))
-                            .text_color(rgba(self.palette.text_tertiary)),
-                    ),
-            )
+            .child(online)
             .child(
                 div()
                     .flex()
@@ -413,6 +486,132 @@ impl Shell {
                         t!("launch.action.repair").to_string(),
                         cx_ref,
                     )),
+            )
+            .into_any_element()
+    }
+
+    fn online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let primary = |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
+            simple_button(self, SharedString::from(id), icon, label, true, cx)
+        };
+        let secondary =
+            |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
+                simple_button(self, SharedString::from(id), icon, label, false, cx)
+            };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::SM))
+            .p(px(spacing::MD))
+            .border_t_1()
+            .border_color(rgba(self.palette.border_default))
+            .bg(rgba(self.palette.surface_page))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .child(
+                        div()
+                            .size(px(7.))
+                            .rounded_full()
+                            .bg(rgba(self.palette.text_tertiary)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.online.statusIdle").to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.online.protocol").to_string()),
+                    )
+                    .child(
+                        Icon::new(IconName::ChevronDown)
+                            .size(px(14.))
+                            .text_color(rgba(self.palette.text_tertiary)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.online.hostSection").to_string()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.online.hostDesc1").to_string()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.online.hostDesc2").to_string()),
+                    )
+                    .child(primary(
+                        "online-start-host",
+                        IconName::Link,
+                        t!("tools.online.startHost").to_string(),
+                        cx,
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("tools.online.joinSection").to_string()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.online.joinDesc").to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::SM))
+                            .child(
+                                div()
+                                    .w(px(52.))
+                                    .text_size(px(font::SM))
+                                    .text_color(rgba(self.palette.text_secondary))
+                                    .child(t!("tools.online.roomCode").to_string()),
+                            )
+                            .child(
+                                div().flex_1().child(
+                                    gpui_kit::component::input::Input::new(&self.online_room_input)
+                                        .appearance(false)
+                                        .h(px(30.)),
+                                ),
+                            )
+                            .child(secondary(
+                                "online-join",
+                                IconName::Link,
+                                t!("tools.online.join").to_string(),
+                                cx,
+                            )),
+                    ),
             )
             .into_any_element()
     }
@@ -518,23 +717,17 @@ impl Shell {
                     .child(
                         div()
                             .flex()
+                            .flex_col()
                             .items_center()
                             .justify_center()
-                            .gap(px(12.))
-                            .child(Icon::new(IconName::Play).size(px(40.)))
+                            .gap(px(2.))
                             .child(
                                 div()
-                                    .flex()
-                                    .flex_col()
-                                    .items_start()
-                                    .child(
-                                        div()
-                                            .text_size(px(16.))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .child(label),
-                                    )
-                                    .child(div().text_size(px(12.)).opacity(0.8).child(subtitle)),
-                            ),
+                                    .text_size(px(16.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(label),
+                            )
+                            .child(div().text_size(px(12.)).opacity(0.8).child(subtitle)),
                     ),
             )
             .child(
@@ -550,12 +743,20 @@ impl Shell {
                 .items_center()
                 .justify_center()
                 .gap(px(6.))
-                .py(px(12.))
-                .rounded(px(radius::LG))
-                .text_size(px(font::BASE))
+                .py(px(8.))
+                .rounded(px(radius::MD))
+                .border_1()
+                .border_color(rgba(self.palette.border_strong))
+                .bg(rgba(self.palette.surface_card))
+                .text_size(px(font::SM))
+                .font_weight(FontWeight::MEDIUM)
                 .text_color(rgba(self.palette.text_secondary))
                 .cursor_pointer()
-                .hover(|style| style.text_color(rgba(self.palette.brand)))
+                .hover(|style| {
+                    style
+                        .border_color(rgba(self.palette.brand))
+                        .text_color(rgba(self.palette.brand))
+                })
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.active = crate::app::Nav::InstanceManage;
                     cx.notify();
@@ -564,4 +765,71 @@ impl Shell {
                 .child(t!("launch.action.selectVersion").to_string()),
             )
     }
+}
+
+fn simple_button(
+    shell: &Shell,
+    id: SharedString,
+    icon: IconName,
+    label: String,
+    primary: bool,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    let palette = shell.palette;
+    let log_text = label.clone();
+    shell
+        .hoverable(
+            id,
+            HoverConfig::new()
+                .bg(
+                    if primary { palette.brand } else { 0x00000000 },
+                    if primary {
+                        palette.brand_dark
+                    } else {
+                        palette.brand_bg
+                    },
+                )
+                .border(
+                    if primary {
+                        palette.brand
+                    } else {
+                        palette.border_default
+                    },
+                    palette.brand,
+                )
+                .radius(radius::SM),
+            cx,
+        )
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(12.))
+        .py(px(5.))
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(if primary {
+            rgba(palette.brand)
+        } else {
+            rgba(palette.border_default)
+        })
+        .bg(if primary {
+            rgba(palette.brand)
+        } else {
+            rgba(0x00000000)
+        })
+        .text_size(px(font::SM))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(if primary {
+            rgba(0xFFFFFFFF)
+        } else {
+            rgba(palette.text_secondary)
+        })
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.push_sys_log(format!("{log_text}（迁移中）"));
+            cx.notify();
+        }))
+        .child(Icon::new(icon).size(px(14.)))
+        .child(label)
+        .into_any_element()
 }

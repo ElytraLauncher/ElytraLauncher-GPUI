@@ -16,6 +16,7 @@ use crate::settings::Settings;
 use crate::theme::*;
 use crate::ui::dialog;
 use crate::ui::motion::HoverState;
+use crate::ui::pages::settings::SettingsTab;
 use crate::ui::version::DetailTab;
 use crate::versions::{self, VersionEntry};
 
@@ -76,10 +77,29 @@ pub(crate) struct Shell {
     pub(crate) search_input: Entity<InputState>,
     pub(crate) instance_search: Entity<InputState>,
     pub(crate) instance_expanded: bool,
+    pub(crate) instance_detail: bool,
     pub(crate) dir_menu_open: bool,
     pub(crate) rename_open: bool,
     pub(crate) game_dir_name: String,
     pub(crate) rename_target: Option<String>,
+    pub(crate) pending_delete: Option<(String, String)>,
+    pub(crate) settings_tab: SettingsTab,
+    pub(crate) open_select: Option<SharedString>,
+    pub(crate) launch_title_input: Entity<InputState>,
+    pub(crate) jvm_args_input: Entity<TextareaState>,
+    pub(crate) game_args_input: Entity<TextareaState>,
+    pub(crate) win_w_input: Entity<InputState>,
+    pub(crate) win_h_input: Entity<InputState>,
+    pub(crate) ext_user_input: Entity<InputState>,
+    pub(crate) ext_pass_input: Entity<InputState>,
+    pub(crate) preset_label_input: Entity<InputState>,
+    pub(crate) preset_value_input: Entity<InputState>,
+    pub(crate) cf_key_input: Entity<InputState>,
+    pub(crate) online_node_input: Entity<InputState>,
+    pub(crate) online_broadcast_input: Entity<InputState>,
+    pub(crate) online_nickname_input: Entity<InputState>,
+    pub(crate) online_room_input: Entity<InputState>,
+    pub(crate) settings_tool: Option<usize>,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
     pub(crate) search_results: Vec<crate::community::Project>,
@@ -101,23 +121,11 @@ pub(crate) struct Shell {
     pub(crate) sys_log: Vec<String>,
     pub(crate) selected: Option<usize>,
     pub(crate) last_action: String,
-    pub(crate) ime_input: Entity<InputState>,
-    pub(crate) ime_textarea: Entity<TextareaState>,
-    pub(crate) ime_log: Vec<String>,
     pub(crate) _subs: Vec<Subscription>,
 }
 
 impl Shell {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>, mut settings: Settings) -> Self {
-        let ime_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("probe.ime.singlePlaceholder").to_string())
-        });
-        let ime_textarea = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(4)
-                .placeholder(t!("probe.ime.multiPlaceholder").to_string())
-        });
-
         let default_dir = std::env::var_os("ELY_GAME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_GAME_DIR));
@@ -141,6 +149,68 @@ impl Shell {
             InputState::new(window, cx)
                 .placeholder(t!("settings.version.select.renameLabel").to_string())
         });
+        let launch_title_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings.launch.window_title.clone())
+                .placeholder(t!("settings.launch.windowTitlePlaceholder").to_string())
+        });
+        let jvm_args_input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(4)
+                .default_value(settings.launch.jvm_args.clone())
+                .placeholder(t!("settings.jdk.jvmArgsPlaceholder").to_string())
+        });
+        let game_args_input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .default_value(settings.launch.game_args.clone())
+                .placeholder(t!("settings.jdk.gameArgsPlaceholder").to_string())
+        });
+        let win_w_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings.launch.win_w.to_string())
+                .placeholder(t!("settings.launch.width").to_string())
+        });
+        let win_h_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings.launch.win_h.to_string())
+                .placeholder(t!("settings.launch.height").to_string())
+        });
+        let ext_user_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.external.accountPlaceholder").to_string())
+        });
+        let ext_pass_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("settings.external.password").to_string())
+        });
+        let preset_label_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.external.labelPlaceholder").to_string())
+        });
+        let preset_value_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.external.urlPlaceholder").to_string())
+        });
+        let cf_key_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.download.curseforgeKey.placeholderNone").to_string())
+        });
+        let online_node_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.online.nodeInputPlaceholder").to_string())
+        });
+        let online_broadcast_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings.online.broadcast.clone())
+                .placeholder(t!("settings.online.motdPlaceholder").to_string())
+        });
+        let online_nickname_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings.online.nickname.clone())
+                .placeholder(t!("settings.online.nicknamePlaceholder").to_string())
+        });
+        let online_room_input = cx
+            .new(|cx| InputState::new(window, cx).placeholder("U/XXXX-XXXX-XXXX-XXXX".to_string()));
         let theme_kind = settings.theme_kind();
         let palette = *theme_kind.palette();
         let offline = OfflineAccounts::load();
@@ -169,6 +239,51 @@ impl Shell {
                 }
             },
         ));
+        for (input, _) in [(&launch_title_input, ())] {
+            subs.push(
+                cx.subscribe_in(input, window, |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        this.sync_launch_inputs(cx);
+                    }
+                }),
+            );
+        }
+        subs.push(cx.subscribe_in(
+            &jvm_args_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_launch_inputs(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &game_args_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_launch_inputs(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &win_w_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_launch_inputs(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &win_h_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_launch_inputs(cx);
+                }
+            },
+        ));
         subs.push(cx.subscribe_in(
             &offline_input,
             window,
@@ -187,55 +302,6 @@ impl Shell {
                 cx.notify();
             },
         ));
-        subs.push(cx.subscribe_in(
-            &ime_input,
-            window,
-            |this, state, event: &InputEvent, _, cx| {
-                let value = state.read(cx).value();
-                match event {
-                    InputEvent::Change => this
-                        .ime_log
-                        .push(t!("probe.ime.singleChange", value = value).to_string()),
-                    InputEvent::Focus => this.ime_log.push(t!("probe.ime.singleFocus").to_string()),
-                    InputEvent::Blur => this.ime_log.push(t!("probe.ime.singleBlur").to_string()),
-                    InputEvent::PressEnter { secondary, shift } => this.ime_log.push(
-                        t!(
-                            "probe.ime.singleEnter",
-                            secondary = secondary,
-                            shift = shift
-                        )
-                        .to_string(),
-                    ),
-                }
-                if this.ime_log.len() > 12 {
-                    this.ime_log.drain(..this.ime_log.len() - 12);
-                }
-                cx.notify();
-            },
-        ));
-        subs.push(cx.subscribe_in(
-            &ime_textarea,
-            window,
-            |this, state, event: &InputEvent, _, cx| {
-                let value = state.read(cx).value();
-                match event {
-                    InputEvent::Change => this
-                        .ime_log
-                        .push(t!("probe.ime.multiChange", value = value).to_string()),
-                    InputEvent::Focus => this.ime_log.push(t!("probe.ime.multiFocus").to_string()),
-                    InputEvent::Blur => this.ime_log.push(t!("probe.ime.multiBlur").to_string()),
-                    InputEvent::PressEnter { secondary, shift } => this.ime_log.push(
-                        t!("probe.ime.multiEnter", secondary = secondary, shift = shift)
-                            .to_string(),
-                    ),
-                }
-                if this.ime_log.len() > 12 {
-                    this.ime_log.drain(..this.ime_log.len() - 12);
-                }
-                cx.notify();
-            },
-        ));
-
         let mut shell = Self {
             active: Nav::Launch,
             detail_tab: DetailTab::Worlds,
@@ -244,10 +310,29 @@ impl Shell {
             search_input,
             instance_search,
             instance_expanded: true,
+            instance_detail: false,
             dir_menu_open: false,
             rename_open: false,
             game_dir_name,
             rename_target: None,
+            pending_delete: None,
+            settings_tab: SettingsTab::Launch,
+            open_select: None,
+            launch_title_input,
+            jvm_args_input,
+            game_args_input,
+            win_w_input,
+            win_h_input,
+            ext_user_input,
+            ext_pass_input,
+            preset_label_input,
+            preset_value_input,
+            cf_key_input,
+            online_node_input,
+            online_broadcast_input,
+            online_nickname_input,
+            online_room_input,
+            settings_tool: None,
             rename_error: None,
             rename_state,
             search_results: Vec::new(),
@@ -269,9 +354,6 @@ impl Shell {
             selected,
             sys_log: Vec::new(),
             last_action: String::new(),
-            ime_input,
-            ime_textarea,
-            ime_log: Vec::new(),
             _subs: subs,
         };
         shell.refresh_detail_items();
@@ -292,12 +374,110 @@ impl Shell {
         self.refresh_detail_items();
     }
 
+    fn sync_launch_inputs(&mut self, cx: &mut Context<Self>) {
+        self.settings.launch.window_title = self.launch_title_input.read(cx).value().to_string();
+        self.settings.launch.jvm_args = self.jvm_args_input.read(cx).value().to_string();
+        self.settings.launch.game_args = self.game_args_input.read(cx).value().to_string();
+        if let Ok(value) = self.win_w_input.read(cx).value().trim().parse::<u32>() {
+            self.settings.launch.win_w = value;
+        }
+        if let Ok(value) = self.win_h_input.read(cx).value().trim().parse::<u32>() {
+            self.settings.launch.win_h = value;
+        }
+        self.settings.save();
+        cx.notify();
+    }
+
+    pub(crate) fn current_version_dir(&self) -> Option<PathBuf> {
+        let version = self.selected.and_then(|index| self.versions.get(index))?;
+        Some(self.game_dir.join("versions").join(&version.id))
+    }
+
+    pub(crate) fn toggle_resource(&mut self, kind: &str, name: &str) {
+        let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
+            return;
+        };
+        let enabled = dir.join(name);
+        let disabled = dir.join(format!("{name}.disabled"));
+        let result = if enabled.exists() {
+            std::fs::rename(&enabled, &disabled)
+        } else {
+            std::fs::rename(&disabled, &enabled)
+        };
+        if let Err(err) = result {
+            self.push_sys_log(format!("切换资源状态失败: {err}"));
+        }
+        self.refresh_detail_items();
+    }
+
+    pub(crate) fn delete_resource(&mut self, kind: &str, name: &str) {
+        let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
+            return;
+        };
+        let enabled = dir.join(name);
+        let target = if enabled.exists() {
+            enabled
+        } else {
+            dir.join(format!("{name}.disabled"))
+        };
+        let result = if target.is_dir() {
+            std::fs::remove_dir_all(&target)
+        } else {
+            std::fs::remove_file(&target)
+        };
+        if let Err(err) = result {
+            self.push_sys_log(format!("删除资源失败: {err}"));
+        }
+        self.refresh_detail_items();
+    }
+
+    fn delete_dialog(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some((_, name)) = self.pending_delete.clone() else {
+            return div().into_any_element();
+        };
+        let body = div()
+            .text_size(px(font::SM))
+            .text_color(rgba(self.palette.text_secondary))
+            .child(t!("settings.version.setup.deleteConfirm", name = name).to_string());
+        let footer = vec![
+            dialog::cancel_button(
+                t!("settings.version.setup.common.cancel").to_string(),
+                cx.listener(|this, _, _, cx| {
+                    this.pending_delete = None;
+                    cx.notify();
+                }),
+            ),
+            dialog::confirm_button(
+                t!("settings.version.setup.delete").to_string(),
+                &self.palette,
+                cx.listener(|this, _, _, cx| {
+                    if let Some((kind, name)) = this.pending_delete.take() {
+                        this.delete_resource(&kind, &name);
+                    }
+                    cx.notify();
+                }),
+            ),
+        ];
+        dialog::overlay(
+            dialog::DialogSpec {
+                title: t!("settings.version.setup.deleteTitle").to_string().into(),
+                body: body.into_any_element(),
+                footer,
+            },
+            window,
+            &self.palette,
+            cx.listener(|this, _, _, cx| {
+                this.pending_delete = None;
+                cx.notify();
+            }),
+        )
+    }
+
     pub(crate) fn refresh_detail_items(&mut self) {
-        let Some(version) = self.selected.and_then(|index| self.versions.get(index)) else {
+        let Some(dir) = self.current_version_dir() else {
             self.detail_items.clear();
             return;
         };
-        let dir = self.game_dir.join("versions").join(&version.id);
         self.detail_items = crate::resources::scan_resources(&dir, self.detail_tab.dir_name());
     }
 
@@ -483,6 +663,11 @@ impl Render for Shell {
             .child(self.content(window, cx))
             .child(if self.rename_open {
                 self.rename_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.pending_delete.is_some() {
+                self.delete_dialog(window, cx)
             } else {
                 div().into_any_element()
             })

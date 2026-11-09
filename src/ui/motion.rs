@@ -46,11 +46,6 @@ impl HoverConfig {
         self.radius = radius;
         self
     }
-
-    pub fn duration(mut self, duration: Duration) -> Self {
-        self.duration = duration;
-        self
-    }
 }
 
 impl Default for HoverConfig {

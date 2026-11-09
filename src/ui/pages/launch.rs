@@ -19,7 +19,8 @@ impl Shell {
                     .bg(rgba(self.palette.surface_card))
                     .border_r_1()
                     .border_color(rgba(self.palette.border_default))
-                    .p(px(spacing::XL))
+                    .px(px(24.))
+                    .py(px(20.))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
@@ -46,7 +47,7 @@ impl Shell {
                     .flex_1()
                     .h_full()
                     .bg(rgba(self.palette.surface_page))
-                    .p(px(spacing::XXL))
+                    .p(px(spacing::LG))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {

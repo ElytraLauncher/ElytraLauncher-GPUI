@@ -130,6 +130,35 @@ openSaves = "打开存档"
 [tools.online]
 statusIdle = "未联机"
 
+
+statusHosting = "联机中（主机）"
+statusJoining = "联机中（已加入）"
+statusWaiting = "等待游戏中开启局域网…"
+protocol = "EasyTier + Scaffolding 协议"
+pathDirect = "直连"
+pathRelay = "中继"
+pathLatency = "%{ms} ms"
+directOnlyHint = "正在建立直连（打洞）…"
+relayWarning = "当前经公共节点中继，可能占用社区带宽；可在 设置 → 联机设置 中关闭"
+hostSection = "作为主机"
+hostDesc1 = "点「开启联机」后，游戏里「对局域网开放」即可——启动器自动生成房间码，发给朋友即可加入。"
+hostDesc2 = "联机昵称与广播名可在 设置 → 联机设置 中配置（昵称显示给其他玩家，广播名是 guest 端看到的房间名）。"
+waitingHint = "游戏开放局域网后这里会显示房间码"
+copyRoomCode = "复制房间码"
+stop = "停止联机"
+startingHost = "开启中..."
+startHost = "开启联机"
+joinSection = "加入联机"
+joinDesc = "输入主机分享的房间码，加入后游戏内多人游戏 → 局域网标签页点「Elytra 联机」进入。"
+roomCode = "房间码"
+joiningHint = "游戏内局域网标签页已出现，点击进入（本地端口 %{port}）"
+joining = "加入中..."
+join = "加入联机"
+roomDisplayName = "Elytra 联机"
+players = "玩家（%{count}）"
+roleHost = "主机"
+roleSelf = "我"
+roleGuest = "房客"
 [community]
 searchPlaceholder = "搜索 Mod、整合包、资源包…"
 empty = "输入关键词搜索社区资源"
@@ -157,6 +186,268 @@ noVersions = "未找到可用的游戏实例"
 renameLabel = "输入该游戏在左侧列表中显示的名称"
 nameRequired = "名称不能为空"
 
+[settings.version.setup]
+back = "返回"
+delete = "删除"
+deleteTitle = "删除文件"
+deleteConfirm = "确定删除「%{name}」吗？此操作不可恢复。"
+
 [settings.version.setup.common]
 confirm = "确认"
 cancel = "取消"
+
+[settings.tabs]
+launch = "启动设置"
+external = "第三方登录"
+download = "下载设置"
+appearance = "外观与语言"
+online = "联机设置"
+log = "启动器日志"
+tools = "工具"
+about = "关于"
+
+[settings.launch]
+title = "启动选项"
+subtitle = "游戏启动行为设置"
+windowTitle = "游戏窗口标题"
+windowTitlePlaceholder = "不修改（默认）"
+priority = "进程优先级"
+priorityNormal = "中（平衡）"
+priorityLow = "低"
+priorityHigh = "高"
+priorityRealtime = "实时"
+windowSize = "窗口大小"
+windowDefault = "默认（不设置）"
+windowCustom = "自定义"
+width = "宽"
+height = "高"
+gameLanguage = "游戏语言"
+gameLanguageAuto = "自动设置为中文"
+verifySsl = "登录微软账号时验证 SSL 证书"
+memoryTitle = "内存分配"
+memorySubtitle = "游戏内存分配与系统内存状态"
+memoryAuto = "自动配置"
+memoryCustom = "自定义"
+minMemory = "最小内存（-Xms）"
+memoryOptimize = "启动游戏前进行内存优化"
+memoryUsed = "已使用 %{size}"
+memoryGame = "游戏分配 %{size}"
+
+[settings.jdk]
+title = "Java 运行时"
+subtitle = "选择用于启动游戏的 Java 版本，或由启动器自动匹配"
+path = "Java 路径"
+auto = "自动匹配"
+refresh = "刷新"
+customDir = "自定义目录"
+downloadMissing = "下载缺失 JDK"
+downloading = "下载中..."
+download = "下载"
+processing = "正在处理…"
+autoLabel = "自动选择"
+autoDesc = "根据游戏版本需求自动匹配"
+jvmArgs = "Java 虚拟机参数"
+jvmArgsPlaceholder = "每行一个 JVM 参数"
+gameArgs = "游戏参数"
+gameArgsPlaceholder = "每行一个游戏参数"
+memoryManagement = "内存管理"
+disableWrapper = "禁用 Java Launch Wrapper"
+disableAgent = "禁用 LWJGL Unsafe Agent"
+highGpu = "使用高性能显卡"
+
+[settings.jdk.gc]
+preferZgc = "首选 ZGC（实验性）"
+preferGenerationalZgc = "首选分代 ZGC（实验性）"
+standardG1 = "标准 G1"
+tunedG1 = "调优 G1（默认）"
+custom = "自定义（不追加 GC 参数）"
+
+[settings.autoTasks]
+title = "自动任务"
+desc = "启动前与退出后自动执行的任务"
+
+
+[settings.external]
+title = "第三方登录"
+subtitle = "第三方认证（authlib-injector），登录后游戏内显示该站皮肤"
+unknownAccount = "未知账号"
+removeAccount = "移除该账号"
+collapse = "收起"
+loginNew = "登录新账号"
+server = "服务器"
+selectServer = "选择服务器"
+openSite = "打开该皮肤站官网"
+accountPlaceholder = "皮肤站账号"
+password = "密码"
+loggingIn = "登录中…"
+login = "登录"
+presetTitle = "预设服务器"
+presetSubtitle = "登录下拉选项来自此处（含内置）；新增填名称 + 地址"
+labelPlaceholder = "名称（如 LittleSkin）"
+urlPlaceholder = "地址（如 https://littleskin.cn/api/yggdrasil）"
+add = "添加"
+remove = "移除"
+emptyPresets = "暂无预设"
+[settings.download]
+title = "管理游戏下载源"
+subtitle = "游戏文件、版本列表、社区资源与 JDK 的下载来源与线程数"
+source = "下载源"
+adjustDetail = "单独调整各细分源"
+gameSource = "游戏下载源"
+communitySource = "社区下载源"
+jdkSource = "JDK 下载源"
+network = "网络代理"
+translate = "翻译显示"
+releaseOnlyLabel = "社区资源"
+releaseOnly = "仅显示正式版（过滤快照/预发布版本）"
+threads = "最大线程数"
+speedLimit = "下载限速"
+unlimited = "不限"
+autoNote = "该并发仅对官方源生效，镜像源固定 16 线程"
+
+[settings.download.sourceMode.auto]
+label = "智能模式"
+[settings.download.sourceMode.officialOnly]
+label = "官方源"
+[settings.download.sourceMode.mirrorOnly]
+label = "仅镜像源"
+
+[settings.download.communityMode.auto]
+label = "智能模式"
+[settings.download.communityMode.officialOnly]
+label = "仅 Modrinth/CurseForge"
+[settings.download.communityMode.mirrorOnly]
+label = "仅镜像源"
+
+[settings.download.jdkMode.auto]
+label = "智能测速"
+[settings.download.jdkMode.officialOnly]
+label = "仅官方源"
+[settings.download.jdkMode.mirrorOnly]
+label = "仅镜像源"
+
+[settings.download.networkMode.auto]
+label = "自动检测"
+[settings.download.networkMode.system]
+label = "系统代理"
+[settings.download.networkMode.direct]
+label = "直连"
+
+[settings.download.translateMode.zh]
+label = "仅中文"
+[settings.download.translateMode.en]
+label = "仅英文"
+
+[settings.download.curseforgeKey]
+label = "CurseForge Key"
+placeholderNone = "未配置（粘贴 60 字符 API Key）"
+hint = "自定义 Key 优先于内置 Key，仅保存在本机"
+save = "保存"
+clear = "清除"
+getKey = "获取 Key"
+[settings.online]
+title = "联机设置"
+subtitle = "会话操作（开启/加入联机）在启动页右栏；此处配置协调节点与广播名"
+roomCode = "房间码"
+roomPlaceholder = "输入房间码"
+
+coordTitle = "协调节点（跨网联机）"
+coordDesc = "跨网联机需连同一个协调节点才能互相发现。默认内置两个社区节点，可删除或添加自己的节点；列表为空时仅支持同一局域网。节点只负责发现与打洞，默认不承载游戏流量。"
+nodeInputPlaceholder = "tcp://服务器地址:11010 或 https://节点列表地址"
+addNode = "添加"
+motdTitle = "联机广播名（可选）"
+motdDesc = "游戏内「局域网」标签页显示的服务器名，支持 § 颜色代码。留空 = 自动使用主机世界名；可用「工具 → MOTD 生成器」生成。"
+motdPlaceholder = "留空自动（host 世界名），支持 § 格式码"
+nicknameTitle = "联机昵称（可选）"
+nicknameDesc = "联机时向其他玩家展示的名字。留空 = 系统用户名。"
+nicknamePlaceholder = "留空使用系统用户名"
+relayTitle = "中继策略"
+relayDesc = "默认仅直连：双方通过 P2P 打洞传输游戏流量，打洞失败时连接直接失败，不占用公共节点带宽。修改在下次开房/加入时生效。"
+relayToggle = "允许打洞失败时经公共节点中继"
+
+[settings.log]
+title = "启动器日志"
+subtitle = "启动器自身输出（launcher.log 尾部 200 行）"
+
+openDir = "打开目录"
+refresh = "刷新"
+empty = "暂无启动器日志（launcher.log 尚未产生内容）"
+
+[settings.about]
+title = "关于 Elytra"
+tagline = "下载、整合、联机，一步到位。"
+
+issues = "问题反馈"
+releases = "版本发布"
+specialThanks = "特别鸣谢"
+
+[settings.appearance]
+title = "外观"
+subtitle = "选择主题（内置均为亮色，accent 取自 Minecraft 生态；可添加自定义外观）"
+addCustom = "添加自定义"
+addCustomDesc = "自定义品牌色与文本配色"
+
+[settings.appearance.theme.grass]
+label = "草方块绿"
+desc = "Minecraft 草方块 / 翡翠"
+
+[settings.appearance.theme.end]
+label = "末影紫"
+desc = "末地 / 紫颂果"
+
+[settings.appearance.theme.nether]
+label = "下界橙"
+desc = "烈焰 / 下界岩"
+
+[settings.appearance.theme.ice]
+label = "冰霜青"
+desc = "冰霜 / 钻石"
+
+[common.language]
+title = "语言"
+desc = "界面显示语言；自动模式跟随系统"
+zhCN = "中文（简体）"
+enUS = "English"
+
+[settings.tools]
+back = "返回工具列表"
+pending = "该工具面板迁移中"
+
+[tools.tabs]
+title = "工具"
+status = "服务器状态"
+motd = "MOTD 生成器"
+give = "物品 NBT 生成"
+entity = "生物 NBT 生成"
+command = "指令生成器"
+skinpaint = "皮肤绘画"
+download = "多线程下载"
+seedmap = "种子预览"
+worldpreview = "世界预览"
+
+[tools.status]
+subtitle = "探测任意 Java / 基岩版服务器的在线状态、版本、人数与 MOTD"
+
+[tools.motd]
+subtitle = "编辑服务器欢迎语 / 联机广播名，支持 16 色、样式与 1.16+ 渐变（§x 代码）"
+
+[tools.give]
+subtitle = "给予玩家物品（附加段可贴「物品 NBT 生成」的修饰内容）"
+
+[tools.entity]
+subtitle = "构造实体 NBT 片段（含村民职业/交易），供指令生成器等场景引用"
+
+[tools.command]
+subtitle = "原版 Java 指令可视化生成"
+
+[tools.skinpainter]
+subtitle = "展开图逐像素 + 3D 直绘双模式"
+
+[tools.seedmap]
+subtitle = "输入世界种子，预览主世界群系与结构候选（26.3 参数族已校准）"
+
+[tools.worldpreview]
+subtitle = "选择存档文件夹"
+
+[tools.download]
+subtitle = "粘贴链接即可多线程下载：队列内多个文件并发，单个大文件再按 HTTP Range 分段"

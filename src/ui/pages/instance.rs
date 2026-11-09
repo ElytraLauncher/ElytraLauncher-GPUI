@@ -6,14 +6,61 @@ use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::{Nav, Shell};
+use crate::app::Shell;
 use crate::theme::*;
 use crate::ui::motion::HoverConfig;
 use crate::ui::version::loader_icon_path;
 use crate::versions::{VersionEntry, loader_title};
 
 impl Shell {
+    fn instance_detail_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::MD))
+            .flex_1()
+            .min_h_0()
+            .h_full()
+            .bg(rgba(self.palette.surface_page))
+            .p(px(spacing::XL))
+            .child(
+                self.hoverable(
+                    "instance-detail-back",
+                    HoverConfig::new()
+                        .bg(0x00000000, self.palette.surface_hover)
+                        .radius(radius::SM),
+                    cx,
+                )
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(spacing::SM))
+                .py(px(4.))
+                .w(px(72.))
+                .cursor_pointer()
+                .text_size(px(font::SM))
+                .text_color(rgba(self.palette.text_secondary))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.instance_detail = false;
+                    cx.notify();
+                }))
+                .child(Icon::new(IconName::ArrowLeft).size(px(16.)))
+                .child(t!("settings.version.setup.back").to_string()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.version_detail_card(cx)),
+            )
+            .into_any_element()
+    }
+
     pub(crate) fn instance_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.instance_detail {
+            return self.instance_detail_panel(cx);
+        }
         let query = self
             .instance_search
             .read(cx)
@@ -65,7 +112,7 @@ impl Shell {
                 .on_click(cx_ref.listener(move |this, _, _, cx| {
                     this.selected = Some(index);
                     this.refresh_detail_items();
-                    this.active = Nav::Launch;
+                    this.instance_detail = true;
                     cx.notify();
                 }))
                 .child(

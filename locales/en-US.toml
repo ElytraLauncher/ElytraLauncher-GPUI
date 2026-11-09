@@ -130,6 +130,35 @@ openSaves = "Open saves"
 [tools.online]
 statusIdle = "Not connected"
 
+
+statusHosting = "Online (host)"
+statusJoining = "Online (joined)"
+statusWaiting = "Waiting for the game to open to LAN…"
+protocol = "EasyTier + Scaffolding protocol"
+pathDirect = "Direct"
+pathRelay = "Relay"
+pathLatency = "%{ms} ms"
+directOnlyHint = "Establishing a direct connection (hole punching)…"
+relayWarning = "Currently relayed through a public node, which may consume community bandwidth. Turn it off in Settings → Multiplayer Settings."
+hostSection = "Host a room"
+hostDesc1 = "Click \"Start multiplayer\" and open the game to LAN — the launcher generates a room code automatically; share it with friends to join."
+hostDesc2 = "Configure your nickname and broadcast name in Settings → Multiplayer Settings (the nickname is shown to other players; the broadcast name is the room name guests see)."
+waitingHint = "The room code appears here after the game opens to LAN"
+copyRoomCode = "Copy room code"
+stop = "Stop multiplayer"
+startingHost = "Starting..."
+startHost = "Start multiplayer"
+joinSection = "Join a room"
+joinDesc = "Enter the room code shared by the host, then open Multiplayer → LAN in-game and click \"Elytra Multiplayer\"."
+roomCode = "Room code"
+joiningHint = "The in-game LAN tab is available; click to join (local port %{port})"
+joining = "Joining..."
+join = "Join multiplayer"
+roomDisplayName = "Elytra Multiplayer"
+players = "Players (%{count})"
+roleHost = "Host"
+roleSelf = "Me"
+roleGuest = "Guest"
 [community]
 searchPlaceholder = "Search mods, modpacks, resource packs…"
 empty = "Search community resources"
@@ -157,6 +186,268 @@ noVersions = "No game instances found"
 renameLabel = "Enter the name shown for this game in the left list"
 nameRequired = "Name is required"
 
+[settings.version.setup]
+back = "Back"
+delete = "Delete"
+deleteTitle = "Delete file"
+deleteConfirm = 'Delete "%{name}"? This cannot be undone.'
+
 [settings.version.setup.common]
 confirm = "Confirm"
 cancel = "Cancel"
+
+[settings.tabs]
+launch = "Launch"
+external = "Third-party Login"
+download = "Downloads"
+appearance = "Appearance & Language"
+online = "Multiplayer"
+log = "Launcher Log"
+tools = "Tools"
+about = "About"
+
+[settings.launch]
+title = "Launch Options"
+subtitle = "Game launch behavior"
+windowTitle = "Game window title"
+windowTitlePlaceholder = "Leave empty (default)"
+priority = "Process priority"
+priorityNormal = "Normal (balanced)"
+priorityLow = "Low"
+priorityHigh = "High"
+priorityRealtime = "Real-time"
+windowSize = "Window size"
+windowDefault = "Default (no override)"
+windowCustom = "Custom"
+width = "Width"
+height = "Height"
+gameLanguage = "Game language"
+gameLanguageAuto = "Automatically set to Chinese"
+verifySsl = "Verify SSL certificates when logging in with a Microsoft account"
+memoryTitle = "Memory allocation"
+memorySubtitle = "Game memory allocation and system memory status"
+memoryAuto = "Automatic"
+memoryCustom = "Custom"
+minMemory = "Minimum memory (-Xms)"
+memoryOptimize = "Optimize memory before launching the game"
+memoryUsed = "Used %{size}"
+memoryGame = "Allocated %{size}"
+
+[settings.jdk]
+title = "Java Runtime"
+subtitle = "Choose the Java runtime for the game, or let the launcher match it"
+path = "Java path"
+auto = "Auto detect"
+refresh = "Refresh"
+customDir = "Custom directory"
+downloadMissing = "Download missing JDK"
+downloading = "Downloading..."
+download = "Download"
+processing = "Processing…"
+autoLabel = "Automatic"
+autoDesc = "Match automatically based on the game version requirements"
+jvmArgs = "Java VM arguments"
+jvmArgsPlaceholder = "One JVM argument per line"
+gameArgs = "Game arguments"
+gameArgsPlaceholder = "One game argument per line"
+memoryManagement = "Memory management"
+disableWrapper = "Disable Java Launch Wrapper"
+disableAgent = "Disable LWJGL Unsafe Agent"
+highGpu = "Use high-performance GPU"
+
+[settings.jdk.gc]
+preferZgc = "Prefer ZGC (experimental)"
+preferGenerationalZgc = "Prefer Generational ZGC (experimental)"
+standardG1 = "Standard G1"
+tunedG1 = "Tuned G1 (default)"
+custom = "Custom (do not append GC arguments)"
+
+[settings.autoTasks]
+title = "Automatic tasks"
+desc = "Tasks that run automatically before launch and after exit"
+
+
+[settings.external]
+title = "Third-party Login"
+subtitle = "Third-party auth (authlib-injector); the site skin shows in-game"
+unknownAccount = "Unknown account"
+removeAccount = "Remove this account"
+collapse = "Collapse"
+loginNew = "Log in a new account"
+server = "Server"
+selectServer = "Select a server"
+openSite = "Open the skin site"
+accountPlaceholder = "Skin site account"
+password = "Password"
+loggingIn = "Logging in…"
+login = "Log in"
+presetTitle = "Preset servers"
+presetSubtitle = "Options in the login dropdown come from here; add a name + URL"
+labelPlaceholder = "Name (e.g. LittleSkin)"
+urlPlaceholder = "URL (e.g. https://littleskin.cn/api/yggdrasil)"
+add = "Add"
+remove = "Remove"
+emptyPresets = "No presets yet"
+[settings.download]
+title = "Game download sources"
+subtitle = "Sources and thread count for game files, version lists, community resources and JDKs"
+source = "Download source"
+adjustDetail = "Adjust sources individually"
+gameSource = "Game source"
+communitySource = "Community source"
+jdkSource = "JDK source"
+network = "Network proxy"
+translate = "Translation"
+releaseOnlyLabel = "Community resources"
+releaseOnly = "Show release versions only (filter snapshots/prereleases)"
+threads = "Max threads"
+speedLimit = "Speed limit"
+unlimited = "Unlimited"
+autoNote = "This concurrency applies to official sources only; mirrors use 16 threads"
+
+[settings.download.sourceMode.auto]
+label = "Smart"
+[settings.download.sourceMode.officialOnly]
+label = "Official only"
+[settings.download.sourceMode.mirrorOnly]
+label = "Mirror only"
+
+[settings.download.communityMode.auto]
+label = "Smart"
+[settings.download.communityMode.officialOnly]
+label = "Modrinth/CurseForge only"
+[settings.download.communityMode.mirrorOnly]
+label = "Mirror only"
+
+[settings.download.jdkMode.auto]
+label = "Speed test"
+[settings.download.jdkMode.officialOnly]
+label = "Official only"
+[settings.download.jdkMode.mirrorOnly]
+label = "Mirror only"
+
+[settings.download.networkMode.auto]
+label = "Auto detect"
+[settings.download.networkMode.system]
+label = "System proxy"
+[settings.download.networkMode.direct]
+label = "Direct"
+
+[settings.download.translateMode.zh]
+label = "Chinese only"
+[settings.download.translateMode.en]
+label = "English only"
+
+[settings.download.curseforgeKey]
+label = "CurseForge Key"
+placeholderNone = "Not configured (paste a 60-char API key)"
+hint = "A custom key takes precedence over the built-in key and stays on this device"
+save = "Save"
+clear = "Clear"
+getKey = "Get a key"
+[settings.online]
+title = "Multiplayer"
+subtitle = "Session actions live in the launch page; configure coordinator nodes and broadcast name here"
+roomCode = "Room code"
+roomPlaceholder = "Enter room code"
+
+coordTitle = "Coordinator nodes (cross-network)"
+coordDesc = "Cross-network play needs both sides on the same coordinator node. Two community nodes are built in; you can remove or add your own. An empty list means LAN-only. Nodes only handle discovery and hole punching and do not carry game traffic by default."
+nodeInputPlaceholder = "tcp://host:11010 or https://node-list-url"
+addNode = "Add"
+motdTitle = "Broadcast name (optional)"
+motdDesc = "Server name shown on the in-game LAN tab; supports § color codes. Empty = host world name; use Tools → MOTD Generator to build one."
+motdPlaceholder = "Empty = host world name; supports § codes"
+nicknameTitle = "Online nickname (optional)"
+nicknameDesc = "Name shown to other players. Empty = system username."
+nicknamePlaceholder = "Empty = system username"
+relayTitle = "Relay policy"
+relayDesc = "Direct only by default: traffic uses P2P hole punching; if it fails the connection fails, sparing public node bandwidth. Changes apply on the next host/join."
+relayToggle = "Allow relaying through public nodes when hole punching fails"
+
+[settings.log]
+title = "Launcher Log"
+subtitle = "Launcher output (last 200 lines of launcher.log)"
+
+openDir = "Open folder"
+refresh = "Refresh"
+empty = "No launcher log yet (launcher.log has no content)"
+
+[settings.about]
+title = "About Elytra"
+tagline = "Download, assemble, and play together."
+
+issues = "Issues"
+releases = "Releases"
+specialThanks = "Special Thanks"
+
+[settings.appearance]
+title = "Appearance"
+subtitle = "Choose a theme (all built-ins are light; accents follow the Minecraft palette; custom themes are supported)"
+addCustom = "Add custom"
+addCustomDesc = "Custom brand and text colors"
+
+[settings.appearance.theme.grass]
+label = "Grass Green"
+desc = "Minecraft grass block / emerald"
+
+[settings.appearance.theme.end]
+label = "End Purple"
+desc = "The End / chorus fruit"
+
+[settings.appearance.theme.nether]
+label = "Nether Orange"
+desc = "Blaze / netherrack"
+
+[settings.appearance.theme.ice]
+label = "Frost Cyan"
+desc = "Frost / diamond"
+
+[common.language]
+title = "Language"
+desc = "UI language; auto follows system"
+zhCN = "中文（简体）"
+enUS = "English"
+
+[settings.tools]
+back = "Back to tools"
+pending = "This tool panel is being migrated"
+
+[tools.tabs]
+title = "Tools"
+status = "Server Status"
+motd = "MOTD Generator"
+give = "Item NBT Generator"
+entity = "Entity NBT Generator"
+command = "Command Generator"
+skinpaint = "Skin Painter"
+download = "Parallel Downloader"
+seedmap = "Seed Map"
+worldpreview = "World Preview"
+
+[tools.status]
+subtitle = "Check the online status, version, player count and MOTD of any Java or Bedrock server"
+
+[tools.motd]
+subtitle = "Edit the server welcome message / LAN broadcast name with 16 colors, styles and 1.16+ gradients (§x codes)"
+
+[tools.give]
+subtitle = "Build an item stack fragment for the command generator and other NBT scenarios"
+
+[tools.entity]
+subtitle = "Build an entity NBT fragment (including villager profession/trades) for the command generator and more"
+
+[tools.command]
+subtitle = "Visual generator for vanilla Java commands"
+
+[tools.skinpainter]
+subtitle = "Pixel editing on the unfolded texture plus direct 3D painting"
+
+[tools.seedmap]
+subtitle = "Preview Overworld biomes and candidate structures from a world seed (26.3 family calibrated)"
+
+[tools.worldpreview]
+subtitle = "Choose a save folder"
+
+[tools.download]
+subtitle = "Paste links to download in parallel: queue concurrent files, then split large files via HTTP Range"

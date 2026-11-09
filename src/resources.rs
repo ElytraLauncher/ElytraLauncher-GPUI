@@ -6,6 +6,7 @@ use std::path::Path;
 pub struct ResourceItem {
     pub name: String,
     pub is_dir: bool,
+    pub enabled: bool,
     pub size: u64,
 }
 
@@ -16,14 +17,19 @@ pub fn scan_resources(version_dir: &Path, kind: &str) -> Vec<ResourceItem> {
     let mut items: Vec<ResourceItem> = entries
         .flatten()
         .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
+            let raw = entry.file_name().to_string_lossy().to_string();
+            if raw.starts_with('.') {
                 return None;
             }
+            let (name, enabled) = match raw.strip_suffix(".disabled") {
+                Some(stripped) => (stripped.to_string(), false),
+                None => (raw, true),
+            };
             let meta = entry.metadata().ok()?;
             Some(ResourceItem {
                 name,
                 is_dir: meta.is_dir(),
+                enabled,
                 size: meta.len(),
             })
         })
