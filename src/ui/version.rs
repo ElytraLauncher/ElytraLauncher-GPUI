@@ -4,6 +4,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::theme::{font, radius};
+use crate::ui::motion::HoverConfig;
 use crate::versions::loader_title;
 
 impl Shell {
@@ -12,11 +14,11 @@ impl Shell {
             return div()
                 .p(px(14.))
                 .rounded(px(8.))
-                .bg(rgb(self.palette.surface_card))
+                .bg(rgba(self.palette.surface_card))
                 .border_1()
-                .border_color(rgb(self.palette.border_default))
+                .border_color(rgba(self.palette.border_default))
                 .text_size(px(13.))
-                .text_color(rgb(self.palette.text_tertiary))
+                .text_color(rgba(self.palette.text_tertiary))
                 .child(t!("launch.noSelection").to_string())
                 .into_any_element();
         };
@@ -27,14 +29,14 @@ impl Shell {
             .gap(px(10.))
             .p(px(14.))
             .rounded(px(8.))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .child(
                 div()
                     .text_size(px(18.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .child(v.id.clone()),
             )
             .child(self.kv(t!("launch.mcVersion").to_string(), v.mc_version.clone()))
@@ -65,13 +67,13 @@ impl Shell {
             .child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(self.palette.text_secondary))
+                    .text_color(rgba(self.palette.text_secondary))
                     .child(label.into()),
             )
             .child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .child(value.into()),
             )
     }
@@ -103,11 +105,11 @@ impl Shell {
                     .bg(linear_gradient(
                         135.0,
                         LinearColorStop {
-                            color: rgb(self.palette.brand).into(),
+                            color: rgba(self.palette.brand).into(),
                             percentage: 0.0,
                         },
                         LinearColorStop {
-                            color: rgb(self.palette.brand_light).into(),
+                            color: rgba(self.palette.brand_light).into(),
                             percentage: 1.0,
                         },
                     ))
@@ -147,31 +149,30 @@ impl Shell {
                     ),
             )
             .child(
-                div()
-                    .id("manage-instances")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(6.))
-                    .py(px(12.))
-                    .rounded(px(10.))
-                    .border_1()
-                    .border_color(rgb(self.palette.border_default))
-                    .bg(rgb(self.palette.surface_card))
-                    .text_size(px(13.))
-                    .text_color(rgb(self.palette.text_secondary))
-                    .cursor_pointer()
-                    .hover(|style| {
-                        style
-                            .border_color(rgb(self.palette.brand))
-                            .text_color(rgb(self.palette.brand))
-                    })
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.last_action = t!("launch.action.selectVersion").to_string();
-                        cx.notify();
-                    }))
-                    .child(Icon::new(IconName::LayoutGrid).size(px(15.)))
-                    .child(t!("launch.action.selectVersion").to_string()),
+                self.hoverable(
+                    "manage-instances",
+                    HoverConfig::new()
+                        .bg(self.palette.surface_card, self.palette.surface_card)
+                        .border(self.palette.border_default, self.palette.brand)
+                        .radius(radius::LG),
+                    cx,
+                )
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(6.))
+                .py(px(12.))
+                .rounded(px(radius::LG))
+                .text_size(px(font::BASE))
+                .text_color(rgba(self.palette.text_secondary))
+                .cursor_pointer()
+                .hover(|style| style.text_color(rgba(self.palette.brand)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.last_action = t!("launch.action.selectVersion").to_string();
+                    cx.notify();
+                }))
+                .child(Icon::new(IconName::LayoutGrid).size(px(15.)))
+                .child(t!("launch.action.selectVersion").to_string()),
             )
     }
 }

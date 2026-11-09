@@ -4,6 +4,7 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::theme::*;
+use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn theme_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -14,13 +15,13 @@ impl Shell {
             .justify_between()
             .p(px(spacing::MD))
             .rounded(px(radius::MD))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .child(
                 div()
                     .text_size(px(font::BASE))
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .child(t!("settings.theme").to_string()),
             )
             .child(
@@ -29,14 +30,19 @@ impl Shell {
                     .gap(px(spacing::XS))
                     .children(ThemeKind::all().map(|kind| {
                         let active = current == kind;
-                        self.hover_layer(
+                        self.hoverable(
                             SharedString::from(format!("theme-{}", kind.key())),
-                            if active {
-                                self.palette.brand_bg
-                            } else {
-                                0x00000000
-                            },
-                            self.palette.surface_hover,
+                            HoverConfig::new()
+                                .bg(
+                                    if active {
+                                        self.palette.brand_bg
+                                    } else {
+                                        0x00000000
+                                    },
+                                    self.palette.surface_hover,
+                                )
+                                .radius(radius::SM)
+                                .duration(motion::FAST),
                             cx,
                         )
                         .px(px(spacing::SM))
@@ -45,9 +51,9 @@ impl Shell {
                         .cursor_pointer()
                         .text_size(px(font::SM))
                         .text_color(if active {
-                            rgb(self.palette.brand)
+                            rgba(self.palette.brand)
                         } else {
-                            rgb(self.palette.text_tertiary)
+                            rgba(self.palette.text_tertiary)
                         })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.apply_theme(kind, cx);
@@ -70,13 +76,13 @@ impl Shell {
             .justify_between()
             .p(px(14.))
             .rounded(px(8.))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .child(
                 div()
                     .text_size(px(13.))
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .child(t!("settings.language").to_string()),
             )
             .child(
@@ -106,7 +112,7 @@ impl Shell {
                     .child(
                         div()
                             .text_size(px(11.))
-                            .text_color(rgb(self.palette.text_tertiary))
+                            .text_color(rgba(self.palette.text_tertiary))
                             .child(current),
                     ),
             )

@@ -262,7 +262,7 @@ impl Shell {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .bg(rgb(self.palette.surface_card))
+                    .bg(rgba(self.palette.surface_card))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
@@ -275,7 +275,7 @@ impl Shell {
                         }),
                     )
                     .border_r_1()
-                    .border_color(rgb(self.palette.border_default))
+                    .border_color(rgba(self.palette.border_default))
                     .p(px(20.))
                     .child(
                         div()
@@ -292,7 +292,7 @@ impl Shell {
                     .flex()
                     .flex_1()
                     .h_full()
-                    .bg(rgb(self.palette.surface_page))
+                    .bg(rgba(self.palette.surface_page))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
@@ -316,10 +316,10 @@ impl Shell {
                                 Nav::Tasks => t!("nav.downloadDetail").to_string(),
                                 Nav::Settings => t!("settings.title").to_string(),
                             }))
-                            .child(div().child(body).with_animation(
+                            .child(self.transition(
                                 SharedString::from(format!("page-{}", self.active as u8)),
-                                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                                |el, delta| el.opacity(delta),
+                                motion::NORMAL,
+                                body,
                             )),
                     ),
             )
@@ -336,7 +336,7 @@ impl Shell {
         div()
             .text_size(px(16.))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(self.palette.text_primary))
+            .text_color(rgba(self.palette.text_primary))
             .child(text.into())
     }
 
@@ -351,21 +351,21 @@ impl Shell {
             .gap(px(4.))
             .p(px(14.))
             .rounded(px(8.))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .shadow_sm()
             .child(
                 div()
                     .text_size(px(14.))
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .child(title.into()),
             )
             .child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(self.palette.text_tertiary))
+                    .text_color(rgba(self.palette.text_tertiary))
                     .child(hint.into()),
             )
     }
@@ -377,8 +377,8 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(self.palette.surface_page))
-            .text_color(rgb(self.palette.text_secondary))
+            .bg(rgba(self.palette.surface_page))
+            .text_color(rgba(self.palette.text_secondary))
             .child(self.titlebar(cx))
             .child(self.content(cx))
     }

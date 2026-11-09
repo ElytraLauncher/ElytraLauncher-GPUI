@@ -13,9 +13,9 @@ impl Shell {
             .gap(px(10.))
             .p(px(14.))
             .rounded(px(8.))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .child(
                 div()
                     .flex()
@@ -25,13 +25,13 @@ impl Shell {
                         div()
                             .text_size(px(14.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(self.palette.text_primary))
+                            .text_color(rgba(self.palette.text_primary))
                             .child(t!("probe.system.title").to_string()),
                     )
                     .child(
                         div()
                             .text_size(px(11.))
-                            .text_color(rgb(self.palette.text_tertiary))
+                            .text_color(rgba(self.palette.text_tertiary))
                             .child(t!("probe.system.singleInstance").to_string()),
                     ),
             )
@@ -101,7 +101,7 @@ impl Shell {
                     .flex_col()
                     .gap(px(2.))
                     .text_size(px(11.))
-                    .text_color(rgb(self.palette.text_tertiary))
+                    .text_color(rgba(self.palette.text_tertiary))
                     .children(
                         self.sys_log
                             .iter()
@@ -173,14 +173,14 @@ impl Shell {
             .gap(px(10.))
             .p(px(14.))
             .rounded(px(8.))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .child(
                 div()
                     .text_size(px(14.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .child(t!("probe.ime.title").to_string()),
             )
             .child(Input::new(&self.ime_input))
@@ -191,7 +191,7 @@ impl Shell {
                     .flex_col()
                     .gap(px(2.))
                     .text_size(px(11.))
-                    .text_color(rgb(self.palette.text_tertiary))
+                    .text_color(rgba(self.palette.text_tertiary))
                     .children(
                         self.ime_log
                             .iter()

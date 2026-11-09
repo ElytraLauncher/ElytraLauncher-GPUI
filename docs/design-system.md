@@ -86,3 +86,20 @@
 - Apple HIG：动画 200–300ms，避免打断用户。
 - Fluent 2：hover 150ms、focus 视觉清晰。
 - WCAG 2.2：焦点可见、键盘可达、文本对比度 ≥ 4.5:1。
+
+## 交互原语（`ui/motion.rs`）
+
+所有交互反馈统一走这三个 API，不要手写 `with_animation`：
+
+- `self.hoverable(id, HoverConfig::new().bg(base, hover).border(base, hover).radius(r).duration(d), cx)`
+  返回可继续 `.child(...)` 的容器；背景/边框按 hover 状态补间。
+- `self.focus_line(focused, key, idle, active)`
+  下划线焦点态：灰色底线 + 品牌色覆盖层。
+- `self.transition(id, duration, element)`
+  通用淡入；首次挂载播放 0→1。
+
+约定：
+
+- 动画 key 首次为 0（静态、不播放），状态变化时递增。
+- 关闭/切换路由时递增 key，保证退场动画方向正确。
+- 点击空白：`window.blur(cx)` + 关闭浮层（容器级 listener）。

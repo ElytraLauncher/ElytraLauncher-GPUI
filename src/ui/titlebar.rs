@@ -4,6 +4,7 @@ use gpui_kit::*;
 
 use crate::app::{Nav, Shell};
 use crate::theme::*;
+use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -16,11 +17,11 @@ impl Shell {
             .bg(linear_gradient(
                 135.0,
                 LinearColorStop {
-                    color: rgb(self.palette.brand).into(),
+                    color: rgba(self.palette.brand).into(),
                     percentage: 0.0,
                 },
                 LinearColorStop {
-                    color: rgb(self.palette.brand_light).into(),
+                    color: rgba(self.palette.brand_light).into(),
                     percentage: 1.0,
                 },
             ))
@@ -43,13 +44,13 @@ impl Shell {
                             .child(
                                 Icon::new(IconName::Feather)
                                     .size(px(15.))
-                                    .text_color(rgb(self.palette.brand_dark)),
+                                    .text_color(rgba(self.palette.brand_dark)),
                             )
                             .child(
                                 div()
                                     .text_size(px(18.))
                                     .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(self.palette.brand_dark))
+                                    .text_color(rgba(self.palette.brand_dark))
                                     .child("Elytra"),
                             ),
                     ),
@@ -74,14 +75,18 @@ impl Shell {
     }
 
     pub(crate) fn nav_item(&self, nav: Nav, active: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        self.hover_layer(
+        self.hoverable(
             SharedString::from(format!("nav-{}", nav as u8)),
-            if active {
-                color::WHITE_ACTIVE
-            } else {
-                0x00000000
-            },
-            color::WHITE_HOVER,
+            HoverConfig::new()
+                .bg(
+                    if active {
+                        color::WHITE_ACTIVE
+                    } else {
+                        0x00000000
+                    },
+                    color::WHITE_HOVER,
+                )
+                .radius(radius::SM),
             cx,
         )
         .flex()
@@ -113,14 +118,18 @@ impl Shell {
         close: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        self.hover_layer(
+        self.hoverable(
             if close { "win-close" } else { "win-min" },
-            0x00000000,
-            if close {
-                color::WHITE_ACTIVE
-            } else {
-                color::WHITE_HOVER
-            },
+            HoverConfig::new()
+                .bg(
+                    0x00000000,
+                    if close {
+                        color::WHITE_ACTIVE
+                    } else {
+                        color::WHITE_HOVER
+                    },
+                )
+                .radius(radius::SM),
             cx,
         )
         .flex()

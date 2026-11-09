@@ -8,6 +8,7 @@ use rust_i18n::t;
 
 use crate::app::{AuthMode, Shell};
 use crate::theme::*;
+use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn account_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -62,40 +63,14 @@ impl Shell {
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .bottom_0()
-                                            .left_0()
-                                            .right_0()
-                                            .h(px(2.))
-                                            .bg(rgb(self.palette.border_default)),
-                                    )
-                                    .child({
-                                        let focused = self.offline_focused;
-                                        let key = self.offline_focus_key;
-                                        div()
-                                            .absolute()
-                                            .bottom_0()
-                                            .left_0()
-                                            .right_0()
-                                            .h(px(2.))
-                                            .bg(rgb(self.palette.brand))
-                                            .with_animation(
-                                                SharedString::from(format!("focus-{key}")),
-                                                Animation::new(motion::NORMAL),
-                                                move |el, delta| {
-                                                    let opacity = if key == 0 {
-                                                        0.0
-                                                    } else if focused {
-                                                        delta
-                                                    } else {
-                                                        1.0 - delta
-                                                    };
-                                                    el.opacity(opacity)
-                                                },
-                                            )
-                                    })
+                                    .child(div().absolute().bottom_0().left_0().right_0().child(
+                                        self.focus_line(
+                                            self.offline_focused,
+                                            self.offline_focus_key,
+                                            self.palette.border_default,
+                                            self.palette.brand,
+                                        ),
+                                    ))
                                     .child(
                                         Input::new(&self.offline_input)
                                             .appearance(false)
@@ -112,11 +87,11 @@ impl Shell {
                                     .rounded(px(6.))
                                     .cursor_pointer()
                                     .text_color(if self.offline_open {
-                                        rgb(self.palette.brand)
+                                        rgba(self.palette.brand)
                                     } else {
-                                        rgb(self.palette.text_tertiary)
+                                        rgba(self.palette.text_tertiary)
                                     })
-                                    .hover(|style| style.text_color(rgb(self.palette.brand)))
+                                    .hover(|style| style.text_color(rgba(self.palette.brand)))
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })
@@ -221,7 +196,7 @@ impl Shell {
                             .child(
                                 Icon::new(IconName::UserRound)
                                     .size(px(size::AVATAR))
-                                    .text_color(rgb(self.palette.brand)),
+                                    .text_color(rgba(self.palette.brand)),
                             )
                             .into_any_element()
                     } else {
@@ -239,7 +214,7 @@ impl Shell {
                         div()
                             .text_size(px(14.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(self.palette.text_primary))
+                            .text_color(rgba(self.palette.text_primary))
                             .child(current.clone())
                             .into_any_element()
                     } else {
@@ -251,16 +226,15 @@ impl Shell {
                             .min_h(px(48.))
                             .flex()
                             .flex_col()
-                            .child(mode_body)
-                            .with_animation(
+                            .child(self.transition(
                                 SharedString::from(if offline {
                                     "auth-offline"
                                 } else {
                                     "auth-premium"
                                 }),
-                                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                                |el, delta| el.opacity(delta),
-                            ),
+                                motion::NORMAL,
+                                mode_body,
+                            )),
                     ),
             )
     }
@@ -273,14 +247,18 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let active = self.auth_mode == mode;
-        self.hover_layer(
+        self.hoverable(
             SharedString::from(format!("auth-tab-{}", mode as u8)),
-            if active {
-                self.palette.brand_bg
-            } else {
-                0x00000000
-            },
-            self.palette.surface_hover,
+            HoverConfig::new()
+                .bg(
+                    if active {
+                        self.palette.brand_bg
+                    } else {
+                        0x00000000
+                    },
+                    self.palette.surface_hover,
+                )
+                .radius(radius::SM),
             cx,
         )
         .flex_1()
@@ -294,9 +272,9 @@ impl Shell {
         .text_size(px(13.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(if active {
-            rgb(self.palette.brand)
+            rgba(self.palette.brand)
         } else {
-            rgb(self.palette.text_tertiary)
+            rgba(self.palette.text_tertiary)
         })
         .on_click(cx.listener(move |this, _, _, cx| {
             this.auth_mode = mode;
@@ -329,14 +307,14 @@ impl Shell {
             .py(px(4.))
             .rounded(px(6.))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .text_size(px(12.))
-            .text_color(rgb(self.palette.text_secondary))
+            .text_color(rgba(self.palette.text_secondary))
             .cursor_pointer()
             .hover(|style| {
                 style
-                    .border_color(rgb(self.palette.brand))
-                    .text_color(rgb(self.palette.brand))
+                    .border_color(rgba(self.palette.brand))
+                    .text_color(rgba(self.palette.brand))
             })
             .on_click(cx.listener(|this, _, _, cx| {
                 this.push_sys_log(t!("launch.auth.pendingMigration").to_string());
@@ -354,7 +332,7 @@ impl Shell {
                     .px(px(10.))
                     .py(px(7.))
                     .text_size(px(12.))
-                    .text_color(rgb(self.palette.text_tertiary))
+                    .text_color(rgba(self.palette.text_tertiary))
                     .child(t!("launch.auth.noOfflineNames").to_string())
                     .into_any_element(),
             ]
@@ -364,10 +342,11 @@ impl Shell {
                 .take(6)
                 .map(|name| {
                     let target = name.clone();
-                    self.hover_layer(
+                    self.hoverable(
                         SharedString::from(format!("hist-{name}")),
-                        0x00000000,
-                        self.palette.surface_hover,
+                        HoverConfig::new()
+                            .bg(0x00000000, self.palette.surface_hover)
+                            .radius(radius::SM),
                         cx,
                     )
                     .flex()
@@ -377,13 +356,13 @@ impl Shell {
                     .py(px(7.))
                     .rounded(px(6.))
                     .text_size(px(13.))
-                    .text_color(rgb(self.palette.text_primary))
+                    .text_color(rgba(self.palette.text_primary))
                     .cursor_pointer()
                     .child(
                         div()
                             .size(px(size::ICON_BOX))
                             .rounded(px(4.))
-                            .bg(rgb(color::AVATAR_PLACEHOLDER)),
+                            .bg(rgba(color::AVATAR_PLACEHOLDER)),
                     )
                     .child(div().flex_1().child(name.clone()))
                     .child(
@@ -395,11 +374,11 @@ impl Shell {
                             .size(px(size::ICON_BOX))
                             .rounded(px(4.))
                             .text_size(px(14.))
-                            .text_color(rgb(self.palette.text_tertiary))
+                            .text_color(rgba(self.palette.text_tertiary))
                             .cursor_pointer()
                             .hover(|style| {
                                 style
-                                    .text_color(rgb(self.palette.danger))
+                                    .text_color(rgba(self.palette.danger))
                                     .bg(rgba(self.palette.danger_bg))
                             })
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -430,9 +409,9 @@ impl Shell {
             .mt(px(4.))
             .p(px(6.))
             .rounded(px(8.))
-            .bg(rgb(self.palette.surface_card))
+            .bg(rgba(self.palette.surface_card))
             .border_1()
-            .border_color(rgb(self.palette.border_default))
+            .border_color(rgba(self.palette.border_default))
             .shadow_lg()
             .flex()
             .flex_col()

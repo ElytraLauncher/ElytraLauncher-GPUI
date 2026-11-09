@@ -1,5 +1,7 @@
-//! 交互原语：hover 背景覆盖层 + 统一补间。
-//! GPUI 没有 CSS transition，hover 过渡必须由状态 + 帧动画显式驱动。
+//! 交互原语：hover / focus / 过渡的统一封装。
+//! GPUI 没有 CSS transition，所有补间都由状态表 + 帧动画显式驱动。
+
+use std::time::Duration;
 
 use gpui_kit::*;
 
@@ -12,14 +14,57 @@ pub(crate) struct HoverState {
     pub key: u64,
 }
 
+/// hover 外观配置：背景与边框各自支持常态/hover 两组颜色。
+pub(crate) struct HoverConfig {
+    pub bg: Option<(u32, u32)>,
+    pub border: Option<(u32, u32)>,
+    pub radius: f32,
+    pub duration: Duration,
+}
+
+impl HoverConfig {
+    pub fn new() -> Self {
+        Self {
+            bg: None,
+            border: None,
+            radius: 0.0,
+            duration: motion::NORMAL,
+        }
+    }
+
+    pub fn bg(mut self, base: u32, hover: u32) -> Self {
+        self.bg = Some((base, hover));
+        self
+    }
+
+    pub fn border(mut self, base: u32, hover: u32) -> Self {
+        self.border = Some((base, hover));
+        self
+    }
+
+    pub fn radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    pub fn duration(mut self, duration: Duration) -> Self {
+        self.duration = duration;
+        self
+    }
+}
+
+impl Default for HoverConfig {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Shell {
-    /// 带 hover 背景过渡的容器；调用方在其后继续 `.child(...)` 与布局方法。
-    /// `base` 是常态背景，`hover` 是 hover 覆盖层颜色；覆盖层透明度按状态补间。
-    pub(crate) fn hover_layer(
+    /// 带 hover 背景/边框过渡的容器；调用方在其后继续 `.child(...)`。
+    pub(crate) fn hoverable(
         &self,
-        id: impl Into<SharedString> + Clone,
-        base: u32,
-        hover: u32,
+        id: impl Into<SharedString>,
+        config: HoverConfig,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let id = id.into();
@@ -28,19 +73,107 @@ impl Shell {
         let key = state.key;
         let event_id = id.clone();
 
+        let mut root =
+            div()
+                .relative()
+                .id(id)
+                .on_hover(cx.listener(move |this, is_hovered: &bool, _, cx| {
+                    let entry = this.hover_states.entry(event_id.clone()).or_default();
+                    if entry.hovered != *is_hovered {
+                        entry.hovered = *is_hovered;
+                        entry.key += 1;
+                        cx.notify();
+                    }
+                }));
+
+        if let Some((base, hover)) = config.bg {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .bg(rgba(base))
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .bottom_0()
+                            .bg(rgba(hover))
+                            .with_animation(
+                                SharedString::from(format!("hover-bg-{key}")),
+                                Animation::new(config.duration).with_easing(motion::ease),
+                                move |el, delta| {
+                                    let opacity = if key == 0 {
+                                        0.0
+                                    } else if hovered {
+                                        delta
+                                    } else {
+                                        1.0 - delta
+                                    };
+                                    el.opacity(opacity)
+                                },
+                            ),
+                    ),
+            );
+        }
+
+        if let Some((base, hover)) = config.border {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .rounded(px(config.radius))
+                    .border_1()
+                    .border_color(rgba(base))
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .bottom_0()
+                            .rounded(px(config.radius))
+                            .border_1()
+                            .border_color(rgba(hover))
+                            .with_animation(
+                                SharedString::from(format!("hover-border-{key}")),
+                                Animation::new(config.duration).with_easing(motion::ease),
+                                move |el, delta| {
+                                    let opacity = if key == 0 {
+                                        0.0
+                                    } else if hovered {
+                                        delta
+                                    } else {
+                                        1.0 - delta
+                                    };
+                                    el.opacity(opacity)
+                                },
+                            ),
+                    ),
+            );
+        }
+
+        root
+    }
+
+    /// 下划线焦点态：灰色底线 + 品牌色覆盖层透明度过渡。
+    pub(crate) fn focus_line(
+        &self,
+        focused: bool,
+        key: u64,
+        idle: u32,
+        active: u32,
+    ) -> impl IntoElement {
         div()
             .relative()
-            .overflow_hidden()
-            .bg(rgba(base))
-            .id(id)
-            .on_hover(cx.listener(move |this, is_hovered: &bool, _, cx| {
-                let entry = this.hover_states.entry(event_id.clone()).or_default();
-                if entry.hovered != *is_hovered {
-                    entry.hovered = *is_hovered;
-                    entry.key += 1;
-                    cx.notify();
-                }
-            }))
+            .h(px(2.))
             .child(
                 div()
                     .absolute()
@@ -48,14 +181,23 @@ impl Shell {
                     .left_0()
                     .right_0()
                     .bottom_0()
-                    .bg(rgba(hover))
+                    .bg(rgba(idle)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .bg(rgba(active))
                     .with_animation(
-                        SharedString::from(format!("hover-{key}")),
+                        SharedString::from(format!("focus-line-{key}")),
                         Animation::new(motion::NORMAL).with_easing(motion::ease),
                         move |el, delta| {
                             let opacity = if key == 0 {
                                 0.0
-                            } else if hovered {
+                            } else if focused {
                                 delta
                             } else {
                                 1.0 - delta
@@ -64,5 +206,20 @@ impl Shell {
                         },
                     ),
             )
+    }
+
+    /// 通用淡入过渡（首次挂载播放 0→1）。
+    pub(crate) fn transition(
+        &self,
+        id: impl Into<SharedString>,
+        duration: Duration,
+        element: impl IntoElement + 'static,
+    ) -> impl IntoElement {
+        let id = id.into();
+        div().child(element).with_animation(
+            id,
+            Animation::new(duration).with_easing(motion::ease),
+            |el, delta| el.opacity(delta),
+        )
     }
 }

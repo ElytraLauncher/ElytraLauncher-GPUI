@@ -22,71 +22,71 @@ pub struct Palette {
 }
 
 pub const GRASS: Palette = Palette {
-    brand: 0x059669,
-    brand_dark: 0x047857,
-    brand_light: 0x10B981,
+    brand: 0x059669FF,
+    brand_dark: 0x047857FF,
+    brand_light: 0x10B981FF,
     brand_bg: 0x05966914,
-    surface_page: 0xF2F6F3,
-    surface_card: 0xFFFFFF,
+    surface_page: 0xF2F6F3FF,
+    surface_card: 0xFFFFFFFF,
     surface_hover: 0x0F172A0D,
-    border_default: 0xDFE5E1,
-    text_primary: 0x1F2937,
-    text_secondary: 0x6B7280,
-    text_tertiary: 0x9CA3AF,
-    danger: 0xE5484D,
+    border_default: 0xDFE5E1FF,
+    text_primary: 0x1F2937FF,
+    text_secondary: 0x6B7280FF,
+    text_tertiary: 0x9CA3AFFF,
+    danger: 0xE5484DFF,
     danger_bg: 0xE5484D1F,
-    success: 0x10B981,
+    success: 0x10B981FF,
 };
 
 pub const END: Palette = Palette {
-    brand: 0x7C3AED,
-    brand_dark: 0x6D28D9,
-    brand_light: 0xA855F7,
+    brand: 0x7C3AEDFF,
+    brand_dark: 0x6D28D9FF,
+    brand_light: 0xA855F7FF,
     brand_bg: 0x7C3AED14,
-    surface_page: 0xF6F3FB,
-    surface_card: 0xFFFFFF,
+    surface_page: 0xF6F3FBFF,
+    surface_card: 0xFFFFFFFF,
     surface_hover: 0x241B450F,
-    border_default: 0xE3DEF1,
-    text_primary: 0x241B45,
-    text_secondary: 0x6B6580,
-    text_tertiary: 0x9A93B0,
-    danger: 0xE5484D,
+    border_default: 0xE3DEF1FF,
+    text_primary: 0x241B45FF,
+    text_secondary: 0x6B6580FF,
+    text_tertiary: 0x9A93B0FF,
+    danger: 0xE5484DFF,
     danger_bg: 0xE5484D1F,
-    success: 0x10B981,
+    success: 0x10B981FF,
 };
 
 pub const NETHER: Palette = Palette {
-    brand: 0xEA580C,
-    brand_dark: 0xC2410C,
-    brand_light: 0xF97316,
+    brand: 0xEA580CFF,
+    brand_dark: 0xC2410CFF,
+    brand_light: 0xF97316FF,
     brand_bg: 0xEA580C14,
-    surface_page: 0xFBF5F0,
-    surface_card: 0xFFFFFF,
+    surface_page: 0xFBF5F0FF,
+    surface_card: 0xFFFFFFFF,
     surface_hover: 0x2925240D,
-    border_default: 0xEDE3DC,
-    text_primary: 0x292524,
-    text_secondary: 0x78716C,
-    text_tertiary: 0xA8A29E,
-    danger: 0xE5484D,
+    border_default: 0xEDE3DCFF,
+    text_primary: 0x292524FF,
+    text_secondary: 0x78716CFF,
+    text_tertiary: 0xA8A29EFF,
+    danger: 0xE5484DFF,
     danger_bg: 0xE5484D1F,
-    success: 0x10B981,
+    success: 0x10B981FF,
 };
 
 pub const ICE: Palette = Palette {
-    brand: 0x0EA5E9,
-    brand_dark: 0x0284C7,
-    brand_light: 0x38BDF8,
+    brand: 0x0EA5E9FF,
+    brand_dark: 0x0284C7FF,
+    brand_light: 0x38BDF8FF,
     brand_bg: 0x0EA5E914,
-    surface_page: 0xF2F7FA,
-    surface_card: 0xFFFFFF,
+    surface_page: 0xF2F7FAFF,
+    surface_card: 0xFFFFFFFF,
     surface_hover: 0x0F172A0D,
-    border_default: 0xDCE7EE,
-    text_primary: 0x1E293B,
-    text_secondary: 0x64748B,
-    text_tertiary: 0x94A3B8,
-    danger: 0xE5484D,
+    border_default: 0xDCE7EEFF,
+    text_primary: 0x1E293BFF,
+    text_secondary: 0x64748BFF,
+    text_tertiary: 0x94A3B8FF,
+    danger: 0xE5484DFF,
     danger_bg: 0xE5484D1F,
-    success: 0x10B981,
+    success: 0x10B981FF,
 };
 
 fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
@@ -171,7 +171,7 @@ pub mod color {
     pub const WHITE_HOVER: u32 = 0xFFFFFF24;
     pub const WHITE_ACTIVE: u32 = 0xFFFFFF38;
     pub const LOGO_BG: u32 = 0xFFFFFFF2;
-    pub const AVATAR_PLACEHOLDER: u32 = 0xE5E7EB;
+    pub const AVATAR_PLACEHOLDER: u32 = 0xE5E7EBFF;
 }
 
 pub mod spacing {
