@@ -133,6 +133,9 @@ impl Shell {
             .child(
                 div()
                     .id("settings-body")
+                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                        window.blur(cx);
+                    })
                     .flex()
                     .flex_col()
                     .gap(px(spacing::LG))

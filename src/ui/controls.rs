@@ -129,41 +129,24 @@ fn hover_row(
 
 /// 单层边框输入框：容器负责边框/背景，Input 仅负责编辑。
 pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
+    let _ = shell;
     div()
         .h(px(30.))
         .flex()
         .items_center()
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .bg(rgba(shell.palette.surface_card))
-        .child(
-            Input::new(input)
-                .appearance(false)
-                .bordered(false)
-                .focus_bordered(false)
-                .h(px(30.)),
-        )
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(Input::new(input).h(px(30.)))
         .into_any_element()
 }
 
 pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
+    let _ = shell;
     div()
         .h(px(30.))
         .flex()
         .items_center()
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .bg(rgba(shell.palette.surface_card))
-        .child(
-            Input::new(input)
-                .appearance(false)
-                .bordered(false)
-                .focus_bordered(false)
-                .mask_toggle()
-                .h(px(30.)),
-        )
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(Input::new(input).mask_toggle().h(px(30.)))
         .into_any_element()
 }
 

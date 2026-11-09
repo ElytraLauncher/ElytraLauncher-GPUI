@@ -626,6 +626,13 @@ impl Shell {
         self.theme_kind = kind;
         self.settings.set_theme(kind);
         self.settings.save();
+        let palette = *kind.palette();
+        let theme = gpui_kit::base::Theme::global_mut(cx);
+        theme.tokens.colors.input = rgba(palette.border_default).into();
+        theme.tokens.colors.ring = rgba(palette.brand).into();
+        theme.tokens.colors.border = rgba(palette.border_default).into();
+        theme.tokens.colors.background = rgba(palette.surface_page).into();
+        theme.tokens.colors.surface = rgba(palette.surface_card).into();
         let from = self.palette;
         let to = *kind.palette();
         cx.spawn(async move |this, cx| {

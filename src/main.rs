@@ -37,6 +37,7 @@ fn main() {
 
     application().with_assets(assets::AllAssets).run(|cx| {
         init(cx);
+        install_input_theme(cx, &settings);
 
         // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关
         cx.set_reduce_motion(false);
@@ -68,6 +69,16 @@ fn main() {
         })
         .expect("Failed to open window");
     });
+}
+
+fn install_input_theme(cx: &mut gpui_kit::App, settings: &Settings) {
+    let palette = *settings.theme_kind().palette();
+    let theme = gpui_kit::base::Theme::global_mut(cx);
+    theme.tokens.colors.input = rgba(palette.border_default).into();
+    theme.tokens.colors.ring = rgba(palette.brand).into();
+    theme.tokens.colors.border = rgba(palette.border_default).into();
+    theme.tokens.colors.background = rgba(palette.surface_page).into();
+    theme.tokens.colors.surface = rgba(palette.surface_card).into();
 }
 
 #[cfg(test)]
