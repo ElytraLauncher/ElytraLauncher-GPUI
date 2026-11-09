@@ -133,7 +133,7 @@ impl Shell {
             .child(
                 div()
                     .id("settings-body")
-                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                    .capture_any_mouse_down(|_, window, cx| {
                         window.blur(cx);
                     })
                     .flex()
