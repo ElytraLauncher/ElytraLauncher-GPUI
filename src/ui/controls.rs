@@ -5,6 +5,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::slider::{Slider, SliderState};
 use gpui_kit::*;
 
 use crate::app::Shell;
@@ -168,17 +169,21 @@ pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> An
 
 /// 单层边框多行输入：容器负责边框/背景，Textarea 仅负责编辑。
 pub(crate) fn text_area(
-    _shell: &Shell,
+    shell: &Shell,
     input: &Entity<TextareaState>,
     min_height: f32,
 ) -> AnyElement {
-    // Textarea 聚焦时自绘内层 focus 边框，外层再包边框会叠成双框，
-    // 因此只保留组件自身外观。
+    // bordered(false) 同时关闭 Textarea 聚焦内框；边框交给外层容器，避免双框。
     div()
         .min_h(px(min_height))
         .flex()
         .flex_col()
-        .child(Textarea::new(input))
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(rgba(shell.palette.border_default))
+        .bg(rgba(shell.palette.surface_card))
+        .p(px(spacing::SM))
+        .child(Textarea::new(input).appearance(true).bordered(false))
         .into_any_element()
 }
 
@@ -231,82 +236,9 @@ pub(crate) fn check_toggle(
         .child(label)
 }
 
-pub(crate) fn slider(
-    shell: &Shell,
-    id: &'static str,
-    value: f32,
-    min: f32,
-    max: f32,
-    enabled: bool,
-    on_set: Rc<dyn Fn(f32, &mut Shell, &mut Context<Shell>)>,
-    cx: &mut Context<Shell>,
-) -> AnyElement {
-    let pct = if max > min {
-        ((value - min) / (max - min)).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let width = 220.0;
-    let handle_left = (pct * width - 6.0).max(0.0);
-    let set = on_set;
-    let body = div()
-        .id(SharedString::from(format!("slider-{id}")))
-        .relative()
-        .w(px(width))
-        .h(px(20.))
-        .flex()
-        .items_center()
-        .cursor_pointer()
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                let ratio = (event.position.x.as_f32() / width).clamp(0.0, 1.0);
-                let next = min + ratio * (max - min);
-                set(next, this, cx);
-            }),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(0.))
-                .right(px(0.))
-                .h(px(4.))
-                .rounded_full()
-                .bg(rgba(if enabled {
-                    shell.palette.border_default
-                } else {
-                    0x00000010
-                })),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(0.))
-                .w(px(pct * width))
-                .h(px(4.))
-                .rounded_full()
-                .bg(rgba(if enabled {
-                    shell.palette.brand
-                } else {
-                    shell.palette.text_tertiary
-                })),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(handle_left))
-                .size(px(12.))
-                .rounded_full()
-                .bg(rgba(if enabled {
-                    shell.palette.brand
-                } else {
-                    shell.palette.text_tertiary
-                })),
-        );
+pub(crate) fn slider(_shell: &Shell, state: &Entity<SliderState>) -> AnyElement {
     div()
-        .flex()
-        .items_center()
-        .gap(px(spacing::SM))
-        .child(body)
+        .w(px(220.))
+        .child(Slider::new(state))
         .into_any_element()
 }

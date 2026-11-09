@@ -4,3 +4,6 @@ target/
 shot.png
 crop.png
 *.err
+
+err.txt
+out.txt

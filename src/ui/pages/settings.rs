@@ -2,7 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::{Input, InputState, Textarea};
+use gpui_kit::component::input::{InputState, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -467,20 +467,7 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        let mem_slider = controls::slider(
-            self,
-            "mem",
-            self.settings.launch.mem_mb as f32,
-            1024.0,
-            32768.0,
-            mem_custom,
-            std::rc::Rc::new(|value, this, cx| {
-                this.settings.launch.mem_mb = ((value / 256.0).round() as u32) * 256;
-                this.settings.save();
-                cx.notify();
-            }),
-            cx,
-        );
+        let mem_slider = controls::slider(self, &self.mem_slider);
         let min_mem_on = self.settings.launch.min_mem.is_some();
         let min_toggle = controls::check_toggle(
             self,
@@ -498,21 +485,8 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        let min_slider = if let Some(min_mem) = self.settings.launch.min_mem {
-            controls::slider(
-                self,
-                "mem-min",
-                min_mem as f32,
-                256.0,
-                self.settings.launch.mem_mb as f32,
-                mem_custom,
-                std::rc::Rc::new(|value, this, cx| {
-                    this.settings.launch.min_mem = Some(((value / 128.0).round() as u32) * 128);
-                    this.settings.save();
-                    cx.notify();
-                }),
-                cx,
-            )
+        let min_slider = if self.settings.launch.min_mem.is_some() {
+            controls::slider(self, &self.mem_min_slider)
         } else {
             div().into_any_element()
         };
@@ -1184,34 +1158,8 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        let threads_slider = controls::slider(
-            self,
-            "dl-threads",
-            dl.concurrency as f32,
-            1.0,
-            256.0,
-            true,
-            std::rc::Rc::new(|value, this, cx| {
-                this.settings.download.concurrency = value.round().clamp(1.0, 256.0) as u32;
-                this.settings.save();
-                cx.notify();
-            }),
-            cx,
-        );
-        let speed_slider = controls::slider(
-            self,
-            "dl-speed",
-            dl.max_speed_kb as f32,
-            0.0,
-            10240.0,
-            true,
-            std::rc::Rc::new(|value, this, cx| {
-                this.settings.download.max_speed_kb = ((value / 256.0).round() as u32) * 256;
-                this.settings.save();
-                cx.notify();
-            }),
-            cx,
-        );
+        let threads_slider = controls::slider(self, &self.threads_slider);
+        let speed_slider = controls::slider(self, &self.speed_slider);
         let speed_label = if dl.max_speed_kb == 0 {
             t!("settings.download.unlimited").to_string()
         } else {

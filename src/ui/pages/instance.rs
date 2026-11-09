@@ -2,7 +2,6 @@ use std::path::Path;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 

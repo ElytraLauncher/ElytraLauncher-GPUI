@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -113,6 +114,10 @@ pub(crate) struct Shell {
     pub(crate) tool_command_input: Entity<InputState>,
     pub(crate) tool_seed_input: Entity<InputState>,
     pub(crate) tool_status_edition: String,
+    pub(crate) mem_slider: Entity<SliderState>,
+    pub(crate) mem_min_slider: Entity<SliderState>,
+    pub(crate) threads_slider: Entity<SliderState>,
+    pub(crate) speed_slider: Entity<SliderState>,
     pub(crate) settings_tool: Option<usize>,
     pub(crate) tool_nav_forward: bool,
     pub(crate) rename_error: Option<String>,
@@ -230,6 +235,34 @@ impl Shell {
             InputState::new(window, cx)
                 .placeholder(t!("tools.status.addressPlaceholder").to_string())
         });
+        let mem_slider = cx.new(|_| {
+            SliderState::new()
+                .max(32768.)
+                .min(1024.)
+                .step(256.)
+                .default_value(settings.launch.mem_mb as f32)
+        });
+        let mem_min_slider = cx.new(|_| {
+            SliderState::new()
+                .max(settings.launch.mem_mb as f32)
+                .min(256.)
+                .step(128.)
+                .default_value(settings.launch.min_mem.unwrap_or(1024) as f32)
+        });
+        let threads_slider = cx.new(|_| {
+            SliderState::new()
+                .max(256.)
+                .min(1.)
+                .step(1.)
+                .default_value(settings.download.concurrency as f32)
+        });
+        let speed_slider = cx.new(|_| {
+            SliderState::new()
+                .max(10240.)
+                .min(0.)
+                .step(256.)
+                .default_value(settings.download.max_speed_kb as f32)
+        });
         let motd_input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(3)
@@ -300,6 +333,42 @@ impl Shell {
                 }
             },
         ));
+        subs.push(
+            cx.subscribe(&mem_slider, |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.settings.launch.mem_mb = (value.end().round() as u32 / 256) * 256;
+                    this.settings.save();
+                    cx.notify();
+                }
+            }),
+        );
+        subs.push(
+            cx.subscribe(&mem_min_slider, |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.settings.launch.min_mem = Some((value.end().round() as u32 / 128) * 128);
+                    this.settings.save();
+                    cx.notify();
+                }
+            }),
+        );
+        subs.push(
+            cx.subscribe(&threads_slider, |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.settings.download.concurrency = value.end().round() as u32;
+                    this.settings.save();
+                    cx.notify();
+                }
+            }),
+        );
+        subs.push(
+            cx.subscribe(&speed_slider, |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.settings.download.max_speed_kb = (value.end().round() as u32 / 256) * 256;
+                    this.settings.save();
+                    cx.notify();
+                }
+            }),
+        );
         subs.push(cx.subscribe_in(
             &motd_input,
             window,
@@ -389,6 +458,10 @@ impl Shell {
             online_expanded: false,
             tool_status_input,
             tool_status_edition: "java".into(),
+            mem_slider,
+            mem_min_slider,
+            threads_slider,
+            speed_slider,
             motd_input,
             motd_text: String::new(),
             tool_dl_urls_input,

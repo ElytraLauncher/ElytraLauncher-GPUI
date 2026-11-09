@@ -230,7 +230,7 @@ pub mod motion {
     pub const NORMAL: Duration = Duration::from_millis(220);
     pub const SLOW: Duration = Duration::from_millis(320);
     /// 标题栏/页面整体切换：对应原版 bar-slide 的 out-in 双段节奏
-    pub const SWITCH: Duration = Duration::from_millis(280);
+    pub const SWITCH: Duration = Duration::from_millis(200);
 
     /// smoothstep：0..1 的 ease-in-out，用于透明度/位移补间。
     pub fn ease(t: f32) -> f32 {
