@@ -1932,7 +1932,12 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::MD))
-            .child(controls::text_area(self, &self.tool_dl_urls_input, 84.))
+            .child(controls::text_area(
+                self,
+                &self.tool_dl_urls_input,
+                84.,
+                self.dl_urls_focused,
+            ))
             .child(
                 div()
                     .flex()

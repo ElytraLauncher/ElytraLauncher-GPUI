@@ -506,15 +506,19 @@ impl Shell {
             .h(px(38.))
             .px(px(spacing::MD))
             .cursor_pointer()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, _, cx| {
-                this.online_expanded = !this.online_expanded;
-                cx.notify();
+                if this.online_expanded {
+                    this.start_online_close(cx);
+                } else {
+                    this.online_expanded = true;
+                    cx.notify();
+                }
             }))
             .child(
-                div()
-                    .size(px(7.))
-                    .rounded_full()
-                    .bg(rgba(self.palette.text_tertiary)),
+                Icon::new(IconName::Users)
+                    .size(px(15.))
+                    .text_color(rgba(self.palette.text_secondary)),
             )
             .child(
                 div()
@@ -526,10 +530,15 @@ impl Shell {
             .child(
                 div()
                     .flex_1()
-                    .overflow_hidden()
                     .text_size(px(font::XS))
                     .text_color(rgba(self.palette.text_tertiary))
                     .child(t!("tools.online.statusIdle").to_string()),
+            )
+            .child(
+                div()
+                    .size(px(7.))
+                    .rounded_full()
+                    .bg(rgba(self.palette.text_tertiary)),
             )
             .child(
                 Icon::new(IconName::ChevronDown)
@@ -548,113 +557,198 @@ impl Shell {
                         },
                     ),
             );
-        let popover = if expanded {
-            let primary =
-                |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
-                    simple_button(self, SharedString::from(id), icon, label, true, cx)
-                };
-            let secondary =
-                |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
-                    simple_button(self, SharedString::from(id), icon, label, false, cx)
-                };
-            deferred(
-                div()
-                    .absolute()
-                    .bottom_full()
-                    .left(px(0.))
-                    .right(px(0.))
-                    .p(px(spacing::MD))
-                    .bg(rgba(self.palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .shadow_lg()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::MD))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .with_animation(
-                        SharedString::from("online-pop"),
-                        Animation::new(motion::NORMAL).with_easing(motion::ease),
-                        |el, delta| el.opacity(delta).mt(px(4.0 * (1.0 - delta))),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .child(t!("tools.online.hostSection").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .child(t!("tools.online.hostDesc1").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .child(t!("tools.online.hostDesc2").to_string()),
-                            )
-                            .child(primary(
-                                "online-start-host",
-                                IconName::Link,
-                                t!("tools.online.startHost").to_string(),
-                                cx,
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .child(t!("tools.online.joinSection").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .child(t!("tools.online.joinDesc").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::SM))
-                                    .child(
-                                        div()
-                                            .w(px(52.))
-                                            .text_size(px(font::SM))
-                                            .text_color(rgba(self.palette.text_secondary))
-                                            .child(t!("tools.online.roomCode").to_string()),
-                                    )
-                                    .child(div().flex_1().child(crate::ui::controls::text_field(
-                                        self,
-                                        &self.online_room_input,
-                                    )))
-                                    .child(secondary(
+        let popover =
+            if expanded {
+                let primary =
+                    |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
+                        simple_button(self, SharedString::from(id), icon, label, true, cx)
+                    };
+                let secondary =
+                    |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
+                        simple_button(self, SharedString::from(id), icon, label, false, cx)
+                    };
+                deferred(
+                    div()
+                        .id("online-pop")
+                        .absolute()
+                        .bottom_full()
+                        .left(px(8.))
+                        .right(px(8.))
+                        .mb(px(8.))
+                        .max_h(px(430.))
+                        .overflow_y_scroll()
+                        .px(px(14.))
+                        .py(px(12.))
+                        .bg(rgba(self.palette.surface_card))
+                        .border_1()
+                        .border_color(rgba(self.palette.border_default))
+                        .rounded(px(radius::LG))
+                        .shadow_lg()
+                        .flex()
+                        .flex_col()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .with_animation(
+                            SharedString::from("online-pop"),
+                            Animation::new(motion::NORMAL).with_easing(motion::ease),
+                            |el, delta| el.opacity(delta).mt(px(4.0 * (1.0 - delta))),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .pb(px(8.))
+                                .border_b_1()
+                                .border_color(rgba(self.palette.border_default))
+                                .text_size(px(font::SM))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(self.palette.text_primary))
+                                .child(t!("tools.online.title").to_string())
+                                .child(
+                                    div()
+                                        .id("online-close")
+                                        .size(px(24.))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(radius::SM))
+                                        .cursor_pointer()
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .hover(|style| {
+                                            style
+                                                .bg(rgba(self.palette.surface_hover))
+                                                .text_color(rgba(self.palette.text_primary))
+                                        })
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.online_expanded = false;
+                                            cx.notify();
+                                        }))
+                                        .child(Icon::new(IconName::X).size(px(14.))),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_end()
+                                .gap(px(spacing::SM))
+                                .py(px(spacing::SM))
+                                .child(
+                                    div()
+                                        .size(px(8.))
+                                        .rounded_full()
+                                        .bg(rgba(self.palette.text_tertiary)),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(font::SM))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(rgba(self.palette.text_secondary))
+                                        .child(t!("tools.online.statusIdle").to_string()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .text_align(TextAlign::Right)
+                                .mb(px(6.))
+                                .child(t!("tools.online.protocol").to_string()),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .py(px(spacing::MD))
+                                .border_t_1()
+                                .border_color(rgba(self.palette.border_default))
+                                .child(
+                                    div()
+                                        .text_size(px(13.5))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(rgba(self.palette.text_primary))
+                                        .mb(px(4.))
+                                        .child(t!("tools.online.hostSection").to_string()),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(font::XS))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .mb(px(spacing::SM))
+                                        .child(t!("tools.online.hostDesc1").to_string()),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(font::XS))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .mb(px(spacing::SM))
+                                        .child(t!("tools.online.hostDesc2").to_string()),
+                                )
+                                .child(div().flex().justify_end().pt(px(spacing::SM)).child(
+                                    primary(
+                                        "online-start-host",
+                                        IconName::Link,
+                                        t!("tools.online.startHost").to_string(),
+                                        cx,
+                                    ),
+                                )),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .py(px(spacing::MD))
+                                .border_t_1()
+                                .border_color(rgba(self.palette.border_default))
+                                .child(
+                                    div()
+                                        .text_size(px(13.5))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(rgba(self.palette.text_primary))
+                                        .mb(px(4.))
+                                        .child(t!("tools.online.joinSection").to_string()),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(font::XS))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .mb(px(spacing::SM))
+                                        .child(t!("tools.online.joinDesc").to_string()),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(10.))
+                                        .py(px(5.))
+                                        .child(
+                                            div()
+                                                .w(px(64.))
+                                                .text_size(px(12.5))
+                                                .text_color(rgba(self.palette.text_secondary))
+                                                .child(t!("tools.online.roomCode").to_string()),
+                                        )
+                                        .child(div().flex_1().child(
+                                            crate::ui::controls::text_field(
+                                                self,
+                                                &self.online_room_input,
+                                            ),
+                                        )),
+                                )
+                                .child(div().flex().justify_end().pt(px(spacing::SM)).child(
+                                    secondary(
                                         "online-join",
                                         IconName::Link,
                                         t!("tools.online.join").to_string(),
                                         cx,
-                                    )),
-                            ),
-                    ),
-            )
-            .into_any_element()
-        } else {
-            div().into_any_element()
-        };
+                                    ),
+                                )),
+                        ),
+                )
+                .into_any_element()
+            } else {
+                div().into_any_element()
+            };
         div()
             .relative()
             .flex_shrink_0()
@@ -852,8 +946,8 @@ fn simple_button(
         .flex()
         .items_center()
         .gap(px(6.))
-        .px(px(12.))
-        .py(px(5.))
+        .h(px(32.))
+        .px(px(14.))
         .rounded(px(radius::SM))
         .border_1()
         .border_color(if primary {

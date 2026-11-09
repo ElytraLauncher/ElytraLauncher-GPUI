@@ -102,6 +102,11 @@ pub(crate) struct Shell {
     pub(crate) online_nickname_input: Entity<InputState>,
     pub(crate) online_room_input: Entity<InputState>,
     pub(crate) online_expanded: bool,
+    pub(crate) online_closing: bool,
+    pub(crate) jvm_focused: bool,
+    pub(crate) game_focused: bool,
+    pub(crate) motd_focused: bool,
+    pub(crate) dl_urls_focused: bool,
     pub(crate) tool_status_input: Entity<InputState>,
     pub(crate) motd_input: Entity<TextareaState>,
     pub(crate) motd_text: String,
@@ -456,6 +461,11 @@ impl Shell {
             online_nickname_input,
             online_room_input,
             online_expanded: false,
+            online_closing: false,
+            jvm_focused: false,
+            game_focused: false,
+            motd_focused: false,
+            dl_urls_focused: false,
             tool_status_input,
             tool_status_edition: "java".into(),
             mem_slider,
@@ -622,6 +632,26 @@ impl Shell {
         self.detail_items = crate::resources::scan_resources(&dir, self.detail_tab.dir_name());
     }
 
+    pub(crate) fn start_online_close(&mut self, cx: &mut Context<Self>) {
+        if !self.online_expanded || self.online_closing {
+            return;
+        }
+        self.online_closing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.online_expanded = false;
+                this.online_closing = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     pub(crate) fn apply_theme(&mut self, kind: ThemeKind, cx: &mut Context<Self>) {
         self.theme_kind = kind;
         self.settings.set_theme(kind);
@@ -641,6 +671,9 @@ impl Shell {
         theme.colors.slider_thumb = rgba(0xFFFFFFFF).into();
         theme.focus_ring = false;
         theme.tokens = (&theme.colors).into();
+        let mut highlight = (*theme.highlight_theme).clone();
+        highlight.style.editor_background = Some(rgba(palette.surface_card).into());
+        theme.highlight_theme = std::sync::Arc::new(highlight);
         let from = self.palette;
         let to = *kind.palette();
         cx.spawn(async move |this, cx| {
@@ -804,6 +837,12 @@ impl Render for Shell {
             .text_color(rgba(self.palette.text_secondary))
             .child(self.titlebar(cx))
             .child(self.content(window, cx))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.start_online_close(cx);
+                }),
+            )
             .child(if self.rename_open {
                 self.rename_dialog(window, cx)
             } else {

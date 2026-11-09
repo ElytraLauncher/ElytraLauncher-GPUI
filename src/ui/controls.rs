@@ -153,18 +153,22 @@ pub(crate) fn text_area(
     shell: &Shell,
     input: &Entity<TextareaState>,
     min_height: f32,
+    focused: bool,
 ) -> AnyElement {
-    // bordered(false) 同时关闭 Textarea 聚焦内框；边框交给外层容器，避免双框。
+    // 组件自身的 focus ring 与边框会叠成两层，这里只由容器绘制单层边框。
     div()
         .min_h(px(min_height))
         .flex()
         .flex_col()
         .rounded(px(radius::SM))
         .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .bg(rgba(shell.palette.surface_card))
+        .border_color(rgba(if focused {
+            shell.palette.brand
+        } else {
+            shell.palette.border_default
+        }))
         .p(px(spacing::SM))
-        .child(Textarea::new(input).appearance(true).bordered(false))
+        .child(Textarea::new(input).appearance(false).bordered(false))
         .into_any_element()
 }
 

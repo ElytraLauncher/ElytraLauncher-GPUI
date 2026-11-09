@@ -84,6 +84,10 @@ fn install_input_theme(cx: &mut gpui_kit::App, settings: &Settings) {
     theme.colors.slider_thumb = rgba(0xFFFFFFFF).into();
     theme.focus_ring = false;
     theme.tokens = (&theme.colors).into();
+    let mut highlight = (*theme.highlight_theme).clone();
+    highlight.style.editor_background = Some(rgba(palette.surface_card).into());
+    theme.highlight_theme = std::sync::Arc::new(highlight);
+    theme.tokens = (&theme.colors).into();
 }
 
 #[cfg(test)]
