@@ -858,13 +858,7 @@ impl Shell {
                     .cursor_pointer()
                     .hover(|style| style.opacity(0.96))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        let name = this
-                            .selected
-                            .and_then(|index| this.versions.get(index))
-                            .map(|version| version.id.clone())
-                            .unwrap_or_default();
-                        this.last_action = t!("launch.launchPlaceholder", name = name).to_string();
-                        cx.notify();
+                        this.start_game(cx);
                     }))
                     .child(
                         div()

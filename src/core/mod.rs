@@ -2,8 +2,15 @@
 
 pub(crate) mod accounts;
 pub(crate) mod avatar;
+pub(crate) mod command;
+pub(crate) mod command_data;
 pub(crate) mod community;
+pub(crate) mod give;
+pub(crate) mod give_data;
 pub(crate) mod jdk;
+pub(crate) mod launch;
+pub(crate) mod nbt;
+pub(crate) mod nbt_data;
 pub(crate) mod resources;
 pub(crate) mod settings;
 pub(crate) mod utils;

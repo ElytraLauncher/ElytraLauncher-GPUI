@@ -2,7 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::{Input, InputState, Textarea};
+use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -15,6 +15,48 @@ use crate::ui::motion::HoverConfig;
 use super::TOOLS;
 
 impl Shell {
+    /// 工具详情卡（对齐 Tauri `.tool-card`）：16×18 内边距、8px 圆角、标题 15 / 副标题 12。
+    pub(crate) fn tool_card(
+        &self,
+        title: String,
+        subtitle: String,
+        content: AnyElement,
+    ) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .min_w(px(0.))
+            .px(px(18.))
+            .py(px(16.))
+            .bg(rgba(self.palette.surface_card))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .rounded(px(radius::MD))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .mb(px(14.))
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgba(self.palette.text_primary))
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(subtitle),
+                    ),
+            )
+            .child(content)
+            .into_any_element()
+    }
+
     pub(crate) fn tool_button(
         &self,
         id: &'static str,
@@ -398,78 +440,6 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(crate) fn tool_value_panel(
-        &self,
-        cx: &mut Context<Self>,
-        label_key: &'static str,
-        placeholder_key: &'static str,
-        action_key: &'static str,
-        input: &Entity<InputState>,
-    ) -> AnyElement {
-        let _ = placeholder_key;
-        let action = self.tool_button(
-            "tool-value-generate",
-            IconName::Play,
-            t!(action_key).to_string(),
-            cx,
-        );
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::MD))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::SM))
-                    .child(
-                        div()
-                            .w(px(96.))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!(label_key).to_string()),
-                    )
-                    .child(div().flex_1().child(controls::text_field(self, input)))
-                    .child(action),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .min_h(px(140.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("settings.tools.pending").to_string()),
-            )
-            .into_any_element()
-    }
-
-    pub(crate) fn tool_skinpaint_panel(&self, _cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::MD))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .min_h(px(280.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .bg(rgba(0x0000000A))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("settings.tools.pending").to_string()),
-            )
-            .into_any_element()
-    }
-
     pub(crate) fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let view = self.tool_button(
             "seedmap-view",
@@ -611,27 +581,9 @@ impl Shell {
             let content = match index {
                 0 => self.tool_status_panel(cx),
                 1 => self.tool_motd_panel(cx),
-                2 => self.tool_value_panel(
-                    cx,
-                    "tools.give.item",
-                    "tools.give.itemPlaceholder",
-                    "tools.give.generate",
-                    &self.tool_give_input,
-                ),
-                3 => self.tool_value_panel(
-                    cx,
-                    "tools.entity.type",
-                    "tools.entity.typePlaceholder",
-                    "tools.entity.generate",
-                    &self.tool_entity_input,
-                ),
-                4 => self.tool_value_panel(
-                    cx,
-                    "tools.command.input",
-                    "tools.command.inputPlaceholder",
-                    "tools.command.generate",
-                    &self.tool_command_input,
-                ),
+                2 => self.tool_give_panel(cx),
+                3 => self.tool_entity_panel(cx),
+                4 => self.tool_command_panel(cx),
                 5 => self.tool_skinpaint_panel(cx),
                 6 => self.tool_seedmap_panel(cx),
                 7 => self.tool_worldpreview_panel(cx),
@@ -685,7 +637,7 @@ impl Shell {
                     .child(Icon::new(IconName::ArrowLeft).size(px(14.)))
                     .child(t!("settings.tools.back").to_string()),
                 )
-                .child(self.settings_card(
+                .child(self.tool_card(
                     t!(tool.title_key).to_string(),
                     t!(tool.desc_key).to_string(),
                     content,

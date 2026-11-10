@@ -19,6 +19,10 @@ mod jdk;
 mod launch;
 mod log;
 mod online;
+mod tool_command;
+mod tool_entity;
+mod tool_give;
+mod tool_skinpaint;
 mod tools;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -124,9 +125,59 @@ pub(crate) struct Shell {
     pub(crate) tool_dl_files_input: Entity<InputState>,
     pub(crate) tool_dl_segments_input: Entity<InputState>,
     pub(crate) tool_dl_segments: u32,
-    pub(crate) tool_give_input: Entity<InputState>,
-    pub(crate) tool_entity_input: Entity<InputState>,
-    pub(crate) tool_command_input: Entity<InputState>,
+    pub(crate) give_version: usize,
+    pub(crate) give_item: Option<usize>,
+    pub(crate) give_item_query: Entity<InputState>,
+    pub(crate) give_item_open: bool,
+    pub(crate) give_item_closing: bool,
+    pub(crate) give_name: Entity<InputState>,
+    pub(crate) give_lore: Entity<TextareaState>,
+    pub(crate) give_color: String,
+    pub(crate) give_hex: Entity<InputState>,
+    pub(crate) give_unbreakable: bool,
+    pub(crate) give_hide_tooltip: bool,
+    pub(crate) give_enchant_id: Option<String>,
+    pub(crate) give_enchant_level: Entity<InputState>,
+    pub(crate) give_enchantments: Vec<(String, u32)>,
+    pub(crate) give_attribute_id: Option<String>,
+    pub(crate) give_attribute_amount: Entity<InputState>,
+    pub(crate) give_attributes: Vec<(String, f32)>,
+    pub(crate) give_raw_modern: Entity<TextareaState>,
+    pub(crate) give_raw_legacy: Entity<TextareaState>,
+    pub(crate) entity_version: usize,
+    pub(crate) entity_id: Option<usize>,
+    pub(crate) entity_query: Entity<InputState>,
+    pub(crate) entity_open: bool,
+    pub(crate) entity_closing: bool,
+    pub(crate) entity_flags: [bool; 6],
+    pub(crate) entity_name: Entity<InputState>,
+    pub(crate) entity_health: Entity<InputState>,
+    pub(crate) entity_era_modern: bool,
+    pub(crate) entity_profession: Option<usize>,
+    pub(crate) entity_vtype: Option<usize>,
+    pub(crate) entity_level: Entity<InputState>,
+    pub(crate) entity_trades: Vec<crate::core::nbt::VillagerTrade>,
+    pub(crate) entity_buy: Entity<InputState>,
+    pub(crate) entity_buy_count: Entity<InputState>,
+    pub(crate) entity_sell: Entity<InputState>,
+    pub(crate) entity_sell_count: Entity<InputState>,
+    pub(crate) entity_max_uses: Entity<InputState>,
+    pub(crate) entity_reward_exp: bool,
+    pub(crate) entity_extra: Entity<TextareaState>,
+    pub(crate) command_active: usize,
+    pub(crate) command_inputs: HashMap<String, Entity<InputState>>,
+    pub(crate) command_areas: HashMap<String, Entity<TextareaState>>,
+    pub(crate) command_selects: HashMap<String, String>,
+    pub(crate) command_checks: HashMap<String, bool>,
+    pub(crate) skin_pixels: Vec<u8>,
+    pub(crate) skin_color: u32,
+    pub(crate) skin_eraser: bool,
+    pub(crate) skin_drag: bool,
+    pub(crate) skin_undo: Vec<Vec<u8>>,
+    pub(crate) skin_image: Option<Arc<RenderImage>>,
+    pub(crate) skin_bounds: Rc<std::cell::Cell<Bounds<Pixels>>>,
+    pub(crate) game_running: bool,
+    pub(crate) game_pid: Option<u32>,
     pub(crate) tool_seed_input: Entity<InputState>,
     pub(crate) tool_status_edition: String,
     pub(crate) mem_slider: Entity<SliderState>,
@@ -175,6 +226,41 @@ pub(crate) struct Shell {
     pub(crate) selected: Option<usize>,
     pub(crate) last_action: String,
     pub(crate) _subs: Vec<Subscription>,
+}
+
+/// 读取默认皮肤（assets/steve.png）为 64×64 BGRA 像素缓冲。
+fn load_skin_pixels() -> Vec<u8> {
+    let mut buffer = vec![0u8; 64 * 64 * 4];
+    if let Ok(image) = image::open("assets/steve.png") {
+        let rgba = image.to_rgba8();
+        for y in 0..64u32 {
+            for x in 0..64u32 {
+                let pixel = rgba.get_pixel(x.min(rgba.width() - 1), y.min(rgba.height() - 1));
+                let offset = ((y * 64 + x) * 4) as usize;
+                buffer[offset] = pixel[2];
+                buffer[offset + 1] = pixel[1];
+                buffer[offset + 2] = pixel[0];
+                buffer[offset + 3] = pixel[3];
+            }
+        }
+    }
+    buffer
+}
+
+/// 64×64 像素缓冲 → 512×512 最近邻放大图像（BGRA 序）。
+pub(crate) fn build_skin_image(pixels: &[u8]) -> Option<Arc<RenderImage>> {
+    let mut rgba = vec![0u8; 512 * 512 * 4];
+    for y in 0..512u32 {
+        for x in 0..512u32 {
+            let src_x = x / 8;
+            let src_y = y / 8;
+            let src = ((src_y * 64 + src_x) * 4) as usize;
+            let dst = ((y * 512 + x) * 4) as usize;
+            rgba[dst..dst + 4].copy_from_slice(&pixels[src..src + 4]);
+        }
+    }
+    let buffer = image::RgbaImage::from_raw(512, 512, rgba)?;
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
 
 /// 界面字体：与 Tauri 版的三端中文栈保持一致。
@@ -323,6 +409,82 @@ impl Shell {
         });
         let online_room_input = cx
             .new(|cx| InputState::new(window, cx).placeholder("U/XXXX-XXXX-XXXX-XXXX".to_string()));
+        let skin_pixels = load_skin_pixels();
+        let skin_image = build_skin_image(&skin_pixels);
+        let skin_bounds = Rc::new(std::cell::Cell::new(Bounds {
+            origin: point(px(0.), px(0.)),
+            size: size(px(0.), px(0.)),
+        }));
+        let mut command_inputs: HashMap<String, Entity<InputState>> = HashMap::new();
+        let mut command_areas: HashMap<String, Entity<TextareaState>> = HashMap::new();
+        let mut command_selects: HashMap<String, String> = HashMap::new();
+        let mut command_checks: HashMap<String, bool> = HashMap::new();
+        for def in crate::core::command::COMMANDS {
+            for field in def.fields {
+                let key = format!("{}:{}", def.id, field.key);
+                match field.kind {
+                    crate::core::command::FieldKind::Text
+                    | crate::core::command::FieldKind::Num
+                    | crate::core::command::FieldKind::Item => {
+                        command_inputs.insert(
+                            key,
+                            cx.new(|cx| {
+                                InputState::new(window, cx).default_value(field.default.to_string())
+                            }),
+                        );
+                    }
+                    crate::core::command::FieldKind::Textarea => {
+                        command_areas.insert(key, cx.new(|cx| TextareaState::new(window, cx)));
+                    }
+                    crate::core::command::FieldKind::Check => {
+                        command_checks.insert(key, field.default == "true");
+                    }
+                    _ => {
+                        command_selects.insert(key, field.default.to_string());
+                    }
+                }
+            }
+        }
+        let entity_query = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("tools.entity.entityPlaceholder").to_string())
+        });
+        let entity_name = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("tools.entity.customNamePlaceholder").to_string())
+        });
+        let entity_health = cx.new(|cx| InputState::new(window, cx).default_value("0"));
+        let entity_level = cx.new(|cx| InputState::new(window, cx).default_value("2"));
+        let entity_buy = cx.new(|cx| InputState::new(window, cx).placeholder("diamond"));
+        let entity_buy_count = cx.new(|cx| InputState::new(window, cx).default_value("1"));
+        let entity_sell = cx.new(|cx| InputState::new(window, cx).placeholder("emerald"));
+        let entity_sell_count = cx.new(|cx| InputState::new(window, cx).default_value("1"));
+        let entity_max_uses = cx.new(|cx| InputState::new(window, cx).default_value("8"));
+        let entity_extra = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(t!("tools.entity.extraPlaceholder").to_string())
+        });
+        let give_item_query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("tools.give.itemPlaceholder").to_string())
+        });
+        let give_name = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("tools.give.customNamePlaceholder").to_string())
+        });
+        let give_lore = cx.new(|cx| {
+            TextareaState::new(window, cx).placeholder(t!("tools.give.lorePlaceholder").to_string())
+        });
+        let give_hex = cx.new(|cx| InputState::new(window, cx).placeholder("#RRGGBB".to_string()));
+        let give_enchant_level = cx.new(|cx| InputState::new(window, cx).default_value("1"));
+        let give_attribute_amount = cx.new(|cx| InputState::new(window, cx).default_value("1"));
+        let give_raw_modern = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(t!("tools.give.rawPlaceholderModern").to_string())
+        });
+        let give_raw_legacy = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(t!("tools.give.rawPlaceholderLegacy").to_string())
+        });
         let tool_status_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("tools.status.addressPlaceholder").to_string())
@@ -379,6 +541,9 @@ impl Shell {
                 .default_value("3")
                 .placeholder("3")
         });
+        let tool_seed_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("tools.seedmap.seedPlaceholder").to_string())
+        });
         let tool_dl_segments_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value("8")
@@ -387,16 +552,6 @@ impl Shell {
         let tool_dl_dir_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("tools.download.saveDirPlaceholder").to_string())
-        });
-        let tool_give_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("minecraft:diamond_sword".to_string())
-        });
-        let tool_entity_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("minecraft:zombie".to_string()));
-        let tool_command_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("/give @p diamond 1".to_string()));
-        let tool_seed_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("tools.seedmap.seedPlaceholder").to_string())
         });
         let theme_kind = settings.theme_kind();
         let palette = *theme_kind.palette();
@@ -417,6 +572,74 @@ impl Shell {
         let selected = (!versions.is_empty()).then_some(0);
 
         let mut subs = Vec::new();
+        for input in command_inputs.values() {
+            subs.push(
+                cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        for area in command_areas.values() {
+            subs.push(
+                cx.subscribe_in(area, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        for input in [
+            &entity_query,
+            &entity_name,
+            &entity_health,
+            &entity_level,
+            &entity_buy,
+            &entity_buy_count,
+            &entity_sell,
+            &entity_sell_count,
+            &entity_max_uses,
+        ] {
+            subs.push(
+                cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        subs.push(
+            cx.subscribe_in(&entity_extra, window, |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
+        );
+        for input in [
+            &give_item_query,
+            &give_name,
+            &give_hex,
+            &give_enchant_level,
+            &give_attribute_amount,
+        ] {
+            subs.push(
+                cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        for area in [&give_lore, &give_raw_modern, &give_raw_legacy] {
+            subs.push(
+                cx.subscribe_in(area, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
         subs.push(
             cx.subscribe_in(&cf_key_input, window, |_, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -628,9 +851,59 @@ impl Shell {
             tool_dl_files_input,
             tool_dl_segments_input,
             tool_dl_segments: 8,
-            tool_give_input,
-            tool_entity_input,
-            tool_command_input,
+            give_version: crate::core::give_data::VERSION_OPTIONS.len() - 1,
+            give_item: None,
+            give_item_query,
+            give_item_open: false,
+            give_item_closing: false,
+            give_name,
+            give_lore,
+            give_color: String::new(),
+            give_hex,
+            give_unbreakable: false,
+            give_hide_tooltip: false,
+            give_enchant_id: None,
+            give_enchant_level,
+            give_enchantments: Vec::new(),
+            give_attribute_id: None,
+            give_attribute_amount,
+            give_attributes: Vec::new(),
+            give_raw_modern,
+            give_raw_legacy,
+            entity_version: crate::core::give_data::VERSION_OPTIONS.len() - 1,
+            entity_id: None,
+            entity_query,
+            entity_open: false,
+            entity_closing: false,
+            entity_flags: [false; 6],
+            entity_name,
+            entity_health,
+            entity_era_modern: true,
+            entity_profession: Some(9),
+            entity_vtype: Some(0),
+            entity_level,
+            entity_trades: Vec::new(),
+            entity_buy,
+            entity_buy_count,
+            entity_sell,
+            entity_sell_count,
+            entity_max_uses,
+            entity_reward_exp: true,
+            entity_extra,
+            command_active: 0,
+            command_inputs,
+            command_areas,
+            command_selects,
+            command_checks,
+            skin_pixels,
+            skin_color: 0x2F8F4EFF,
+            skin_eraser: false,
+            skin_drag: false,
+            skin_undo: Vec::new(),
+            skin_image,
+            skin_bounds,
+            game_running: false,
+            game_pid: None,
             tool_seed_input,
             dl_detail_open: false,
             dl_detail_closing: false,
@@ -1156,6 +1429,48 @@ impl Shell {
         .detach();
     }
 
+    /// 收起物品搜索浮层（带收起动画）。
+    pub(crate) fn close_give_items(&mut self, cx: &mut Context<Self>) {
+        if !self.give_item_open {
+            return;
+        }
+        self.give_item_open = false;
+        self.give_item_closing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.give_item_closing = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起实体搜索浮层（带收起动画）。
+    pub(crate) fn close_entity_list(&mut self, cx: &mut Context<Self>) {
+        if !self.entity_open {
+            return;
+        }
+        self.entity_open = false;
+        self.entity_closing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.entity_closing = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// 收起下拉：先标记 closing 播放收起动画，160ms 后真正移除。
     pub(crate) fn close_select(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.open_select.take() else {
@@ -1199,6 +1514,90 @@ impl Shell {
             .ok();
         })
         .detach();
+    }
+
+    /// 启动当前实例（离线账号 + 本地已装配版本）。
+    pub(crate) fn start_game(&mut self, cx: &mut Context<Self>) {
+        if self.game_running {
+            return;
+        }
+        let Some(version) = self
+            .selected
+            .and_then(|index| self.versions.get(index))
+            .cloned()
+        else {
+            self.push_sys_log(t!("launch.status.noVersion").to_string());
+            cx.notify();
+            return;
+        };
+        let Some(jdk) = self.jdk_list.first() else {
+            self.push_sys_log("未找到 Java 运行时，请先在设置中扫描 JDK".to_string());
+            cx.notify();
+            return;
+        };
+        let java = std::path::PathBuf::from(&jdk.path)
+            .join("bin")
+            .join(if cfg!(windows) { "java.exe" } else { "java" });
+        let username = self
+            .offline
+            .last()
+            .cloned()
+            .unwrap_or_else(|| "Player".to_string());
+        let (auto_min, auto_max) = auto_memory_range();
+        let (max_mem, min_mem) = if self.settings.launch.mem_mode == "Auto" {
+            (auto_max, auto_min)
+        } else {
+            (
+                self.settings.launch.mem_mb,
+                self.settings.launch.min_mem.unwrap_or(1024),
+            )
+        };
+        let request = crate::core::launch::LaunchRequest {
+            game_dir: self.game_dir.clone(),
+            version_id: version.id.clone(),
+            java,
+            username: username.clone(),
+            uuid: crate::core::launch::offline_uuid(&username),
+            access_token: "0".to_string(),
+            user_type: "legacy".to_string(),
+            jvm_args: self.jvm_args.clone(),
+            game_args: self.game_args.clone(),
+            window_w: self.settings.launch.win_w,
+            window_h: self.settings.launch.win_h,
+            max_memory_mb: max_mem,
+            min_memory_mb: min_mem,
+            gc_args: Vec::new(),
+            window_title: Some(self.settings.launch.window_title.clone()),
+            game_lang: self.settings.launch.game_lang.clone(),
+        };
+        match crate::core::launch::build_command(&request) {
+            Ok(command) => {
+                let (tx, rx) = futures::channel::oneshot::channel();
+                match crate::core::launch::spawn_game(command, &self.game_dir, move |code| {
+                    let _ = tx.send(code);
+                }) {
+                    Ok(pid) => {
+                        self.game_running = true;
+                        self.game_pid = Some(pid);
+                        self.push_sys_log(format!("已启动 {}（pid {pid}）", version.id));
+                        cx.spawn(async move |this, cx| {
+                            let code = rx.await.unwrap_or(-1);
+                            this.update(cx, |this, cx| {
+                                this.game_running = false;
+                                this.game_pid = None;
+                                this.push_sys_log(format!("游戏退出（{code}）"));
+                                cx.notify();
+                            })
+                            .ok();
+                        })
+                        .detach();
+                    }
+                    Err(error) => self.push_sys_log(error),
+                }
+            }
+            Err(error) => self.push_sys_log(error),
+        }
+        cx.notify();
     }
 
     /// 后退（鼠标侧键 / 返回入口）：按层级逐级退出。
@@ -1262,6 +1661,12 @@ impl Shell {
         }
         if self.offline_open {
             self.close_offline(cx);
+        }
+        if self.give_item_open {
+            self.close_give_items(cx);
+        }
+        if self.entity_open {
+            self.close_entity_list(cx);
         }
     }
 
