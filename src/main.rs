@@ -12,7 +12,7 @@ use std::sync::Arc;
 use gpui_kit::component::Root;
 use gpui_kit::*;
 
-use app::Shell;
+use app::{NavigateBack, Shell};
 use core::settings::Settings;
 use platform::system;
 use ui::theme::*;
@@ -31,6 +31,7 @@ fn main() {
 
     application().with_assets(assets::AllAssets).run(|cx| {
         init(cx);
+        cx.bind_keys([KeyBinding::new("alt-left", NavigateBack, None)]);
         install_input_theme(cx, &settings);
 
         // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关
@@ -42,11 +43,21 @@ fn main() {
                 appears_transparent: true,
                 ..Default::default()
             }),
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(WINDOW_W), px(WINDOW_H)),
-                cx,
-            ))),
+            window_bounds: Some(WindowBounds::Windowed(
+                cx.primary_display()
+                    .map(|display| {
+                        let screen = display.bounds();
+                        let visible = display.visible_bounds();
+                        let center = point(
+                            screen.center().x - visible.origin.x,
+                            screen.center().y - visible.origin.y,
+                        );
+                        Bounds::centered_at(center, size(px(WINDOW_W), px(WINDOW_H)))
+                    })
+                    .unwrap_or_else(|| {
+                        Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx)
+                    }),
+            )),
             icon: image::open("assets/icon.png")
                 .ok()
                 .map(|image| Arc::new(image.to_rgba8())),
@@ -59,7 +70,12 @@ fn main() {
         };
         open_window(options, cx, |window, cx| {
             let shell = cx.new(|cx| Shell::new(window, cx, settings));
+            let back_target = shell.downgrade();
+            cx.on_action(move |_: &NavigateBack, cx| {
+                let _ = back_target.update(cx, |shell, cx| shell.navigate_back(cx));
+            });
             shell.update(cx, |shell, cx| {
+                window.focus(&shell.focus_handle, cx);
                 if shell.jdk_list.is_empty() {
                     shell.refresh_jdks(cx);
                 }

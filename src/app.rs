@@ -19,6 +19,8 @@ use crate::ui::motion::HoverState;
 mod dialogs;
 
 use crate::ui::pages::settings::SettingsTab;
+
+actions!(elytra, [NavigateBack]);
 use crate::ui::theme::*;
 use crate::ui::version::DetailTab;
 
@@ -134,6 +136,7 @@ pub(crate) struct Shell {
     pub(crate) dl_detail_closing: bool,
     pub(crate) relay_confirm_open: bool,
     pub(crate) dialog_closing: Option<&'static str>,
+    pub(crate) last_back: Option<std::time::Instant>,
     pub(crate) auto_cmd_inputs: HashMap<u64, Entity<InputState>>,
     pub(crate) auto_timeout_inputs: HashMap<u64, Entity<InputState>>,
     pub(crate) auto_worlds: Vec<String>,
@@ -146,6 +149,7 @@ pub(crate) struct Shell {
     pub(crate) search_results: Vec<crate::core::community::Project>,
     pub(crate) search_error: Option<String>,
     pub(crate) searching: bool,
+    pub(crate) focus_handle: FocusHandle,
     pub(crate) palette: Palette,
     pub(crate) theme_kind: ThemeKind,
     pub(crate) auth_mode: AuthMode,
@@ -632,6 +636,7 @@ impl Shell {
             dl_detail_closing: false,
             relay_confirm_open: false,
             dialog_closing: None,
+            last_back: None,
             auto_cmd_inputs,
             auto_timeout_inputs,
             auto_worlds,
@@ -644,6 +649,7 @@ impl Shell {
             search_results: Vec::new(),
             search_error: None,
             searching: false,
+            focus_handle: cx.focus_handle(),
             palette,
             theme_kind,
             auth_mode: AuthMode::Offline,
@@ -1195,6 +1201,54 @@ impl Shell {
         .detach();
     }
 
+    /// 后退（鼠标侧键 / 返回入口）：按层级逐级退出。
+    pub(crate) fn navigate_back(&mut self, cx: &mut Context<Self>) {
+        let now = std::time::Instant::now();
+        if self
+            .last_back
+            .is_some_and(|last| now.duration_since(last).as_millis() < 120)
+        {
+            return;
+        }
+        self.last_back = Some(now);
+        if self.open_select.is_some()
+            || self.auto_add_menu.is_some()
+            || self.dir_menu_open
+            || self.offline_open
+        {
+            self.close_all_menus(cx);
+            return;
+        }
+        if self.rename_open || self.pending_delete.is_some() || self.relay_confirm_open {
+            let id = if self.rename_open {
+                "rename"
+            } else if self.pending_delete.is_some() {
+                "delete"
+            } else {
+                "relay"
+            };
+            self.close_dialog(id, cx);
+            return;
+        }
+        if self.active == Nav::Settings && self.settings_tool.is_some() {
+            self.settings_tool = None;
+            self.tool_nav_forward = false;
+            self.hover_states.clear();
+            cx.notify();
+            return;
+        }
+        if self.active == Nav::Launch && self.instance_detail {
+            self.instance_detail = false;
+            self.instance_nav_forward = false;
+            cx.notify();
+            return;
+        }
+        if self.active != Nav::Launch {
+            self.active = Nav::Launch;
+            cx.notify();
+        }
+    }
+
     /// 关闭全部弹出层（点击页面其他位置时调用）。
     pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
         if self.open_select.is_some() {
@@ -1350,10 +1404,35 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let weak = cx.entity().downgrade();
+        let back_listener = canvas(
+            |_, _, _| {},
+            move |_, _, window, _cx| {
+                let weak_mouse = weak.clone();
+                window.on_mouse_event(move |event: &MouseDownEvent, phase, _window, cx| {
+                    if phase == DispatchPhase::Capture
+                        && event.button == MouseButton::Navigate(NavigationDirection::Back)
+                    {
+                        let _ = weak_mouse.update(cx, |this, cx| this.navigate_back(cx));
+                    }
+                });
+                // 兼容鼠标驱动把侧键映射为快捷键（Alt+Left）的情况。
+                let weak_action = weak.clone();
+                window.on_action(
+                    std::any::TypeId::of::<NavigateBack>(),
+                    move |_action, phase, _window, cx| {
+                        if phase == DispatchPhase::Bubble {
+                            let _ = weak_action.update(cx, |this, cx| this.navigate_back(cx));
+                        }
+                    },
+                );
+            },
+        );
         div()
             .flex()
             .flex_col()
             .size_full()
+            .track_focus(&self.focus_handle)
             .font_family(ui_font_family())
             .bg(rgba(self.palette.surface_page))
             .rounded(px(radius::XL))
@@ -1362,6 +1441,15 @@ impl Render for Shell {
             .capture_any_mouse_down(|_, window, cx| {
                 window.blur(cx);
             })
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .child(back_listener.size_full()),
+            )
             .child(self.titlebar(cx))
             .child(self.content(window, cx))
             .on_mouse_down(
@@ -1371,6 +1459,11 @@ impl Render for Shell {
                     this.start_online_close(cx);
                 }),
             )
+            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                if event.button == MouseButton::Navigate(NavigationDirection::Back) {
+                    this.navigate_back(cx);
+                }
+            }))
             .child(if self.rename_open {
                 self.rename_dialog(window, cx)
             } else {

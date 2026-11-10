@@ -183,7 +183,6 @@ impl Shell {
                             .gap(px(6.))
                             .border_r_1()
                             .border_color(rgba(self.palette.border_default))
-                            .bg(rgba(self.palette.surface_page))
                             .children(DetailTab::all().map(|item| {
                                 let active = item == tab;
                                 let id = SharedString::from(format!("detail-tab-{}", item as u8));
