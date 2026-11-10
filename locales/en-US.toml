@@ -233,6 +233,8 @@ minMemory = "Minimum memory (-Xms)"
 memoryOptimize = "Optimize memory before launching the game"
 memoryUsed = "Used %{size}"
 memoryGame = "Allocated %{size}"
+memoryFree = "Remaining %{size}"
+
 
 [settings.jdk]
 title = "Java Runtime"
@@ -248,14 +250,16 @@ processing = "Processing…"
 autoLabel = "Automatic"
 autoDesc = "Match automatically based on the game version requirements"
 jvmArgs = "Java VM arguments"
-jvmArgsPlaceholder = "One JVM argument per line"
+jvmArgsPlaceholder = "-Dfile.encoding=UTF-8"
 gameArgs = "Game arguments"
-gameArgsPlaceholder = "One game argument per line"
+gameArgsPlaceholder = "--width 1280"
 memoryManagement = "Memory management"
 disableWrapper = "Disable Java Launch Wrapper"
 disableAgent = "Disable LWJGL Unsafe Agent"
 highGpu = "Use high-performance GPU"
 
+
+addArg = "Add"
 [settings.jdk.gc]
 preferZgc = "Prefer ZGC (experimental)"
 preferGenerationalZgc = "Prefer Generational ZGC (experimental)"

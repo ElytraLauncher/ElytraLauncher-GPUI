@@ -8,6 +8,8 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::theme::*;
+use gpui_kit::component::scroll::ScrollableElement;
+
 use crate::ui::controls;
 use crate::ui::motion::HoverConfig;
 
@@ -209,6 +211,9 @@ impl Shell {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings_tab = tab;
                     this.settings_tool = None;
+                    if tab == SettingsTab::Launch {
+                        this.refresh_mem_slider(cx);
+                    }
                     cx.notify();
                 }))
                 .child(Icon::new(tab.icon()).size(px(16.)))
@@ -410,6 +415,18 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
+        let optimize = controls::check_toggle(
+            self,
+            SharedString::from("mem-optimize"),
+            self.settings.launch.mem_optimize,
+            t!("settings.launch.memoryOptimize").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.launch.mem_optimize = !this.settings.launch.mem_optimize;
+            this.settings.save();
+            cx.notify();
+        }));
         let launch = self.settings_card(
             t!("settings.launch.title").to_string(),
             t!("settings.launch.subtitle").to_string(),
@@ -441,64 +458,88 @@ impl Shell {
                     t!("settings.launch.gameLanguage").to_string(),
                     div().w(px(220.)).child(lang_select).into_any_element(),
                 ))
-                .child(verify_ssl)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::LG))
+                        .child(verify_ssl)
+                        .child(optimize),
+                )
                 .into_any_element(),
         );
 
         let mem_custom = self.settings.launch.mem_mode == "Custom";
-        let mem_auto = controls::check_toggle(
-            self,
-            SharedString::from("mem-auto"),
-            !mem_custom,
-            t!("settings.launch.memoryAuto").to_string(),
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.settings.launch.mem_mode = "Auto".into();
-            this.settings.save();
-            cx.notify();
-        }));
-        let mem_mode_custom = controls::check_toggle(
-            self,
-            SharedString::from("mem-custom"),
-            mem_custom,
-            t!("settings.launch.memoryCustom").to_string(),
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.settings.launch.mem_mode = "Custom".into();
-            this.settings.save();
-            cx.notify();
-        }));
-        let mem_slider = controls::slider(self, &self.mem_slider);
-        let min_mem_on = self.settings.launch.min_mem.is_some();
-        let min_toggle = controls::check_toggle(
-            self,
-            SharedString::from("mem-min"),
-            min_mem_on,
-            t!("settings.launch.minMemory").to_string(),
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.settings.launch.min_mem = if this.settings.launch.min_mem.is_some() {
-                None
-            } else {
-                Some(1024)
-            };
-            this.settings.save();
-            cx.notify();
-        }));
-        let min_slider = if self.settings.launch.min_mem.is_some() {
-            controls::slider(self, &self.mem_min_slider)
-        } else {
-            div().into_any_element()
+        // 单开关：勾选 = 自动，取消 = 自定义（滑块随单选状态出现）
+        // 滑块始终可拖：拖动即自定义；「自动」按钮恢复按可用内存自动计算的范围
+        let auto_button = {
+            let active = !mem_custom;
+            let mut button = self
+                .hoverable(
+                    "mem-auto",
+                    HoverConfig::new()
+                        .bg(
+                            if active {
+                                self.palette.brand_bg
+                            } else {
+                                0x00000000
+                            },
+                            self.palette.brand_bg,
+                        )
+                        .radius(radius::SM),
+                    cx,
+                )
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .h(px(28.))
+                .px(px(10.))
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .text_size(px(font::SM))
+                .text_color(if active {
+                    rgba(self.palette.brand)
+                } else {
+                    rgba(self.palette.text_secondary)
+                });
+            button = button.on_click(cx.listener(|this, _, _window, cx| {
+                this.settings.launch.mem_mode = "Auto".into();
+                let (start, end) = crate::app::auto_memory_range();
+                this.settings.launch.min_mem = Some(start);
+                this.settings.launch.mem_mb = end;
+                this.refresh_mem_slider(cx);
+                this.settings.save();
+                cx.notify();
+            }));
+            button
+                .child(t!("settings.launch.memoryAuto").to_string())
+                .into_any_element()
         };
-        let min_value = self
-            .settings
-            .launch
-            .min_mem
-            .map(|value| format!("{value} MB"))
-            .unwrap_or_default();
+        let mem_slider = controls::slider(self, &self.mem_slider, false);
+        let (auto_min, auto_max) = crate::app::auto_memory_range();
+        let (mem_total, mem_avail) = crate::app::memory_info();
+        let mem_min = self.settings.launch.min_mem.unwrap_or(auto_min);
+        let mem_max = if mem_custom {
+            self.settings.launch.mem_mb.min(mem_avail.max(1024))
+        } else {
+            auto_max
+        };
+        let mem_label = format!(
+            "{:.1} GB – {:.1} GB",
+            mem_min as f32 / 1024.0,
+            mem_max as f32 / 1024.0
+        );
+        let mem_value = format!("{:.1} GB", mem_max as f32 / 1024.0);
+        let used_pct = if mem_total > 0 {
+            (mem_total - mem_avail) as f32 / mem_total as f32
+        } else {
+            0.0
+        };
+        let game_pct = if mem_total > 0 {
+            (mem_max as f32 / mem_total as f32).min(1.0 - used_pct)
+        } else {
+            0.0
+        };
         let optimize = controls::check_toggle(
             self,
             SharedString::from("mem-optimize"),
@@ -511,7 +552,6 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        let mem_value = format!("{:.1} GB", self.settings.launch.mem_mb as f32 / 1024.0);
         let memory = self.settings_card(
             t!("settings.launch.memoryTitle").to_string(),
             t!("settings.launch.memorySubtitle").to_string(),
@@ -519,60 +559,116 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .gap(px(spacing::LG))
-                .child(mem_auto)
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap(px(spacing::MD))
-                        .child(mem_mode_custom)
+                        .h(px(32.))
+                        .child(auto_button)
                         .child(mem_slider)
                         .child(
                             div()
                                 .text_size(px(font::SM))
-                                .text_color(if mem_custom {
-                                    rgba(self.palette.text_primary)
-                                } else {
-                                    rgba(self.palette.text_tertiary)
-                                })
-                                .child(mem_value),
+                                .text_color(rgba(self.palette.text_secondary))
+                                .child(mem_label),
                         ),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::MD))
-                        .child(min_toggle)
-                        .child(min_slider)
-                        .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .child(min_value),
-                        ),
-                )
-                .child(optimize)
                 .child(
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(4.))
+                        .gap(px(6.))
                         .child(
                             div()
-                                .h(px(8.))
-                                .w_full()
-                                .rounded_full()
-                                .bg(rgba(self.palette.surface_hover)),
+                                .relative()
+                                .h(px(16.))
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .text_size(px(11.))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .child(
+                                            t!(
+                                                "settings.launch.memoryUsed",
+                                                size = format!(
+                                                    "{:.1} GB",
+                                                    (mem_total - mem_avail) as f32 / 1024.0
+                                                )
+                                            )
+                                            .to_string(),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .left(relative(used_pct.clamp(0.04, 0.96)))
+                                        .text_size(px(11.))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .child(
+                                            t!(
+                                                "settings.launch.memoryGame",
+                                                size = mem_value.clone()
+                                            )
+                                            .to_string(),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .right_0()
+                                        .text_size(px(11.))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .child(
+                                            t!(
+                                                "settings.launch.memoryFree",
+                                                size = format!(
+                                                    "{:.1} GB",
+                                                    mem_avail.saturating_sub(mem_max) as f32
+                                                        / 1024.0
+                                                )
+                                            )
+                                            .to_string(),
+                                        ),
+                                ),
                         )
                         .child(
                             div()
-                                .flex()
-                                .justify_between()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .child(t!("settings.launch.memoryUsed", size = "—").to_string())
-                                .child("— / —"),
+                                .relative()
+                                .h(px(10.))
+                                .w_full()
+                                .rounded(px(5.))
+                                .overflow_hidden()
+                                .bg(rgba(self.palette.border_default))
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left_0()
+                                        .h_full()
+                                        .w(relative(used_pct))
+                                        .bg(rgba(self.palette.danger)),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left(relative(used_pct))
+                                        .h_full()
+                                        .w(relative(game_pct))
+                                        .bg(rgba(self.palette.success)),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(rgba(self.palette.text_secondary))
+                                .child(format!(
+                                    "{:.1} GB / {:.1} GB",
+                                    (mem_total - mem_avail) as f32 / 1024.0,
+                                    mem_total as f32 / 1024.0
+                                )),
                         ),
                 )
                 .into_any_element(),
@@ -598,6 +694,91 @@ impl Shell {
             .child(memory)
             .child(self.settings_jdk_panel(cx))
             .child(autotasks)
+            .into_any_element()
+    }
+
+    fn arg_list(&self, is_jvm: bool, cx: &mut Context<Self>) -> AnyElement {
+        let items = if is_jvm {
+            &self.jvm_args
+        } else {
+            &self.game_args
+        };
+        if items.is_empty() {
+            return div().into_any_element();
+        }
+        let rows: Vec<AnyElement> = items
+            .iter()
+            .enumerate()
+            .map(|(index, arg)| {
+                let id = SharedString::from(format!(
+                    "arg-del-{}-{index}",
+                    if is_jvm { "jvm" } else { "game" }
+                ));
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::SM))
+                    .h(px(28.))
+                    .px(px(spacing::SM))
+                    .rounded(px(radius::SM))
+                    .bg(rgba(self.palette.surface_hover))
+                    .child(
+                        div()
+                            .flex_1()
+                            .overflow_hidden()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(arg.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(id)
+                            .size(px(20.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .hover(|style| style.bg(rgba(0xE5484D1F)).text_color(rgba(0xE5484DFF)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if is_jvm {
+                                    this.remove_jvm_arg(index);
+                                } else {
+                                    this.remove_game_arg(index);
+                                }
+                                cx.notify();
+                            }))
+                            .child(Icon::new(IconName::X).size(px(12.)))
+                            .into_any_element(),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        // 28px 行高 + 4px 间距，最多显示 4 条，超出滚动
+        div()
+            .id(SharedString::from(format!(
+                "arg-list-{}",
+                if is_jvm { "jvm" } else { "game" }
+            )))
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .ml(px(96. + spacing::MD))
+            .max_h(px(28. * 4. + 4. * 3.))
+            .track_scroll(if is_jvm {
+                &self.jvm_args_scroll
+            } else {
+                &self.game_args_scroll
+            })
+            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+            .overflow_y_scrollbar()
+            .id(if is_jvm {
+                "arg-scroll-jvm"
+            } else {
+                "arg-scroll-game"
+            })
+            .children(rows)
             .into_any_element()
     }
 
@@ -742,30 +923,96 @@ impl Shell {
                         )),
                 )
                 .child(
-                    self.settings_field_row(
-                        t!("settings.jdk.jvmArgs").to_string(),
-                        div()
-                            .min_h(px(96.))
-                            .rounded(px(radius::SM))
-                            .border_1()
-                            .border_color(rgba(self.palette.border_default))
-                            .p(px(spacing::SM))
-                            .child(Textarea::new(&self.jvm_args_input))
-                            .into_any_element(),
-                    ),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(spacing::SM))
+                        .child(
+                            self.settings_field_row(
+                                t!("settings.jdk.jvmArgs").to_string(),
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(spacing::SM))
+                                    .child(div().flex_1().child(controls::text_field_clear(
+                                        self,
+                                        &self.jvm_args_input,
+                                    )))
+                                    .child(
+                                        div()
+                                            .id("jvm-add")
+                                            .h(px(32.))
+                                            .px(px(14.))
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .rounded(px(radius::MD))
+                                            .border_1()
+                                            .border_color(rgba(self.palette.border_default))
+                                            .cursor_pointer()
+                                            .text_size(px(font::SM))
+                                            .text_color(rgba(self.palette.text_secondary))
+                                            .hover(|style| {
+                                                style
+                                                    .border_color(rgba(self.palette.brand))
+                                                    .text_color(rgba(self.palette.brand))
+                                            })
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.add_jvm_arg(window, cx);
+                                            }))
+                                            .child(Icon::new(IconName::Plus).size(px(14.)))
+                                            .child(t!("settings.jdk.addArg").to_string()),
+                                    )
+                                    .into_any_element(),
+                            ),
+                        )
+                        .child(self.arg_list(true, cx)),
                 )
                 .child(
-                    self.settings_field_row(
-                        t!("settings.jdk.gameArgs").to_string(),
-                        div()
-                            .min_h(px(64.))
-                            .rounded(px(radius::SM))
-                            .border_1()
-                            .border_color(rgba(self.palette.border_default))
-                            .p(px(spacing::SM))
-                            .child(Textarea::new(&self.game_args_input))
-                            .into_any_element(),
-                    ),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(spacing::SM))
+                        .child(
+                            self.settings_field_row(
+                                t!("settings.jdk.gameArgs").to_string(),
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(spacing::SM))
+                                    .child(div().flex_1().child(controls::text_field_clear(
+                                        self,
+                                        &self.game_args_input,
+                                    )))
+                                    .child(
+                                        div()
+                                            .id("game-add")
+                                            .h(px(32.))
+                                            .px(px(14.))
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .rounded(px(radius::MD))
+                                            .border_1()
+                                            .border_color(rgba(self.palette.border_default))
+                                            .cursor_pointer()
+                                            .text_size(px(font::SM))
+                                            .text_color(rgba(self.palette.text_secondary))
+                                            .hover(|style| {
+                                                style
+                                                    .border_color(rgba(self.palette.brand))
+                                                    .text_color(rgba(self.palette.brand))
+                                            })
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.add_game_arg(window, cx);
+                                            }))
+                                            .child(Icon::new(IconName::Plus).size(px(14.)))
+                                            .child(t!("settings.jdk.addArg").to_string()),
+                                    )
+                                    .into_any_element(),
+                            ),
+                        )
+                        .child(self.arg_list(false, cx)),
                 )
                 .child(self.settings_field_row(
                     t!("settings.jdk.memoryManagement").to_string(),
@@ -1161,8 +1408,8 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        let threads_slider = controls::slider(self, &self.threads_slider);
-        let speed_slider = controls::slider(self, &self.speed_slider);
+        let threads_slider = controls::slider(self, &self.threads_slider, false);
+        let speed_slider = controls::slider(self, &self.speed_slider, false);
         let speed_label = if dl.max_speed_kb == 0 {
             t!("settings.download.unlimited").to_string()
         } else {

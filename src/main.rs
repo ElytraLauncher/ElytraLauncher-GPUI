@@ -78,12 +78,14 @@ fn install_input_theme(cx: &mut gpui_kit::App, settings: &Settings) {
     theme.colors.ring = rgba(palette.brand).into();
     theme.colors.border = rgba(palette.border_default).into();
     theme.colors.background = rgba(palette.surface_card).into();
+    theme.colors.muted_foreground = rgba(palette.text_tertiary).into();
     theme.colors.primary = rgba(palette.brand).into();
     theme.colors.primary_foreground = rgba(0xFFFFFFFF).into();
     theme.colors.slider_bar = rgba(palette.brand).into();
     theme.colors.slider_thumb = rgba(0xFFFFFFFF).into();
     theme.focus_ring = false;
     theme.tokens = (&theme.colors).into();
+    theme.scrollbar_mode = gpui_kit::base::ScrollbarMode::Always;
     let mut highlight = (*theme.highlight_theme).clone();
     highlight.style.editor_background = Some(rgba(palette.surface_card).into());
     theme.highlight_theme = std::sync::Arc::new(highlight);

@@ -233,6 +233,8 @@ minMemory = "最小内存（-Xms）"
 memoryOptimize = "启动游戏前进行内存优化"
 memoryUsed = "已使用 %{size}"
 memoryGame = "游戏分配 %{size}"
+memoryFree = "剩余 %{size}"
+
 
 [settings.jdk]
 title = "Java 运行时"
@@ -248,14 +250,16 @@ processing = "正在处理…"
 autoLabel = "自动选择"
 autoDesc = "根据游戏版本需求自动匹配"
 jvmArgs = "Java 虚拟机参数"
-jvmArgsPlaceholder = "每行一个 JVM 参数"
+jvmArgsPlaceholder = "-Dfile.encoding=UTF-8"
 gameArgs = "游戏参数"
-gameArgsPlaceholder = "每行一个游戏参数"
+gameArgsPlaceholder = "--width 1280"
 memoryManagement = "内存管理"
 disableWrapper = "禁用 Java Launch Wrapper"
 disableAgent = "禁用 LWJGL Unsafe Agent"
 highGpu = "使用高性能显卡"
 
+
+addArg = "添加"
 [settings.jdk.gc]
 preferZgc = "首选 ZGC（实验性）"
 preferGenerationalZgc = "首选分代 ZGC（实验性）"

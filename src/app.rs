@@ -88,8 +88,12 @@ pub(crate) struct Shell {
     pub(crate) settings_tab: SettingsTab,
     pub(crate) open_select: Option<SharedString>,
     pub(crate) launch_title_input: Entity<InputState>,
-    pub(crate) jvm_args_input: Entity<TextareaState>,
-    pub(crate) game_args_input: Entity<TextareaState>,
+    pub(crate) jvm_args_input: Entity<InputState>,
+    pub(crate) game_args_input: Entity<InputState>,
+    pub(crate) jvm_args: Vec<String>,
+    pub(crate) game_args: Vec<String>,
+    pub(crate) jvm_args_scroll: ScrollHandle,
+    pub(crate) game_args_scroll: ScrollHandle,
     pub(crate) win_w_input: Entity<InputState>,
     pub(crate) win_h_input: Entity<InputState>,
     pub(crate) ext_user_input: Entity<InputState>,
@@ -120,7 +124,6 @@ pub(crate) struct Shell {
     pub(crate) tool_seed_input: Entity<InputState>,
     pub(crate) tool_status_edition: String,
     pub(crate) mem_slider: Entity<SliderState>,
-    pub(crate) mem_min_slider: Entity<SliderState>,
     pub(crate) threads_slider: Entity<SliderState>,
     pub(crate) speed_slider: Entity<SliderState>,
     pub(crate) settings_tool: Option<usize>,
@@ -147,6 +150,35 @@ pub(crate) struct Shell {
     pub(crate) selected: Option<usize>,
     pub(crate) last_action: String,
     pub(crate) _subs: Vec<Subscription>,
+}
+
+/// 返回 (总内存 MB, 可用内存 MB)。
+pub(crate) fn memory_info() -> (u32, u32) {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut status = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        unsafe {
+            if GlobalMemoryStatusEx(&mut status).is_ok() {
+                let mb = |bytes: u64| (bytes / 1024 / 1024).min(u32::MAX as u64) as u32;
+                return (mb(status.ullTotalPhys), mb(status.ullAvailPhys));
+            }
+        }
+    }
+    (16384, 8192)
+}
+
+/// 自动内存范围：从当前可用内存中取 60%（至少 2048 MB），上限不超过可用内存。
+pub(crate) fn auto_memory_range() -> (u32, u32) {
+    let (_, avail) = memory_info();
+    if avail == 0 {
+        return (1024, 4096);
+    }
+    let max = ((avail as f32 * 0.60) as u32).max(2048).min(avail);
+    (1024, max)
 }
 
 impl Shell {
@@ -180,17 +212,27 @@ impl Shell {
                 .placeholder(t!("settings.launch.windowTitlePlaceholder").to_string())
         });
         let jvm_args_input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(4)
-                .default_value(settings.launch.jvm_args.clone())
+            InputState::new(window, cx)
                 .placeholder(t!("settings.jdk.jvmArgsPlaceholder").to_string())
         });
         let game_args_input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(2)
-                .default_value(settings.launch.game_args.clone())
+            InputState::new(window, cx)
                 .placeholder(t!("settings.jdk.gameArgsPlaceholder").to_string())
         });
+        let jvm_args: Vec<String> = settings
+            .launch
+            .jvm_args
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect();
+        let game_args: Vec<String> = settings
+            .launch
+            .game_args
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect();
         let win_w_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(settings.launch.win_w.to_string())
@@ -240,19 +282,28 @@ impl Shell {
             InputState::new(window, cx)
                 .placeholder(t!("tools.status.addressPlaceholder").to_string())
         });
+        let (auto_min, auto_max) = auto_memory_range();
+        let (_, avail_mb) = memory_info();
+        let mem_auto = settings.launch.mem_mode == "Auto";
+        let mem_range = if mem_auto {
+            (auto_min as f32, auto_max as f32)
+        } else {
+            (
+                settings.launch.min_mem.unwrap_or(1024) as f32,
+                settings.launch.mem_mb as f32,
+            )
+        };
+        let mem_capacity = if mem_auto {
+            auto_max.max(1024) as f32
+        } else {
+            avail_mb.max(settings.launch.mem_mb).max(1024) as f32
+        };
         let mem_slider = cx.new(|_| {
             SliderState::new()
-                .max(32768.)
-                .min(1024.)
-                .step(256.)
-                .default_value(settings.launch.mem_mb as f32)
-        });
-        let mem_min_slider = cx.new(|_| {
-            SliderState::new()
-                .max(settings.launch.mem_mb as f32)
+                .max(mem_capacity)
                 .min(256.)
-                .step(128.)
-                .default_value(settings.launch.min_mem.unwrap_or(1024) as f32)
+                .step(256.)
+                .default_value(mem_range)
         });
         let threads_slider = cx.new(|_| {
             SliderState::new()
@@ -332,25 +383,20 @@ impl Shell {
         subs.push(cx.subscribe_in(
             &jvm_args_input,
             window,
-            |this, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.sync_launch_inputs(cx);
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_jvm_arg(window, cx);
                 }
             },
         ));
         subs.push(
             cx.subscribe(&mem_slider, |this, _state, event: &SliderEvent, cx| {
                 if let SliderEvent::Change(value) = event {
-                    this.settings.launch.mem_mb = (value.end().round() as u32 / 256) * 256;
-                    this.settings.save();
-                    cx.notify();
-                }
-            }),
-        );
-        subs.push(
-            cx.subscribe(&mem_min_slider, |this, _state, event: &SliderEvent, cx| {
-                if let SliderEvent::Change(value) = event {
-                    this.settings.launch.min_mem = Some((value.end().round() as u32 / 128) * 128);
+                    let start = ((value.start().round() as u32) / 256) * 256;
+                    let end = ((value.end().round() as u32) / 256) * 256;
+                    this.settings.launch.min_mem = Some(start.max(256));
+                    this.settings.launch.mem_mb = end.max(start + 256);
+                    this.settings.launch.mem_mode = "Custom".into();
                     this.settings.save();
                     cx.notify();
                 }
@@ -387,9 +433,9 @@ impl Shell {
         subs.push(cx.subscribe_in(
             &game_args_input,
             window,
-            |this, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.sync_launch_inputs(cx);
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_game_arg(window, cx);
                 }
             },
         ));
@@ -449,6 +495,10 @@ impl Shell {
             launch_title_input,
             jvm_args_input,
             game_args_input,
+            jvm_args,
+            game_args,
+            jvm_args_scroll: ScrollHandle::new(),
+            game_args_scroll: ScrollHandle::new(),
             win_w_input,
             win_h_input,
             ext_user_input,
@@ -469,7 +519,6 @@ impl Shell {
             tool_status_input,
             tool_status_edition: "java".into(),
             mem_slider,
-            mem_min_slider,
             threads_slider,
             speed_slider,
             motd_input,
@@ -525,10 +574,52 @@ impl Shell {
         self.refresh_detail_items();
     }
 
+    pub(crate) fn add_jvm_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.jvm_args_input.read(cx).value().trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.jvm_args.push(text);
+        self.jvm_args_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.persist_args();
+        cx.notify();
+    }
+
+    pub(crate) fn add_game_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.game_args_input.read(cx).value().trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.game_args.push(text);
+        self.game_args_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.persist_args();
+        cx.notify();
+    }
+
+    pub(crate) fn remove_jvm_arg(&mut self, index: usize) {
+        if index < self.jvm_args.len() {
+            self.jvm_args.remove(index);
+            self.persist_args();
+        }
+    }
+
+    pub(crate) fn remove_game_arg(&mut self, index: usize) {
+        if index < self.game_args.len() {
+            self.game_args.remove(index);
+            self.persist_args();
+        }
+    }
+
+    fn persist_args(&mut self) {
+        self.settings.launch.jvm_args = self.jvm_args.join("\n");
+        self.settings.launch.game_args = self.game_args.join("\n");
+        self.settings.save();
+    }
+
     fn sync_launch_inputs(&mut self, cx: &mut Context<Self>) {
         self.settings.launch.window_title = self.launch_title_input.read(cx).value().to_string();
-        self.settings.launch.jvm_args = self.jvm_args_input.read(cx).value().to_string();
-        self.settings.launch.game_args = self.game_args_input.read(cx).value().to_string();
         if let Ok(value) = self.win_w_input.read(cx).value().trim().parse::<u32>() {
             self.settings.launch.win_w = value;
         }
@@ -632,6 +723,46 @@ impl Shell {
         self.detail_items = crate::resources::scan_resources(&dir, self.detail_tab.dir_name());
     }
 
+    /// 按当前可用内存重建内存滑块（SliderState 的上限不可变，只能重建）。
+    pub(crate) fn refresh_mem_slider(&mut self, cx: &mut Context<Self>) {
+        let (_, avail) = memory_info();
+        let auto = self.settings.launch.mem_mode == "Auto";
+        let (min, max) = if auto {
+            auto_memory_range()
+        } else {
+            (
+                self.settings.launch.min_mem.unwrap_or(1024),
+                self.settings.launch.mem_mb.min(avail.max(1024)),
+            )
+        };
+        let capacity = if auto {
+            max.max(1024)
+        } else {
+            avail.max(max).max(1024)
+        };
+        self.mem_slider = cx.new(|_| {
+            SliderState::new()
+                .max(capacity as f32)
+                .min(256.)
+                .step(256.)
+                .default_value((min as f32, max as f32))
+        });
+        self._subs.push(
+            cx.subscribe(&self.mem_slider, |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    let (_, avail) = memory_info();
+                    let start = ((value.start().round() as u32) / 256) * 256;
+                    let end = ((value.end().round() as u32) / 256) * 256;
+                    this.settings.launch.min_mem = Some(start.max(256));
+                    this.settings.launch.mem_mb = end.max(start + 256).min(avail.max(start + 256));
+                    this.settings.launch.mem_mode = "Custom".into();
+                    this.settings.save();
+                    cx.notify();
+                }
+            }),
+        );
+    }
+
     pub(crate) fn start_online_close(&mut self, cx: &mut Context<Self>) {
         if !self.online_expanded || self.online_closing {
             return;
@@ -662,6 +793,8 @@ impl Shell {
         theme.colors.ring = rgba(palette.brand).into();
         theme.colors.border = rgba(palette.border_default).into();
         theme.colors.background = rgba(palette.surface_card).into();
+        theme.colors.muted_foreground = rgba(palette.text_tertiary).into();
+        theme.colors.muted_foreground = rgba(palette.text_tertiary).into();
         theme.colors.primary = rgba(palette.brand).into();
         theme.colors.primary_foreground = rgba(0xFFFFFFFF).into();
         theme.colors.accent = rgba(palette.brand_bg).into();
@@ -670,6 +803,7 @@ impl Shell {
         theme.colors.slider_bar = rgba(palette.brand).into();
         theme.colors.slider_thumb = rgba(0xFFFFFFFF).into();
         theme.focus_ring = false;
+        theme.scrollbar_mode = gpui_kit::base::ScrollbarMode::Always;
         theme.tokens = (&theme.colors).into();
         let mut highlight = (*theme.highlight_theme).clone();
         highlight.style.editor_background = Some(rgba(palette.surface_card).into());

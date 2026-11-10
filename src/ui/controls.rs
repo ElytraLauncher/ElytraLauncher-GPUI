@@ -138,6 +138,17 @@ pub(crate) fn text_field(shell: &Shell, input: &Entity<InputState>) -> AnyElemen
         .into_any_element()
 }
 
+/// 单行输入（带行内清空按钮），用于参数列表的添加行。
+pub(crate) fn text_field_clear(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
+    let _ = shell;
+    div()
+        .h(px(30.))
+        .flex()
+        .items_center()
+        .child(Input::new(input).h(px(30.)).cleanable(true))
+        .into_any_element()
+}
+
 pub(crate) fn text_field_masked(shell: &Shell, input: &Entity<InputState>) -> AnyElement {
     let _ = shell;
     div()
@@ -215,15 +226,17 @@ pub(crate) fn check_toggle(
         .px(px(2.))
         .py(px(2.))
         .cursor_pointer()
-        .text_size(px(font::SM))
-        .text_color(rgba(shell.palette.text_secondary))
+        .text_size(px(font::BASE))
+        .text_color(rgba(shell.palette.text_primary))
         .child(mark)
         .child(label)
 }
 
-pub(crate) fn slider(_shell: &Shell, state: &Entity<SliderState>) -> AnyElement {
+pub(crate) fn slider(_shell: &Shell, state: &Entity<SliderState>, disabled: bool) -> AnyElement {
     div()
-        .w(px(220.))
-        .child(Slider::new(state))
+        .w_full()
+        .flex_1()
+        .min_w(px(120.))
+        .child(Slider::new(state).disabled(disabled).w_full())
         .into_any_element()
 }
