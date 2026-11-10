@@ -6,7 +6,7 @@ use std::time::Duration;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::theme::*;
+use crate::ui::theme::*;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct HoverState {
@@ -105,7 +105,13 @@ impl Shell {
                                 SharedString::from(format!("hover-bg-{key}")),
                                 Animation::new(config.duration).with_easing(motion::ease),
                                 move |el, delta| {
-                                    let opacity = if hovered && key > 0 { delta } else { 0.0 };
+                                    let opacity = if key == 0 {
+                                        0.0
+                                    } else if hovered {
+                                        delta
+                                    } else {
+                                        1.0 - delta
+                                    };
                                     el.opacity(opacity)
                                 },
                             ),
@@ -138,7 +144,13 @@ impl Shell {
                                 SharedString::from(format!("hover-border-{key}")),
                                 Animation::new(config.duration).with_easing(motion::ease),
                                 move |el, delta| {
-                                    let opacity = if hovered && key > 0 { delta } else { 0.0 };
+                                    let opacity = if key == 0 {
+                                        0.0
+                                    } else if hovered {
+                                        delta
+                                    } else {
+                                        1.0 - delta
+                                    };
                                     el.opacity(opacity)
                                 },
                             ),

@@ -2,7 +2,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::theme::*;
+use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn tasks_page(&self, _cx: &mut Context<Self>) -> AnyElement {

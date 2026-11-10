@@ -5,6 +5,7 @@ downloadDetail = "任务中心"
 settings = "设置"
 
 [common.action]
+cancel = "取消"
 search = "搜索"
 save = "保存"
 copy = "复制"
@@ -257,6 +258,14 @@ memoryManagement = "内存管理"
 disableWrapper = "禁用 Java Launch Wrapper"
 disableAgent = "禁用 LWJGL Unsafe Agent"
 highGpu = "使用高性能显卡"
+optionDesc = "%{vendor} · %{bits} 位 · %{path}"
+dirMissing = "目标目录不存在"
+noJavaFound = "未在目录中找到 Java 环境"
+javaNotFound = "未找到 Java 可执行文件"
+versionParse = "无法解析 Java 版本"
+scanFailed = "Java 检测失败"
+downloadUnavailable = "JDK 下载功能待接入"
+
 
 
 addArg = "添加"
@@ -269,8 +278,59 @@ custom = "自定义（不追加 GC 参数）"
 
 [settings.autoTasks]
 title = "自动任务"
-desc = "启动前与退出后自动执行的任务"
+subtitle = "启动前 / 崩溃时 / 退出后自动执行的动作；内置动作跨平台，自定义命令走系统命令行"
+save = "保存"
+runOnce = "立即执行一次（%{phase}）"
+runNow = "立即执行"
+notConfigured = "尚未配置动作"
+kindCommand = "命令"
+kindBuiltin = "内置"
+delete = "删除"
+commandPlaceholder = "如：echo hello > D:\backup.txt（Windows cmd /C，其余 sh -c）"
+timeout = "超时"
+seconds = "秒"
+scopeAll = "全部世界"
+scopeSelected = "指定世界"
+keep = "保留"
+copies = "份"
+noWorlds = "未发现存档"
+addAction = "添加动作"
+customCommand = "自定义命令"
+failureLabel = "启动前动作失败时"
+abortLaunch = "终止启动"
+continueLaunch = "继续启动"
+globalEmpty = "全局未配置动作"
+disabled = "（已停用）"
+note = "全局自动任务在「设置 → 启动设置」中编辑；本页点「使用自定义自动任务」可为该实例单独配置。"
+savedGlobal = "已保存全局自动任务"
+scopeSelectedCount = "指定 %{count} 个世界"
+backupSummary = "备份存档（%{scope}，保留 %{keep} 份）"
+emptyCommand = "（空命令）"
+unknownAction = "未知动作"
 
+[settings.autoTasks.phases.preLaunch]
+label = "启动前"
+desc = "启动游戏前执行；失败是否中止由下方开关决定"
+
+[settings.autoTasks.phases.onCrash]
+label = "崩溃时"
+desc = "检测到崩溃（非零退出且有崩溃证据）后执行"
+
+[settings.autoTasks.phases.postExit]
+label = "退出后"
+desc = "游戏退出后总是执行"
+
+[settings.autoTasks.builtin.backupSaves]
+label = "备份存档"
+desc = "按时间戳备份存档到 back/saves，保留最近 N 份"
+
+[settings.autoTasks.builtin.recordMods]
+label = "记录 Mod 清单"
+desc = "写 mods.json（文件名 + 大小 + sha1）"
+
+[settings.autoTasks.builtin.packCrashLogs]
+label = "打包崩溃日志"
+desc = "崩溃报告 + 游戏/启动器日志打包（已脱敏）"
 
 [settings.external]
 title = "第三方登录"
@@ -286,13 +346,23 @@ accountPlaceholder = "皮肤站账号"
 password = "密码"
 loggingIn = "登录中…"
 login = "登录"
+errorServer = "请选择验证服务器"
+errorCredentials = "请输入账号与密码"
+loginSuccess = "登录成功"
 presetTitle = "预设服务器"
 presetSubtitle = "登录下拉选项来自此处（含内置）；新增填名称 + 地址"
+compatYggdrasil = "兼容说明：内置 LittleSkin 与自建皮肤站为标准 Yggdrasil 格式（如 https://xxx/api/yggdrasil）"
+compatElyby = "Ely.by 为内置特殊适配（非标准路径，自动处理）"
+compatCustom = "自定义添加请使用标准格式地址"
+openPresetSite = "打开站点"
+remove = "移除"
+emptyPresets = "暂无预设"
 labelPlaceholder = "名称（如 LittleSkin）"
 urlPlaceholder = "地址（如 https://littleskin.cn/api/yggdrasil）"
 add = "添加"
-remove = "移除"
-emptyPresets = "暂无预设"
+nameAndUrlRequired = "请填写名称与地址"
+urlExists = "该地址已存在"
+
 [settings.download]
 title = "管理游戏下载源"
 subtitle = "游戏文件、版本列表、社区资源与 JDK 的下载来源与线程数"
@@ -312,40 +382,64 @@ autoNote = "该并发仅对官方源生效，镜像源固定 16 线程"
 
 [settings.download.sourceMode.auto]
 label = "智能模式"
+desc = "程序自动判断更快源：按资源类型与健康度自动选源，官方过慢自动降级镜像"
+
 [settings.download.sourceMode.officialOnly]
 label = "官方源"
+desc = "仅使用官方源，不自动回退"
+
 [settings.download.sourceMode.mirrorOnly]
 label = "仅镜像源"
+desc = "文件仅走 BMCLAPI 镜像、不自动回退；版本清单等元数据仍官方优先"
 
 [settings.download.communityMode.auto]
 label = "智能模式"
+desc = "优先 Modrinth/CurseForge 官方，加载缓慢时自动使用 MCIM 镜像站"
+
 [settings.download.communityMode.officialOnly]
 label = "仅 Modrinth/CurseForge"
+desc = "仅使用 Modrinth/CurseForge 官方"
+
 [settings.download.communityMode.mirrorOnly]
 label = "仅镜像源"
+desc = "仅使用 MCIM 镜像站，不自动回退"
 
 [settings.download.jdkMode.auto]
 label = "智能测速"
+desc = "Mojang / Adoptium / Azul 三源并发测速，最快者优先下载，不可达源自动兜底"
+
 [settings.download.jdkMode.officialOnly]
 label = "仅官方源"
+desc = "仅使用 Mojang 官方与 Azul，不启用国内镜像"
+
 [settings.download.jdkMode.mirrorOnly]
 label = "仅镜像源"
+desc = "Mojang 走文件源镜像，Adoptium 仅从清华 TUNA 下载（元数据例外走官方 API）"
 
 [settings.download.networkMode.auto]
 label = "自动检测"
+desc = "自动使用系统代理；未开启代理时直连（TUN 模式自动生效）"
+
 [settings.download.networkMode.system]
 label = "系统代理"
+desc = "强制使用系统代理（检测不到时回退直连）"
+
 [settings.download.networkMode.direct]
 label = "直连"
+desc = "不走应用层代理，直连网络（TUN 模式仍由系统接管）"
 
 [settings.download.translateMode.zh]
 label = "仅中文"
+desc = "标题与简介显示中文（默认）"
+
 [settings.download.translateMode.en]
 label = "仅英文"
+desc = "不请求翻译，显示英文原文"
 
 [settings.download.curseforgeKey]
+saved = "CurseForge Key 已保存"
 label = "CurseForge Key"
-placeholderNone = "未配置（粘贴 60 字符 API Key）"
+placeholderNone = "输入 CurseForge API Key"
 hint = "自定义 Key 优先于内置 Key，仅保存在本机"
 save = "保存"
 clear = "清除"
@@ -355,20 +449,41 @@ title = "联机设置"
 subtitle = "会话操作（开启/加入联机）在启动页右栏；此处配置协调节点与广播名"
 roomCode = "房间码"
 roomPlaceholder = "输入房间码"
-
 coordTitle = "协调节点（跨网联机）"
-coordDesc = "跨网联机需连同一个协调节点才能互相发现。默认内置两个社区节点，可删除或添加自己的节点；列表为空时仅支持同一局域网。节点只负责发现与打洞，默认不承载游戏流量。"
+coordDesc = "跨网联机需连同一个协调节点才能互相发现。默认内置两个社区节点（陶瓦同款，与其他 Scaffolding 客户端互通），可删除或添加自己的节点（如 %{example}）；列表为空时仅支持同一局域网。节点只负责发现与打洞，默认不承载游戏流量。"
+coordGuide = "如何搭建/寻找协调节点（EasyTier 教程）"
+coordExample = "tcp://1.2.3.4:11010"
 nodeInputPlaceholder = "tcp://服务器地址:11010 或 https://节点列表地址"
 addNode = "添加"
-motdTitle = "联机广播名（可选）"
-motdDesc = "游戏内「局域网」标签页显示的服务器名，支持 § 颜色代码。留空 = 自动使用主机世界名；可用「工具 → MOTD 生成器」生成。"
-motdPlaceholder = "留空自动（host 世界名），支持 § 格式码"
-nicknameTitle = "联机昵称（可选）"
-nicknameDesc = "联机时向其他玩家展示的名字。留空 = 系统用户名。"
-nicknamePlaceholder = "留空使用系统用户名"
+removeNode = "删除节点"
+noNodes = "未配置节点（仅同一局域网可联机）"
+nodeCheck = "检查节点"
+nodeChecking = "检查中..."
+nodeOk = "可达"
+nodeOkLatency = "%{ms} ms"
+nodeUnreachable = "不可达"
+nodeInvalid = "格式无效"
+nodeNotNode = "疑似控制台地址"
+nodeUnchecked = "无法探测"
+nodeHint = "检查只验证格式与 TCP 可达性；UDP/TXT 节点无法在不建网的情况下探测。本版本默认仅直连，节点只参与发现与打洞。"
+nodeExists = "该节点已在列表中"
 relayTitle = "中继策略"
 relayDesc = "默认仅直连：双方通过 P2P 打洞传输游戏流量，打洞失败时连接直接失败，不占用公共节点带宽。修改在下次开房/加入时生效。"
 relayToggle = "允许打洞失败时经公共节点中继"
+relayConfirmTitle = "允许使用公共节点中继？"
+relayConfirmMsg = "开启后，打洞失败时游戏流量会经公共节点转发，可能占用社区节点带宽、增加延迟，并受节点限速影响。建议仅在无法直连时临时开启。"
+relayConfirmOk = "仍要开启"
+motdTitle = "联机广播名（可选）"
+motdDesc = "游戏内「局域网」标签页显示的服务器名，支持 § 颜色代码（如 %{example}）。留空 = 自动使用主机世界名；可用「工具 → MOTD 生成器」生成。"
+motdExample = "§6Elytra §f联机"
+motdPlaceholder = "留空自动（host 世界名），支持 § 格式码"
+nicknameTitle = "联机昵称（可选）"
+nicknameDesc = "联机时向其他玩家展示的名字（Scaffolding 协议 c:player_ping 的 name 字段）。留空 = 系统用户名。"
+nicknamePlaceholder = "留空使用系统用户名"
+saving = "保存中..."
+savedConfig = "协调服务器已保存"
+savedMotd = "联机广播名已保存"
+savedNickname = "联机昵称已保存"
 
 [settings.log]
 title = "启动器日志"
@@ -381,10 +496,68 @@ empty = "暂无启动器日志（launcher.log 尚未产生内容）"
 [settings.about]
 title = "关于 Elytra"
 tagline = "下载、整合、联机，一步到位。"
-
+version = "版本 %{version}"
+copyVersion = "复制版本信息"
+copied = "版本信息已复制"
+copyFailed = "复制失败，请手动选择版本信息"
+repo = "GitHub"
 issues = "问题反馈"
 releases = "版本发布"
-specialThanks = "特别鸣谢"
+checkUpdate = "检查更新"
+checkingUpdate = "检查中..."
+newVersion = "发现新版本 %{version}"
+downloadUpdate = "前往下载"
+upToDate = "已是最新版本"
+noRelease = "暂无已发布版本"
+updateHint = "检查 GitHub Releases 获取最新版本"
+specialThanks = "特别感谢"
+specialThanksNote = "不同取向，不是功能完整度比较。这里只列实际参考或使用较多的项目，不是完整榜单；其他优秀启动器未列出，不代表不好，选顺手的即可。"
+dataMirrors = "数据与镜像"
+networking = "联机与网络"
+loaders = "ModLoader"
+runtime = "游戏数据与运行时"
+
+[settings.about.credits]
+mcim = "Modrinth / CurseForge 镜像、Modrinth CDN 与中文简介翻译。"
+mcmodName = "MC 百科"
+mcmod = "WikiEntries 中文译名数据来源。"
+bmclapi = "Mojang 游戏文件与 ModLoader 的国内下载镜像。"
+modrinth = "社区资源与依赖数据。"
+curseforge = "社区资源与依赖数据；需要有效的 API Key。"
+terracottaName = "陶瓦联机"
+terracotta = "联机协议参考；内置两个社区协调节点来自陶瓦联机：etnode.zkitefly.eu.org/node1、node2。"
+easytier = "局域网联机的虚拟网络层；内嵌 no_tun + smoltcp + KCP 数据面。"
+fabric = "ModLoader 元数据与安装器来源。"
+quilt = "ModLoader 元数据与安装器来源。"
+forge = "ModLoader 元数据与安装器来源。"
+neoforge = "ModLoader 元数据与安装器来源。"
+optifine = "OptiFine 版本列表与安装器来源。"
+mojang = "游戏元数据、版本清单与资源来源。"
+azul = "managed JDK runtime 来源。"
+
+[settings.about.credits.pcl2]
+desc = "界面布局与交互设计参考；中文内容搜索内嵌其 WikiEntries.txt 快照（译名数据来自 MC 百科）。"
+recommend = "PCL2 长期专注 Windows 原生体验。如果你习惯它的交互方式，继续使用 PCL2 就很好。"
+note = "本项目与 PCL2 无隶属关系，仅作设计参考与数据致谢。"
+repo = "仓库"
+license = "许可证"
+
+[settings.about.credits.hmcl]
+desc = "同类 GPL-3.0 开源启动器；Elytra 的许可证与部分产品取舍与之对齐。"
+recommend = "HMCL 在跨平台与实例管理上有长期积累。如果你习惯它的工作流，继续使用 HMCL 就很好。"
+note = "HMCL 是独立项目，与本项目无隶属关系。"
+repo = "仓库"
+download = "下载"
+
+[settings.about.license]
+title = "许可与声明"
+gpl = "GPL-3.0-only"
+copyright = "Copyright (C) 2026 BridgeFishDev"
+licenseLink = "GPL-3.0-only 许可证"
+thirdParty = "第三方声明"
+security = "安全策略"
+icons = "各项目图标与商标归其所有者所有，仅用于标识对应项目，不代表官方背书。"
+disclaimer = "Elytra 是第三方开源项目，与 Mojang Studios / Microsoft 无任何关联，亦未获其授权或认可。本项目不包含任何游戏本体文件。"
 
 [settings.appearance]
 title = "外观"
@@ -409,6 +582,7 @@ label = "冰霜青"
 desc = "冰霜 / 钻石"
 
 [common.language]
+autoCurrent = "自动（当前：%{locale}）"
 title = "语言"
 desc = "界面显示语言；自动模式跟随系统"
 zhCN = "中文（简体）"
@@ -477,6 +651,10 @@ generate = "生成"
 subtitle = "展开图逐像素 + 3D 直绘双模式"
 
 [tools.seedmap]
+seedPlaceholder = "种子：数字或任意字符串"
+seedLabel = "种子"
+view = "查看"
+empty = "输入种子开始预览未生成的世界"
 subtitle = "输入世界种子，预览主世界群系与结构候选（26.3 参数族已校准）"
 
 [tools.worldpreview]

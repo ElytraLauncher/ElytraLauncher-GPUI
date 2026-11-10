@@ -1,7 +1,7 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::theme::*;
+use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn launch_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -25,8 +25,7 @@ impl Shell {
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
                             if this.offline_open {
-                                this.offline_open = false;
-                                this.chevron_key += 1;
+                                this.close_offline(cx);
                             }
                             window.blur(cx);
                             cx.notify();
@@ -52,8 +51,7 @@ impl Shell {
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
                             if this.offline_open {
-                                this.offline_open = false;
-                                this.chevron_key += 1;
+                                this.close_offline(cx);
                             }
                             window.blur(cx);
                             cx.notify();

@@ -6,10 +6,10 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::theme::{font, lerp_color, motion, radius, spacing};
+use crate::core::utils::format::fmt_size;
+use crate::core::versions::loader_title;
 use crate::ui::motion::HoverConfig;
-use crate::utils::format::fmt_size;
-use crate::versions::loader_title;
+use crate::ui::theme::{font, lerp_color, motion, radius, spacing};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DetailTab {
@@ -492,6 +492,7 @@ impl Shell {
 
     fn online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let expanded = self.online_expanded;
+        let closing = self.online_closing;
         let trigger = self
             .hoverable(
                 "online-header",
@@ -588,9 +589,19 @@ impl Shell {
                         .flex_col()
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .with_animation(
-                            SharedString::from("online-pop"),
+                            SharedString::from(if closing {
+                                "online-pop-out"
+                            } else {
+                                "online-pop"
+                            }),
                             Animation::new(motion::NORMAL).with_easing(motion::ease),
-                            |el, delta| el.opacity(delta).mt(px(4.0 * (1.0 - delta))),
+                            move |el, delta| {
+                                if closing {
+                                    el.opacity(1.0 - delta).mt(px(4.0 * delta))
+                                } else {
+                                    el.opacity(delta).mt(px(4.0 * (1.0 - delta)))
+                                }
+                            },
                         )
                         .child(
                             div()
@@ -620,8 +631,7 @@ impl Shell {
                                                 .text_color(rgba(self.palette.text_primary))
                                         })
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.online_expanded = false;
-                                            cx.notify();
+                                            this.start_online_close(cx);
                                         }))
                                         .child(Icon::new(IconName::X).size(px(14.))),
                                 ),

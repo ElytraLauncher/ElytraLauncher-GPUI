@@ -5,6 +5,7 @@ downloadDetail = "Tasks"
 settings = "Settings"
 
 [common.action]
+cancel = "Cancel"
 search = "Search"
 save = "Save"
 copy = "Copy"
@@ -257,6 +258,14 @@ memoryManagement = "Memory management"
 disableWrapper = "Disable Java Launch Wrapper"
 disableAgent = "Disable LWJGL Unsafe Agent"
 highGpu = "Use high-performance GPU"
+optionDesc = "%{vendor} · %{bits}-bit · %{path}"
+dirMissing = "Target directory does not exist"
+noJavaFound = "No Java runtime found in this directory"
+javaNotFound = "Java executable not found"
+versionParse = "Failed to parse Java version"
+scanFailed = "Java detection failed"
+downloadUnavailable = "JDK download is not available yet"
+
 
 
 addArg = "Add"
@@ -268,31 +277,92 @@ tunedG1 = "Tuned G1 (default)"
 custom = "Custom (do not append GC arguments)"
 
 [settings.autoTasks]
-title = "Automatic tasks"
-desc = "Tasks that run automatically before launch and after exit"
+title = "Auto tasks"
+subtitle = "Actions run before launch / on crash / after exit; built-ins are cross-platform, custom commands use the system shell"
+save = "Save"
+runOnce = "Run once now (%{phase})"
+runNow = "Run now"
+notConfigured = "No actions configured"
+kindCommand = "Command"
+kindBuiltin = "Built-in"
+delete = "Delete"
+commandPlaceholder = "e.g. echo hello > D:\backup.txt (cmd /C on Windows, sh -c elsewhere)"
+timeout = "Timeout"
+seconds = "s"
+scopeAll = "All worlds"
+scopeSelected = "Selected worlds"
+keep = "Keep"
+copies = "copies"
+noWorlds = "No saves found"
+addAction = "Add action"
+customCommand = "Custom command"
+failureLabel = "When a pre-launch action fails"
+abortLaunch = "Abort launch"
+continueLaunch = "Continue launch"
+globalEmpty = "No global actions configured"
+disabled = "(disabled)"
+note = "Global auto tasks are edited in Settings → Launch; this page can configure actions for this instance only."
+savedGlobal = "Global auto tasks saved"
+scopeSelectedCount = "%{count} selected worlds"
+backupSummary = "Back up saves (%{scope}, keep %{keep})"
+emptyCommand = "(empty command)"
+unknownAction = "Unknown action"
 
+[settings.autoTasks.phases.preLaunch]
+label = "Before launch"
+desc = "Runs before the game starts; the failure policy below decides whether to abort"
+
+[settings.autoTasks.phases.onCrash]
+label = "On crash"
+desc = "Runs after a crash is detected (non-zero exit with crash evidence)"
+
+[settings.autoTasks.phases.postExit]
+label = "After exit"
+desc = "Always runs after the game exits"
+
+[settings.autoTasks.builtin.backupSaves]
+label = "Back up saves"
+desc = "Timestamped backup to back/saves, keeping the latest N copies"
+
+[settings.autoTasks.builtin.recordMods]
+label = "Record mod list"
+desc = "Writes mods.json (file name + size + sha1)"
+
+[settings.autoTasks.builtin.packCrashLogs]
+label = "Pack crash logs"
+desc = "Packs crash reports + game/launcher logs (redacted)"
 
 [settings.external]
-title = "Third-party Login"
-subtitle = "Third-party auth (authlib-injector); the site skin shows in-game"
+title = "Third-party login"
+subtitle = "Third-party auth (authlib-injector); the site skin shows in game after login"
 unknownAccount = "Unknown account"
 removeAccount = "Remove this account"
 collapse = "Collapse"
-loginNew = "Log in a new account"
+loginNew = "Log in to a new account"
 server = "Server"
-selectServer = "Select a server"
+selectServer = "Select server"
 openSite = "Open the skin site"
 accountPlaceholder = "Skin site account"
 password = "Password"
 loggingIn = "Logging in…"
 login = "Log in"
+errorServer = "Please select a verification server"
+errorCredentials = "Enter account and password"
+loginSuccess = "Logged in"
 presetTitle = "Preset servers"
-presetSubtitle = "Options in the login dropdown come from here; add a name + URL"
+presetSubtitle = "Login dropdown comes from here (built-ins included); add name + URL"
+compatYggdrasil = "Compatibility: built-in LittleSkin and self-hosted sites use the standard Yggdrasil format (e.g. https://xxx/api/yggdrasil)"
+compatElyby = "Ely.by uses a built-in special adapter (non-standard path, handled automatically)"
+compatCustom = "Custom entries must use the standard-format URL"
+openPresetSite = "Open site"
+remove = "Remove"
+emptyPresets = "No presets"
 labelPlaceholder = "Name (e.g. LittleSkin)"
 urlPlaceholder = "URL (e.g. https://littleskin.cn/api/yggdrasil)"
 add = "Add"
-remove = "Remove"
-emptyPresets = "No presets yet"
+nameAndUrlRequired = "Name and URL are required"
+urlExists = "This URL already exists"
+
 [settings.download]
 title = "Game download sources"
 subtitle = "Sources and thread count for game files, version lists, community resources and JDKs"
@@ -312,63 +382,108 @@ autoNote = "This concurrency applies to official sources only; mirrors use 16 th
 
 [settings.download.sourceMode.auto]
 label = "Smart"
+desc = "Picks the faster source automatically by resource type and health; falls back to mirrors when official is slow"
+
 [settings.download.sourceMode.officialOnly]
 label = "Official only"
+desc = "Official sources only, no automatic fallback"
+
 [settings.download.sourceMode.mirrorOnly]
 label = "Mirror only"
+desc = "Files use the BMCLAPI mirror only, no fallback; metadata still prefers official"
 
 [settings.download.communityMode.auto]
 label = "Smart"
+desc = "Prefers official Modrinth/CurseForge; switches to the MCIM mirror when loading is slow"
+
 [settings.download.communityMode.officialOnly]
 label = "Modrinth/CurseForge only"
+desc = "Modrinth/CurseForge official only"
+
 [settings.download.communityMode.mirrorOnly]
 label = "Mirror only"
+desc = "MCIM mirror only, no fallback"
 
 [settings.download.jdkMode.auto]
 label = "Speed test"
+desc = "Speed-tests Mojang / Adoptium / Azul concurrently and downloads from the fastest reachable source"
+
 [settings.download.jdkMode.officialOnly]
 label = "Official only"
+desc = "Mojang official and Azul only, no domestic mirrors"
+
 [settings.download.jdkMode.mirrorOnly]
 label = "Mirror only"
+desc = "Mojang via file mirror; Adoptium only from TUNA (metadata still uses the official API)"
 
 [settings.download.networkMode.auto]
 label = "Auto detect"
+desc = "Uses the system proxy automatically; direct when none is set (TUN works regardless)"
+
 [settings.download.networkMode.system]
 label = "System proxy"
+desc = "Forces the system proxy (falls back to direct if none is detected)"
+
 [settings.download.networkMode.direct]
 label = "Direct"
+desc = "Bypasses application proxies and connects directly (TUN still handled by the system)"
 
 [settings.download.translateMode.zh]
 label = "Chinese only"
+desc = "Show Chinese titles and summaries (default)"
+
 [settings.download.translateMode.en]
 label = "English only"
+desc = "No translation requests; show the English original"
 
 [settings.download.curseforgeKey]
+saved = "CurseForge key saved"
 label = "CurseForge Key"
-placeholderNone = "Not configured (paste a 60-char API key)"
+placeholderNone = "Enter a CurseForge API key"
 hint = "A custom key takes precedence over the built-in key and stays on this device"
 save = "Save"
 clear = "Clear"
 getKey = "Get a key"
 [settings.online]
-title = "Multiplayer"
-subtitle = "Session actions live in the launch page; configure coordinator nodes and broadcast name here"
+title = "Online settings"
+subtitle = "Session actions (host/join) live on the launch page; configure coordination nodes and the broadcast name here"
 roomCode = "Room code"
 roomPlaceholder = "Enter room code"
-
-coordTitle = "Coordinator nodes (cross-network)"
-coordDesc = "Cross-network play needs both sides on the same coordinator node. Two community nodes are built in; you can remove or add your own. An empty list means LAN-only. Nodes only handle discovery and hole punching and do not carry game traffic by default."
-nodeInputPlaceholder = "tcp://host:11010 or https://node-list-url"
+coordTitle = "Coordination nodes (cross-network)"
+coordDesc = "Cross-network sessions must share one coordination node to discover each other. Two community nodes ship by default (same as Terracotta, interoperable with other Scaffolding clients); you may remove them or add your own (e.g. %{example}). With an empty list only the same LAN works. Nodes handle discovery and hole punching only and carry no game traffic by default."
+coordGuide = "How to host/find a coordination node (EasyTier guide)"
+coordExample = "tcp://1.2.3.4:11010"
+nodeInputPlaceholder = "tcp://server:11010 or https://node-list-url"
 addNode = "Add"
-motdTitle = "Broadcast name (optional)"
-motdDesc = "Server name shown on the in-game LAN tab; supports § color codes. Empty = host world name; use Tools → MOTD Generator to build one."
-motdPlaceholder = "Empty = host world name; supports § codes"
-nicknameTitle = "Online nickname (optional)"
-nicknameDesc = "Name shown to other players. Empty = system username."
-nicknamePlaceholder = "Empty = system username"
+removeNode = "Remove node"
+noNodes = "No nodes configured (LAN only)"
+nodeCheck = "Check nodes"
+nodeChecking = "Checking..."
+nodeOk = "Reachable"
+nodeOkLatency = "%{ms} ms"
+nodeUnreachable = "Unreachable"
+nodeInvalid = "Invalid format"
+nodeNotNode = "Looks like a console address"
+nodeUnchecked = "Cannot probe"
+nodeHint = "Checks only verify format and TCP reachability; UDP/TXT nodes cannot be probed without building a network. This version is direct-only by default; nodes only help discovery and hole punching."
+nodeExists = "This node is already in the list"
 relayTitle = "Relay policy"
-relayDesc = "Direct only by default: traffic uses P2P hole punching; if it fails the connection fails, sparing public node bandwidth. Changes apply on the next host/join."
-relayToggle = "Allow relaying through public nodes when hole punching fails"
+relayDesc = "Direct-only by default: game traffic flows over P2P hole punching. If punching fails the connection fails instead of using community node bandwidth. Changes apply on the next host/join."
+relayToggle = "Allow relaying through public nodes when punching fails"
+relayConfirmTitle = "Allow relaying through public nodes?"
+relayConfirmMsg = "When enabled, game traffic falls back to public nodes if punching fails. This may consume community bandwidth, add latency, and is subject to node rate limits. Enable temporarily only when a direct connection is impossible."
+relayConfirmOk = "Enable anyway"
+motdTitle = "LAN broadcast name (optional)"
+motdDesc = "The server name shown in the in-game LAN tab; supports § color codes (e.g. %{example}). Empty = the host world name; you can generate one with Tools → MOTD Generator."
+motdExample = "§6Elytra §fOnline"
+motdPlaceholder = "Empty = host world name; § codes supported"
+nicknameTitle = "Online nickname (optional)"
+nicknameDesc = "The name shown to other players (Scaffolding c:player_ping name field). Empty = system username."
+nicknamePlaceholder = "Empty = system username"
+saving = "Saving..."
+savedConfig = "Coordination servers saved"
+savedMotd = "Broadcast name saved"
+savedNickname = "Nickname saved"
 
 [settings.log]
 title = "Launcher Log"
@@ -380,11 +495,69 @@ empty = "No launcher log yet (launcher.log has no content)"
 
 [settings.about]
 title = "About Elytra"
-tagline = "Download, assemble, and play together."
-
+tagline = "Download, assemble, play together — in one place."
+version = "Version %{version}"
+copyVersion = "Copy version info"
+copied = "Version info copied"
+copyFailed = "Copy failed; please select the version info manually"
+repo = "GitHub"
 issues = "Issues"
 releases = "Releases"
-specialThanks = "Special Thanks"
+checkUpdate = "Check for updates"
+checkingUpdate = "Checking..."
+newVersion = "New version %{version}"
+downloadUpdate = "Get it"
+upToDate = "You're up to date"
+noRelease = "No published releases"
+updateHint = "Check GitHub Releases for the latest version"
+specialThanks = "Special thanks"
+specialThanksNote = "Different priorities, not a completeness contest. Only projects we actually referenced or use heavily are listed; other excellent launchers omitted here are not worse — pick what suits you."
+dataMirrors = "Data & mirrors"
+networking = "Networking"
+loaders = "ModLoader"
+runtime = "Game data & runtime"
+
+[settings.about.credits]
+mcim = "Modrinth / CurseForge mirror, Modrinth CDN, and Chinese summary translation."
+mcmodName = "MCMod.cn"
+mcmod = "Source of the WikiEntries Chinese name data."
+bmclapi = "Domestic mirror for Mojang game files and ModLoaders."
+modrinth = "Community resources and dependency data."
+curseforge = "Community resources and dependency data; requires a valid API key."
+terracottaName = "Terracotta"
+terracotta = "Networking protocol reference; the two built-in community coordination nodes come from Terracotta: etnode.zkitefly.eu.org/node1, node2."
+easytier = "Virtual network layer for LAN play; embedded no_tun + smoltcp + KCP data plane."
+fabric = "ModLoader metadata and installer source."
+quilt = "ModLoader metadata and installer source."
+forge = "ModLoader metadata and installer source."
+neoforge = "ModLoader metadata and installer source."
+optifine = "OptiFine version list and installer source."
+mojang = "Game metadata, version manifests, and asset source."
+azul = "Managed JDK runtime source."
+
+[settings.about.credits.pcl2]
+desc = "Reference for layout and interaction design; the Chinese content search embeds a snapshot of its WikiEntries.txt (name data from MCMod.cn)."
+recommend = "PCL2 has long focused on the native Windows experience. If its workflow suits you, staying with PCL2 is perfectly fine."
+note = "This project is not affiliated with PCL2; it is only a design reference and data acknowledgment."
+repo = "Repository"
+license = "License"
+
+[settings.about.credits.hmcl]
+desc = "A peer GPL-3.0 open-source launcher; Elytra's license and some product trade-offs align with it."
+recommend = "HMCL has long-standing experience in cross-platform and instance management. If its workflow suits you, staying with HMCL is perfectly fine."
+note = "HMCL is an independent project, not affiliated with this one."
+repo = "Repository"
+download = "Download"
+
+[settings.about.license]
+title = "License & notices"
+gpl = "GPL-3.0-only"
+copyright = "Copyright (C) 2026 BridgeFishDev"
+licenseLink = "GPL-3.0-only license"
+thirdParty = "Third-party notices"
+security = "Security policy"
+icons = "Project icons and trademarks belong to their respective owners and are used only to identify those projects; this does not imply endorsement."
+disclaimer = "Elytra is a third-party open-source project, not affiliated with or endorsed by Mojang Studios / Microsoft. It does not include any game files."
 
 [settings.appearance]
 title = "Appearance"
@@ -409,6 +582,7 @@ label = "Frost Cyan"
 desc = "Frost / diamond"
 
 [common.language]
+autoCurrent = "Auto (current: %{locale})"
 title = "Language"
 desc = "UI language; auto follows system"
 zhCN = "中文（简体）"
@@ -477,6 +651,10 @@ generate = "Generate"
 subtitle = "Pixel editing on the unfolded texture plus direct 3D painting"
 
 [tools.seedmap]
+seedPlaceholder = "Seed: number or any text"
+seedLabel = "Seed"
+view = "View"
+empty = "Enter a seed to preview an ungenerated world"
 subtitle = "Preview Overworld biomes and candidate structures from a world seed (26.3 family calibrated)"
 
 [tools.worldpreview]

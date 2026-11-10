@@ -2,17 +2,10 @@
 
 //! Elytra 的 GPUI 重写：入口、i18n、单实例与窗口。
 
-mod accounts;
 mod app;
-mod avatar;
-mod community;
-mod resources;
-mod settings;
-mod system;
-mod theme;
+mod core;
+mod platform;
 mod ui;
-mod utils;
-mod versions;
 
 use std::sync::Arc;
 
@@ -20,8 +13,9 @@ use gpui_kit::component::Root;
 use gpui_kit::*;
 
 use app::Shell;
-use settings::Settings;
-use theme::*;
+use core::settings::Settings;
+use platform::system;
+use ui::theme::*;
 
 rust_i18n::i18n!("locales", fallback = "zh-CN");
 
@@ -65,6 +59,11 @@ fn main() {
         };
         open_window(options, cx, |window, cx| {
             let shell = cx.new(|cx| Shell::new(window, cx, settings));
+            shell.update(cx, |shell, cx| {
+                if shell.jdk_list.is_empty() {
+                    shell.refresh_jdks(cx);
+                }
+            });
             cx.new(|cx| Root::new(shell, window, cx))
         })
         .expect("Failed to open window");

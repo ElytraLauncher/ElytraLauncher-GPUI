@@ -1,0 +1,519 @@
+//! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+use gpui_kit::*;
+use rust_i18n::t;
+
+use crate::app::Shell;
+use crate::ui::theme::*;
+
+use crate::ui::controls;
+use crate::ui::motion::HoverConfig;
+
+impl Shell {
+    pub(crate) fn settings_download_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let dl = self.settings.download.clone();
+        let palette = self.palette;
+        let dl_row = |label: String, control: AnyElement| -> AnyElement {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(14.))
+                .py(px(9.))
+                .child(
+                    div()
+                        .w(px(112.))
+                        .flex_none()
+                        .text_size(px(13.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(palette.text_primary))
+                        .child(label),
+                )
+                .child(div().flex_1().min_w(px(0.)).child(control))
+                .into_any_element()
+        };
+        let detail_row = |label: String, control: AnyElement| -> AnyElement {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(14.))
+                .py(px(6.))
+                .child(
+                    div()
+                        .w(px(84.))
+                        .flex_none()
+                        .text_size(px(12.5))
+                        .text_color(rgba(palette.text_secondary))
+                        .child(label),
+                )
+                .child(div().flex_1().min_w(px(0.)).child(control))
+                .into_any_element()
+        };
+        let source_options = || {
+            vec![
+                (
+                    t!("settings.download.sourceMode.auto.label").to_string(),
+                    t!("settings.download.sourceMode.auto.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.sourceMode.officialOnly.label").to_string(),
+                    t!("settings.download.sourceMode.officialOnly.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.sourceMode.mirrorOnly.label").to_string(),
+                    t!("settings.download.sourceMode.mirrorOnly.desc").to_string(),
+                ),
+            ]
+        };
+        let source_label = |mode: &str| -> String {
+            match mode {
+                "official_only" => {
+                    t!("settings.download.sourceMode.officialOnly.label").to_string()
+                }
+                "mirror_only" => t!("settings.download.sourceMode.mirrorOnly.label").to_string(),
+                _ => t!("settings.download.sourceMode.auto.label").to_string(),
+            }
+        };
+        let master_select = controls::select_field_desc(
+            self,
+            "dl-master",
+            source_label(&dl.source_mode),
+            source_options(),
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                let value = values[index];
+                this.settings.download.source_mode = value.into();
+                this.settings.download.jdk_mode = value.into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let detail_open = self.dl_detail_open;
+        let detail_closing = self.dl_detail_closing;
+        let detail_toggle = self
+            .hoverable(
+                "dl-detail-toggle",
+                HoverConfig::new()
+                    .bg(0x00000000, 0x00000000)
+                    .border(self.palette.border_default, self.palette.brand)
+                    .radius(radius::SM),
+                cx,
+            )
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(28.))
+            .flex_none()
+            .rounded(px(radius::SM))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .cursor_pointer()
+            .text_color(rgba(self.palette.text_tertiary))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    if this.dl_detail_open {
+                        this.close_dl_detail(cx);
+                    } else {
+                        this.dl_detail_closing = false;
+                        this.dl_detail_open = true;
+                        cx.notify();
+                    }
+                }),
+            )
+            .child(
+                Icon::new(IconName::SlidersHorizontal)
+                    .size(px(14.))
+                    .text_color(if detail_open {
+                        rgba(self.palette.brand)
+                    } else {
+                        rgba(self.palette.text_tertiary)
+                    }),
+            );
+        let game_select = controls::select_field_desc(
+            self,
+            "dl-game",
+            source_label(&dl.source_mode),
+            source_options(),
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.source_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let community_select = controls::select_field_desc(
+            self,
+            "dl-community",
+            match dl.community_mode.as_str() {
+                "official_only" => {
+                    t!("settings.download.communityMode.officialOnly.label").to_string()
+                }
+                "mirror_only" => t!("settings.download.communityMode.mirrorOnly.label").to_string(),
+                _ => t!("settings.download.communityMode.auto.label").to_string(),
+            },
+            vec![
+                (
+                    t!("settings.download.communityMode.auto.label").to_string(),
+                    t!("settings.download.communityMode.auto.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.communityMode.officialOnly.label").to_string(),
+                    t!("settings.download.communityMode.officialOnly.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.communityMode.mirrorOnly.label").to_string(),
+                    t!("settings.download.communityMode.mirrorOnly.desc").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.community_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let jdk_select = controls::select_field_desc(
+            self,
+            "dl-jdk",
+            match dl.jdk_mode.as_str() {
+                "official_only" => t!("settings.download.jdkMode.officialOnly.label").to_string(),
+                "mirror_only" => t!("settings.download.jdkMode.mirrorOnly.label").to_string(),
+                _ => t!("settings.download.jdkMode.auto.label").to_string(),
+            },
+            vec![
+                (
+                    t!("settings.download.jdkMode.auto.label").to_string(),
+                    t!("settings.download.jdkMode.auto.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.jdkMode.officialOnly.label").to_string(),
+                    t!("settings.download.jdkMode.officialOnly.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.jdkMode.mirrorOnly.label").to_string(),
+                    t!("settings.download.jdkMode.mirrorOnly.desc").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "official_only", "mirror_only"];
+                this.settings.download.jdk_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let network_select = controls::select_field_desc(
+            self,
+            "dl-network",
+            match dl.network_mode.as_str() {
+                "system" => t!("settings.download.networkMode.system.label").to_string(),
+                "direct" => t!("settings.download.networkMode.direct.label").to_string(),
+                _ => t!("settings.download.networkMode.auto.label").to_string(),
+            },
+            vec![
+                (
+                    t!("settings.download.networkMode.auto.label").to_string(),
+                    t!("settings.download.networkMode.auto.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.networkMode.system.label").to_string(),
+                    t!("settings.download.networkMode.system.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.networkMode.direct.label").to_string(),
+                    t!("settings.download.networkMode.direct.desc").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                let values = ["auto", "system", "direct"];
+                this.settings.download.network_mode = values[index].into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let translate_select = controls::select_field_desc(
+            self,
+            "dl-translate",
+            match dl.translate_mode.as_str() {
+                "en" => t!("settings.download.translateMode.en.label").to_string(),
+                _ => t!("settings.download.translateMode.zh.label").to_string(),
+            },
+            vec![
+                (
+                    t!("settings.download.translateMode.zh.label").to_string(),
+                    t!("settings.download.translateMode.zh.desc").to_string(),
+                ),
+                (
+                    t!("settings.download.translateMode.en.label").to_string(),
+                    t!("settings.download.translateMode.en.desc").to_string(),
+                ),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                this.settings.download.translate_mode = if index == 1 { "en" } else { "zh" }.into();
+                this.settings.save();
+                cx.notify();
+            }),
+            cx,
+        );
+        let release_only = controls::check_toggle(
+            self,
+            SharedString::from("dl-release"),
+            dl.show_release_only,
+            t!("settings.download.releaseOnly").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.download.show_release_only = !this.settings.download.show_release_only;
+            this.settings.save();
+            cx.notify();
+        }));
+        let threads_slider = controls::slider(self, &self.threads_slider, false);
+        let speed_slider = controls::slider(self, &self.speed_slider, false);
+        let speed_label = if dl.max_speed_kb == 0 {
+            t!("settings.download.unlimited").to_string()
+        } else if dl.max_speed_kb >= 1024 {
+            format!("{:.1} MB/s", dl.max_speed_kb as f32 / 1024.0)
+        } else {
+            format!("{} KB/s", dl.max_speed_kb)
+        };
+        let key_ready = !self.cf_key_input.read(cx).value().trim().is_empty();
+        let mut save_key = self
+            .hoverable(
+                "cf-save",
+                HoverConfig::new()
+                    .bg(
+                        if key_ready { palette.brand } else { 0x00000000 },
+                        if key_ready {
+                            palette.brand_dark
+                        } else {
+                            0x00000000
+                        },
+                    )
+                    .border(
+                        if key_ready {
+                            palette.brand
+                        } else {
+                            palette.border_default
+                        },
+                        if key_ready {
+                            palette.brand
+                        } else {
+                            palette.border_default
+                        },
+                    )
+                    .radius(radius::SM),
+                cx,
+            )
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(px(30.))
+            .px(px(12.))
+            .flex_none()
+            .rounded(px(radius::SM))
+            .border_1()
+            .border_color(if key_ready {
+                rgba(palette.brand)
+            } else {
+                rgba(palette.border_default)
+            })
+            .bg(if key_ready {
+                rgba(palette.brand)
+            } else {
+                rgba(0x00000000)
+            })
+            .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if key_ready {
+                rgba(0xFFFFFFFF)
+            } else {
+                rgba(palette.text_tertiary)
+            })
+            .on_click(cx.listener(|this, _, window, cx| {
+                let key = this.cf_key_input.read(cx).value().trim().to_string();
+                if key.is_empty() {
+                    return;
+                }
+                this.settings.download.curseforge_key = key;
+                this.settings.save();
+                this.cf_key_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                this.push_sys_log(t!("settings.download.curseforgeKey.saved").to_string());
+                cx.notify();
+            }));
+        save_key = if key_ready {
+            save_key.cursor_pointer()
+        } else {
+            save_key.cursor_not_allowed()
+        };
+        let save_key = save_key.child(t!("settings.download.curseforgeKey.save").to_string());
+        let key_field = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .child(controls::text_field_masked(self, &self.cf_key_input)),
+            )
+            .child(save_key)
+            .into_any_element();
+        let key_hint = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .ml(px(126.))
+            .pb(px(4.))
+            .text_size(px(10.))
+            .text_color(rgba(self.palette.text_secondary))
+            .child(t!("settings.download.curseforgeKey.hint").to_string())
+            .child(
+                div()
+                    .id("cf-get-key")
+                    .cursor_pointer()
+                    .text_color(rgba(self.palette.brand))
+                    .on_click(cx.listener(|_this, _, _, cx| {
+                        cx.open_url("https://console.curseforge.com/");
+                        cx.notify();
+                    }))
+                    .child(t!("settings.download.curseforgeKey.getKey").to_string()),
+            );
+        let auto_note = div()
+            .ml(px(126.))
+            .pb(px(4.))
+            .text_size(px(11.))
+            .line_height(relative(1.5))
+            .text_color(rgba(self.palette.text_tertiary))
+            .child(t!("settings.download.autoNote").to_string());
+
+        let detail = if detail_open || detail_closing {
+            div()
+                .flex()
+                .flex_col()
+                .ml(px(12.))
+                .pl(px(14.))
+                .border_l_1()
+                .border_color(rgba(self.palette.border_default))
+                .child(detail_row(
+                    t!("settings.download.gameSource").to_string(),
+                    game_select,
+                ))
+                .child(detail_row(
+                    t!("settings.download.communitySource").to_string(),
+                    community_select,
+                ))
+                .child(detail_row(
+                    t!("settings.download.jdkSource").to_string(),
+                    jdk_select,
+                ))
+                .with_animation(
+                    SharedString::from(if detail_open {
+                        "dl-detail"
+                    } else {
+                        "dl-detail-out"
+                    }),
+                    Animation::new(motion::NORMAL).with_easing(motion::ease),
+                    move |el, delta| {
+                        if detail_open {
+                            el.opacity(delta)
+                        } else {
+                            el.opacity(1.0 - delta)
+                        }
+                    },
+                )
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        };
+
+        self.settings_card(
+            t!("settings.download.title").to_string(),
+            t!("settings.download.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(14.))
+                        .py(px(9.))
+                        .child(
+                            div()
+                                .w(px(112.))
+                                .flex_none()
+                                .text_size(px(13.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(self.palette.text_primary))
+                                .child(t!("settings.download.source").to_string()),
+                        )
+                        .child(div().flex_1().min_w(px(0.)).child(master_select))
+                        .child(detail_toggle),
+                )
+                .child(detail)
+                .child(dl_row(
+                    t!("settings.download.curseforgeKey.label").to_string(),
+                    key_field,
+                ))
+                .child(key_hint)
+                .child(dl_row(
+                    t!("settings.download.network").to_string(),
+                    network_select,
+                ))
+                .child(dl_row(
+                    t!("settings.download.translate").to_string(),
+                    translate_select,
+                ))
+                .child(dl_row(
+                    t!("settings.download.releaseOnlyLabel").to_string(),
+                    release_only.into_any_element(),
+                ))
+                .child(dl_row(
+                    t!("settings.download.threads").to_string(),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(threads_slider)
+                        .child(
+                            div()
+                                .w(px(86.))
+                                .flex_none()
+                                .text_size(px(12.))
+                                .text_color(rgba(self.palette.text_secondary))
+                                .text_align(gpui_kit::TextAlign::Right)
+                                .child(format!("{} / 256", dl.concurrency)),
+                        )
+                        .into_any_element(),
+                ))
+                .child(dl_row(
+                    t!("settings.download.speedLimit").to_string(),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(speed_slider)
+                        .child(
+                            div()
+                                .w(px(86.))
+                                .flex_none()
+                                .text_size(px(12.))
+                                .text_color(rgba(self.palette.text_secondary))
+                                .text_align(gpui_kit::TextAlign::Right)
+                                .child(speed_label),
+                        )
+                        .into_any_element(),
+                ))
+                .child(auto_note)
+                .into_any_element(),
+        )
+    }
+}

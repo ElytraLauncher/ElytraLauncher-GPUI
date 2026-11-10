@@ -5,9 +5,9 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::theme::{color, *};
+use crate::core::utils::format::fmt_count;
 use crate::ui::controls;
-use crate::utils::format::fmt_count;
+use crate::ui::theme::{color, *};
 
 impl Shell {
     pub(crate) fn download_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -173,7 +173,7 @@ impl Shell {
         self.search_error = None;
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let result = crate::community::search_modrinth(&query, 20);
+            let result = crate::core::community::search_modrinth(&query, 20);
             let _ = tx.send(result);
         });
         cx.spawn(async move |this, cx| {

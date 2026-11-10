@@ -7,8 +7,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{AuthMode, Shell};
-use crate::theme::*;
 use crate::ui::motion::HoverConfig;
+use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn account_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -96,9 +96,15 @@ impl Shell {
                                         cx.stop_propagation()
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.offline_open = !this.offline_open;
-                                        this.chevron_key += 1;
-                                        cx.notify();
+                                        cx.stop_propagation();
+                                        if this.offline_open {
+                                            this.close_offline(cx);
+                                        } else {
+                                            this.offline_closing = false;
+                                            this.offline_open = true;
+                                            this.chevron_key += 1;
+                                            cx.notify();
+                                        }
                                     }))
                                     .child(
                                         div()
@@ -139,7 +145,7 @@ impl Shell {
                             ),
                     ),
                 )
-                .child(if self.offline_open {
+                .child(if self.offline_open || self.offline_closing {
                     self.offline_history(&*cx)
                 } else {
                     div().into_any_element()
@@ -292,9 +298,8 @@ impl Shell {
         .on_click(cx.listener(move |this, _, _, cx| {
             this.auth_mode = mode;
             if this.offline_open {
-                this.chevron_key += 1;
+                this.close_offline(cx);
             }
-            this.offline_open = false;
             this.offline_focused = false;
             // 重新挂载离线输入框时复位焦点动画，避免首次渲染播放一次淡出
             this.offline_focus_key = 0;
@@ -338,6 +343,7 @@ impl Shell {
     }
 
     fn offline_history(&self, cx: &Context<Self>) -> AnyElement {
+        let open = self.offline_open;
         let accounts: Vec<String> = self.offline.accounts.iter().rev().cloned().collect();
         let rows: Vec<AnyElement> = if accounts.is_empty() {
             vec![
@@ -405,9 +411,7 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.offline.upsert(&name);
                         this.offline.save();
-                        this.offline_open = false;
-                        this.chevron_key += 1;
-                        cx.notify();
+                        this.close_offline(cx);
                     }))
                     .into_any_element()
                 })
@@ -431,9 +435,21 @@ impl Shell {
             .gap(px(2.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .children(rows)
-            .with_animation("offline-pop", Animation::new(motion::FAST), |el, delta| {
-                el.opacity(delta)
-            })
+            .with_animation(
+                SharedString::from(if open {
+                    "offline-pop"
+                } else {
+                    "offline-pop-out"
+                }),
+                Animation::new(motion::FAST),
+                move |el, delta| {
+                    if open {
+                        el.opacity(delta)
+                    } else {
+                        el.opacity(1.0 - delta)
+                    }
+                },
+            )
             .into_any_element()
     }
 }

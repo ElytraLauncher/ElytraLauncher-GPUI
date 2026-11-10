@@ -10,16 +10,17 @@ use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::accounts::OfflineAccounts;
-use crate::avatar::steve_avatar;
-use crate::resources::ResourceItem;
-use crate::settings::Settings;
-use crate::theme::*;
-use crate::ui::dialog;
+use crate::core::accounts::OfflineAccounts;
+use crate::core::avatar::steve_avatar;
+use crate::core::resources::ResourceItem;
+use crate::core::settings::Settings;
+use crate::core::versions::{self, VersionEntry};
 use crate::ui::motion::HoverState;
+mod dialogs;
+
 use crate::ui::pages::settings::SettingsTab;
+use crate::ui::theme::*;
 use crate::ui::version::DetailTab;
-use crate::versions::{self, VersionEntry};
 
 /// 探针默认游戏目录；正式化后改读配置。
 pub(crate) const DEFAULT_GAME_DIR: &str = r"C:\environment\.minecraft";
@@ -78,15 +79,19 @@ pub(crate) struct Shell {
     pub(crate) search_input: Entity<InputState>,
     pub(crate) instance_search: Entity<InputState>,
     pub(crate) instance_expanded: bool,
+    pub(crate) instance_closing: bool,
     pub(crate) instance_detail: bool,
     pub(crate) instance_nav_forward: bool,
     pub(crate) dir_menu_open: bool,
+    pub(crate) dir_menu_closing: bool,
     pub(crate) rename_open: bool,
     pub(crate) game_dir_name: String,
     pub(crate) rename_target: Option<String>,
     pub(crate) pending_delete: Option<(String, String)>,
     pub(crate) settings_tab: SettingsTab,
     pub(crate) open_select: Option<SharedString>,
+    pub(crate) select_closing: Option<SharedString>,
+    pub(crate) auto_menu_closing: Option<usize>,
     pub(crate) launch_title_input: Entity<InputState>,
     pub(crate) jvm_args_input: Entity<InputState>,
     pub(crate) game_args_input: Entity<InputState>,
@@ -107,9 +112,6 @@ pub(crate) struct Shell {
     pub(crate) online_room_input: Entity<InputState>,
     pub(crate) online_expanded: bool,
     pub(crate) online_closing: bool,
-    pub(crate) jvm_focused: bool,
-    pub(crate) game_focused: bool,
-    pub(crate) motd_focused: bool,
     pub(crate) dl_urls_focused: bool,
     pub(crate) tool_status_input: Entity<InputState>,
     pub(crate) motd_input: Entity<TextareaState>,
@@ -117,6 +119,8 @@ pub(crate) struct Shell {
     pub(crate) tool_dl_urls_input: Entity<TextareaState>,
     pub(crate) tool_dl_dir_input: Entity<InputState>,
     pub(crate) tool_dl_max_files: u32,
+    pub(crate) tool_dl_files_input: Entity<InputState>,
+    pub(crate) tool_dl_segments_input: Entity<InputState>,
     pub(crate) tool_dl_segments: u32,
     pub(crate) tool_give_input: Entity<InputState>,
     pub(crate) tool_entity_input: Entity<InputState>,
@@ -126,11 +130,20 @@ pub(crate) struct Shell {
     pub(crate) mem_slider: Entity<SliderState>,
     pub(crate) threads_slider: Entity<SliderState>,
     pub(crate) speed_slider: Entity<SliderState>,
+    pub(crate) dl_detail_open: bool,
+    pub(crate) dl_detail_closing: bool,
+    pub(crate) relay_confirm_open: bool,
+    pub(crate) dialog_closing: Option<&'static str>,
+    pub(crate) auto_cmd_inputs: HashMap<u64, Entity<InputState>>,
+    pub(crate) auto_timeout_inputs: HashMap<u64, Entity<InputState>>,
+    pub(crate) auto_worlds: Vec<String>,
+    pub(crate) auto_add_menu: Option<usize>,
+    pub(crate) auto_next_step_id: u64,
     pub(crate) settings_tool: Option<usize>,
     pub(crate) tool_nav_forward: bool,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
-    pub(crate) search_results: Vec<crate::community::Project>,
+    pub(crate) search_results: Vec<crate::core::community::Project>,
     pub(crate) search_error: Option<String>,
     pub(crate) searching: bool,
     pub(crate) palette: Palette,
@@ -139,17 +152,45 @@ pub(crate) struct Shell {
     pub(crate) offline: OfflineAccounts,
     pub(crate) offline_input: Entity<InputState>,
     pub(crate) offline_open: bool,
+    pub(crate) offline_closing: bool,
     pub(crate) offline_focused: bool,
     pub(crate) offline_focus_key: u64,
     pub(crate) chevron_key: u64,
     pub(crate) hover_states: HashMap<SharedString, HoverState>,
     pub(crate) avatar: Option<Arc<RenderImage>>,
     pub(crate) settings: Settings,
+    pub(crate) jdk_list: Vec<crate::core::jdk::JdkInfo>,
+    pub(crate) jdk_loading: bool,
+    pub(crate) jdk_error: Option<String>,
+    pub(crate) jdk_notice: Option<String>,
+    pub(crate) jdk_auto: bool,
+    pub(crate) jdk_selected: Option<String>,
+    pub(crate) jdk_download_major: u32,
     pub(crate) versions: Vec<VersionEntry>,
     pub(crate) sys_log: Vec<String>,
     pub(crate) selected: Option<usize>,
     pub(crate) last_action: String,
     pub(crate) _subs: Vec<Subscription>,
+}
+
+/// 界面字体：与 Tauri 版的三端中文栈保持一致。
+pub(crate) fn ui_font_family() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "Microsoft YaHei"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        "PingFang SC"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "Noto Sans CJK SC"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        "sans-serif"
+    }
 }
 
 /// 返回 (总内存 MB, 可用内存 MB)。
@@ -329,6 +370,16 @@ impl Shell {
                 .rows(3)
                 .placeholder(t!("tools.download.urlsPlaceholder").to_string())
         });
+        let tool_dl_files_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value("3")
+                .placeholder("3")
+        });
+        let tool_dl_segments_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value("8")
+                .placeholder("8")
+        });
         let tool_dl_dir_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("tools.download.saveDirPlaceholder").to_string())
@@ -362,6 +413,13 @@ impl Shell {
         let selected = (!versions.is_empty()).then_some(0);
 
         let mut subs = Vec::new();
+        subs.push(
+            cx.subscribe_in(&cf_key_input, window, |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
+        );
         subs.push(cx.subscribe_in(
             &instance_search,
             window,
@@ -371,7 +429,8 @@ impl Shell {
                 }
             },
         ));
-        for (input, _) in [(&launch_title_input, ())] {
+        {
+            let (input, _) = (&launch_title_input, ());
             subs.push(
                 cx.subscribe_in(input, window, |this, _, event: &InputEvent, _, cx| {
                     if matches!(event, InputEvent::Change) {
@@ -475,6 +534,41 @@ impl Shell {
                 cx.notify();
             },
         ));
+        let jdk_list = settings.jdk.scanned.clone();
+        let jdk_auto = settings.jdk.auto;
+        let jdk_selected = settings.jdk.path.clone();
+        let mut auto_tasks = settings.auto_tasks.clone();
+        let mut auto_next_step_id = 1u64;
+        let mut auto_cmd_inputs: HashMap<u64, Entity<InputState>> = HashMap::new();
+        let mut auto_timeout_inputs: HashMap<u64, Entity<InputState>> = HashMap::new();
+        for phase in 0..3 {
+            for step in auto_tasks.phase_mut(phase).iter_mut() {
+                if step.id == 0 {
+                    step.id = auto_next_step_id;
+                    auto_next_step_id += 1;
+                }
+                if let crate::core::settings::AutoTaskAction::Command {
+                    command,
+                    timeout_secs,
+                } = &step.action
+                {
+                    let id = step.id;
+                    let command = command.clone();
+                    let timeout = *timeout_secs;
+                    auto_cmd_inputs.insert(
+                        id,
+                        cx.new(|cx| InputState::new(window, cx).default_value(command)),
+                    );
+                    auto_timeout_inputs.insert(
+                        id,
+                        cx.new(|cx| InputState::new(window, cx).default_value(timeout.to_string())),
+                    );
+                }
+            }
+        }
+        settings.auto_tasks = auto_tasks;
+        settings.save();
+        let auto_worlds = crate::core::versions::scan_worlds(&game_dir);
         let mut shell = Self {
             active: Nav::Launch,
             detail_tab: DetailTab::Worlds,
@@ -483,15 +577,19 @@ impl Shell {
             search_input,
             instance_search,
             instance_expanded: true,
+            instance_closing: false,
             instance_detail: false,
             instance_nav_forward: true,
             dir_menu_open: false,
+            dir_menu_closing: false,
             rename_open: false,
             game_dir_name,
             rename_target: None,
             pending_delete: None,
             settings_tab: SettingsTab::Launch,
             open_select: None,
+            select_closing: None,
+            auto_menu_closing: None,
             launch_title_input,
             jvm_args_input,
             game_args_input,
@@ -512,9 +610,6 @@ impl Shell {
             online_room_input,
             online_expanded: false,
             online_closing: false,
-            jvm_focused: false,
-            game_focused: false,
-            motd_focused: false,
             dl_urls_focused: false,
             tool_status_input,
             tool_status_edition: "java".into(),
@@ -526,11 +621,22 @@ impl Shell {
             tool_dl_urls_input,
             tool_dl_dir_input,
             tool_dl_max_files: 3,
+            tool_dl_files_input,
+            tool_dl_segments_input,
             tool_dl_segments: 8,
             tool_give_input,
             tool_entity_input,
             tool_command_input,
             tool_seed_input,
+            dl_detail_open: false,
+            dl_detail_closing: false,
+            relay_confirm_open: false,
+            dialog_closing: None,
+            auto_cmd_inputs,
+            auto_timeout_inputs,
+            auto_worlds,
+            auto_add_menu: None,
+            auto_next_step_id,
             settings_tool: None,
             tool_nav_forward: true,
             rename_error: None,
@@ -544,12 +650,20 @@ impl Shell {
             offline,
             offline_input,
             offline_open: false,
+            offline_closing: false,
             offline_focused: false,
             offline_focus_key: 0,
             chevron_key: 0,
             hover_states: HashMap::new(),
             avatar,
             settings,
+            jdk_list,
+            jdk_loading: false,
+            jdk_error: None,
+            jdk_notice: None,
+            jdk_auto,
+            jdk_selected,
+            jdk_download_major: 17,
             versions,
             selected,
             sys_log: Vec::new(),
@@ -569,7 +683,7 @@ impl Shell {
             .unwrap_or_default()
             .to_string();
         self.game_dir = path;
-        self.versions = crate::versions::scan_versions(&self.game_dir);
+        self.versions = crate::core::versions::scan_versions(&self.game_dir);
         self.selected = (!self.versions.is_empty()).then_some(0);
         self.refresh_detail_items();
     }
@@ -673,54 +787,204 @@ impl Shell {
         self.refresh_detail_items();
     }
 
-    fn delete_dialog(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some((_, name)) = self.pending_delete.clone() else {
-            return div().into_any_element();
-        };
-        let body = div()
-            .text_size(px(font::SM))
-            .text_color(rgba(self.palette.text_secondary))
-            .child(t!("settings.version.setup.deleteConfirm", name = name).to_string());
-        let footer = vec![
-            dialog::cancel_button(
-                t!("settings.version.setup.common.cancel").to_string(),
-                cx.listener(|this, _, _, cx| {
-                    this.pending_delete = None;
-                    cx.notify();
-                }),
-            ),
-            dialog::confirm_button(
-                t!("settings.version.setup.delete").to_string(),
-                &self.palette,
-                cx.listener(|this, _, _, cx| {
-                    if let Some((kind, name)) = this.pending_delete.take() {
-                        this.delete_resource(&kind, &name);
-                    }
-                    cx.notify();
-                }),
-            ),
-        ];
-        dialog::overlay(
-            dialog::DialogSpec {
-                title: t!("settings.version.setup.deleteTitle").to_string().into(),
-                body: body.into_any_element(),
-                footer,
-            },
-            window,
-            &self.palette,
-            cx.listener(|this, _, _, cx| {
-                this.pending_delete = None;
-                cx.notify();
-            }),
-        )
-    }
-
     pub(crate) fn refresh_detail_items(&mut self) {
         let Some(dir) = self.current_version_dir() else {
             self.detail_items.clear();
             return;
         };
-        self.detail_items = crate::resources::scan_resources(&dir, self.detail_tab.dir_name());
+        self.detail_items =
+            crate::core::resources::scan_resources(&dir, self.detail_tab.dir_name());
+    }
+
+    pub(crate) fn add_auto_step(
+        &mut self,
+        phase: usize,
+        kind: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::core::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
+        let id = self.auto_next_step_id;
+        self.auto_next_step_id += 1;
+        let action = match kind {
+            "backup_saves" => AutoTaskAction::BackupSaves {
+                scope: BackupScope::All,
+                keep: 5,
+            },
+            "record_mods" => AutoTaskAction::RecordMods,
+            "pack_crash_logs" => AutoTaskAction::PackCrashLogs,
+            _ => AutoTaskAction::Command {
+                command: String::new(),
+                timeout_secs: 120,
+            },
+        };
+        if matches!(&action, AutoTaskAction::Command { .. }) {
+            self.auto_cmd_inputs
+                .insert(id, cx.new(|cx| InputState::new(window, cx)));
+            self.auto_timeout_inputs.insert(
+                id,
+                cx.new(|cx| InputState::new(window, cx).default_value("120")),
+            );
+        }
+        self.settings
+            .auto_tasks
+            .phase_mut(phase)
+            .push(AutoTaskStep {
+                id,
+                enabled: true,
+                action,
+            });
+        self.auto_add_menu = None;
+        self.settings.save();
+        cx.notify();
+    }
+
+    pub(crate) fn remove_auto_step(&mut self, phase: usize, index: usize, cx: &mut Context<Self>) {
+        let removed = {
+            let steps = self.settings.auto_tasks.phase_mut(phase);
+            if index >= steps.len() {
+                return;
+            }
+            steps.remove(index)
+        };
+        self.auto_cmd_inputs.remove(&removed.id);
+        self.auto_timeout_inputs.remove(&removed.id);
+        self.settings.save();
+        cx.notify();
+    }
+
+    /// 把各命令输入框的值写回任务配置并落盘。
+    pub(crate) fn save_auto_tasks(&mut self, cx: &mut Context<Self>) {
+        let commands: HashMap<u64, String> = self
+            .auto_cmd_inputs
+            .iter()
+            .map(|(id, input)| (*id, input.read(cx).value().to_string()))
+            .collect();
+        let timeouts: HashMap<u64, u32> = self
+            .auto_timeout_inputs
+            .iter()
+            .map(|(id, input)| (*id, input.read(cx).value().trim().parse().unwrap_or(120)))
+            .collect();
+        for phase in 0..3 {
+            for step in self.settings.auto_tasks.phase_mut(phase).iter_mut() {
+                if let crate::core::settings::AutoTaskAction::Command {
+                    command,
+                    timeout_secs,
+                } = &mut step.action
+                {
+                    if let Some(value) = commands.get(&step.id) {
+                        *command = value.clone();
+                    }
+                    if let Some(value) = timeouts.get(&step.id) {
+                        *timeout_secs = *value;
+                    }
+                }
+            }
+        }
+        self.settings.save();
+        self.push_sys_log(t!("settings.autoTasks.savedGlobal").to_string());
+        cx.notify();
+    }
+
+    /// 刷新 JDK 列表：后台扫描，空结果保留旧缓存。
+    pub(crate) fn refresh_jdks(&mut self, cx: &mut Context<Self>) {
+        if self.jdk_loading {
+            return;
+        }
+        self.jdk_loading = true;
+        self.jdk_error = None;
+        self.jdk_notice = None;
+        cx.notify();
+        let game_dir = self.game_dir.clone();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let result = crate::core::jdk::auto_scan(Some(&game_dir.join("runtime")));
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let result = rx.await;
+            this.update(cx, |this, cx| {
+                this.jdk_loading = false;
+                if let Ok(list) = result
+                    && !list.is_empty()
+                {
+                    this.jdk_list = list;
+                    this.sync_jdk_cache();
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 选系统文件夹扫描 JDK，结果并入列表。
+    pub(crate) fn scan_custom_jdk_dir(&mut self, cx: &mut Context<Self>) {
+        if self.jdk_loading {
+            return;
+        }
+        self.jdk_loading = true;
+        self.jdk_error = None;
+        self.jdk_notice = None;
+        cx.notify();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let result = crate::core::jdk::pick_folder().map(|path| {
+                let text = path.to_string_lossy().into_owned();
+                let scanned = crate::core::jdk::scan_custom_dir(&text);
+                (text, scanned)
+            });
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let result = rx.await;
+            this.update(cx, |this, cx| {
+                this.jdk_loading = false;
+                match result {
+                    Ok(None) => {}
+                    Ok(Some((_, Err(error)))) => this.jdk_error = Some(error),
+                    Ok(Some((_, Ok(list)))) => {
+                        for info in list {
+                            if !this.jdk_list.iter().any(|j| j.path == info.path) {
+                                this.jdk_list.push(info);
+                            }
+                        }
+                        this.sync_jdk_cache();
+                    }
+                    Err(_) => {}
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(crate) fn select_jdk_auto(&mut self) {
+        self.jdk_auto = true;
+        self.jdk_selected = None;
+        self.settings.jdk.auto = true;
+        self.settings.jdk.path = None;
+        self.settings.save();
+    }
+
+    pub(crate) fn select_jdk(&mut self, info: crate::core::jdk::JdkInfo) {
+        self.jdk_auto = false;
+        self.jdk_selected = Some(info.path.clone());
+        self.settings.jdk.auto = false;
+        self.settings.jdk.path = Some(info.path);
+        self.settings.save();
+    }
+
+    fn sync_jdk_cache(&mut self) {
+        self.settings.jdk.scanned = self.jdk_list.clone();
+        self.settings.save();
+    }
+
+    /// JDK 下载入口：下载器尚未接入，仅在面板上提示。
+    pub(crate) fn download_jdk(&mut self, cx: &mut Context<Self>) {
+        self.jdk_notice = Some(t!("settings.jdk.downloadUnavailable").to_string());
+        cx.notify();
     }
 
     /// 按当前可用内存重建内存滑块（SliderState 的上限不可变，只能重建）。
@@ -761,6 +1025,190 @@ impl Shell {
                 }
             }),
         );
+    }
+
+    /// 收起对话框：先播放收起动画，160ms 后清理打开状态。
+    pub(crate) fn close_dialog(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        if self.dialog_closing.is_some() {
+            return;
+        }
+        let open = match id {
+            "rename" => self.rename_open,
+            "delete" => self.pending_delete.is_some(),
+            "relay" => self.relay_confirm_open,
+            _ => false,
+        };
+        if !open {
+            return;
+        }
+        self.dialog_closing = Some(id);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.dialog_closing == Some(id) {
+                    match id {
+                        "rename" => this.rename_open = false,
+                        "delete" => this.pending_delete = None,
+                        "relay" => this.relay_confirm_open = false,
+                        _ => {}
+                    }
+                    this.dialog_closing = None;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起实例列表与下载细分面板（带收起动画，160ms 后移除）。
+    pub(crate) fn close_instance_list(&mut self, cx: &mut Context<Self>) {
+        if !self.instance_expanded {
+            return;
+        }
+        self.instance_expanded = false;
+        self.instance_closing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.instance_closing = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起下载设置的细分面板（带收起动画）。
+    pub(crate) fn close_dl_detail(&mut self, cx: &mut Context<Self>) {
+        if !self.dl_detail_open {
+            return;
+        }
+        self.dl_detail_open = false;
+        self.dl_detail_closing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.dl_detail_closing = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起目录菜单（带收起动画，160ms 后移除）。
+    pub(crate) fn close_dir_menu(&mut self, cx: &mut Context<Self>) {
+        if !self.dir_menu_open {
+            return;
+        }
+        self.dir_menu_open = false;
+        self.dir_menu_closing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.dir_menu_closing = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起离线账号弹层（带收起动画，160ms 后移除）。
+    pub(crate) fn close_offline(&mut self, cx: &mut Context<Self>) {
+        if !self.offline_open {
+            return;
+        }
+        self.offline_open = false;
+        self.offline_closing = true;
+        self.chevron_key += 1;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                this.offline_closing = false;
+                this.offline_focused = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起下拉：先标记 closing 播放收起动画，160ms 后真正移除。
+    pub(crate) fn close_select(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.open_select.take() else {
+            return;
+        };
+        self.select_closing = Some(id.clone());
+        self.open_select = None;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.select_closing.as_ref() == Some(&id) {
+                    this.select_closing = None;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 收起自动任务添加菜单（同收起动画）。
+    pub(crate) fn close_auto_menu(&mut self, cx: &mut Context<Self>) {
+        let Some(phase) = self.auto_add_menu.take() else {
+            return;
+        };
+        self.auto_menu_closing = Some(phase);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.auto_menu_closing == Some(phase) {
+                    this.auto_menu_closing = None;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 关闭全部弹出层（点击页面其他位置时调用）。
+    pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
+        if self.open_select.is_some() {
+            self.close_select(cx);
+        }
+        if self.auto_add_menu.is_some() {
+            self.close_auto_menu(cx);
+        }
+        if self.dir_menu_open {
+            self.close_dir_menu(cx);
+        }
+        if self.offline_open {
+            self.close_offline(cx);
+        }
     }
 
     pub(crate) fn start_online_close(&mut self, cx: &mut Context<Self>) {
@@ -831,65 +1279,6 @@ impl Shell {
             }
         })
         .detach();
-    }
-
-    fn rename_dialog(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::MD))
-            .child(crate::ui::controls::text_field(self, &self.rename_state))
-            .child(if let Some(err) = self.rename_error.clone() {
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(0xE5484DFF))
-                    .child(err)
-                    .into_any_element()
-            } else {
-                div().into_any_element()
-            });
-        let footer = vec![
-            dialog::cancel_button(
-                t!("settings.version.setup.common.cancel").to_string(),
-                cx.listener(|this, _, _, cx| {
-                    this.rename_open = false;
-                    cx.notify();
-                }),
-            ),
-            dialog::confirm_button(
-                t!("settings.version.setup.common.confirm").to_string(),
-                &self.palette,
-                cx.listener(|this, _, _, cx| {
-                    let name = this.rename_state.read(cx).value().trim().to_string();
-                    let Some(path) = this.rename_target.clone() else {
-                        return;
-                    };
-                    match this.settings.rename_dir(&path, &name) {
-                        Ok(()) => {
-                            this.settings.save();
-                            this.game_dir_name = name;
-                            this.rename_open = false;
-                            this.rename_error = None;
-                        }
-                        Err(err) => this.rename_error = Some(err),
-                    }
-                    cx.notify();
-                }),
-            ),
-        ];
-        dialog::overlay(
-            dialog::DialogSpec {
-                title: t!("settings.version.select.rename").to_string().into(),
-                body: body.into_any_element(),
-                footer,
-            },
-            window,
-            &self.palette,
-            cx.listener(|this, _, _, cx| {
-                this.rename_open = false;
-                cx.notify();
-            }),
-        )
     }
 
     pub(crate) fn content(&self, _window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -965,15 +1354,20 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .size_full()
+            .font_family(ui_font_family())
             .bg(rgba(self.palette.surface_page))
             .rounded(px(radius::XL))
             .overflow_hidden()
             .text_color(rgba(self.palette.text_secondary))
+            .capture_any_mouse_down(|_, window, cx| {
+                window.blur(cx);
+            })
             .child(self.titlebar(cx))
             .child(self.content(window, cx))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
+                    this.close_all_menus(cx);
                     this.start_online_close(cx);
                 }),
             )
@@ -984,6 +1378,11 @@ impl Render for Shell {
             })
             .child(if self.pending_delete.is_some() {
                 self.delete_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.relay_confirm_open {
+                self.relay_confirm_dialog(window, cx)
             } else {
                 div().into_any_element()
             })

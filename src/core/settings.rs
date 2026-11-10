@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::theme::ThemeKind;
+use crate::core::jdk::JdkInfo;
+use crate::ui::theme::ThemeKind;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GameDir {
@@ -64,19 +65,10 @@ pub struct PresetServer {
     pub value: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ExternalConfig {
     pub server: String,
     pub presets: Vec<PresetServer>,
-}
-
-impl Default for ExternalConfig {
-    fn default() -> Self {
-        Self {
-            server: String::new(),
-            presets: Vec::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -130,6 +122,108 @@ impl Default for OnlineConfig {
     }
 }
 
+/// JDK 选择与扫描缓存（自动/手动 + 上次扫描结果）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JdkConfig {
+    pub auto: bool,
+    pub path: Option<String>,
+    #[serde(default)]
+    pub scanned: Vec<JdkInfo>,
+}
+
+impl Default for JdkConfig {
+    fn default() -> Self {
+        Self {
+            auto: true,
+            path: None,
+            scanned: Vec::new(),
+        }
+    }
+}
+
+/// 自动任务步骤（id 为本地稳定标识，用于关联输入框实体）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AutoTaskStep {
+    #[serde(default)]
+    pub id: u64,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    pub action: AutoTaskAction,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AutoTaskAction {
+    BackupSaves { scope: BackupScope, keep: u32 },
+    RecordMods,
+    PackCrashLogs,
+    Command { command: String, timeout_secs: u32 },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "scope", rename_all = "snake_case")]
+pub enum BackupScope {
+    All,
+    Selected { worlds: Vec<String> },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AutoTasks {
+    #[serde(default)]
+    pub pre_launch: Vec<AutoTaskStep>,
+    #[serde(default)]
+    pub on_crash: Vec<AutoTaskStep>,
+    #[serde(default)]
+    pub post_exit: Vec<AutoTaskStep>,
+    #[serde(default = "default_abort")]
+    pub pre_on_failure: String,
+}
+
+fn default_abort() -> String {
+    "abort".into()
+}
+
+impl Default for AutoTasks {
+    fn default() -> Self {
+        Self {
+            pre_launch: Vec::new(),
+            on_crash: vec![AutoTaskStep {
+                id: 0,
+                enabled: true,
+                action: AutoTaskAction::PackCrashLogs,
+            }],
+            post_exit: vec![AutoTaskStep {
+                id: 0,
+                enabled: true,
+                action: AutoTaskAction::RecordMods,
+            }],
+            pre_on_failure: default_abort(),
+        }
+    }
+}
+
+impl AutoTasks {
+    pub fn phase(&self, phase: usize) -> &[AutoTaskStep] {
+        match phase {
+            0 => &self.pre_launch,
+            1 => &self.on_crash,
+            _ => &self.post_exit,
+        }
+    }
+
+    pub fn phase_mut(&mut self, phase: usize) -> &mut Vec<AutoTaskStep> {
+        match phase {
+            0 => &mut self.pre_launch,
+            1 => &mut self.on_crash,
+            _ => &mut self.post_exit,
+        }
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Settings {
     pub locale: Option<String>,
@@ -138,6 +232,10 @@ pub struct Settings {
     pub game_dirs: Vec<GameDir>,
     #[serde(default)]
     pub active_dir: Option<String>,
+    #[serde(default)]
+    pub jdk: JdkConfig,
+    #[serde(default)]
+    pub auto_tasks: AutoTasks,
     #[serde(default)]
     pub launch: LaunchConfig,
     #[serde(default)]

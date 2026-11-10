@@ -39,6 +39,22 @@ pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
     out
 }
 
+/// 扫描存档目录名（`saves/*`）。
+pub fn scan_worlds(game_dir: &Path) -> Vec<String> {
+    let dir = game_dir.join("saves");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut worlds: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.file_type().map(|t| t.is_dir()).unwrap_or(false))
+        .filter(|entry| entry.path().join("level.dat").is_file())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    worlds.sort();
+    worlds
+}
+
 pub fn loader_title(loader: &str) -> &'static str {
     match loader {
         "vanilla" => "Vanilla",
@@ -56,14 +72,14 @@ fn classify(name: &str) -> (String, String, String) {
     let lower = base.to_lowercase();
     for key in ["neoforge", "forge", "fabric", "quilt", "optifine"] {
         let marker = format!("-{key}-");
-        if let Some(idx) = lower.find(&marker) {
-            if idx > 0 {
-                return (
-                    base[..idx].to_string(),
-                    key.to_string(),
-                    base[idx + marker.len()..].to_string(),
-                );
-            }
+        if let Some(idx) = lower.find(&marker)
+            && idx > 0
+        {
+            return (
+                base[..idx].to_string(),
+                key.to_string(),
+                base[idx + marker.len()..].to_string(),
+            );
         }
     }
     (base, "vanilla".to_string(), String::new())

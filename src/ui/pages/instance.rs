@@ -6,10 +6,10 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::theme::*;
+use crate::core::versions::{VersionEntry, loader_title};
 use crate::ui::motion::HoverConfig;
+use crate::ui::theme::*;
 use crate::ui::version::loader_icon_path;
-use crate::versions::{VersionEntry, loader_title};
 
 impl Shell {
     fn instance_detail_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -94,6 +94,7 @@ impl Shell {
             .map(|(index, version)| (index, version.clone()))
             .collect();
         let expanded = self.instance_expanded;
+        let closing = self.instance_closing;
         let count = filtered.len();
         let cx_ref = &*cx;
 
@@ -207,10 +208,19 @@ impl Shell {
                                     .px(px(spacing::LG))
                                     .py(px(spacing::MD))
                                     .cursor_pointer()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.instance_expanded = !this.instance_expanded;
-                                        cx.notify();
-                                    }))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if this.instance_expanded {
+                                                this.close_instance_list(cx);
+                                            } else {
+                                                this.instance_closing = false;
+                                                this.instance_expanded = true;
+                                                cx.notify();
+                                            }
+                                        }),
+                                    )
                                     .child(
                                         div()
                                             .text_size(px(font::MD))
@@ -228,19 +238,47 @@ impl Shell {
                                             .child(count.to_string()),
                                     )
                                     .child(div().flex_1())
-                                    .child(if expanded {
+                                    .child(
                                         Icon::new(IconName::ChevronDown)
                                             .size(px(14.))
-                                            .rotate(radians(std::f32::consts::PI))
-                                            .into_any_element()
-                                    } else {
-                                        Icon::new(IconName::ChevronDown)
-                                            .size(px(14.))
-                                            .into_any_element()
-                                    }),
+                                            .with_animation(
+                                                SharedString::from(format!(
+                                                    "instance-chevron-{expanded}"
+                                                )),
+                                                Animation::new(motion::FAST)
+                                                    .with_easing(motion::ease),
+                                                move |icon, delta| {
+                                                    let angle = if expanded {
+                                                        std::f32::consts::PI * delta
+                                                    } else {
+                                                        std::f32::consts::PI * (1.0 - delta)
+                                                    };
+                                                    icon.rotate(radians(angle))
+                                                },
+                                            ),
+                                    ),
                             )
-                            .child(if expanded {
-                                div().flex().flex_col().children(rows).into_any_element()
+                            .child(if expanded || closing {
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .children(rows)
+                                    .with_animation(
+                                        SharedString::from(if expanded {
+                                            "instance-rows"
+                                        } else {
+                                            "instance-rows-out"
+                                        }),
+                                        Animation::new(motion::FAST).with_easing(motion::ease),
+                                        move |el, delta| {
+                                            if expanded {
+                                                el.opacity(delta)
+                                            } else {
+                                                el.opacity(1.0 - delta)
+                                            }
+                                        },
+                                    )
+                                    .into_any_element()
                             } else {
                                 div().into_any_element()
                             }),
@@ -269,6 +307,7 @@ impl Shell {
             .into_any_element()
     }
     fn dir_menu(&self, cx: &mut Context<Self>) -> AnyElement {
+        let menu_open = self.dir_menu_open;
         let item = |label: String| {
             let id = SharedString::from(format!("dir-menu-{label}"));
             div()
@@ -301,13 +340,28 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(2.))
+            .with_animation(
+                SharedString::from(if menu_open {
+                    "dir-menu"
+                } else {
+                    "dir-menu-out"
+                }),
+                Animation::new(motion::FAST).with_easing(motion::ease),
+                move |el, delta| {
+                    if menu_open {
+                        el.opacity(delta)
+                    } else {
+                        el.opacity(1.0 - delta)
+                    }
+                },
+            )
             .child(
                 item(t!("settings.version.select.rename").to_string()).on_click(cx.listener(
                     |this, _, window, cx| {
                         this.rename_target = Some(this.game_dir.display().to_string());
                         this.rename_open = true;
                         this.rename_error = None;
-                        this.dir_menu_open = false;
+                        this.close_dir_menu(cx);
                         let name = this.game_dir_name.clone();
                         this.rename_state.update(cx, |state, cx| {
                             state.set_value(name, window, cx);
@@ -320,7 +374,7 @@ impl Shell {
                 item(t!("settings.version.select.open").to_string()).on_click(cx.listener(
                     |this, _, _, cx| {
                         cx.open_with_system(&this.game_dir);
-                        this.dir_menu_open = false;
+                        this.close_dir_menu(cx);
                         cx.notify();
                     },
                 )),
@@ -338,7 +392,7 @@ impl Shell {
                             this.selected = None;
                             this.refresh_detail_items();
                         }
-                        this.dir_menu_open = false;
+                        this.close_dir_menu(cx);
                         cx.notify();
                     },
                 )),
@@ -346,10 +400,10 @@ impl Shell {
             .child(
                 item(t!("settings.version.select.refresh").to_string()).on_click(cx.listener(
                     |this, _, _, cx| {
-                        this.versions = crate::versions::scan_versions(&this.game_dir);
+                        this.versions = crate::core::versions::scan_versions(&this.game_dir);
                         this.selected = (!this.versions.is_empty()).then_some(0);
                         this.refresh_detail_items();
-                        this.dir_menu_open = false;
+                        this.close_dir_menu(cx);
                         cx.notify();
                     },
                 )),
@@ -359,7 +413,7 @@ impl Shell {
                     cx.listener(|this, _, _, cx| {
                         this.push_sys_log("整合包安装尚未接入".into());
                         this.last_action = t!("settings.version.select.importModpack").to_string();
-                        this.dir_menu_open = false;
+                        this.close_dir_menu(cx);
                         cx.notify();
                     }),
                 ),
@@ -441,16 +495,25 @@ impl Shell {
                                 .bg(rgba(self.palette.surface_hover))
                                 .text_color(rgba(self.palette.text_primary))
                         })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.dir_menu_open = !this.dir_menu_open;
-                            cx.notify();
-                        }))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                if this.dir_menu_open {
+                                    this.close_dir_menu(cx);
+                                } else {
+                                    this.dir_menu_closing = false;
+                                    this.dir_menu_open = true;
+                                    cx.notify();
+                                }
+                            }),
+                        )
                         .child(Icon::new(IconName::Ellipsis).size(px(15.)))
                         .into_any_element()
                 } else {
                     div().into_any_element()
                 })
-                .child(deferred(if self.dir_menu_open {
+                .child(deferred(if self.dir_menu_open || self.dir_menu_closing {
                     self.dir_menu(cx)
                 } else {
                     div().into_any_element()
@@ -482,15 +545,15 @@ impl Shell {
                         prompt: None,
                     });
                     cx.spawn(async move |this, cx| {
-                        if let Ok(Ok(Some(paths))) = rx.await {
-                            if let Some(path) = paths.first() {
-                                let path = path.clone();
-                                this.update(cx, |this, cx| {
-                                    this.set_game_dir(path);
-                                    cx.notify();
-                                })
-                                .ok();
-                            }
+                        if let Ok(Ok(Some(paths))) = rx.await
+                            && let Some(path) = paths.first()
+                        {
+                            let path = path.clone();
+                            this.update(cx, |this, cx| {
+                                this.set_game_dir(path);
+                                cx.notify();
+                            })
+                            .ok();
                         }
                     })
                     .detach();

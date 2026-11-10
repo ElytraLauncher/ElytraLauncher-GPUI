@@ -4,8 +4,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{Nav, Shell};
-use crate::theme::*;
 use crate::ui::motion::HoverConfig;
+use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {

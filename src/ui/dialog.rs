@@ -2,7 +2,7 @@
 
 use gpui_kit::*;
 
-use crate::theme::*;
+use crate::ui::theme::*;
 
 /// 对话框内容描述：标题、主体、底部按钮行。
 pub(crate) struct DialogSpec {
@@ -11,8 +11,11 @@ pub(crate) struct DialogSpec {
     pub footer: Vec<AnyElement>,
 }
 
-/// 渲染对话框浮层。`dismiss` 在点击遮罩时调用（通常用于关闭）。
+/// 渲染对话框浮层。`dismiss` 在点击遮罩时调用（通常用于关闭）；
+/// `closing` 为 true 时播放收起动画（由调用方延迟移除）。
 pub(crate) fn overlay(
+    id: &'static str,
+    closing: bool,
     spec: DialogSpec,
     window: &Window,
     palette: &Palette,
@@ -61,9 +64,13 @@ pub(crate) fn overlay(
             .on_mouse_down(MouseButton::Left, dismiss)
             .child(card)
             .with_animation(
-                SharedString::from("dialog-overlay"),
+                SharedString::from(if closing {
+                    format!("dialog-overlay-out-{id}")
+                } else {
+                    format!("dialog-overlay-{id}")
+                }),
                 Animation::new(motion::FAST).with_easing(motion::ease),
-                |el, delta| el.opacity(delta),
+                move |el, delta| el.opacity(if closing { 1.0 - delta } else { delta }),
             ),
     )
     .into_any_element()

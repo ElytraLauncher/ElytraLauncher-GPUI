@@ -1,0 +1,362 @@
+//! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+use gpui_kit::*;
+use rust_i18n::t;
+
+use crate::app::Shell;
+use crate::ui::theme::*;
+
+use crate::ui::controls;
+use crate::ui::motion::HoverConfig;
+
+impl Shell {
+    pub(crate) fn settings_online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let palette = self.palette;
+        let online_btn = |id: &'static str,
+                          icon: Option<IconName>,
+                          label: String,
+                          action: controls::WindowActionHandler,
+                          cx: &mut Context<Shell>|
+         -> AnyElement {
+            let mut button = self
+                .hoverable(
+                    SharedString::from(format!("online-{id}")),
+                    HoverConfig::new()
+                        .bg(palette.surface_card, palette.surface_card)
+                        .border(palette.border_default, palette.brand)
+                        .radius(radius::SM),
+                    cx,
+                )
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .h(px(32.))
+                .px(px(14.))
+                .flex_none()
+                .rounded(px(radius::SM))
+                .border_1()
+                .border_color(rgba(palette.border_default))
+                .bg(rgba(palette.surface_card))
+                .cursor_pointer()
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgba(palette.text_secondary));
+            if let Some(icon) = icon {
+                button = button.child(Icon::new(icon).size(px(14.)));
+            }
+            button
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    action(this, window, cx);
+                    cx.notify();
+                }))
+                .child(label)
+                .into_any_element()
+        };
+        let sec_title = |title: String| {
+            div()
+                .text_size(px(13.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgba(palette.text_primary))
+                .mb(px(4.))
+                .child(title)
+        };
+        let sec_desc = |desc: String| {
+            div()
+                .w_full()
+                .min_w(px(0.))
+                .mb(px(10.))
+                .text_size(px(12.))
+                .line_height(relative(1.5))
+                .text_color(rgba(palette.text_tertiary))
+                .child(desc)
+        };
+
+        let nodes = self.settings.online.nodes.clone();
+        let node_rows: Vec<AnyElement> = nodes
+            .iter()
+            .enumerate()
+            .map(|(index, node)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .pl(px(10.))
+                    .pr(px(8.))
+                    .py(px(6.))
+                    .bg(rgba(palette.surface_card))
+                    .border_1()
+                    .border_color(rgba(palette.border_default))
+                    .rounded(px(radius::SM))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .font_family("Consolas")
+                            .text_size(px(12.))
+                            .text_color(rgba(palette.text_secondary))
+                            .child(node.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("online-node-del-{index}")))
+                            .size(px(24.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(4.))
+                            .cursor_pointer()
+                            .text_color(rgba(palette.text_tertiary))
+                            .hover(|style| {
+                                style
+                                    .text_color(rgba(palette.danger))
+                                    .bg(rgba(palette.danger_bg))
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.settings.online.nodes.remove(index);
+                                this.settings.save();
+                                cx.notify();
+                            }))
+                            .child(Icon::new(IconName::X).size(px(14.)))
+                            .into_any_element(),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        let empty = if nodes.is_empty() {
+            div()
+                .mt(px(8.))
+                .text_size(px(12.))
+                .text_color(rgba(palette.text_tertiary))
+                .child(t!("settings.online.noNodes").to_string())
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        };
+        let add_node = online_btn(
+            "add-node",
+            Some(IconName::Plus),
+            t!("settings.online.addNode").to_string(),
+            std::rc::Rc::new(
+                |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+                    let value = this.online_node_input.read(cx).value().trim().to_string();
+                    if value.is_empty() {
+                        return;
+                    }
+                    if this.settings.online.nodes.iter().any(|node| node == &value) {
+                        this.push_sys_log(t!("settings.online.nodeExists").to_string());
+                        return;
+                    }
+                    this.settings.online.nodes.push(value);
+                    this.settings.save();
+                    this.online_node_input
+                        .update(cx, |state, cx| state.set_value("", window, cx));
+                },
+            ),
+            cx,
+        );
+        let check_nodes = online_btn(
+            "check",
+            Some(IconName::SearchCheck),
+            t!("settings.online.nodeCheck").to_string(),
+            std::rc::Rc::new(
+                |this: &mut Shell, _window: &mut Window, _cx: &mut Context<Shell>| {
+                    this.jdk_notice = Some(t!("settings.online.nodeCheck").to_string());
+                    this.push_sys_log(t!("settings.online.nodeCheck").to_string());
+                },
+            ),
+            cx,
+        );
+        let save_nodes = online_btn(
+            "save-nodes",
+            Some(IconName::Save),
+            t!("common.action.save").to_string(),
+            std::rc::Rc::new(
+                |this: &mut Shell, _window: &mut Window, _cx: &mut Context<Shell>| {
+                    this.settings.save();
+                    this.push_sys_log(t!("settings.online.savedConfig").to_string());
+                },
+            ),
+            cx,
+        );
+        let coord_link = div()
+            .id("online-coord-guide")
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .mb(px(8.))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .text_color(rgba(palette.brand))
+            .on_click(cx.listener(|_this, _, _, cx| {
+                cx.open_url("https://easytier.cn");
+                cx.notify();
+            }))
+            .child(t!("settings.online.coordGuide").to_string())
+            .child(Icon::new(IconName::ExternalLink).size(px(12.)));
+        let coord_sec = div()
+            .flex()
+            .flex_col()
+            .py(px(12.))
+            .child(sec_title(t!("settings.online.coordTitle").to_string()))
+            .child(sec_desc(
+                t!(
+                    "settings.online.coordDesc",
+                    example = t!("settings.online.coordExample")
+                )
+                .to_string(),
+            ))
+            .child(coord_link)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .child(controls::text_field_sized(
+                                self,
+                                &self.online_node_input,
+                                32.,
+                            )),
+                    )
+                    .child(add_node),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .mt(px(8.))
+                    .children(node_rows)
+                    .child(empty),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(8.))
+                    .pt(px(8.))
+                    .child(check_nodes)
+                    .child(save_nodes),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .min_w(px(0.))
+                    .mt(px(8.))
+                    .text_size(px(12.))
+                    .line_height(relative(1.5))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(t!("settings.online.nodeHint").to_string()),
+            );
+
+        let relay = controls::check_toggle(
+            self,
+            SharedString::from("online-relay"),
+            self.settings.online.allow_relay,
+            t!("settings.online.relayToggle").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.settings.online.allow_relay {
+                this.settings.online.allow_relay = false;
+                this.settings.save();
+            } else {
+                this.relay_confirm_open = true;
+            }
+            cx.notify();
+        }));
+        let relay_sec = div()
+            .flex()
+            .flex_col()
+            .py(px(12.))
+            .border_t_1()
+            .border_color(rgba(palette.border_default))
+            .child(sec_title(t!("settings.online.relayTitle").to_string()))
+            .child(sec_desc(t!("settings.online.relayDesc").to_string()))
+            .child(relay);
+
+        let save_motd = online_btn(
+            "save-motd",
+            Some(IconName::Save),
+            t!("common.action.save").to_string(),
+            std::rc::Rc::new(
+                |this: &mut Shell, _window: &mut Window, cx: &mut Context<Shell>| {
+                    this.settings.online.broadcast =
+                        this.online_broadcast_input.read(cx).value().to_string();
+                    this.settings.save();
+                    this.push_sys_log(t!("settings.online.savedMotd").to_string());
+                },
+            ),
+            cx,
+        );
+        let motd_sec = div()
+            .flex()
+            .flex_col()
+            .py(px(12.))
+            .border_t_1()
+            .border_color(rgba(palette.border_default))
+            .child(sec_title(t!("settings.online.motdTitle").to_string()))
+            .child(sec_desc(
+                t!(
+                    "settings.online.motdDesc",
+                    example = t!("settings.online.motdExample")
+                )
+                .to_string(),
+            ))
+            .child(controls::text_field_sized(
+                self,
+                &self.online_broadcast_input,
+                32.,
+            ))
+            .child(div().flex().justify_end().pt(px(8.)).child(save_motd));
+
+        let save_nickname = online_btn(
+            "save-nickname",
+            Some(IconName::Save),
+            t!("common.action.save").to_string(),
+            std::rc::Rc::new(
+                |this: &mut Shell, _window: &mut Window, cx: &mut Context<Shell>| {
+                    this.settings.online.nickname =
+                        this.online_nickname_input.read(cx).value().to_string();
+                    this.settings.save();
+                    this.push_sys_log(t!("settings.online.savedNickname").to_string());
+                },
+            ),
+            cx,
+        );
+        let nickname_sec = div()
+            .flex()
+            .flex_col()
+            .py(px(12.))
+            .border_t_1()
+            .border_color(rgba(palette.border_default))
+            .child(sec_title(t!("settings.online.nicknameTitle").to_string()))
+            .child(sec_desc(t!("settings.online.nicknameDesc").to_string()))
+            .child(controls::text_field_sized(
+                self,
+                &self.online_nickname_input,
+                32.,
+            ))
+            .child(div().flex().justify_end().pt(px(8.)).child(save_nickname));
+
+        self.settings_card(
+            t!("settings.online.title").to_string(),
+            t!("settings.online.subtitle").to_string(),
+            div()
+                .flex()
+                .flex_col()
+                .child(coord_sec)
+                .child(relay_sec)
+                .child(motd_sec)
+                .child(nickname_sec)
+                .into_any_element(),
+        )
+    }
+}
