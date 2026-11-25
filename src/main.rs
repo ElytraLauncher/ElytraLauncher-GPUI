@@ -2,6 +2,8 @@
 
 //! Elytra 的 GPUI 重写：入口、i18n、单实例与窗口。
 
+#[macro_use]
+mod macros;
 mod app;
 mod core;
 mod platform;
@@ -12,8 +14,8 @@ use std::sync::Arc;
 use gpui_kit::component::Root;
 use gpui_kit::*;
 
-use app::{NavigateBack, Shell};
-use core::settings::Settings;
+use app::{Escape, NavigateBack, Shell};
+use core::config::settings::Settings;
 use platform::system;
 use ui::theme::*;
 
@@ -31,8 +33,12 @@ fn main() {
 
     application().with_assets(assets::AllAssets).run(|cx| {
         init(cx);
-        cx.bind_keys([KeyBinding::new("alt-left", NavigateBack, None)]);
-        install_input_theme(cx, &settings);
+        cx.bind_keys([
+            KeyBinding::new("alt-left", NavigateBack, None),
+            KeyBinding::new("escape", Escape, None),
+        ]);
+        let theme_mode = settings.theme_mode();
+        ui::theme::kit::sync(settings.theme_kind().palette(theme_mode), theme_mode, cx);
 
         // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关
         cx.set_reduce_motion(false);
@@ -52,10 +58,10 @@ fn main() {
                             screen.center().x - visible.origin.x,
                             screen.center().y - visible.origin.y,
                         );
-                        Bounds::centered_at(center, size(px(WINDOW_W), px(WINDOW_H)))
+                        Bounds::centered_at(center, size(px(size::WINDOW_W), px(size::WINDOW_H)))
                     })
                     .unwrap_or_else(|| {
-                        Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx)
+                        Bounds::centered(None, size(px(size::WINDOW_W), px(size::WINDOW_H)), cx)
                     }),
             )),
             icon: image::open("assets/icon.png")
@@ -86,27 +92,6 @@ fn main() {
     });
 }
 
-fn install_input_theme(cx: &mut gpui_kit::App, settings: &Settings) {
-    let palette = *settings.theme_kind().palette();
-    let theme = gpui_kit::component::Theme::global_mut(cx);
-    theme.colors.input = rgba(palette.border_default).into();
-    theme.colors.ring = rgba(palette.brand).into();
-    theme.colors.border = rgba(palette.border_default).into();
-    theme.colors.background = rgba(palette.surface_card).into();
-    theme.colors.muted_foreground = rgba(palette.text_tertiary).into();
-    theme.colors.primary = rgba(palette.brand).into();
-    theme.colors.primary_foreground = rgba(0xFFFFFFFF).into();
-    theme.colors.slider_bar = rgba(palette.brand).into();
-    theme.colors.slider_thumb = rgba(0xFFFFFFFF).into();
-    theme.focus_ring = false;
-    theme.tokens = (&theme.colors).into();
-    theme.scrollbar_mode = gpui_kit::base::ScrollbarMode::Always;
-    let mut highlight = (*theme.highlight_theme).clone();
-    highlight.style.editor_background = Some(rgba(palette.surface_card).into());
-    theme.highlight_theme = std::sync::Arc::new(highlight);
-    theme.tokens = (&theme.colors).into();
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -124,6 +109,36 @@ mod tests {
                     continue;
                 }
                 if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+                    continue;
+                }
+                // 数据表（物品/实体/效果中文名）不是 UI 文案
+                if path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.ends_with("_data.rs"))
+                {
+                    continue;
+                }
+                // 原样迁移自 Tauri 的模块（文案保持源项目风格，不参与本门禁）
+                const MIGRATED: [&str; 15] = [
+                    "/loader/",
+                    "/download/",
+                    "/community/",
+                    "/game/version_meta.rs",
+                    "/game/version_source.rs",
+                    "/game/resource_extract.rs",
+                    "/game/resource_library.rs",
+                    "/platform/process.rs",
+                    "/util/path.rs",
+                    "/util/dirs.rs",
+                    "/util/time.rs",
+                    "/install/task_model.rs",
+                    "/config/secrets.rs",
+                    "/config/download.rs",
+                    "/jdk/model.rs",
+                ];
+                let path_text = path.to_string_lossy().replace('\\', "/");
+                if MIGRATED.iter().any(|name| path_text.contains(name)) {
                     continue;
                 }
                 let Ok(text) = std::fs::read_to_string(&path) else {

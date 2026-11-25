@@ -1,0 +1,13 @@
+//! 可复用 UI 组件。页面只组合组件，不再各自实现状态。
+
+pub(crate) mod activation;
+pub(crate) mod button;
+pub(crate) mod card;
+pub(crate) mod combobox;
+pub(crate) mod controls;
+pub(crate) mod dialog;
+pub(crate) mod input;
+pub(crate) mod menu;
+pub(crate) mod nav;
+pub(crate) mod select;
+pub(crate) mod tab;

@@ -1,14 +1,14 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::activation::on_activate;
+use crate::ui::components::card::settings_card as card_component;
+use crate::ui::components::nav::nav_item;
 use crate::ui::theme::*;
-
-use crate::ui::motion::HoverConfig;
 
 mod about;
 mod appearance;
@@ -163,13 +163,13 @@ impl Shell {
                     .min_h_0()
                     .h_full()
                     .bg(rgba(self.palette.surface_page))
-                    .p(px(spacing::XXL))
+                    .p(px(spacing::N24))
                     .overflow_y_scroll()
                     .child(
                         div()
                             .flex()
                             .flex_col()
-                            .gap(px(spacing::LG))
+                            .gap(px(spacing::N16))
                             .w_full()
                             .min_w(px(0.))
                             .child(match self.settings_tab {
@@ -188,7 +188,7 @@ impl Shell {
                                     self.settings_tab.key()
                                 )),
                                 Animation::new(motion::NORMAL).with_easing(motion::ease),
-                                |el, delta| el.opacity(delta).mt(px(6.0 * (1.0 - delta))),
+                                |el, delta| el.opacity(delta),
                             ),
                     ),
             )
@@ -200,62 +200,40 @@ impl Shell {
             .into_iter()
             .map(|tab| {
                 let active = self.settings_tab == tab;
-                self.hoverable(
+                let element = nav_item(
+                    self,
                     SharedString::from(format!("settings-tab-{}", tab.key())),
-                    HoverConfig::new()
-                        .bg(
-                            if active {
-                                self.palette.brand_bg
-                            } else {
-                                0x00000000
-                            },
-                            self.palette.surface_hover,
-                        )
-                        .radius(radius::SM),
+                    tab.icon(),
+                    tab.label(),
+                    active,
                     cx,
-                )
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(8.))
-                .rounded(px(radius::SM))
-                .text_size(px(font::SM))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .text_color(if active {
-                    rgba(self.palette.brand)
-                } else {
-                    rgba(self.palette.text_secondary)
-                })
-                .on_click(cx.listener(move |this, _, _, cx| {
+                );
+                on_activate(element, cx, move |this, _, cx| {
                     this.settings_tab = tab;
                     this.settings_tool = None;
                     if tab == SettingsTab::Launch {
                         this.refresh_mem_slider(cx);
                     }
                     cx.notify();
-                }))
-                .child(Icon::new(tab.icon()).size(px(16.)))
-                .child(tab.label())
+                })
                 .into_any_element()
             })
             .collect();
         div()
             .flex()
             .flex_col()
-            .gap(px(2.))
+            .gap(px(spacing::N2))
             .w(px(180.))
             .h_full()
             .bg(rgba(self.palette.surface_card))
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
-            .p(px(spacing::SM))
+            .p(px(spacing::N8))
             .child(
                 div()
-                    .px(px(12.))
-                    .py(px(8.))
-                    .text_size(px(11.))
+                    .px(px(spacing::N12))
+                    .py(px(spacing::N8))
+                    .text_size(px(font::XS))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgba(self.palette.text_tertiary))
                     .child(t!("nav.settings").to_string()),
@@ -270,46 +248,14 @@ impl Shell {
         subtitle: String,
         body: AnyElement,
     ) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .min_w(px(0.))
-            .gap(px(spacing::LG))
-            .px(px(24.))
-            .py(px(20.))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .rounded(px(12.))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .child(
-                        div()
-                            .text_size(px(15.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(subtitle),
-                    ),
-            )
-            .child(body)
-            .into_any_element()
+        card_component(self, title, subtitle, body)
     }
 
     pub(crate) fn settings_field_row(&self, label: String, control: AnyElement) -> AnyElement {
         div()
             .flex()
             .items_center()
-            .gap(px(spacing::MD))
+            .gap(px(spacing::N12))
             .min_h(px(32.))
             .child(
                 div()

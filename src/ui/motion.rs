@@ -18,8 +18,8 @@ pub(crate) struct HoverState {
 pub(crate) struct HoverConfig {
     pub bg: Option<(u32, u32)>,
     pub border: Option<(u32, u32)>,
+    pub fg: Option<(u32, u32)>,
     pub radius: f32,
-    pub duration: Duration,
 }
 
 impl HoverConfig {
@@ -27,8 +27,8 @@ impl HoverConfig {
         Self {
             bg: None,
             border: None,
+            fg: None,
             radius: 0.0,
-            duration: motion::NORMAL,
         }
     }
 
@@ -39,6 +39,11 @@ impl HoverConfig {
 
     pub fn border(mut self, base: u32, hover: u32) -> Self {
         self.border = Some((base, hover));
+        self
+    }
+
+    pub fn fg(mut self, base: u32, hover: u32) -> Self {
+        self.fg = Some((base, hover));
         self
     }
 
@@ -81,6 +86,10 @@ impl Shell {
                     }
                 }));
 
+        if let Some((base, hover)) = config.fg {
+            root = root.text_color(rgba(if hovered { hover } else { base }));
+        }
+
         if let Some((base, hover)) = config.bg {
             root = root.child(
                 div()
@@ -103,7 +112,7 @@ impl Shell {
                             .bg(rgba(hover))
                             .with_animation(
                                 SharedString::from(format!("hover-bg-{key}")),
-                                Animation::new(config.duration).with_easing(motion::ease),
+                                Animation::new(motion::FAST).with_easing(motion::ease),
                                 move |el, delta| {
                                     let opacity = if key == 0 {
                                         0.0
@@ -142,7 +151,7 @@ impl Shell {
                             .border_color(rgba(hover))
                             .with_animation(
                                 SharedString::from(format!("hover-border-{key}")),
-                                Animation::new(config.duration).with_easing(motion::ease),
+                                Animation::new(motion::FAST).with_easing(motion::ease),
                                 move |el, delta| {
                                     let opacity = if key == 0 {
                                         0.0
@@ -217,7 +226,7 @@ impl Shell {
         div().child(element).with_animation(
             id,
             Animation::new(duration).with_easing(motion::ease),
-            |el, delta| el.opacity(delta).mt(px(10.0 * (1.0 - delta))),
+            |el, delta| el.opacity(delta),
         )
     }
 }

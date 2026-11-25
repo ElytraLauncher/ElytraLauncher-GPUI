@@ -4,7 +4,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::dialog;
+use crate::ui::components::controls;
+use crate::ui::components::dialog;
 use crate::ui::theme::*;
 
 impl Shell {
@@ -19,6 +20,7 @@ impl Shell {
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
+                &self.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("delete", cx);
                 }),
@@ -58,7 +60,7 @@ impl Shell {
         let body = div()
             .flex()
             .flex_col()
-            .gap(px(spacing::MD))
+            .gap(px(spacing::N12))
             .child(
                 div()
                     .text_size(px(font::SM))
@@ -76,13 +78,14 @@ impl Shell {
                 footer: vec![
                     dialog::cancel_button(
                         t!("common.action.cancel").to_string(),
+                        &self.palette,
                         cx.listener(|this, _, _, cx| {
                             this.close_dialog("relay", cx);
                         }),
                     ),
                     div()
                         .id("relay-confirm-ok")
-                        .px(px(spacing::LG))
+                        .px(px(spacing::N16))
                         .py(px(6.))
                         .rounded(px(radius::SM))
                         .bg(rgba(self.palette.brand))
@@ -111,8 +114,8 @@ impl Shell {
         let body = div()
             .flex()
             .flex_col()
-            .gap(px(spacing::MD))
-            .child(crate::ui::controls::text_field(self, &self.rename_state))
+            .gap(px(spacing::N12))
+            .child(controls::text_field(self, &self.rename_state))
             .child(if let Some(err) = self.rename_error.clone() {
                 div()
                     .text_size(px(font::XS))
@@ -125,6 +128,7 @@ impl Shell {
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
+                &self.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("rename", cx);
                 }),
@@ -164,6 +168,146 @@ impl Shell {
             &self.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("rename", cx);
+            }),
+        )
+    }
+
+    pub(crate) fn install_loader_dialog(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let kinds = ["Fabric", "Quilt"];
+        let kind_label = kinds[self.install.loader_kind.min(1)];
+        let kind_select = controls::select_field(
+            self,
+            "loader-kind",
+            kind_label.to_string(),
+            vec![
+                ("0".into(), "Fabric".to_string()),
+                ("1".into(), "Quilt".to_string()),
+            ],
+            std::rc::Rc::new(|index, this, cx| {
+                this.install.loader_kind = index;
+                this.refresh_loader_versions(cx);
+                cx.notify();
+            }),
+            cx,
+        );
+        let versions: Vec<(String, String)> = self
+            .install
+            .loader_versions
+            .iter()
+            .enumerate()
+            .map(|(index, version)| (index.to_string(), version.clone()))
+            .collect();
+        let version_label = self
+            .install
+            .loader_version_index
+            .and_then(|index| self.install.loader_versions.get(index).cloned())
+            .unwrap_or_else(|| t!("settings.loader.fetching").to_string());
+        let version_select = controls::select_field(
+            self,
+            "loader-version",
+            version_label,
+            versions,
+            std::rc::Rc::new(|index, this, cx| {
+                this.install.loader_version_index = Some(index);
+                cx.notify();
+            }),
+            cx,
+        );
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .w(px(90.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("settings.loader.mcVersion").to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(controls::text_field(self, &self.install.loader_mc_input)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .w(px(90.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("settings.loader.kind").to_string()),
+                    )
+                    .child(div().w(px(160.)).child(kind_select)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .w(px(90.))
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(t!("settings.loader.version").to_string()),
+                    )
+                    .child(div().w(px(200.)).child(version_select)),
+            );
+        if let Some(error) = self.install.loader_error.clone() {
+            body = body.child(
+                div()
+                    .text_size(px(font::XS))
+                    .line_height(relative(1.5))
+                    .text_color(rgba(self.palette.danger))
+                    .child(error),
+            );
+        }
+        let footer = vec![
+            dialog::cancel_button(
+                t!("settings.version.setup.common.cancel").to_string(),
+                &self.palette,
+                cx.listener(|this, _, _, cx| {
+                    this.close_dialog("loader", cx);
+                }),
+            ),
+            dialog::confirm_button(
+                if self.install.loader_busy {
+                    t!("settings.loader.installingShort").to_string()
+                } else {
+                    t!("settings.loader.install").to_string()
+                },
+                &self.palette,
+                cx.listener(|this, _, _, cx| {
+                    this.install_loader_version(cx);
+                }),
+            ),
+        ];
+        dialog::overlay(
+            "loader",
+            self.dialog_closing == Some("loader"),
+            dialog::DialogSpec {
+                title: t!("settings.loader.title").to_string().into(),
+                body: body.into_any_element(),
+                footer,
+            },
+            window,
+            &self.palette,
+            cx.listener(|this, _, _, cx| {
+                this.close_dialog("loader", cx);
             }),
         )
     }

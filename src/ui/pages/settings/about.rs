@@ -6,6 +6,10 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::motion::HoverConfig;
+use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn settings_about_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -19,59 +23,41 @@ impl Shell {
             "https://github.com/nefelibetas/ElytraLauncher/blob/main/THIRD-PARTY-NOTICES.md";
         let security = "https://github.com/nefelibetas/ElytraLauncher/blob/main/SECURITY.md";
 
-        let quick_btn =
-            |id: &'static str, label: String, icon: Option<IconName>| -> Stateful<Div> {
-                let mut button = div()
-                    .id(SharedString::from(format!("ab-quick-{id}")))
-                    .flex()
-                    .items_center()
-                    .gap(px(5.))
-                    .h(px(28.))
-                    .px(px(10.))
-                    .rounded(px(6.))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
-                    .bg(rgba(palette.surface_card))
-                    .cursor_pointer()
-                    .text_size(px(12.))
-                    .text_color(rgba(palette.text_secondary))
-                    .hover(|style| {
-                        style
-                            .text_color(rgba(palette.brand))
-                            .border_color(rgba(palette.brand))
-                    });
-                if let Some(icon) = icon {
-                    button = button.child(Icon::new(icon).size(px(13.)));
-                }
-                button.child(label)
-            };
-        let open_link = |url: &'static str| {
-            cx.listener(move |_this: &mut Shell, _, _, cx| {
-                cx.open_url(url);
-                cx.notify();
-            })
+        let quick_btn = |id: &'static str,
+                         label: String,
+                         icon: Option<IconName>,
+                         cx: &Context<Shell>|
+         -> Stateful<Div> {
+            let mut button = ui_button(
+                self,
+                SharedString::from(format!("ab-quick-{id}")),
+                ButtonTone::Secondary,
+                false,
+                cx,
+            )
+            .gap(px(spacing::N5))
+            .h(px(size::ROW_H))
+            .px(px(spacing::N10));
+            if let Some(icon) = icon {
+                button = button.child(Icon::new(icon).size(px(size::ICON_SM)));
+            }
+            button.child(label)
         };
-        let copy_version = {
-            let info = format!("Elytra Launcher {version}");
-            cx.listener(move |_this: &mut Shell, _, _, cx| {
-                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(info.clone()));
-                cx.notify();
-            })
-        };
+        let copy_info = format!("Elytra Launcher {version}");
         let hero = div()
             .flex()
             .items_center()
-            .gap(px(16.))
-            .px(px(24.))
-            .py(px(20.))
+            .gap(px(spacing::N16))
+            .px(px(spacing::N24))
+            .py(px(spacing::N20))
             .bg(rgba(palette.surface_card))
             .border_1()
             .border_color(rgba(palette.border_default))
-            .rounded(px(12.))
+            .rounded(px(radius::LG))
             .child(
                 img(std::path::Path::new("assets/icon.png"))
-                    .size(px(64.))
-                    .rounded(px(14.)),
+                    .size(px(size::HERO_ICON))
+                    .rounded(px(radius::XL)),
             )
             .child(
                 div()
@@ -82,20 +68,20 @@ impl Shell {
                         div()
                             .flex()
                             .items_baseline()
-                            .gap(px(10.))
+                            .gap(px(spacing::N10))
                             .child(
                                 div()
-                                    .text_size(px(20.))
+                                    .text_size(px(font::XXXL))
                                     .text_color(rgba(palette.text_primary))
                                     .child("Elytra Launcher"),
                             )
                             .child(
                                 div()
-                                    .px(px(8.))
-                                    .py(px(2.))
-                                    .rounded(px(999.))
+                                    .px(px(spacing::N8))
+                                    .py(px(spacing::N2))
+                                    .rounded(px(radius::FULL))
                                     .bg(rgba(palette.surface_hover))
-                                    .text_size(px(11.5))
+                                    .text_size(px(font::SM))
                                     .text_color(rgba(palette.text_secondary))
                                     .child(
                                         t!("settings.about.version", version = version).to_string(),
@@ -104,9 +90,9 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .mt(px(4.))
-                            .mb(px(10.))
-                            .text_size(px(12.5))
+                            .mt(px(spacing::N4))
+                            .mb(px(spacing::N10))
+                            .text_size(px(font::BASE))
                             .text_color(rgba(palette.text_secondary))
                             .child(t!("settings.about.tagline").to_string()),
                     )
@@ -114,45 +100,76 @@ impl Shell {
                         div()
                             .flex()
                             .flex_wrap()
-                            .gap(px(6.))
+                            .gap(px(spacing::N6))
                             .child(
-                                quick_btn("repo", t!("settings.about.repo").to_string(), None)
-                                    .on_click(open_link(repo)),
+                                quick_btn("repo", t!("settings.about.repo").to_string(), None, cx)
+                                    .activate(cx, move |_this, _, cx| {
+                                        cx.open_url(repo);
+                                        cx.notify();
+                                    }),
                             )
                             .child(
-                                quick_btn("issues", t!("settings.about.issues").to_string(), None)
-                                    .on_click(open_link(issues)),
+                                quick_btn(
+                                    "issues",
+                                    t!("settings.about.issues").to_string(),
+                                    None,
+                                    cx,
+                                )
+                                .activate(
+                                    cx,
+                                    move |_this, _, cx| {
+                                        cx.open_url(issues);
+                                        cx.notify();
+                                    },
+                                ),
                             )
                             .child(
                                 quick_btn(
                                     "releases",
                                     t!("settings.about.releases").to_string(),
                                     None,
+                                    cx,
                                 )
-                                .on_click(open_link(releases)),
+                                .activate(
+                                    cx,
+                                    move |_this, _, cx| {
+                                        cx.open_url(releases);
+                                        cx.notify();
+                                    },
+                                ),
                             )
                             .child(
                                 quick_btn(
                                     "copy",
                                     t!("settings.about.copyVersion").to_string(),
                                     Some(IconName::Copy),
+                                    cx,
                                 )
-                                .on_click(copy_version),
+                                .activate(
+                                    cx,
+                                    move |_this, _, cx| {
+                                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+                                            copy_info.clone(),
+                                        ));
+                                        cx.notify();
+                                    },
+                                ),
                             )
                             .child(quick_btn(
                                 "update",
                                 t!("settings.about.checkUpdate").to_string(),
                                 Some(IconName::RefreshCw),
+                                cx,
                             )),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(10.))
-                            .h(px(26.))
-                            .mt(px(6.))
-                            .text_size(px(12.))
+                            .gap(px(spacing::N10))
+                            .h(px(size::HINT_ROW_H))
+                            .mt(px(spacing::N6))
+                            .text_size(px(font::SM))
                             .text_color(rgba(palette.text_tertiary))
                             .child(t!("settings.about.updateHint").to_string()),
                     ),
@@ -160,14 +177,14 @@ impl Shell {
 
         let section_title = |title: String| {
             div()
-                .text_size(px(14.))
+                .text_size(px(font::MD))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgba(palette.text_primary))
                 .child(title)
         };
         let section_note = |note: String| {
             div()
-                .text_size(px(11.5))
+                .text_size(px(font::SM))
                 .text_color(rgba(palette.text_tertiary))
                 .child(note)
         };
@@ -176,16 +193,16 @@ impl Shell {
                 .id(SharedString::from(format!("ab-link-{url}-{label}")))
                 .flex()
                 .items_center()
-                .gap(px(3.))
+                .gap(px(spacing::N3))
                 .cursor_pointer()
-                .text_size(px(12.))
+                .text_size(px(font::SM))
                 .text_color(rgba(palette.brand))
                 .on_click(cx.listener(move |_this, _, _, cx| {
                     cx.open_url(url);
                     cx.notify();
                 }))
                 .child(label)
-                .child(Icon::new(IconName::ExternalLink).size(px(11.)))
+                .child(Icon::new(IconName::ExternalLink).size(px(size::ICON_XS)))
                 .into_any_element()
         };
         let feature_card = |name: &'static str,
@@ -197,7 +214,11 @@ impl Shell {
                             featured: bool,
                             cx: &mut Context<Shell>|
          -> AnyElement {
-            let icon_size = if featured { 60. } else { 52. };
+            let icon_size = if featured {
+                size::CARD_ICON_FEATURED
+            } else {
+                size::CARD_ICON
+            };
             let link_row: Vec<AnyElement> = links
                 .into_iter()
                 .map(|(label, url)| link_btn(label, url, cx))
@@ -205,9 +226,9 @@ impl Shell {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(10.))
-                .px(px(18.))
-                .py(px(16.))
+                .gap(px(spacing::N10))
+                .px(px(spacing::N18))
+                .py(px(spacing::N16))
                 .bg(rgba(palette.surface_card))
                 .border_1()
                 .border_color(if featured {
@@ -215,12 +236,12 @@ impl Shell {
                 } else {
                     rgba(palette.border_default)
                 })
-                .rounded(px(12.))
+                .rounded(px(radius::LG))
                 .child(
                     div()
                         .flex()
                         .items_start()
-                        .gap(px(12.))
+                        .gap(px(spacing::N12))
                         .child(
                             div()
                                 .flex()
@@ -228,8 +249,8 @@ impl Shell {
                                 .justify_center()
                                 .size(px(icon_size))
                                 .flex_none()
-                                .p(px(4.))
-                                .rounded(px(12.))
+                                .p(px(spacing::N4))
+                                .rounded(px(radius::LG))
                                 .bg(rgba(palette.surface_card))
                                 .child(img(std::path::Path::new(icon)).size(px(icon_size - 8.))),
                         )
@@ -239,15 +260,15 @@ impl Shell {
                                 .flex_col()
                                 .child(
                                     div()
-                                        .mb(px(4.))
-                                        .text_size(px(15.))
+                                        .mb(px(spacing::N4))
+                                        .text_size(px(font::LG))
                                         .text_color(rgba(palette.text_primary))
                                         .child(name),
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(12.5))
-                                        .line_height(relative(1.6))
+                                        .text_size(px(font::BASE))
+                                        .line_height(relative(font::LH_RELAXED))
                                         .text_color(rgba(palette.text_secondary))
                                         .child(desc),
                                 ),
@@ -255,23 +276,29 @@ impl Shell {
                 )
                 .child(
                     div()
-                        .px(px(10.))
-                        .py(px(8.))
-                        .rounded(px(6.))
+                        .px(px(spacing::N10))
+                        .py(px(spacing::N8))
+                        .rounded(px(radius::SM))
                         .bg(rgba(palette.surface_hover))
-                        .text_size(px(12.5))
-                        .line_height(relative(1.6))
+                        .text_size(px(font::BASE))
+                        .line_height(relative(font::LH_RELAXED))
                         .text_color(rgba(palette.text_primary))
                         .child(recommend),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .line_height(relative(1.5))
+                        .text_size(px(font::XS))
+                        .line_height(relative(font::LH_NORMAL))
                         .text_color(rgba(palette.text_tertiary))
                         .child(note),
                 )
-                .child(div().flex().flex_wrap().gap(px(10.)).children(link_row))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(spacing::N10))
+                        .children(link_row),
+                )
                 .into_any_element()
         };
 
@@ -281,23 +308,24 @@ impl Shell {
                            url: &'static str,
                            cx: &mut Context<Shell>|
          -> AnyElement {
-            let card = div()
-                .id(SharedString::from(format!("ab-credit-{name}")))
+            let card = self
+                .hoverable(
+                    SharedString::from(format!("ab-credit-{name}")),
+                    HoverConfig::new()
+                        .bg(palette.surface_card, palette.surface_hover)
+                        .border(palette.border_default, palette.brand)
+                        .radius(radius::SM),
+                    cx,
+                )
                 .flex()
                 .items_start()
-                .gap(px(10.))
-                .px(px(12.))
-                .py(px(10.))
-                .bg(rgba(palette.surface_card))
+                .gap(px(spacing::N10))
+                .px(px(spacing::N12))
+                .py(px(spacing::N10))
                 .border_1()
                 .border_color(rgba(palette.border_default))
-                .rounded(px(6.))
+                .rounded(px(radius::SM))
                 .cursor_pointer()
-                .hover(|style| {
-                    style
-                        .bg(rgba(palette.surface_hover))
-                        .border_color(rgba(palette.brand))
-                })
                 .on_click(cx.listener(move |_this, _, _, cx| {
                     cx.open_url(url);
                     cx.notify();
@@ -307,17 +335,17 @@ impl Shell {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .size(px(32.))
+                        .size(px(size::CREDIT_ICON_BOX))
                         .flex_none()
-                        .p(px(3.))
-                        .rounded(px(8.))
+                        .p(px(spacing::N3))
+                        .rounded(px(radius::MD))
                         .bg(rgba(palette.surface_card))
                         .child(match icon {
                             Some(path) => img(std::path::Path::new(path))
-                                .size(px(26.))
+                                .size(px(size::ICON_BOX_MD))
                                 .into_any_element(),
                             None => Icon::new(IconName::Waypoints)
-                                .size(px(20.))
+                                .size(px(size::ICON_BOX))
                                 .text_color(rgba(palette.text_secondary))
                                 .into_any_element(),
                         }),
@@ -329,15 +357,15 @@ impl Shell {
                         .min_w(px(0.))
                         .child(
                             div()
-                                .text_size(px(12.5))
+                                .text_size(px(font::BASE))
                                 .text_color(rgba(palette.text_primary))
                                 .child(name),
                         )
                         .child(
                             div()
-                                .mt(px(2.))
-                                .text_size(px(11.))
-                                .line_height(relative(1.5))
+                                .mt(px(spacing::N2))
+                                .text_size(px(font::XS))
+                                .line_height(relative(font::LH_NORMAL))
                                 .text_color(rgba(palette.text_tertiary))
                                 .child(desc),
                         ),
@@ -345,7 +373,13 @@ impl Shell {
             card.into_any_element()
         };
 
-        let grid = |cards: Vec<AnyElement>| div().grid().grid_cols(3).gap(px(8.)).children(cards);
+        let grid = |cards: Vec<AnyElement>| {
+            div()
+                .grid()
+                .grid_cols(3)
+                .gap(px(spacing::N8))
+                .children(cards)
+        };
 
         let data_cards = vec![
             credit_card(
@@ -496,13 +530,13 @@ impl Shell {
         let license_card = div()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .px(px(18.))
-            .py(px(16.))
+            .gap(px(spacing::N8))
+            .px(px(spacing::N18))
+            .py(px(spacing::N16))
             .bg(rgba(palette.surface_card))
             .border_1()
             .border_color(rgba(palette.border_default))
-            .rounded(px(12.))
+            .rounded(px(radius::LG))
             .child(section_title(
                 t!("settings.about.license.title").to_string(),
             ))
@@ -511,8 +545,8 @@ impl Shell {
                     .flex()
                     .flex_wrap()
                     .items_baseline()
-                    .gap(px(10.))
-                    .text_size(px(12.5))
+                    .gap(px(spacing::N10))
+                    .text_size(px(font::BASE))
                     .text_color(rgba(palette.text_secondary))
                     .child(
                         div()
@@ -526,7 +560,7 @@ impl Shell {
                 div()
                     .flex()
                     .flex_wrap()
-                    .gap(px(10.))
+                    .gap(px(spacing::N10))
                     .child(link_btn(
                         t!("settings.about.license.licenseLink").to_string(),
                         license,
@@ -545,15 +579,15 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(px(11.))
-                    .line_height(relative(1.5))
+                    .text_size(px(font::XS))
+                    .line_height(relative(font::LH_NORMAL))
                     .text_color(rgba(palette.text_tertiary))
                     .child(t!("settings.about.license.icons").to_string()),
             )
             .child(
                 div()
-                    .text_size(px(11.))
-                    .line_height(relative(1.5))
+                    .text_size(px(font::XS))
+                    .line_height(relative(font::LH_NORMAL))
                     .text_color(rgba(palette.text_tertiary))
                     .child(t!("settings.about.license.disclaimer").to_string()),
             );
@@ -561,14 +595,14 @@ impl Shell {
         div()
             .flex()
             .flex_col()
-            .gap(px(18.))
-            .pb(px(8.))
+            .gap(px(spacing::N18))
+            .pb(px(spacing::N8))
             .child(hero)
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(section_title(
                         t!("settings.about.specialThanks").to_string(),
                     ))
@@ -582,7 +616,7 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(section_title(t!("settings.about.dataMirrors").to_string()))
                     .child(grid(data_cards)),
             )
@@ -590,7 +624,7 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(section_title(t!("settings.about.networking").to_string()))
                     .child(grid(network_cards)),
             )
@@ -598,7 +632,7 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(section_title(t!("settings.about.loaders").to_string()))
                     .child(grid(loader_cards)),
             )
@@ -606,7 +640,7 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(section_title(t!("settings.about.runtime").to_string()))
                     .child(grid(runtime_cards)),
             )

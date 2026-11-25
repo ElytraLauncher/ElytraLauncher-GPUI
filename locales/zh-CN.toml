@@ -4,6 +4,9 @@ download = "资源中心"
 downloadDetail = "任务中心"
 settings = "设置"
 
+[common]
+back = "返回"
+
 [common.action]
 cancel = "取消"
 search = "搜索"
@@ -110,7 +113,7 @@ pending = "骨架阶段占位，后续按页面填充"
 
 [launch.version]
 vanilla = "原版"
-emptyWorlds = "还没有存档"
+emptyWorlds = "还没有存档，启动游戏后会自动创建"
 emptyMods = "没有安装 Mod"
 emptyResourcepacks = "没有资源包"
 emptyDatapacks = "没有数据包"
@@ -189,7 +192,6 @@ renameLabel = "输入该游戏在左侧列表中显示的名称"
 nameRequired = "名称不能为空"
 
 [settings.version.setup]
-back = "返回"
 delete = "删除"
 deleteTitle = "删除文件"
 deleteConfirm = "确定删除「%{name}」吗？此操作不可恢复。"
@@ -209,6 +211,9 @@ tools = "工具"
 about = "关于"
 
 [settings.launch]
+gc = "垃圾回收器"
+gcTuned = "自动优化"
+gcCustom = "自定义"
 title = "启动选项"
 subtitle = "游戏启动行为设置"
 windowTitle = "游戏窗口标题"
@@ -561,9 +566,13 @@ disclaimer = "Elytra 是第三方开源项目，与 Mojang Studios / Microsoft �
 
 [settings.appearance]
 title = "外观"
-subtitle = "选择主题（内置均为亮色，accent 取自 Minecraft 生态；可添加自定义外观）"
+subtitle = "选择主题与明暗模式（accent 取自 Minecraft 生态；可添加自定义外观）"
 addCustom = "添加自定义"
 addCustomDesc = "自定义品牌色与文本配色"
+modeTitle = "明暗模式"
+modeSubtitle = "浅色或深色界面，主题品牌色保持不变"
+modeLight = "浅色"
+modeDark = "深色"
 
 [settings.appearance.theme.grass]
 label = "草方块绿"
@@ -582,7 +591,8 @@ label = "冰霜青"
 desc = "冰霜 / 钻石"
 
 [common.language]
-autoCurrent = "自动（当前：%{locale}）"
+japanese = "日本語"
+autoCurrent = "自动（当前：%{current}）"
 title = "语言"
 desc = "界面显示语言；自动模式跟随系统"
 zhCN = "中文（简体）"
@@ -627,6 +637,7 @@ clearFormat = "清除格式"
 copyRaw = "复制原文"
 copyEscaped = "复制转义"
 [tools.give]
+applyColor = "应用"
 title = "物品 NBT 生成"
 subtitle = "构造物品栈片段，供指令生成器等场景引用"
 version = "版本区间"
@@ -746,6 +757,17 @@ rule = "规则"
 value = "值"
 
 [tools.skinpainter]
+hintLine = "滚轮缩放 · 抓手平移 · 右键拖动旋转 · Ctrl+Z 撤销"
+title = "皮肤绘画器"
+hint3d = "在 3D 模型上直接绘制（右键拖动旋转）"
+layerInner = "内层"
+layerOuter = "外层"
+import = "导入"
+mode2d = "2D"
+mode3d = "3D"
+export = "导出"
+size = "笔刷"
+hint2d = "在展开图上绘制"
 subtitle = "展开图逐像素 + 3D 直绘双模式"
 brush = "画笔"
 eraser = "橡皮"
@@ -779,3 +801,154 @@ submitting = "提交中…"
 start = "开始下载"
 clearFinished = "清除已完成"
 empty = "暂无下载任务"
+
+[tasks.install]
+javaTitle = "Java %{major}"
+versionTitle = "Minecraft %{version}"
+failed = "失败"
+title = "版本下载"
+versionPlaceholder = "输入版本 ID（如 1.21.4）"
+download = "下载"
+progress = "下载中"
+done = "已完成"
+cancelled = "已取消"
+cancel = "取消"
+empty = "暂无下载任务"
+
+[logs]
+externalLogin = "第三方账号登录成功"
+jdkDownloadDone = "Java %{major} 下载完成"
+jdkDownloadStart = "开始下载 Java %{major}"
+emptyFragment = "（空）"
+migrating = "%{label}（迁移中）"
+modpackPending = "整合包安装尚未接入"
+themeEditorPending = "自定义主题编辑器迁移中"
+javaMissing = "未找到 Java 运行时，请先在设置中扫描 JDK"
+gameStarted = "已启动 %{version}（pid %{pid}）"
+gameExited = "游戏退出（%{code}）"
+toggleResourceFailed = "切换资源状态失败: %{error}"
+deleteResourceFailed = "删除资源失败: %{error}"
+versionDownloadStart = "开始下载版本 %{version}"
+versionDownloadDone = "版本下载完成"
+
+[errors.download]
+request = "请求失败"
+createDir = "创建目录失败"
+createFile = "创建文件失败"
+write = "写入失败"
+read = "读取失败"
+cancelled = "已取消"
+sha1 = "SHA1 校验失败"
+
+[errors.versionInstall]
+manifest = "解析版本清单失败"
+metadata = "解析版本元数据失败"
+notFound = "未找到版本 %{version}"
+
+[errors.nbt]
+bracket = "第 %{pos} 个字符未匹配：期望 %{want}，实际 %{seen}"
+quote = "引号 %{quote} 未闭合"
+missing = "缺少闭合符号 %{missing}"
+
+[errors.launch]
+readVersion = "读取版本元数据失败：%{id}"
+missingMainClass = "版本元数据缺少主类"
+emptyCommand = "启动命令为空"
+spawn = "启动游戏失败"
+
+[errors.version]
+nameEmpty = "名称不能为空"
+folderMissing = "文件夹不存在"
+nameExists = "名称「%{name}」已存在"
+
+[errors.jdk]
+unsupported = "不支持自动安装 Java %{major}"
+manifest = "解析 Java 运行时清单失败"
+componentMissing = "未找到 %{platform} 的 %{component} 运行时"
+javaNotFound = "未找到 Java 可执行文件"
+
+[errors.external]
+request = "登录请求失败"
+response = "登录响应解析失败"
+noProfile = "服务器未返回角色资料"
+server = "请选择验证服务器"
+credentials = "请输入账号与密码"
+
+[tools.preview]
+empty = "输入 MOTD 后在此预览游戏内效果"
+
+[skin]
+microsoftOnly = "皮肤衣柜仅支持微软账号登录"
+title = "皮肤衣柜"
+subtitle = "3D 预览与本地皮肤收藏"
+localTitle = "本地皮肤"
+localHint = "支持 64×64 PNG 皮肤"
+import = "导入皮肤"
+rotateHint = "按住拖动可旋转视角"
+dragHint = "暂无预览"
+imported = "已导入皮肤 %{name}"
+accountUnavailable = "微软账号皮肤管理尚未接入"
+
+[skin.studio]
+title = "衣柜"
+tabSkins = "皮肤"
+tabCapes = "披风"
+emptyPreview = "暂无可预览的皮肤"
+emptyPreviewHint = "登录账号或从本地衣柜选一件"
+favorites = "%{count} 件收藏"
+notEquipped = "未装备"
+uploadLocal = "上传本地皮肤"
+wardrobeEmpty = "衣柜还是空的"
+wardrobeEmptyHint = "点下方「上传本地皮肤」把皮肤文件收进来"
+noCapes = "该账号暂无可用披风"
+capePremiumHint = "登录微软账号后可在此切换 / 移除披风"
+
+[skin.studio.model]
+classic = "经典"
+slim = "纤细"
+
+[skin.studio.anim]
+none = "静止"
+idle = "待机"
+walk = "行走"
+
+[errors.loader]
+meta = "读取 ModLoader 元数据失败"
+
+[settings.loader]
+title = "安装 ModLoader"
+mcVersion = "游戏版本"
+kind = "Loader"
+version = "Loader 版本"
+fetching = "拉取中…"
+install = "安装"
+installingShort = "安装中…"
+mcPlaceholder = "Minecraft 版本，如 1.21.4"
+noVersions = "暂无可用版本"
+installing = "开始安装 %{loader}"
+installed = "安装完成：%{loader}"
+
+[download.tabs]
+vanilla = "游戏版本"
+community = "社区"
+mod = "Mod"
+
+[download.vanilla]
+release = "正式版"
+snapshot = "快照"
+dirPlaceholder = "目录名（可选）"
+none = "未选择"
+
+[tasks.overview]
+count = "%{count} 个任务"
+remainingFiles = "剩余文件"
+
+[tasks.status]
+running = "下载中"
+failed = "失败"
+done = "已完成"
+cancelled = "已取消"
+
+[tasks]
+empty = "暂无下载任务"
+emptyHint = "安装版本或下载资源后会在这里显示进度"

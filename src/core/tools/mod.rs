@@ -1,0 +1,9 @@
+//! 指令、物品、实体、NBT、MOTD 等工具箱逻辑。
+
+pub(crate) mod command;
+pub(crate) mod command_data;
+pub(crate) mod give;
+pub(crate) mod give_data;
+pub(crate) mod motd;
+pub(crate) mod nbt;
+pub(crate) mod nbt_data;

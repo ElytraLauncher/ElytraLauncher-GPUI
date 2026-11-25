@@ -6,6 +6,18 @@ publish = false
 
 [dependencies]
 futures = "0.3.34"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.13.4", features = ["json", "stream", "gzip", "http2", "multipart"] }
+sha1 = "0.10"
+sha2 = "0.10"
+percent-encoding = "2"
+parking_lot = "0.12"
+futures-util = "0.3"
+base64 = "0.22"
+zip = { version = "=2.4.2", default-features = false, features = ["deflate", "bzip2", "aes-crypto", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
 gpui-kit = "0.9.0"
 image = "0.25"
 rust-i18n = "4.2.4"

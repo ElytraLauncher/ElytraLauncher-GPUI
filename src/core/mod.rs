@@ -1,17 +1,14 @@
-//! 领域数据与纯逻辑：配置、账号、资源、皮肤、版本、JDK 与网络服务。
+//! 领域数据与纯逻辑：按账号、配置、下载、游戏、安装、JDK、皮肤与工具分组。
 
-pub(crate) mod accounts;
-pub(crate) mod avatar;
-pub(crate) mod command;
-pub(crate) mod command_data;
+pub(crate) mod account;
 pub(crate) mod community;
-pub(crate) mod give;
-pub(crate) mod give_data;
+pub(crate) mod config;
+pub(crate) mod download;
+pub(crate) mod game;
+pub(crate) mod install;
 pub(crate) mod jdk;
-pub(crate) mod launch;
-pub(crate) mod nbt;
-pub(crate) mod nbt_data;
-pub(crate) mod resources;
-pub(crate) mod settings;
-pub(crate) mod utils;
-pub(crate) mod versions;
+pub(crate) mod loader;
+pub(crate) mod platform;
+pub(crate) mod skin;
+pub(crate) mod tools;
+pub(crate) mod util;

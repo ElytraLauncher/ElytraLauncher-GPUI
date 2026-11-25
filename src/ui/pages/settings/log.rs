@@ -6,10 +6,10 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::controls;
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::controls;
 use crate::ui::theme::*;
-
-use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn settings_log_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -18,30 +18,21 @@ impl Shell {
                          label: String,
                          action: controls::ActionHandler|
          -> AnyElement {
-            self.hoverable(
+            ui_button(
+                self,
                 SharedString::from(format!("slog-{id}")),
-                HoverConfig::new()
-                    .bg(0x00000000, 0x00000000)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .radius(radius::SM),
+                ButtonTone::Secondary,
+                false,
                 cx,
             )
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .px(px(10.))
-            .py(px(3.))
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .cursor_pointer()
-            .text_size(px(12.))
-            .text_color(rgba(self.palette.text_secondary))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .gap(px(spacing::N4))
+            .h(px(size::BUTTON_H_SM))
+            .px(px(spacing::N10))
+            .activate(cx, move |this, _, cx| {
                 action(this, cx);
                 cx.notify();
-            }))
-            .child(Icon::new(icon).size(px(13.)))
+            })
+            .child(Icon::new(icon).size(px(size::ICON_SM)))
             .child(label)
             .into_any_element()
         };
@@ -52,7 +43,9 @@ impl Shell {
             t!("settings.log.openDir").to_string(),
             std::rc::Rc::new(move |this: &mut Shell, _cx: &mut Context<Shell>| {
                 let _ = std::process::Command::new("explorer").arg(&log_dir).spawn();
-                this.push_sys_log(format!("打开目录 {}", log_dir.display()));
+                this.push_sys_log(
+                    t!("logs.openDir", path = log_dir.display().to_string()).to_string(),
+                );
             }),
         );
         let refresh = small_btn(
@@ -69,33 +62,33 @@ impl Shell {
         div()
             .flex()
             .flex_col()
-            .p(px(20.))
+            .p(px(spacing::N20))
             .bg(rgba(self.palette.surface_card))
             .border_1()
             .border_color(rgba(self.palette.border_default))
-            .rounded(px(12.))
+            .rounded(px(radius::LG))
             .child(
                 div()
                     .flex()
                     .items_end()
                     .justify_between()
-                    .gap(px(12.))
+                    .gap(px(spacing::N12))
                     .child(
                         div()
                             .flex()
                             .flex_col()
-                            .gap(px(2.))
+                            .gap(px(spacing::N2))
                             .min_w(px(0.))
                             .child(
                                 div()
-                                    .text_size(px(15.))
+                                    .text_size(px(font::LG))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(rgba(self.palette.text_primary))
                                     .child(t!("settings.log.title").to_string()),
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(px(font::SM))
                                     .text_color(rgba(self.palette.text_tertiary))
                                     .child(t!("settings.log.subtitle").to_string()),
                             ),
@@ -104,7 +97,7 @@ impl Shell {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(8.))
+                            .gap(px(spacing::N8))
                             .flex_none()
                             .child(open_dir)
                             .child(refresh),
@@ -113,18 +106,19 @@ impl Shell {
             .child(
                 div()
                     .id("slog-pre")
-                    .mt(px(12.))
-                    .p(px(12.))
-                    .max_h(px(340.))
-                    .min_h(px(120.))
+                    .mt(px(spacing::N12))
+                    .p(px(spacing::N12))
+                    .max_h(px(size::LOG_VIEW_MAX_H))
+                    .min_h(px(size::LOG_VIEW_MIN_H))
                     .overflow_y_scroll()
+                    .on_scroll(|_, _, cx| cx.stop_propagation())
                     .bg(rgba(self.palette.surface_card))
                     .border_1()
                     .border_color(rgba(self.palette.border_default))
-                    .rounded(px(8.))
+                    .rounded(px(radius::MD))
                     .font_family("Consolas")
-                    .text_size(px(12.))
-                    .line_height(relative(1.55))
+                    .text_size(px(font::SM))
+                    .line_height(relative(font::LH_CODE))
                     .text_color(rgba(self.palette.text_secondary))
                     .child(text),
             )

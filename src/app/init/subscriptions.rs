@@ -1,0 +1,219 @@
+use super::*;
+
+impl Shell {
+    /// 挂载输入框、滑杆和账号状态订阅。构造完成后调用。
+    pub(super) fn wire_subscriptions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut subs = std::mem::take(&mut self._subs);
+        for input in self.tools.command_inputs.values() {
+            subs.push(
+                cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        for area in self.tools.command_areas.values() {
+            subs.push(
+                cx.subscribe_in(area, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        for input in [
+            &self.tools.entity_query,
+            &self.tools.entity_name,
+            &self.tools.entity_health,
+            &self.tools.entity_level,
+            &self.tools.entity_buy,
+            &self.tools.entity_buy_count,
+            &self.tools.entity_sell,
+            &self.tools.entity_sell_count,
+            &self.tools.entity_max_uses,
+        ] {
+            subs.push(
+                cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        subs.push(cx.subscribe_in(
+            &self.tools.entity_extra,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
+        for input in [
+            &self.tools.give_item_query,
+            &self.tools.give_name,
+            &self.tools.give_hex,
+            &self.tools.give_enchant_level,
+            &self.tools.give_attribute_amount,
+        ] {
+            subs.push(
+                cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        for area in [
+            &self.tools.give_lore,
+            &self.tools.give_raw_modern,
+            &self.tools.give_raw_legacy,
+        ] {
+            subs.push(
+                cx.subscribe_in(area, window, |_, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+            );
+        }
+        subs.push(cx.subscribe_in(
+            &self.cf_key_input,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.instance_search,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
+        {
+            let (input, _) = (&self.launch.title_input, ());
+            subs.push(
+                cx.subscribe_in(input, window, |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        this.sync_launch_inputs(cx);
+                    }
+                }),
+            );
+        }
+        subs.push(cx.subscribe_in(
+            &self.launch.jvm_args_input,
+            window,
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_jvm_arg(window, cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe(
+            &self.launch.mem_slider,
+            |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    let start = ((value.start().round() as u32) / 256) * 256;
+                    let end = ((value.end().round() as u32) / 256) * 256;
+                    this.settings.launch.min_mem = Some(start.max(256));
+                    this.settings.launch.mem_mb = end.max(start + 256);
+                    this.settings.launch.mem_mode = "Custom".into();
+                    this.settings.save();
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe(
+            &self.threads_slider,
+            |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.settings.download.concurrency = value.end().round() as u32;
+                    this.settings.save();
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe(
+            &self.skin.alpha_slider,
+            |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.skin.alpha = value.end().round().clamp(0.0, 255.0) as u8;
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe(
+            &self.speed_slider,
+            |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.settings.download.max_speed_kb = (value.end().round() as u32 / 256) * 256;
+                    this.settings.save();
+                    crate::core::download::set_speed_limit(this.settings.download.max_speed_kb);
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.tools.motd_input,
+            window,
+            |this, state, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.tools.motd_text = state.read(cx).value().to_string();
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.launch.game_args_input,
+            window,
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_game_arg(window, cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.launch.width_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_launch_inputs(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.launch.height_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_launch_inputs(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.accounts.offline_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                match event {
+                    InputEvent::Focus => {
+                        this.accounts.offline_focused = true;
+                        this.accounts.offline_focus_key += 1;
+                    }
+                    InputEvent::Blur => {
+                        this.accounts.offline_focused = false;
+                        this.accounts.offline_focus_key += 1;
+                    }
+                    _ => return,
+                }
+                cx.notify();
+            },
+        ));
+        self._subs = subs;
+    }
+}

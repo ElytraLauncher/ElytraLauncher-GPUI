@@ -8,7 +8,9 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::theme::*;
 
-use crate::ui::controls;
+use crate::ui::components::activation::on_activate;
+use crate::ui::components::controls;
+use crate::ui::components::tab::tab_item;
 use crate::ui::motion::HoverConfig;
 
 use super::theme_copy;
@@ -20,7 +22,7 @@ impl Shell {
             .map(|kind| {
                 let active = self.theme_kind == kind;
                 let (label, desc) = theme_copy(kind);
-                let colors = kind.palette();
+                let colors = kind.palette(self.theme_mode);
                 self.hoverable(
                     SharedString::from(format!("theme-card-{}", kind.key())),
                     HoverConfig::new()
@@ -40,19 +42,19 @@ impl Shell {
                             },
                             self.palette.brand,
                         )
-                        .radius(16.),
+                        .radius(radius::XL),
                     cx,
                 )
                 .flex()
                 .flex_col()
                 .items_center()
                 .justify_center()
-                .gap(px(10.))
+                .gap(px(spacing::N10))
                 .aspect_ratio(1.0)
                 .w_full()
-                .px(px(12.))
-                .py(px(16.))
-                .rounded(px(16.))
+                .px(px(spacing::N12))
+                .py(px(spacing::N16))
+                .rounded(px(radius::XL))
                 .border_1()
                 .border_color(if active {
                     rgba(self.palette.brand)
@@ -67,9 +69,9 @@ impl Shell {
                 .cursor_pointer()
                 .child(
                     div()
-                        .size(px(64.))
+                        .size(px(size::HERO_ICON))
                         .flex_none()
-                        .rounded(px(18.))
+                        .rounded(px(radius::XL))
                         .bg(linear_gradient(
                             135.,
                             linear_color_stop(rgba(colors.brand), 0.),
@@ -78,7 +80,7 @@ impl Shell {
                 )
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(px(font::BASE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(if active {
                             rgba(self.palette.brand)
@@ -89,8 +91,8 @@ impl Shell {
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .line_height(relative(1.4))
+                        .text_size(px(font::XS))
+                        .line_height(relative(font::LH_TIGHT))
                         .text_align(gpui_kit::TextAlign::Center)
                         .text_color(rgba(self.palette.text_tertiary))
                         .child(desc),
@@ -108,19 +110,19 @@ impl Shell {
                 HoverConfig::new()
                     .bg(self.palette.surface_card, self.palette.surface_hover)
                     .border(self.palette.border_default, self.palette.brand)
-                    .radius(16.),
+                    .radius(radius::XL),
                 cx,
             )
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(10.))
+            .gap(px(spacing::N10))
             .aspect_ratio(1.0)
             .w_full()
-            .px(px(12.))
-            .py(px(16.))
-            .rounded(px(16.))
+            .px(px(spacing::N12))
+            .py(px(spacing::N16))
+            .rounded(px(radius::XL))
             .border_1()
             .border_dashed()
             .border_color(rgba(self.palette.border_strong))
@@ -130,36 +132,36 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .size(px(64.))
+                    .size(px(size::HERO_ICON))
                     .flex_none()
-                    .rounded(px(18.))
+                    .rounded(px(radius::XL))
                     .bg(rgba(self.palette.surface_page))
                     .border_1()
                     .border_dashed()
                     .border_color(rgba(self.palette.border_strong))
                     .child(
                         Icon::new(IconName::Plus)
-                            .size(px(26.))
+                            .size(px(size::ICON_BOX_MD))
                             .text_color(rgba(self.palette.text_tertiary)),
                     ),
             )
             .child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(px(font::BASE))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgba(self.palette.text_secondary))
                     .child(t!("settings.appearance.addCustom").to_string()),
             )
             .child(
                 div()
-                    .text_size(px(11.))
-                    .line_height(relative(1.4))
+                    .text_size(px(font::XS))
+                    .line_height(relative(font::LH_TIGHT))
                     .text_align(gpui_kit::TextAlign::Center)
                     .text_color(rgba(self.palette.text_tertiary))
                     .child(t!("settings.appearance.addCustomDesc").to_string()),
             )
             .on_click(cx.listener(|this, _, _, cx| {
-                this.push_sys_log("自定义主题编辑器迁移中".into());
+                this.push_sys_log(t!("logs.themeEditorPending").to_string());
                 cx.notify();
             }))
             .into_any_element();
@@ -169,9 +171,40 @@ impl Shell {
             div()
                 .grid()
                 .grid_cols(4)
-                .gap(px(12.))
+                .gap(px(spacing::N12))
                 .children(themes)
                 .child(add_custom)
+                .into_any_element(),
+        );
+
+        let mode_button = |mode: ThemeMode, label: String, cx: &Context<Shell>| -> Stateful<Div> {
+            let element = tab_item(
+                self,
+                SharedString::from(format!("theme-mode-{}", mode.key())),
+                label,
+                self.theme_mode == mode,
+                cx,
+            );
+            on_activate(element, cx, move |this, _, cx| {
+                this.apply_theme_mode(mode, cx);
+            })
+        };
+        let mode_card = self.settings_card(
+            t!("settings.appearance.modeTitle").to_string(),
+            t!("settings.appearance.modeSubtitle").to_string(),
+            div()
+                .flex()
+                .gap(px(spacing::N8))
+                .child(mode_button(
+                    ThemeMode::Light,
+                    t!("settings.appearance.modeLight").to_string(),
+                    cx,
+                ))
+                .child(mode_button(
+                    ThemeMode::Dark,
+                    t!("settings.appearance.modeDark").to_string(),
+                    cx,
+                ))
                 .into_any_element(),
         );
 
@@ -181,7 +214,8 @@ impl Shell {
         } else {
             t!("common.language.zhCN").to_string()
         };
-        let auto_label = t!("common.language.autoCurrent", locale = effective.as_str()).to_string();
+        let auto_label =
+            t!("common.language.autoCurrent", current = effective.as_str()).to_string();
         let lang_current = match locale_setting.as_deref() {
             Some(_) => effective,
             None => auto_label.clone(),
@@ -223,9 +257,10 @@ impl Shell {
         div()
             .flex()
             .flex_col()
-            .gap(px(16.))
+            .gap(px(spacing::N16))
             .overflow_hidden()
             .child(theme_card)
+            .child(mode_card)
             .child(lang_card)
             .into_any_element()
     }

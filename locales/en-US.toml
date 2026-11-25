@@ -4,6 +4,9 @@ download = "Resources"
 downloadDetail = "Tasks"
 settings = "Settings"
 
+[common]
+back = "Back"
+
 [common.action]
 cancel = "Cancel"
 search = "Search"
@@ -110,7 +113,7 @@ pending = "Placeholder: fill pages later"
 
 [launch.version]
 vanilla = "Vanilla"
-emptyWorlds = "No worlds yet"
+emptyWorlds = "No worlds yet, launch the game to create one"
 emptyMods = "No mods installed"
 emptyResourcepacks = "No resource packs"
 emptyDatapacks = "No data packs"
@@ -189,7 +192,6 @@ renameLabel = "Enter the name shown for this game in the left list"
 nameRequired = "Name is required"
 
 [settings.version.setup]
-back = "Back"
 delete = "Delete"
 deleteTitle = "Delete file"
 deleteConfirm = 'Delete "%{name}"? This cannot be undone.'
@@ -209,6 +211,9 @@ tools = "Tools"
 about = "About"
 
 [settings.launch]
+gc = "Garbage collector"
+gcTuned = "Tuned"
+gcCustom = "Custom"
 title = "Launch Options"
 subtitle = "Game launch behavior"
 windowTitle = "Game window title"
@@ -561,9 +566,13 @@ disclaimer = "Elytra is a third-party open-source project, not affiliated with o
 
 [settings.appearance]
 title = "Appearance"
-subtitle = "Choose a theme (all built-ins are light; accents follow the Minecraft palette; custom themes are supported)"
+subtitle = "Choose a theme and light/dark mode (accents follow the Minecraft palette; custom themes are supported)"
 addCustom = "Add custom"
 addCustomDesc = "Custom brand and text colors"
+modeTitle = "Light / dark"
+modeSubtitle = "Switch the interface brightness without changing the theme accent"
+modeLight = "Light"
+modeDark = "Dark"
 
 [settings.appearance.theme.grass]
 label = "Grass Green"
@@ -582,7 +591,8 @@ label = "Frost Cyan"
 desc = "Frost / diamond"
 
 [common.language]
-autoCurrent = "Auto (current: %{locale})"
+japanese = "日本語"
+autoCurrent = "Auto (current: %{current})"
 title = "Language"
 desc = "UI language; auto follows system"
 zhCN = "中文（简体）"
@@ -627,6 +637,7 @@ clearFormat = "Clear formatting"
 copyRaw = "Copy raw"
 copyEscaped = "Copy escaped"
 [tools.give]
+applyColor = "Apply"
 title = "Item NBT builder"
 subtitle = "Build an item-stack fragment for the command generator and other NBT scenarios"
 version = "Version range"
@@ -746,6 +757,17 @@ rule = "Rule"
 value = "Value"
 
 [tools.skinpainter]
+hintLine = "Scroll zoom · Hand pan · Right-drag rotate · Ctrl+Z undo"
+title = "Skin painter"
+hint3d = "Draw directly on the 3D model (right-drag to rotate)"
+layerInner = "Inner"
+layerOuter = "Outer"
+import = "Import"
+mode2d = "2D"
+mode3d = "3D"
+export = "Export"
+size = "Brush"
+hint2d = "Draw on the flat skin"
 subtitle = "Pixel editing on the unfolded texture plus direct 3D painting"
 
 [tools.seedmap]
@@ -774,3 +796,154 @@ submitting = "Submitting…"
 start = "Start download"
 clearFinished = "Clear finished"
 empty = "No download tasks"
+
+[tasks.install]
+javaTitle = "Java %{major}"
+versionTitle = "Minecraft %{version}"
+failed = "Failed"
+title = "Version download"
+versionPlaceholder = "Version ID (e.g. 1.21.4)"
+download = "Download"
+progress = "Downloading"
+done = "Completed"
+cancelled = "Cancelled"
+cancel = "Cancel"
+empty = "No download tasks"
+
+[logs]
+externalLogin = "Third-party account logged in"
+jdkDownloadDone = "Java %{major} downloaded"
+jdkDownloadStart = "Started downloading Java %{major}"
+emptyFragment = "(empty)"
+migrating = "%{label} (migration pending)"
+modpackPending = "Modpack installation is not wired yet"
+themeEditorPending = "Custom theme editor is not migrated yet"
+javaMissing = "No Java runtime found; scan JDKs in Settings first"
+gameStarted = "Launched %{version} (pid %{pid})"
+gameExited = "Game exited (%{code})"
+toggleResourceFailed = "Failed to toggle resource state: %{error}"
+deleteResourceFailed = "Failed to delete resource: %{error}"
+versionDownloadStart = "Started downloading version %{version}"
+versionDownloadDone = "Version download completed"
+
+[errors.download]
+request = "Request failed"
+createDir = "Failed to create directory"
+createFile = "Failed to create file"
+write = "Failed to write"
+read = "Failed to read"
+cancelled = "Cancelled"
+sha1 = "SHA1 check failed"
+
+[errors.versionInstall]
+manifest = "Failed to parse the version manifest"
+metadata = "Failed to parse version metadata"
+notFound = "Version %{version} not found"
+
+[errors.nbt]
+bracket = "Unexpected %{seen} at position %{pos}: expected %{want}"
+quote = "Unclosed quote %{quote}"
+missing = "Missing closing tokens %{missing}"
+
+[errors.launch]
+readVersion = "Failed to read version metadata: %{id}"
+missingMainClass = "Version metadata has no main class"
+emptyCommand = "Launch command is empty"
+spawn = "Failed to start the game"
+
+[errors.version]
+nameEmpty = "Name cannot be empty"
+folderMissing = "Folder not found"
+nameExists = "Name \"%{name}\" already exists"
+
+[errors.jdk]
+unsupported = "Automatic Java %{major} installation is not supported"
+manifest = "Failed to parse the Java runtime manifest"
+componentMissing = "Runtime %{component} not found for %{platform}"
+javaNotFound = "Java executable not found"
+
+[errors.external]
+request = "Login request failed"
+response = "Failed to parse login response"
+noProfile = "Server returned no profile"
+server = "Select a verification server"
+credentials = "Enter account and password"
+
+[tools.preview]
+empty = "Type an MOTD to preview the in-game result"
+
+[skin]
+microsoftOnly = "The skin wardrobe requires a Microsoft account"
+title = "Skin Wardrobe"
+subtitle = "3D preview and local skin collection"
+localTitle = "Local skins"
+localHint = "64×64 PNG skins are supported"
+import = "Import skin"
+rotateHint = "Drag to rotate the view"
+dragHint = "No preview"
+imported = "Skin %{name} imported"
+accountUnavailable = "Microsoft account skin management is not wired yet"
+
+[skin.studio]
+title = "Wardrobe"
+tabSkins = "Skins"
+tabCapes = "Capes"
+emptyPreview = "No skin to preview"
+emptyPreviewHint = "Sign in or pick one from the local wardrobe"
+favorites = "%{count} saved"
+notEquipped = "Not equipped"
+uploadLocal = "Upload local skin"
+wardrobeEmpty = "The wardrobe is empty"
+wardrobeEmptyHint = "Click \"Upload local skin\" below to add a skin file"
+noCapes = "No capes available for this account"
+capePremiumHint = "Sign in with a Microsoft account to switch or remove capes"
+
+[skin.studio.model]
+classic = "Classic"
+slim = "Slim"
+
+[skin.studio.anim]
+none = "Static"
+idle = "Idle"
+walk = "Walk"
+
+[errors.loader]
+meta = "Failed to read ModLoader metadata"
+
+[settings.loader]
+title = "Install ModLoader"
+mcVersion = "Game version"
+kind = "Loader"
+version = "Loader version"
+fetching = "Fetching…"
+install = "Install"
+installingShort = "Installing…"
+mcPlaceholder = "Minecraft version, e.g. 1.21.4"
+noVersions = "No versions available"
+installing = "Installing %{loader}"
+installed = "Installed: %{loader}"
+
+[download.tabs]
+vanilla = "Game versions"
+community = "Community"
+mod = "Mods"
+
+[download.vanilla]
+release = "Release"
+snapshot = "Snapshot"
+dirPlaceholder = "Directory name (optional)"
+none = "None"
+
+[tasks.overview]
+count = "%{count} tasks"
+remainingFiles = "Files left"
+
+[tasks.status]
+running = "Downloading"
+failed = "Failed"
+done = "Done"
+cancelled = "Cancelled"
+
+[tasks]
+empty = "No download tasks"
+emptyHint = "Install a version or download resources to see progress here"

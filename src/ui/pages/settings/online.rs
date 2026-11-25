@@ -6,9 +6,11 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::theme::*;
 
-use crate::ui::controls;
+use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
 
 impl Shell {
@@ -20,55 +22,44 @@ impl Shell {
                           action: controls::WindowActionHandler,
                           cx: &mut Context<Shell>|
          -> AnyElement {
-            let mut button = self
-                .hoverable(
-                    SharedString::from(format!("online-{id}")),
-                    HoverConfig::new()
-                        .bg(palette.surface_card, palette.surface_card)
-                        .border(palette.border_default, palette.brand)
-                        .radius(radius::SM),
-                    cx,
-                )
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .h(px(32.))
-                .px(px(14.))
-                .flex_none()
-                .rounded(px(radius::SM))
-                .border_1()
-                .border_color(rgba(palette.border_default))
-                .bg(rgba(palette.surface_card))
-                .cursor_pointer()
-                .text_size(px(13.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgba(palette.text_secondary));
+            let mut button = ui_button(
+                self,
+                SharedString::from(format!("online-{id}")),
+                ButtonTone::Secondary,
+                false,
+                cx,
+            )
+            .gap(px(spacing::N6))
+            .h(px(size::BUTTON_H))
+            .px(px(spacing::N14))
+            .flex_none()
+            .text_size(px(font::BASE));
             if let Some(icon) = icon {
-                button = button.child(Icon::new(icon).size(px(14.)));
+                button = button.child(Icon::new(icon).size(px(size::ICON_SM)));
             }
             button
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .activate(cx, move |this, window, cx| {
                     action(this, window, cx);
                     cx.notify();
-                }))
+                })
                 .child(label)
                 .into_any_element()
         };
         let sec_title = |title: String| {
             div()
-                .text_size(px(13.5))
+                .text_size(px(font::MD))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgba(palette.text_primary))
-                .mb(px(4.))
+                .mb(px(spacing::N4))
                 .child(title)
         };
         let sec_desc = |desc: String| {
             div()
                 .w_full()
                 .min_w(px(0.))
-                .mb(px(10.))
-                .text_size(px(12.))
-                .line_height(relative(1.5))
+                .mb(px(spacing::N10))
+                .text_size(px(font::SM))
+                .line_height(relative(font::LH_NORMAL))
                 .text_color(rgba(palette.text_tertiary))
                 .child(desc)
         };
@@ -81,10 +72,10 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .pl(px(10.))
-                    .pr(px(8.))
-                    .py(px(6.))
+                    .gap(px(spacing::N8))
+                    .pl(px(spacing::N10))
+                    .pr(px(spacing::N8))
+                    .py(px(spacing::N6))
                     .bg(rgba(palette.surface_card))
                     .border_1()
                     .border_color(rgba(palette.border_default))
@@ -94,41 +85,41 @@ impl Shell {
                             .flex_1()
                             .min_w(px(0.))
                             .font_family("Consolas")
-                            .text_size(px(12.))
+                            .text_size(px(font::SM))
                             .text_color(rgba(palette.text_secondary))
                             .child(node.clone()),
                     )
                     .child(
-                        div()
-                            .id(SharedString::from(format!("online-node-del-{index}")))
-                            .size(px(24.))
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(4.))
-                            .cursor_pointer()
-                            .text_color(rgba(palette.text_tertiary))
-                            .hover(|style| {
-                                style
-                                    .text_color(rgba(palette.danger))
-                                    .bg(rgba(palette.danger_bg))
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.settings.online.nodes.remove(index);
-                                this.settings.save();
-                                cx.notify();
-                            }))
-                            .child(Icon::new(IconName::X).size(px(14.)))
-                            .into_any_element(),
+                        self.hoverable(
+                            SharedString::from(format!("online-node-del-{index}")),
+                            HoverConfig::new()
+                                .bg(color::TRANSPARENT, palette.danger_bg)
+                                .fg(palette.text_tertiary, palette.danger)
+                                .radius(radius::XS),
+                            cx,
+                        )
+                        .size(px(size::ICON_BOX_LG))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.settings.online.nodes.remove(index);
+                            this.settings.save();
+                            cx.notify();
+                        }))
+                        .child(Icon::new(IconName::X).size(px(size::ICON_SM)))
+                        .into_any_element(),
                     )
                     .into_any_element()
             })
             .collect();
         let empty = if nodes.is_empty() {
             div()
-                .mt(px(8.))
-                .text_size(px(12.))
+                .mt(px(spacing::N8))
+                .text_size(px(font::SM))
                 .text_color(rgba(palette.text_tertiary))
                 .child(t!("settings.online.noNodes").to_string())
                 .into_any_element()
@@ -141,7 +132,13 @@ impl Shell {
             t!("settings.online.addNode").to_string(),
             std::rc::Rc::new(
                 |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
-                    let value = this.online_node_input.read(cx).value().trim().to_string();
+                    let value = this
+                        .accounts
+                        .online_node_input
+                        .read(cx)
+                        .value()
+                        .trim()
+                        .to_string();
                     if value.is_empty() {
                         return;
                     }
@@ -151,7 +148,8 @@ impl Shell {
                     }
                     this.settings.online.nodes.push(value);
                     this.settings.save();
-                    this.online_node_input
+                    this.accounts
+                        .online_node_input
                         .update(cx, |state, cx| state.set_value("", window, cx));
                 },
             ),
@@ -185,21 +183,21 @@ impl Shell {
             .id("online-coord-guide")
             .flex()
             .items_center()
-            .gap(px(4.))
-            .mb(px(8.))
+            .gap(px(spacing::N4))
+            .mb(px(spacing::N8))
             .cursor_pointer()
-            .text_size(px(12.))
+            .text_size(px(font::SM))
             .text_color(rgba(palette.brand))
             .on_click(cx.listener(|_this, _, _, cx| {
                 cx.open_url("https://easytier.cn");
                 cx.notify();
             }))
             .child(t!("settings.online.coordGuide").to_string())
-            .child(Icon::new(IconName::ExternalLink).size(px(12.)));
+            .child(Icon::new(IconName::ExternalLink).size(px(size::ICON_XS)));
         let coord_sec = div()
             .flex()
             .flex_col()
-            .py(px(12.))
+            .py(px(spacing::N12))
             .child(sec_title(t!("settings.online.coordTitle").to_string()))
             .child(sec_desc(
                 t!(
@@ -213,15 +211,15 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
                             .flex_1()
                             .min_w(px(0.))
                             .child(controls::text_field_sized(
                                 self,
-                                &self.online_node_input,
-                                32.,
+                                &self.accounts.online_node_input,
+                                size::INPUT_H_LG,
                             )),
                     )
                     .child(add_node),
@@ -230,8 +228,8 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
-                    .mt(px(8.))
+                    .gap(px(spacing::N6))
+                    .mt(px(spacing::N8))
                     .children(node_rows)
                     .child(empty),
             )
@@ -240,8 +238,8 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_end()
-                    .gap(px(8.))
-                    .pt(px(8.))
+                    .gap(px(spacing::N8))
+                    .pt(px(spacing::N8))
                     .child(check_nodes)
                     .child(save_nodes),
             )
@@ -249,9 +247,9 @@ impl Shell {
                 div()
                     .w_full()
                     .min_w(px(0.))
-                    .mt(px(8.))
-                    .text_size(px(12.))
-                    .line_height(relative(1.5))
+                    .mt(px(spacing::N8))
+                    .text_size(px(font::SM))
+                    .line_height(relative(font::LH_NORMAL))
                     .text_color(rgba(palette.text_tertiary))
                     .child(t!("settings.online.nodeHint").to_string()),
             );
@@ -268,14 +266,14 @@ impl Shell {
                 this.settings.online.allow_relay = false;
                 this.settings.save();
             } else {
-                this.relay_confirm_open = true;
+                this.accounts.relay_confirm_open = true;
             }
             cx.notify();
         }));
         let relay_sec = div()
             .flex()
             .flex_col()
-            .py(px(12.))
+            .py(px(spacing::N12))
             .border_t_1()
             .border_color(rgba(palette.border_default))
             .child(sec_title(t!("settings.online.relayTitle").to_string()))
@@ -288,8 +286,12 @@ impl Shell {
             t!("common.action.save").to_string(),
             std::rc::Rc::new(
                 |this: &mut Shell, _window: &mut Window, cx: &mut Context<Shell>| {
-                    this.settings.online.broadcast =
-                        this.online_broadcast_input.read(cx).value().to_string();
+                    this.settings.online.broadcast = this
+                        .accounts
+                        .online_broadcast_input
+                        .read(cx)
+                        .value()
+                        .to_string();
                     this.settings.save();
                     this.push_sys_log(t!("settings.online.savedMotd").to_string());
                 },
@@ -299,7 +301,7 @@ impl Shell {
         let motd_sec = div()
             .flex()
             .flex_col()
-            .py(px(12.))
+            .py(px(spacing::N12))
             .border_t_1()
             .border_color(rgba(palette.border_default))
             .child(sec_title(t!("settings.online.motdTitle").to_string()))
@@ -312,10 +314,16 @@ impl Shell {
             ))
             .child(controls::text_field_sized(
                 self,
-                &self.online_broadcast_input,
-                32.,
+                &self.accounts.online_broadcast_input,
+                size::INPUT_H_LG,
             ))
-            .child(div().flex().justify_end().pt(px(8.)).child(save_motd));
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .pt(px(spacing::N8))
+                    .child(save_motd),
+            );
 
         let save_nickname = online_btn(
             "save-nickname",
@@ -323,8 +331,12 @@ impl Shell {
             t!("common.action.save").to_string(),
             std::rc::Rc::new(
                 |this: &mut Shell, _window: &mut Window, cx: &mut Context<Shell>| {
-                    this.settings.online.nickname =
-                        this.online_nickname_input.read(cx).value().to_string();
+                    this.settings.online.nickname = this
+                        .accounts
+                        .online_nickname_input
+                        .read(cx)
+                        .value()
+                        .to_string();
                     this.settings.save();
                     this.push_sys_log(t!("settings.online.savedNickname").to_string());
                 },
@@ -334,17 +346,23 @@ impl Shell {
         let nickname_sec = div()
             .flex()
             .flex_col()
-            .py(px(12.))
+            .py(px(spacing::N12))
             .border_t_1()
             .border_color(rgba(palette.border_default))
             .child(sec_title(t!("settings.online.nicknameTitle").to_string()))
             .child(sec_desc(t!("settings.online.nicknameDesc").to_string()))
             .child(controls::text_field_sized(
                 self,
-                &self.online_nickname_input,
-                32.,
+                &self.accounts.online_nickname_input,
+                size::INPUT_H_LG,
             ))
-            .child(div().flex().justify_end().pt(px(8.)).child(save_nickname));
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .pt(px(spacing::N8))
+                    .child(save_nickname),
+            );
 
         self.settings_card(
             t!("settings.online.title").to_string(),

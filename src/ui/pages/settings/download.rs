@@ -6,9 +6,12 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::core::download::set_source_mode;
 use crate::ui::theme::*;
 
-use crate::ui::controls;
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
 
 impl Shell {
@@ -19,13 +22,13 @@ impl Shell {
             div()
                 .flex()
                 .items_center()
-                .gap(px(14.))
-                .py(px(9.))
+                .gap(px(spacing::N14))
+                .py(px(spacing::N9))
                 .child(
                     div()
-                        .w(px(112.))
+                        .w(px(size::LABEL_W))
                         .flex_none()
-                        .text_size(px(13.5))
+                        .text_size(px(font::MD))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgba(palette.text_primary))
                         .child(label),
@@ -37,13 +40,13 @@ impl Shell {
             div()
                 .flex()
                 .items_center()
-                .gap(px(14.))
-                .py(px(6.))
+                .gap(px(spacing::N14))
+                .py(px(spacing::N6))
                 .child(
                     div()
-                        .w(px(84.))
+                        .w(px(size::LABEL_W_SM))
                         .flex_none()
-                        .text_size(px(12.5))
+                        .text_size(px(font::BASE))
                         .text_color(rgba(palette.text_secondary))
                         .child(label),
                 )
@@ -96,7 +99,7 @@ impl Shell {
             .hoverable(
                 "dl-detail-toggle",
                 HoverConfig::new()
-                    .bg(0x00000000, 0x00000000)
+                    .bg(color::TRANSPARENT, color::TRANSPARENT)
                     .border(self.palette.border_default, self.palette.brand)
                     .radius(radius::SM),
                 cx,
@@ -104,7 +107,7 @@ impl Shell {
             .flex()
             .items_center()
             .justify_center()
-            .size(px(28.))
+            .size(px(size::SMALL_BUTTON))
             .flex_none()
             .rounded(px(radius::SM))
             .border_1()
@@ -126,7 +129,7 @@ impl Shell {
             )
             .child(
                 Icon::new(IconName::SlidersHorizontal)
-                    .size(px(14.))
+                    .size(px(size::ICON_SM))
                     .text_color(if detail_open {
                         rgba(self.palette.brand)
                     } else {
@@ -142,6 +145,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.source_mode = values[index].into();
                 this.settings.save();
+                set_source_mode(&this.settings.download.source_mode);
                 cx.notify();
             }),
             cx,
@@ -284,59 +288,11 @@ impl Shell {
             format!("{} KB/s", dl.max_speed_kb)
         };
         let key_ready = !self.cf_key_input.read(cx).value().trim().is_empty();
-        let mut save_key = self
-            .hoverable(
-                "cf-save",
-                HoverConfig::new()
-                    .bg(
-                        if key_ready { palette.brand } else { 0x00000000 },
-                        if key_ready {
-                            palette.brand_dark
-                        } else {
-                            0x00000000
-                        },
-                    )
-                    .border(
-                        if key_ready {
-                            palette.brand
-                        } else {
-                            palette.border_default
-                        },
-                        if key_ready {
-                            palette.brand
-                        } else {
-                            palette.border_default
-                        },
-                    )
-                    .radius(radius::SM),
-                cx,
-            )
-            .flex()
-            .items_center()
-            .justify_center()
-            .h(px(30.))
-            .px(px(12.))
+        let save_key = ui_button(self, "cf-save", ButtonTone::Primary, !key_ready, cx)
+            .h(px(size::INPUT_H))
+            .px(px(spacing::N12))
             .flex_none()
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(if key_ready {
-                rgba(palette.brand)
-            } else {
-                rgba(palette.border_default)
-            })
-            .bg(if key_ready {
-                rgba(palette.brand)
-            } else {
-                rgba(0x00000000)
-            })
-            .text_size(px(12.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(if key_ready {
-                rgba(0xFFFFFFFF)
-            } else {
-                rgba(palette.text_tertiary)
-            })
-            .on_click(cx.listener(|this, _, window, cx| {
+            .activate(cx, |this, window, cx| {
                 let key = this.cf_key_input.read(cx).value().trim().to_string();
                 if key.is_empty() {
                     return;
@@ -347,17 +303,12 @@ impl Shell {
                     .update(cx, |state, cx| state.set_value("", window, cx));
                 this.push_sys_log(t!("settings.download.curseforgeKey.saved").to_string());
                 cx.notify();
-            }));
-        save_key = if key_ready {
-            save_key.cursor_pointer()
-        } else {
-            save_key.cursor_not_allowed()
-        };
-        let save_key = save_key.child(t!("settings.download.curseforgeKey.save").to_string());
+            })
+            .child(t!("settings.download.curseforgeKey.save").to_string());
         let key_field = div()
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(spacing::N8))
             .child(
                 div()
                     .flex_1()
@@ -369,10 +320,10 @@ impl Shell {
         let key_hint = div()
             .flex()
             .items_center()
-            .gap(px(8.))
-            .ml(px(126.))
-            .pb(px(4.))
-            .text_size(px(10.))
+            .gap(px(spacing::N8))
+            .ml(px(size::HINT_OFFSET))
+            .pb(px(spacing::N4))
+            .text_size(px(font::XXS))
             .text_color(rgba(self.palette.text_secondary))
             .child(t!("settings.download.curseforgeKey.hint").to_string())
             .child(
@@ -387,10 +338,10 @@ impl Shell {
                     .child(t!("settings.download.curseforgeKey.getKey").to_string()),
             );
         let auto_note = div()
-            .ml(px(126.))
-            .pb(px(4.))
-            .text_size(px(11.))
-            .line_height(relative(1.5))
+            .ml(px(size::HINT_OFFSET))
+            .pb(px(spacing::N4))
+            .text_size(px(font::XS))
+            .line_height(relative(font::LH_NORMAL))
             .text_color(rgba(self.palette.text_tertiary))
             .child(t!("settings.download.autoNote").to_string());
 
@@ -398,8 +349,8 @@ impl Shell {
             div()
                 .flex()
                 .flex_col()
-                .ml(px(12.))
-                .pl(px(14.))
+                .ml(px(spacing::N12))
+                .pl(px(spacing::N14))
                 .border_l_1()
                 .border_color(rgba(self.palette.border_default))
                 .child(detail_row(
@@ -444,13 +395,13 @@ impl Shell {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(14.))
-                        .py(px(9.))
+                        .gap(px(spacing::N14))
+                        .py(px(spacing::N9))
                         .child(
                             div()
-                                .w(px(112.))
+                                .w(px(size::LABEL_W))
                                 .flex_none()
-                                .text_size(px(13.5))
+                                .text_size(px(font::MD))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgba(self.palette.text_primary))
                                 .child(t!("settings.download.source").to_string()),
@@ -481,13 +432,13 @@ impl Shell {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.))
+                        .gap(px(spacing::N8))
                         .child(threads_slider)
                         .child(
                             div()
-                                .w(px(86.))
+                                .w(px(size::VALUE_W))
                                 .flex_none()
-                                .text_size(px(12.))
+                                .text_size(px(font::SM))
                                 .text_color(rgba(self.palette.text_secondary))
                                 .text_align(gpui_kit::TextAlign::Right)
                                 .child(format!("{} / 256", dl.concurrency)),
@@ -499,13 +450,13 @@ impl Shell {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.))
+                        .gap(px(spacing::N8))
                         .child(speed_slider)
                         .child(
                             div()
-                                .w(px(86.))
+                                .w(px(size::VALUE_W))
                                 .flex_none()
-                                .text_size(px(12.))
+                                .text_size(px(font::SM))
                                 .text_color(rgba(self.palette.text_secondary))
                                 .text_align(gpui_kit::TextAlign::Right)
                                 .child(speed_label),

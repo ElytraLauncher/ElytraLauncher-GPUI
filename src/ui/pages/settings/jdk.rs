@@ -6,9 +6,10 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
-use crate::ui::controls;
+use crate::ui::components::controls;
 
 use super::gc_label;
 
@@ -96,7 +97,9 @@ impl Shell {
             "jdk-download",
             IconName::Download,
             download_label,
-            std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| this.download_jdk(cx)),
+            std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
+                this.start_jdk_install(this.jdk_download_major, cx);
+            }),
             cx,
         );
         let status: AnyElement = if self.jdk_loading {
@@ -104,7 +107,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .justify_center()
-                .gap(px(8.))
+                .gap(px(spacing::N8))
                 .child(gpui_kit::component::spinner::Spinner::new())
                 .child(
                     div()
@@ -207,12 +210,12 @@ impl Shell {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(spacing::LG))
+                .gap(px(spacing::N16))
                 .child(
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(spacing::SM))
+                        .gap(px(spacing::N8))
                         .child(div().flex_1().min_w(px(0.)).child(jdk_select))
                         .child(refresh)
                         .child(custom_dir),
@@ -222,9 +225,9 @@ impl Shell {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .gap(px(spacing::MD))
-                        .px(px(10.))
-                        .py(px(8.))
+                        .gap(px(spacing::N12))
+                        .px(px(spacing::N10))
+                        .py(px(spacing::N8))
                         .bg(rgba(self.palette.surface_page))
                         .border_1()
                         .border_color(rgba(self.palette.border_default))
@@ -232,7 +235,7 @@ impl Shell {
                         .child(
                             div()
                                 .flex_1()
-                                .text_size(px(12.))
+                                .text_size(px(font::SM))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgba(self.palette.text_secondary))
                                 .child(t!("settings.jdk.downloadMissing").to_string()),
@@ -241,7 +244,7 @@ impl Shell {
                             div()
                                 .flex()
                                 .items_center()
-                                .gap(px(spacing::SM))
+                                .gap(px(spacing::N8))
                                 .child(div().w(px(88.)).child(major_select))
                                 .child(download),
                         ),
@@ -257,42 +260,45 @@ impl Shell {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(spacing::SM))
+                        .gap(px(spacing::N8))
                         .child(
                             self.settings_field_row(
                                 t!("settings.jdk.jvmArgs").to_string(),
                                 div()
                                     .flex()
                                     .items_center()
-                                    .gap(px(spacing::SM))
+                                    .gap(px(spacing::N8))
                                     .child(div().flex_1().child(controls::text_field_clear(
                                         self,
-                                        &self.jvm_args_input,
+                                        &self.launch.jvm_args_input,
                                     )))
                                     .child(
-                                        div()
-                                            .id("jvm-add")
-                                            .h(px(32.))
-                                            .px(px(14.))
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(6.))
-                                            .rounded(px(radius::MD))
-                                            .border_1()
-                                            .border_color(rgba(self.palette.border_default))
-                                            .cursor_pointer()
-                                            .text_size(px(font::SM))
-                                            .text_color(rgba(self.palette.text_secondary))
-                                            .hover(|style| {
-                                                style
-                                                    .border_color(rgba(self.palette.brand))
-                                                    .text_color(rgba(self.palette.brand))
-                                            })
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.add_jvm_arg(window, cx);
-                                            }))
-                                            .child(Icon::new(IconName::Plus).size(px(14.)))
-                                            .child(t!("settings.jdk.addArg").to_string()),
+                                        self.hoverable(
+                                            "jvm-add",
+                                            HoverConfig::new()
+                                                .border(
+                                                    self.palette.border_default,
+                                                    self.palette.brand,
+                                                )
+                                                .fg(self.palette.text_secondary, self.palette.brand)
+                                                .radius(radius::MD),
+                                            cx,
+                                        )
+                                        .h(px(size::BUTTON_H))
+                                        .px(px(spacing::N14))
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(spacing::N6))
+                                        .rounded(px(radius::MD))
+                                        .border_1()
+                                        .border_color(rgba(self.palette.border_default))
+                                        .cursor_pointer()
+                                        .text_size(px(font::SM))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.add_jvm_arg(window, cx);
+                                        }))
+                                        .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
+                                        .child(t!("settings.jdk.addArg").to_string()),
                                     )
                                     .into_any_element(),
                             ),
@@ -303,42 +309,45 @@ impl Shell {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(spacing::SM))
+                        .gap(px(spacing::N8))
                         .child(
                             self.settings_field_row(
                                 t!("settings.jdk.gameArgs").to_string(),
                                 div()
                                     .flex()
                                     .items_center()
-                                    .gap(px(spacing::SM))
+                                    .gap(px(spacing::N8))
                                     .child(div().flex_1().child(controls::text_field_clear(
                                         self,
-                                        &self.game_args_input,
+                                        &self.launch.game_args_input,
                                     )))
                                     .child(
-                                        div()
-                                            .id("game-add")
-                                            .h(px(32.))
-                                            .px(px(14.))
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(6.))
-                                            .rounded(px(radius::MD))
-                                            .border_1()
-                                            .border_color(rgba(self.palette.border_default))
-                                            .cursor_pointer()
-                                            .text_size(px(font::SM))
-                                            .text_color(rgba(self.palette.text_secondary))
-                                            .hover(|style| {
-                                                style
-                                                    .border_color(rgba(self.palette.brand))
-                                                    .text_color(rgba(self.palette.brand))
-                                            })
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.add_game_arg(window, cx);
-                                            }))
-                                            .child(Icon::new(IconName::Plus).size(px(14.)))
-                                            .child(t!("settings.jdk.addArg").to_string()),
+                                        self.hoverable(
+                                            "game-add",
+                                            HoverConfig::new()
+                                                .border(
+                                                    self.palette.border_default,
+                                                    self.palette.brand,
+                                                )
+                                                .fg(self.palette.text_secondary, self.palette.brand)
+                                                .radius(radius::MD),
+                                            cx,
+                                        )
+                                        .h(px(size::BUTTON_H))
+                                        .px(px(spacing::N14))
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(spacing::N6))
+                                        .rounded(px(radius::MD))
+                                        .border_1()
+                                        .border_color(rgba(self.palette.border_default))
+                                        .cursor_pointer()
+                                        .text_size(px(font::SM))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.add_game_arg(window, cx);
+                                        }))
+                                        .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
+                                        .child(t!("settings.jdk.addArg").to_string()),
                                     )
                                     .into_any_element(),
                             ),
@@ -353,7 +362,7 @@ impl Shell {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(spacing::LG))
+                        .gap(px(spacing::N16))
                         .child(wrapper)
                         .child(agent)
                         .child(gpu),
