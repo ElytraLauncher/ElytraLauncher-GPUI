@@ -1,5 +1,6 @@
 //! 最小设置持久化：探针阶段落 exe 旁，正式化后改走配置目录。
 
+use crate::core::account::auth::ExternalAccount;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -71,7 +72,7 @@ pub struct ExternalConfig {
     pub server: String,
     pub presets: Vec<PresetServer>,
     #[serde(default)]
-    pub accounts: Vec<crate::core::account::auth::ExternalAccount>,
+    pub accounts: Vec<ExternalAccount>,
     #[serde(default)]
     pub active: Option<usize>,
 }

@@ -2,7 +2,7 @@
 // 纯净版 → 自包含独立版本 + jar 作 classpath 库（合并原版 JSON，不依赖父版本目录）；Forge/NeoForge → jar 放 mods/；Fabric/Quilt → 须搭配 OptiFabric 桥接一起放 mods/。
 
 use super::{InstallCtx, VersionTarget};
-use crate::core::community;
+use crate::core::community::curseforge_get;
 use crate::core::download::{fetcher, progress};
 
 /// OptiFine 安装场景（由 runner 按「主 ModLoader 组合」判定）。
@@ -46,7 +46,7 @@ async fn download_optifabric(
     cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<(), String> {
     // 1. 项目 ID（slug 查，避免硬编码 ID 随项目迁移失效）
-    let search = crate::core::community::curseforge_get(
+    let search = curseforge_get(
         "/mods/search",
         &[
             ("slug", OPTIFABRIC_CF_SLUG.into()),
@@ -70,7 +70,7 @@ async fn download_optifabric(
         })?;
 
     // 2. 该 MC 版本 + Fabric 的最新文件
-    let files = crate::core::community::curseforge_get(
+    let files = curseforge_get(
         &format!("/mods/{mod_id}/files"),
         &[
             ("gameVersion", mc_version.to_string()),

@@ -1,5 +1,13 @@
 // ── Installer 式安装（Forge / NeoForge 共用流程）：官方 installer.jar 下载 + ZIP 解析；NeoForge 专属逻辑在 neoforge.rs ──
 
+use crate::core::download::hash;
+use crate::core::download::progress::ProgressCounters;
+use crate::core::game::launcher_stub::auto_pick_jdk;
+use crate::core::game::resource_extract::extract_entry_to;
+use crate::core::game::resource_library::download_libraries;
+use crate::core::game::version_meta::{Artifact, Library, LibraryDownloads};
+use crate::core::jdk::loader_stub;
+use crate::core::jdk::model::{JdkInfo, JdkSelection};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,10 +19,6 @@ use super::{InstallCtx, LoaderEvent, LoaderHook, VersionTarget, expand_inheritan
 use crate::core::config::download::{DownloadSource, DownloaderConfig};
 use crate::core::download::endpoints;
 use crate::core::download::fetcher::{self, http};
-use crate::core::game::resource_extract as extract;
-use crate::core::game::resource_library as library;
-use crate::core::game::version_meta;
-use crate::core::jdk;
 use crate::core::util::path::java_bin_path;
 
 pub async fn install_forge(
@@ -165,7 +169,7 @@ struct LoaderFiles<'a> {
 async fn fetch_installer(
     installer_urls: &[String],
     mc_dir: &Path,
-    pc: &crate::core::download::progress::ProgressCounters,
+    pc: &ProgressCounters,
     cancel: &Arc<AtomicBool>,
 ) -> Result<(zip::ZipArchive<std::fs::File>, PathBuf), String> {
     let tmp = mc_dir.join(".elytra").join("tmp");
@@ -212,9 +216,7 @@ fn read_install_profile(archive: &mut zip::ZipArchive<std::fs::File>) -> Option<
 }
 
 /// 读取展开后的 version.json 并取出 libraries 列表（无该字段时为空列表）。
-fn read_libraries(
-    json_path: &Path,
-) -> Result<Vec<crate::core::game::version_meta::Library>, String> {
+fn read_libraries(json_path: &Path) -> Result<Vec<Library>, String> {
     let json_text = std::fs::read_to_string(json_path).map_err(common_err_ctx_key!(
         "errors.file.read",
         "读取 version.json 失败"
@@ -228,9 +230,7 @@ fn read_libraries(
 /// install_profile 里可网络下载的构件（URL 为空的内嵌构件由 `install_embedded_maven` / `install_profile_file` 落盘，不走批量下载）。
 /// Forge 1.17+ 运行时模块 jar（`fmlcore` / `javafmllanguage` / `lowcodelanguage` / `mclanguage`）只在 install_profile 声明，
 /// version.json 只声明 fmlloader/fmlearlydisplay；缺一即 `Invalid paths argument, contained no existing paths` 秒退（退出码 1）。
-pub(super) fn profile_libraries(
-    profile: &serde_json::Value,
-) -> Vec<crate::core::game::version_meta::Library> {
+pub(super) fn profile_libraries(profile: &serde_json::Value) -> Vec<Library> {
     profile["libraries"]
         .as_array()
         .into_iter()
@@ -242,10 +242,10 @@ pub(super) fn profile_libraries(
             if path.is_empty() || url.is_empty() {
                 return None;
             }
-            Some(crate::core::game::version_meta::Library {
+            Some(Library {
                 name: lib["name"].as_str().unwrap_or(&path).to_string(),
-                downloads: Some(crate::core::game::version_meta::LibraryDownloads {
-                    artifact: Some(crate::core::game::version_meta::Artifact {
+                downloads: Some(LibraryDownloads {
+                    artifact: Some(Artifact {
                         path,
                         url,
                         sha1: artifact["sha1"].as_str().unwrap_or("").to_string(),
@@ -263,10 +263,7 @@ pub(super) fn profile_libraries(
 
 /// 把 install_profile 的可下载构件并入待下清单，按 `downloads.artifact.path` 去重（保留先到者：
 /// version.json 已声明的条目带着正确的分类器/规则）。
-fn extend_with_profile_libraries(
-    libraries: &mut Vec<crate::core::game::version_meta::Library>,
-    profile: &serde_json::Value,
-) {
+fn extend_with_profile_libraries(libraries: &mut Vec<Library>, profile: &serde_json::Value) {
     for lib in profile_libraries(profile) {
         let path = lib
             .downloads
@@ -300,7 +297,7 @@ fn verify_profile_artifacts(profile: &serde_json::Value, lib_dir: &Path) -> Resu
         let ok = if sha1.is_empty() {
             dest.is_file()
         } else {
-            crate::core::download::hash::file_sha1_matches(&dest, sha1)
+            hash::file_sha1_matches(&dest, sha1)
         };
         if !ok {
             missing.push(path.to_string());
@@ -334,15 +331,15 @@ fn find_neoforge_universal(profile: &Option<serde_json::Value>) -> Option<&serde
 
 /// 下载展开后 JSON 的全部库（多源回退 + sha1 校验；URL 为空的库在此被跳过）。
 async fn download_loader_libraries(
-    libraries: &[crate::core::game::version_meta::Library],
+    libraries: &[Library],
     lib_dir: &Path,
     dir_name: &str,
     config: &DownloaderConfig,
-    pc: &crate::core::download::progress::ProgressCounters,
+    pc: &ProgressCounters,
     cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     let sources: Vec<&DownloadSource> = config.file_sources_list();
-    crate::core::game::resource_library::download_libraries(
+    download_libraries(
         libraries,
         lib_dir,
         config.concurrency as usize,
@@ -368,9 +365,9 @@ async fn install_neoforge_universal(
     uni: &serde_json::Value,
     archive: &mut zip::ZipArchive<std::fs::File>,
     installer_path: &Path,
-    libraries: &[crate::core::game::version_meta::Library],
+    libraries: &[Library],
     files: &LoaderFiles<'_>,
-    pc: &crate::core::download::progress::ProgressCounters,
+    pc: &ProgressCounters,
     hook: Option<LoaderHook<'_>>,
 ) -> Result<(), String> {
     let LoaderFiles {
@@ -439,7 +436,7 @@ fn install_embedded_maven(
     for rel in entries {
         let dest = lib_dir.join(&rel);
         let sha1 = declared_sha1(profile, &rel);
-        if !sha1.is_empty() && crate::core::download::hash::file_sha1_matches(&dest, &sha1) {
+        if !sha1.is_empty() && hash::file_sha1_matches(&dest, &sha1) {
             continue;
         }
         if sha1.is_empty() && dest.is_file() {
@@ -623,12 +620,9 @@ pub(super) async fn wait_for_vanilla_client(
 }
 
 /// Auto 模式选 JDK 的纯决策：`required > 0` 走启动侧按需选择（精确/最低满足/最高），否则回退缓存首项。
-fn pick_auto_jdk(
-    jdks: &[crate::core::jdk::model::JdkInfo],
-    required: u32,
-) -> Option<crate::core::jdk::model::JdkInfo> {
+fn pick_auto_jdk(jdks: &[JdkInfo], required: u32) -> Option<JdkInfo> {
     let picked = if required > 0 {
-        crate::core::game::launcher_stub::auto_pick_jdk(jdks, required)
+        auto_pick_jdk(jdks, required)
     } else {
         None
     };
@@ -638,13 +632,11 @@ fn pick_auto_jdk(
 /// 运行补丁工具所需的 Java 可执行文件（与游戏启动同一套 JDK 配置）。`required` 为目标版本声明的 Java 主版本；
 /// Auto 模式据此按需选择（无脑取缓存首项可能落在 Java 8 上 → `UnsupportedClassVersionError`）。
 pub(super) fn resolve_java(required: u32) -> Result<PathBuf, String> {
-    let options = crate::core::jdk::loader_stub::read();
-    let cache = crate::core::jdk::loader_stub::read_cache();
+    let options = loader_stub::read();
+    let cache = loader_stub::read_cache();
     match options.selection {
-        crate::core::jdk::model::JdkSelection::Manual { path } => {
-            Ok(java_bin_path(Path::new(&path)))
-        }
-        crate::core::jdk::model::JdkSelection::Auto => {
+        JdkSelection::Manual { path } => Ok(java_bin_path(Path::new(&path))),
+        JdkSelection::Auto => {
             if let Some(jdk) = pick_auto_jdk(&cache.jdks, required) {
                 return Ok(java_bin_path(Path::new(&jdk.path)));
             }
@@ -766,7 +758,7 @@ async fn resolve_jar(
                     "读取安装程序条目失败"
                 ))?;
                 if entry.name() == fp {
-                    crate::core::game::resource_extract::extract_entry_to(&mut entry, jar_path)?;
+                    extract_entry_to(&mut entry, jar_path)?;
                     return Ok(None);
                 }
             }
@@ -823,7 +815,7 @@ async fn resolve_jar(
             && !name.contains("sources")
             && !name.contains("javadoc")
         {
-            crate::core::game::resource_extract::extract_entry_to(&mut entry, jar_path)?;
+            extract_entry_to(&mut entry, jar_path)?;
             return Ok(None);
         }
     }
@@ -930,7 +922,7 @@ mod tests {
         std::fs::create_dir_all(&lib_dir).unwrap();
         let rel = "net/minecraftforge/forge/1.12.2-14.23.5.2864/forge-1.12.2-14.23.5.2864.jar";
         let content = b"legacy-universal-jar-bytes";
-        let sha1 = crate::core::download::hash::sha1_hex(content);
+        let sha1 = hash::sha1_hex(content);
 
         // 假 installer：内嵌 maven/<rel> + profile 声明其 sha1
         let installer = dir.path().join("forge-installer.jar");
@@ -1134,7 +1126,7 @@ mod tests {
         let declared = declared_sha1(&profile, &rel);
         assert!(!declared.is_empty(), "profile 应声明该构件的 sha1");
         assert!(
-            crate::core::download::hash::file_sha1_matches(&dest, &declared),
+            hash::file_sha1_matches(&dest, &declared),
             "解出的构件应匹配 profile 声明的 sha1"
         );
         eprintln!("✅ 1.12.2 legacy 内嵌构件已解出：{rel}（{size} 字节）");
@@ -1143,7 +1135,7 @@ mod tests {
     /// Auto 模式须按目标版本声明的 major 选 JDK 而非缓存首项（列表刻意 JDK8 在前：装 1.20.1 选首项会以 Java 8 跑链 → UnsupportedClassVersionError）。
     #[test]
     fn auto_jdk_prefers_required_major_not_cache_first() {
-        let mk = |path: &str, version: &str| crate::core::jdk::model::JdkInfo {
+        let mk = |path: &str, version: &str| JdkInfo {
             path: path.into(),
             version: version.into(),
             vendor: "OpenJDK".into(),

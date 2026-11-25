@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::account::auth;
 
 /// 微软/离线/第三方账号与在线房间状态。
 pub(crate) struct AccountState {
@@ -126,12 +127,7 @@ impl Shell {
         cx.notify();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let result = crate::core::account::auth::authenticate(
-                &server,
-                &server_name,
-                &username,
-                &password,
-            );
+            let result = auth::authenticate(&server, &server_name, &username, &password);
             let _ = tx.send(result);
         });
         cx.spawn_in(window, async move |this, cx| {

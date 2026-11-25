@@ -3,7 +3,6 @@
 use serde::Deserialize;
 
 #[derive(Clone)]
-#[allow(dead_code)]
 pub struct Project {
     pub id: String,
     pub slug: String,

@@ -5,6 +5,7 @@
 //! 可写成 `{client,server}` 按 side 取；参数 `[coord@ext]` 为输入构件（下载 + 按需解出成员）；`sides` 不含 client 时跳过；
 //! 主类取 JAR 的 `META-INF/MANIFEST.MF`；每处理器独立 classpath，逐个 `java -cp … <main> <args…>`。
 
+use crate::core::download::hash;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -324,7 +325,7 @@ async fn ensure_artifact(
     };
 
     let sha1 = artifact.and_then(|a| a.sha1.clone()).unwrap_or_default();
-    if !sha1.is_empty() && crate::core::download::hash::file_sha1_matches(&dest, &sha1) {
+    if !sha1.is_empty() && hash::file_sha1_matches(&dest, &sha1) {
         return finish_extract(dest, ext, ctx);
     }
     if sha1.is_empty() && dest.is_file() {

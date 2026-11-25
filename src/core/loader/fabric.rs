@@ -1,13 +1,13 @@
 // ── Profile 式安装（Fabric / Quilt）：官方 meta profile JSON → merge_loader_profile 合并 ──
 
+use crate::core::game::resource_library::{download_libraries, pending_lib_bytes};
+use crate::core::game::version_meta::Library;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{InstallCtx, LoaderEvent, VersionTarget, merge_loader_profile};
 use crate::core::config::download::DownloadSource;
 use crate::core::download::fetcher::http;
-use crate::core::game::resource_library;
-use crate::core::game::version_meta;
 
 /// profile 模板按源选取：Fabric/Quilt 各源模板不同（镜像只在 `fabric_profile_url` 上体现 BMCLAPI fabric-meta），循环内
 /// 必须用**当前源自己的**模板。`DownloadSource::url` 不用 self、只替换传入模板；统一传主源模板会让每源得到同一 URL。
@@ -109,12 +109,11 @@ async fn install_loader_via_profile(
     }
 
     let lib_dir = mc.join("libraries");
-    let libraries: Vec<crate::core::game::version_meta::Library> =
+    let libraries: Vec<Library> =
         serde_json::from_value(merged["libraries"].clone()).unwrap_or_default();
     let sources: Vec<&DownloadSource> = config.file_sources_list();
     // LoaderLibs 步骤字节分母：需下载的 loader 依赖库总字节（本地扫描可算）
-    let pending_bytes =
-        crate::core::game::resource_library::pending_lib_bytes(&libraries, &lib_dir);
+    let pending_bytes = pending_lib_bytes(&libraries, &lib_dir);
     if pending_bytes > 0 {
         pc.step_total.store(pending_bytes, Ordering::Relaxed);
     }
@@ -122,7 +121,7 @@ async fn install_loader_via_profile(
     let counter = Arc::new(AtomicU32::new(0));
     let mut pc_lib = pc.clone();
     pc_lib.files = counter;
-    crate::core::game::resource_library::download_libraries(
+    download_libraries(
         &libraries,
         &lib_dir,
         config.concurrency as usize,

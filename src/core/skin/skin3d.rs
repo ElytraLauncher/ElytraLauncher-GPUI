@@ -525,11 +525,12 @@ mod tests {
 #[cfg(test)]
 mod debug_tests {
     use super::*;
+    use crate::core::skin::skins::default_pixels;
 
     #[test]
     #[ignore]
     fn dump_preview() {
-        let pixels = crate::core::skin::skins::default_pixels();
+        let pixels = default_pixels();
         let image = render_skin(&pixels, 0.0, 0.0, 12.0, false);
         let buffer = image::RgbaImage::from_raw(image.width, image.height, image.pixels).unwrap();
         buffer.save("target/render-test2.png").unwrap();

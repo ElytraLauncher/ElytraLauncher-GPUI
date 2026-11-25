@@ -1,9 +1,20 @@
 use super::*;
+use crate::core::config::persist_download::downloader_config;
+use crate::core::download::progress::ProgressCounters;
+use crate::core::game::versions::scan_versions;
+use crate::core::install::task_model::LoaderKind;
+use crate::core::install::version_install::{
+    InstallProgress, ManifestEntry, fetch_manifest, install_version,
+};
+use crate::core::loader::ctx::{InstallCtx, VersionTarget};
+use crate::core::loader::dispatch::install_loader;
+use crate::core::loader::version_query::{
+    fabric_versions, forge_versions, neoforge_versions, optifine_versions, quilt_versions,
+};
 
 /// 原版、加载器、JDK 安装与版本详情状态。
 pub(crate) struct InstallState {
     pub(crate) tasks: Vec<InstallTaskState>,
-    pub(crate) version_input: Entity<InputState>,
     pub(crate) loader_open: bool,
     pub(crate) loader_kind: usize,
     pub(crate) loader_mc_input: Entity<InputState>,
@@ -11,7 +22,7 @@ pub(crate) struct InstallState {
     pub(crate) loader_version_index: Option<usize>,
     pub(crate) loader_busy: bool,
     pub(crate) loader_error: Option<String>,
-    pub(crate) vanilla_versions: Vec<crate::core::install::version_install::ManifestEntry>,
+    pub(crate) vanilla_versions: Vec<ManifestEntry>,
     pub(crate) vanilla_loading: bool,
     pub(crate) vanilla_error: Option<String>,
     pub(crate) vd_selected: Option<String>,
@@ -29,17 +40,12 @@ impl InstallState {
         let loader_mc_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("settings.loader.mcPlaceholder").to_string())
         });
-        let version_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(t!("tasks.install.versionPlaceholder").to_string())
-        });
         let vd_dir_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("download.vanilla.dirPlaceholder").to_string())
         });
         Self {
             tasks: Vec::new(),
-            version_input,
             loader_open: false,
             loader_kind: 0,
             loader_mc_input,
@@ -104,15 +110,12 @@ impl Shell {
 
         let game_dir = self.game_dir.clone();
         let title = format!("Minecraft {mc}");
-        let progress = Arc::new(std::sync::Mutex::new(
-            crate::core::install::version_install::InstallProgress::default(),
-        ));
+        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
         let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let error = Arc::new(std::sync::Mutex::new(None));
         self.install.tasks.push(InstallTaskState {
             title: title.clone(),
-            version: dir_name.clone(),
             progress: progress.clone(),
             cancel: cancel.clone(),
             done: done.clone(),
@@ -124,44 +127,39 @@ impl Shell {
         let error_slot = error.clone();
         let cancel_thread = cancel.clone();
         std::thread::spawn(move || {
-            let mut report = |next: crate::core::install::version_install::InstallProgress| {
+            let mut report = |next: InstallProgress| {
                 if let Ok(mut slot) = progress.lock() {
                     *slot = next;
                 }
             };
-            let result = crate::core::install::version_install::install_version(
-                &mc,
-                &game_dir,
-                &mut report,
-                &cancel_thread,
-            );
+            let result = install_version(&mc, &game_dir, &mut report, &cancel_thread);
             let mut result = result;
             if result.is_ok()
                 && let Some((kind, loader_version)) = loader_spec
             {
                 let kind_enum = match kind {
-                    "quilt" => crate::core::install::task_model::LoaderKind::Quilt,
-                    "forge" => crate::core::install::task_model::LoaderKind::Forge,
-                    "neoforge" => crate::core::install::task_model::LoaderKind::NeoForge,
-                    _ => crate::core::install::task_model::LoaderKind::Fabric,
+                    "quilt" => LoaderKind::Quilt,
+                    "forge" => LoaderKind::Forge,
+                    "neoforge" => LoaderKind::NeoForge,
+                    _ => LoaderKind::Fabric,
                 };
                 let version_dir = game_dir.join("versions").join(&dir_thread);
-                let config = crate::core::config::persist_download::downloader_config();
-                let pc = crate::core::download::progress::ProgressCounters::default();
+                let config = downloader_config();
+                let pc = ProgressCounters::default();
                 result = match tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build()
                 {
-                    Ok(runtime) => runtime.block_on(crate::core::loader::dispatch::install_loader(
+                    Ok(runtime) => runtime.block_on(install_loader(
                         kind_enum,
                         &mc,
                         &loader_version,
-                        crate::core::loader::ctx::VersionTarget {
+                        VersionTarget {
                             dir_name: &dir_thread,
                             vdir: &version_dir,
                         },
                         "",
-                        crate::core::loader::ctx::InstallCtx {
+                        InstallCtx {
                             config: &config,
                             pc: &pc,
                             cancel: &cancel_thread,
@@ -187,8 +185,7 @@ impl Shell {
                         cx.notify();
                         if finished {
                             this.install.vd_install_busy = false;
-                            this.versions =
-                                crate::core::game::versions::scan_versions(&this.game_dir);
+                            this.versions = scan_versions(&this.game_dir);
                             this.push_sys_log(t!("logs.versionDownloadDone").to_string());
                             false
                         } else {
@@ -214,7 +211,7 @@ impl Shell {
         cx.notify();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(crate::core::install::version_install::fetch_manifest());
+            let _ = tx.send(fetch_manifest());
         });
         cx.spawn(async move |this, cx| {
             let result = rx
@@ -268,11 +265,11 @@ impl Shell {
                 .and_then(|runtime| {
                     runtime.block_on(async {
                         match index {
-                            0 => crate::core::loader::version_query::fabric_versions(&mc).await,
-                            1 => crate::core::loader::version_query::quilt_versions(&mc).await,
-                            2 => crate::core::loader::version_query::forge_versions(&mc).await,
-                            3 => crate::core::loader::version_query::neoforge_versions(&mc).await,
-                            _ => crate::core::loader::version_query::optifine_versions(&mc).await,
+                            0 => fabric_versions(&mc).await,
+                            1 => quilt_versions(&mc).await,
+                            2 => forge_versions(&mc).await,
+                            3 => neoforge_versions(&mc).await,
+                            _ => optifine_versions(&mc).await,
                         }
                     })
                 });

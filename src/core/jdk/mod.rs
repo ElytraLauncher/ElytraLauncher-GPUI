@@ -4,6 +4,7 @@ pub(crate) mod download;
 pub(crate) mod loader_stub;
 pub(crate) mod model;
 
+use crate::core::platform::dialogs::pick_folder as dialog_pick_folder;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
@@ -71,7 +72,7 @@ pub fn scan_custom_dir(path: &str) -> Result<Vec<JdkInfo>, String> {
 
 /// 打开系统文件夹选择框；取消或平台不支持时返回 None。
 pub fn pick_folder() -> Option<PathBuf> {
-    crate::core::platform::dialogs::pick_folder()
+    dialog_pick_folder()
 }
 
 fn scan_recursive(dir: &Path, found: &mut Vec<JdkInfo>, seen: &mut HashSet<String>, depth: u8) {

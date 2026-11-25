@@ -1,6 +1,6 @@
-#![allow(dead_code)]
 //! Mojang managed runtime 下载（all.json 逐文件 sha1）。
 
+use crate::core::download::sha1_file;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -134,7 +134,7 @@ pub fn install_runtime(
             if dest.is_file()
                 && sha1
                     .map(|sha1| {
-                        crate::core::download::sha1_file(&dest)
+                        sha1_file(&dest)
                             .map(|actual| actual.eq_ignore_ascii_case(sha1))
                             .unwrap_or(false)
                     })

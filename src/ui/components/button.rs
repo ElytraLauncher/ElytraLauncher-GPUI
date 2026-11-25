@@ -6,14 +6,12 @@ use crate::app::Shell;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ButtonTone {
     Primary,
     Secondary,
     Ghost,
     Soft,
-    Danger,
 }
 
 /// 返回已套好样式的按钮容器；调用方继续 `.child(...)` 和 `.on_click(...)`。
@@ -56,14 +54,6 @@ pub(crate) fn button(
             shell.palette.brand,
             shell.palette.brand,
             shell.palette.brand,
-        ),
-        ButtonTone::Danger => (
-            color::TRANSPARENT,
-            shell.palette.danger_bg,
-            color::TRANSPARENT,
-            shell.palette.danger,
-            shell.palette.danger,
-            shell.palette.danger,
         ),
     };
 

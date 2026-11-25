@@ -21,6 +21,7 @@ impl Shell {
                 .flex_1()
                 .h_full()
                 .min_h(px(0.))
+                .p(px(spacing::N16))
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
@@ -151,7 +152,6 @@ impl Shell {
             .enumerate()
             .map(|(index, label)| {
                 let active = self.skin.animation == index;
-                let index = index;
                 div()
                     .id(SharedString::from(format!("skin-anim-{index}")))
                     .px(px(spacing::N10))
@@ -197,7 +197,8 @@ impl Shell {
             .relative()
             .w(relative(0.38))
             .h_full()
-            .min_w(px(300.))
+            .min_w(px(size::SKIN_STAGE_MIN_W))
+            .max_w(px(size::SKIN_STAGE_MAX_W))
             .flex_none()
             .border_r_1()
             .border_color(rgba(self.palette.border_default))

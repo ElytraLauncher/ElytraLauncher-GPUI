@@ -1,5 +1,6 @@
 //! ModLoader 安装的公共纯函数：profile 合并 / 继承展开 / 幂等判定 / 安装器进程管理（fabric/forge/neoforge/optifine 共用）。
 
+use crate::core::download::endpoints::MOJANG_LIBRARIES;
 use std::process::Output;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,11 +54,7 @@ pub(crate) fn normalize_legacy_libraries(libs: &mut [serde_json::Value]) {
             .trim_end_matches('/')
             .to_string();
         let url = if base.is_empty() {
-            format!(
-                "{}/{}",
-                crate::core::download::endpoints::MOJANG_LIBRARIES,
-                path
-            )
+            format!("{}/{}", MOJANG_LIBRARIES, path)
         } else {
             format!("{base}/{path}")
         };

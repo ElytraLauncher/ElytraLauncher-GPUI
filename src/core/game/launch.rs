@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! 启动链路：版本 JSON 解析、继承合并、命令行构建。
 
 use std::collections::HashMap;

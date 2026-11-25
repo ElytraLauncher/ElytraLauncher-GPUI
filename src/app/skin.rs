@@ -1,4 +1,6 @@
 use super::*;
+use crate::core::platform::dialogs;
+use crate::core::skin::{skin3d, skins};
 
 /// 皮肤编辑器与 3D 预览状态。
 pub(crate) struct SkinState {
@@ -20,7 +22,7 @@ pub(crate) struct SkinState {
     pub(crate) model_image: Option<Arc<RenderImage>>,
     pub(crate) tab: usize,
     pub(crate) animation: usize,
-    pub(crate) items: Vec<crate::core::skin::skins::SkinItem>,
+    pub(crate) items: Vec<skins::SkinItem>,
     pub(crate) selected: Option<usize>,
     pub(crate) thumbnails: Vec<Arc<RenderImage>>,
     pub(crate) yaw: f32,
@@ -52,16 +54,16 @@ impl SkinState {
                 .step(1.)
                 .default_value(255.)
         });
-        let items = crate::core::skin::skins::load_skins();
+        let items = skins::load_skins();
         let thumbnails: Vec<Arc<RenderImage>> = items
             .iter()
-            .map(|item| render_skin_sheet(&crate::core::skin::skins::skin_pixels(&item.path)))
+            .map(|item| render_skin_sheet(&skins::skin_pixels(&item.path)))
             .collect();
         let selected = (!items.is_empty()).then_some(0);
         let model_pixels = selected
             .and_then(|index| items.get(index))
-            .map(|item| crate::core::skin::skins::skin_pixels(&item.path))
-            .unwrap_or_else(crate::core::skin::skins::default_pixels);
+            .map(|item| skins::skin_pixels(&item.path))
+            .unwrap_or_else(skins::default_pixels);
         let model_image = render_skin3d(&model_pixels, 0.52, 0.26, false);
         Self {
             pixels,
@@ -103,7 +105,7 @@ impl SkinState {
 impl Shell {
     /// 重建展开图（按当前缩放；透明像素垫棋盘）。
     pub(crate) fn rebuild_flat_image(&mut self) {
-        let scale = self.skin.canvas_scale.max(2.0).min(32.0) as u32;
+        let scale = self.skin.canvas_scale.clamp(2.0, 32.0) as u32;
         let size = 64 * scale;
         let mut rgba = vec![0u8; (size * size * 4) as usize];
         for y in 0..size {
@@ -114,7 +116,7 @@ impl Shell {
                 let dst = ((y * size + x) * 4) as usize;
                 let alpha = self.skin.pixels[source + 3];
                 if alpha == 0 {
-                    let checker = ((x / (scale * 4)) + (y / (scale * 4))) % 2 == 0;
+                    let checker = ((x / (scale * 4)) + (y / (scale * 4))).is_multiple_of(2);
                     let tint = if checker { 232u8 } else { 210u8 };
                     rgba[dst] = tint;
                     rgba[dst + 1] = tint;
@@ -177,7 +179,7 @@ impl Shell {
                 self.begin_skin_stroke();
                 let mut stack = vec![(x as usize, y as usize)];
                 while let Some((px, py)) = stack.pop() {
-                    let offset = ((py * 64 + px) * 4) as usize;
+                    let offset = (py * 64 + px) * 4;
                     let current = [
                         self.skin.pixels[offset],
                         self.skin.pixels[offset + 1],
@@ -265,16 +267,11 @@ impl Shell {
         }
     }
 
-    pub(crate) fn zoom_flat(&mut self, factor: f32) {
-        self.skin.canvas_scale = (self.skin.canvas_scale * factor).clamp(2.0, 32.0);
-        self.rebuild_flat_image();
-    }
-
     pub(crate) fn import_skin_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = crate::core::platform::dialogs::pick_file() else {
+        let Some(path) = dialogs::pick_file() else {
             return;
         };
-        self.skin.pixels = crate::core::skin::skins::skin_pixels(&path);
+        self.skin.pixels = skins::skin_pixels(&path);
         self.skin.undo.clear();
         self.skin.redo.clear();
         self.rebuild_flat_image();
@@ -284,7 +281,7 @@ impl Shell {
     }
 
     pub(crate) fn export_skin_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = crate::core::platform::dialogs::save_file("custom-skin.png") else {
+        let Some(path) = dialogs::save_file("custom-skin.png") else {
             return;
         };
         let Some(buffer) = image::RgbaImage::from_raw(64, 64, self.skin.pixels.clone()) else {
@@ -312,10 +309,10 @@ impl Shell {
     /// 打开皮肤衣柜：加载本地皮肤并渲染首帧。
     pub(crate) fn open_skins(&mut self, cx: &mut Context<Self>) {
         self.active = Nav::Skins;
-        self.skin.items = crate::core::skin::skins::load_skins();
+        self.skin.items = skins::load_skins();
         let mut thumbnails = Vec::new();
         for item in &self.skin.items {
-            let pixels = crate::core::skin::skins::skin_pixels(&item.path);
+            let pixels = skins::skin_pixels(&item.path);
             thumbnails.push(render_skin_sheet(&pixels));
         }
         self.skin.thumbnails = thumbnails;
@@ -325,13 +322,13 @@ impl Shell {
             .filter(|index| *index < self.skin.items.len())
         {
             let path = self.skin.items[index].path.clone();
-            self.skin.model_pixels = crate::core::skin::skins::skin_pixels(&path);
+            self.skin.model_pixels = skins::skin_pixels(&path);
         } else if let Some(first) = self.skin.items.first() {
             self.skin.selected = Some(0);
-            self.skin.model_pixels = crate::core::skin::skins::skin_pixels(&first.path);
+            self.skin.model_pixels = skins::skin_pixels(&first.path);
         } else {
             self.skin.selected = None;
-            self.skin.model_pixels = crate::core::skin::skins::default_pixels();
+            self.skin.model_pixels = skins::default_pixels();
         }
         self.rerender_skin();
         cx.notify();
@@ -350,23 +347,23 @@ impl Shell {
     pub(crate) fn select_skin(&mut self, index: usize, cx: &mut Context<Self>) {
         if let Some(item) = self.skin.items.get(index) {
             self.skin.selected = Some(index);
-            self.skin.model_pixels = crate::core::skin::skins::skin_pixels(&item.path);
+            self.skin.model_pixels = skins::skin_pixels(&item.path);
             self.rerender_skin();
             cx.notify();
         }
     }
 
     pub(crate) fn import_skin(&mut self, cx: &mut Context<Self>) {
-        let picked = crate::core::skin::skins::import_skin();
+        let picked = skins::import_skin();
         let Some(item) = picked else {
             return;
         };
-        self.skin.items = crate::core::skin::skins::load_skins();
+        self.skin.items = skins::load_skins();
         self.skin.thumbnails = self
             .skin
             .items
             .iter()
-            .map(|item| render_skin_sheet(&crate::core::skin::skins::skin_pixels(&item.path)))
+            .map(|item| render_skin_sheet(&skins::skin_pixels(&item.path)))
             .collect();
         if let Some(index) = self
             .skin
@@ -375,7 +372,7 @@ impl Shell {
             .position(|entry| entry.path == item.path)
         {
             self.skin.selected = Some(index);
-            self.skin.model_pixels = crate::core::skin::skins::skin_pixels(&item.path);
+            self.skin.model_pixels = skins::skin_pixels(&item.path);
             self.rerender_skin();
         }
         self.push_sys_log(t!("skin.imported", name = item.name).to_string());
@@ -386,17 +383,17 @@ impl Shell {
         let Some(item) = self.skin.items.get(index).cloned() else {
             return;
         };
-        crate::core::skin::skins::delete_skin(&item);
-        self.skin.items = crate::core::skin::skins::load_skins();
+        skins::delete_skin(&item);
+        self.skin.items = skins::load_skins();
         self.skin.thumbnails = self
             .skin
             .items
             .iter()
-            .map(|entry| render_skin_sheet(&crate::core::skin::skins::skin_pixels(&entry.path)))
+            .map(|entry| render_skin_sheet(&skins::skin_pixels(&entry.path)))
             .collect();
         if self.skin.items.is_empty() {
             self.skin.selected = None;
-            self.skin.model_pixels = crate::core::skin::skins::default_pixels();
+            self.skin.model_pixels = skins::default_pixels();
         } else {
             let index = self
                 .skin
@@ -404,8 +401,7 @@ impl Shell {
                 .unwrap_or(0)
                 .min(self.skin.items.len() - 1);
             self.skin.selected = Some(index);
-            self.skin.model_pixels =
-                crate::core::skin::skins::skin_pixels(&self.skin.items[index].path);
+            self.skin.model_pixels = skins::skin_pixels(&self.skin.items[index].path);
         }
         self.rerender_skin();
         cx.notify();
@@ -438,7 +434,7 @@ impl Shell {
         if local_x < 0.0 || local_y < 0.0 || local_x >= 160.0 || local_y >= 288.0 {
             return;
         }
-        let Some(pick) = crate::core::skin::skin3d::pick_skin(
+        let Some(pick) = skin3d::pick_skin(
             &self.skin.pixels,
             self.skin.paint_yaw,
             self.skin.paint_pitch,

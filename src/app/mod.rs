@@ -1,10 +1,14 @@
 //! 应用主体：状态、导航与页面组合。
 
 use crate::core::account::accounts::OfflineAccounts;
+use crate::core::community::Project;
 use crate::core::config::settings::Settings;
 use crate::core::game::resources::ResourceItem;
 use crate::core::game::versions::{self, VersionEntry};
+use crate::core::install::version_install::InstallProgress;
+use crate::core::jdk::JdkInfo;
 use crate::core::skin::avatar::steve_avatar;
+use crate::core::skin::skin3d::{render_skin, render_skin_preview};
 use crate::ui::motion::HoverState;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
@@ -99,13 +103,22 @@ impl Nav {
             Nav::Skins => IconName::User,
         }
     }
+
+    pub(crate) fn min_width(self) -> f32 {
+        match self {
+            Nav::Launch => 94.0,
+            Nav::Download => 112.0,
+            Nav::Tasks => 102.0,
+            Nav::Settings => 82.0,
+            Nav::InstanceManage | Nav::Skins => 100.0,
+        }
+    }
 }
 
 /// 版本下载任务（后台线程写入进度；UI 轮询刷新）。
 pub(crate) struct InstallTaskState {
     pub title: String,
-    pub version: String,
-    pub progress: Arc<std::sync::Mutex<crate::core::install::version_install::InstallProgress>>,
+    pub progress: Arc<std::sync::Mutex<InstallProgress>>,
     pub cancel: Arc<std::sync::atomic::AtomicBool>,
     pub done: Arc<std::sync::atomic::AtomicBool>,
     pub error: Arc<std::sync::Mutex<Option<String>>>,
@@ -154,7 +167,7 @@ pub(crate) struct Shell {
     pub(crate) settings_tool: Option<usize>,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
-    pub(crate) search_results: Vec<crate::core::community::Project>,
+    pub(crate) search_results: Vec<Project>,
     pub(crate) search_error: Option<String>,
     pub(crate) searching: bool,
     pub(crate) dl_tab: usize,
@@ -166,7 +179,7 @@ pub(crate) struct Shell {
     pub(crate) chevron_key: u64,
     pub(crate) hover_states: HashMap<SharedString, HoverState>,
     pub(crate) settings: Settings,
-    pub(crate) jdk_list: Vec<crate::core::jdk::JdkInfo>,
+    pub(crate) jdk_list: Vec<JdkInfo>,
     pub(crate) jdk_loading: bool,
     pub(crate) jdk_error: Option<String>,
     pub(crate) jdk_notice: Option<String>,
@@ -180,25 +193,6 @@ pub(crate) struct Shell {
     pub(crate) _subs: Vec<Subscription>,
 }
 
-/// 读取默认皮肤（assets/steve.png）为 64×64 BGRA 像素缓冲。
-fn load_skin_pixels() -> Vec<u8> {
-    let mut buffer = vec![0u8; 64 * 64 * 4];
-    if let Ok(image) = image::open("assets/steve.png") {
-        let rgba = image.to_rgba8();
-        for y in 0..64u32 {
-            for x in 0..64u32 {
-                let pixel = rgba.get_pixel(x.min(rgba.width() - 1), y.min(rgba.height() - 1));
-                let offset = ((y * 64 + x) * 4) as usize;
-                buffer[offset] = pixel[0];
-                buffer[offset + 1] = pixel[1];
-                buffer[offset + 2] = pixel[2];
-                buffer[offset + 3] = pixel[3];
-            }
-        }
-    }
-    buffer
-}
-
 fn to_rgba_parts(color: u32) -> [u8; 4] {
     [
         (color >> 24) as u8,
@@ -210,26 +204,14 @@ fn to_rgba_parts(color: u32) -> [u8; 4] {
 
 /// BGRA 交换（GPUI 纹理按 BGRA 解释）。
 fn swap_rb(pixels: &mut [u8]) {
-    for chunk in pixels.chunks_exact_mut(4) {
+    for chunk in pixels.as_chunks_mut::<4>().0 {
         chunk.swap(0, 2);
-    }
-}
-
-/// 垂直翻转（GPUI 纹理行序自下而上）。
-fn flip_rows(pixels: &mut [u8], width: u32, height: u32) {
-    let stride = (width * 4) as usize;
-    for row in 0..(height as usize / 2) {
-        let top = row * stride;
-        let bottom = (height as usize - 1 - row) * stride;
-        for offset in 0..stride {
-            pixels.swap(top + offset, bottom + offset);
-        }
     }
 }
 
 /// 64×64 RGBA → 3D 预览图。
 fn render_skin3d(pixels: &[u8], yaw: f32, pitch: f32, slim: bool) -> Option<Arc<RenderImage>> {
-    let image = crate::core::skin::skin3d::render_skin_preview(pixels, yaw, pitch, 8.0, slim);
+    let image = render_skin_preview(pixels, yaw, pitch, 8.0, slim);
     let mut rgba = image.pixels;
     swap_rb(&mut rgba);
     let buffer = image::RgbaImage::from_raw(image.width, image.height, rgba)?;
@@ -238,7 +220,7 @@ fn render_skin3d(pixels: &[u8], yaw: f32, pitch: f32, slim: bool) -> Option<Arc<
 
 /// 64×64 RGBA → 皮肤卡片缩略图（3D 侧视）。
 fn render_skin_sheet(pixels: &[u8]) -> Arc<RenderImage> {
-    let image = crate::core::skin::skin3d::render_skin(pixels, -0.38, 0.06, 4.0, false);
+    let image = render_skin(pixels, -0.38, 0.06, 4.0, false);
     let mut rgba = image.pixels;
     swap_rb(&mut rgba);
     let buffer = image::RgbaImage::from_raw(image.width, image.height, rgba).unwrap();
@@ -389,7 +371,7 @@ impl Render for Shell {
                     .bottom_0()
                     .child(back_listener.size_full()),
             )
-            .child(self.titlebar(cx))
+            .child(self.titlebar(window, cx))
             .child(self.content(window, cx))
             .on_mouse_down(
                 MouseButton::Left,

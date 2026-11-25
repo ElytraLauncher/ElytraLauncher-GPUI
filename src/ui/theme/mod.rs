@@ -429,6 +429,15 @@ pub mod size {
     pub const WINDOW_H: f32 = 648.0;
     pub const LAUNCH_SIDEBAR_RATIO: f32 = 0.35;
     pub const LAUNCH_SIDEBAR_MIN_W: f32 = 280.0;
+    pub const LAUNCH_SIDEBAR_MAX_W: f32 = 400.0;
+    pub const CONTENT_MAX_W: f32 = 720.0;
+    pub const SETTINGS_NAV_W: f32 = 180.0;
+    pub const DOWNLOAD_NAV_W: f32 = 180.0;
+    pub const DOWNLOAD_NAV_MIN_W: f32 = 160.0;
+    pub const SETTINGS_BODY_PY: f32 = 20.0;
+    pub const FORM_LABEL_W: f32 = 150.0;
+    pub const SKIN_STAGE_MIN_W: f32 = 280.0;
+    pub const SKIN_STAGE_MAX_W: f32 = 520.0;
     pub const LOGO_H: f32 = 30.0;
     pub const WINDOW_CONTROL: f32 = 30.0;
     pub const AVATAR: f32 = 96.0;
@@ -465,8 +474,8 @@ pub mod size {
     pub const ARG_LIST_OFFSET: f32 = 96.0;
     pub const SETTING_SELECT_W: f32 = 140.0;
     pub const SETTING_SELECT_W_LG: f32 = 150.0;
-    pub const LABEL_W: f32 = 112.0;
-    pub const LABEL_W_SM: f32 = 84.0;
+    pub const LABEL_W: f32 = 160.0;
+    pub const LABEL_W_SM: f32 = 130.0;
     pub const SMALL_BUTTON: f32 = 28.0;
     pub const HINT_OFFSET: f32 = 126.0;
     pub const VALUE_W: f32 = 86.0;

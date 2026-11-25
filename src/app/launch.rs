@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::game::launch::{LaunchRequest, build_command, gc_args, offline_uuid, spawn_game};
 
 /// 启动页与启动参数状态。
 pub(crate) struct LaunchState {
@@ -139,7 +140,7 @@ impl Shell {
                     .unwrap_or_else(|| "Player".to_string());
                 (
                     name.clone(),
-                    crate::core::game::launch::offline_uuid(&name),
+                    offline_uuid(&name),
                     "0".to_string(),
                     "legacy".to_string(),
                 )
@@ -154,7 +155,7 @@ impl Shell {
                 self.settings.launch.min_mem.unwrap_or(1024),
             )
         };
-        let request = crate::core::game::launch::LaunchRequest {
+        let request = LaunchRequest {
             game_dir: self.game_dir.clone(),
             version_id: version.id.clone(),
             java,
@@ -168,14 +169,14 @@ impl Shell {
             window_h: self.settings.launch.win_h,
             max_memory_mb: max_mem,
             min_memory_mb: min_mem,
-            gc_args: crate::core::game::launch::gc_args(&self.settings.launch.gc),
+            gc_args: gc_args(&self.settings.launch.gc),
             window_title: Some(self.settings.launch.window_title.clone()),
             game_lang: self.settings.launch.game_lang.clone(),
         };
-        match crate::core::game::launch::build_command(&request) {
+        match build_command(&request) {
             Ok(command) => {
                 let (tx, rx) = futures::channel::oneshot::channel();
-                match crate::core::game::launch::spawn_game(
+                match spawn_game(
                     command,
                     &self.game_dir,
                     &self.settings.launch.priority,

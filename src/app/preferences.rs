@@ -1,4 +1,7 @@
 use super::*;
+use crate::core::config::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
+use crate::core::game::{resources, versions};
+use crate::core::jdk;
 
 impl Shell {
     pub(crate) fn set_game_dir(&mut self, path: PathBuf) {
@@ -10,7 +13,7 @@ impl Shell {
             .unwrap_or_default()
             .to_string();
         self.game_dir = path;
-        self.versions = crate::core::game::versions::scan_versions(&self.game_dir);
+        self.versions = versions::scan_versions(&self.game_dir);
         self.selected = (!self.versions.is_empty()).then_some(0);
         self.refresh_detail_items();
     }
@@ -147,8 +150,7 @@ impl Shell {
             self.detail_items.clear();
             return;
         };
-        self.detail_items =
-            crate::core::game::resources::scan_resources(&dir, self.detail_tab.dir_name());
+        self.detail_items = resources::scan_resources(&dir, self.detail_tab.dir_name());
     }
 
     pub(crate) fn add_auto_step(
@@ -158,7 +160,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use crate::core::config::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
         let id = self.auto_next_step_id;
         self.auto_next_step_id += 1;
         let action = match kind {
@@ -222,7 +223,7 @@ impl Shell {
             .collect();
         for phase in 0..3 {
             for step in self.settings.auto_tasks.phase_mut(phase).iter_mut() {
-                if let crate::core::config::settings::AutoTaskAction::Command {
+                if let AutoTaskAction::Command {
                     command,
                     timeout_secs,
                 } = &mut step.action
@@ -253,7 +254,7 @@ impl Shell {
         let game_dir = self.game_dir.clone();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let result = crate::core::jdk::auto_scan(Some(&game_dir.join("runtime")));
+            let result = jdk::auto_scan(Some(&game_dir.join("runtime")));
             let _ = tx.send(result);
         });
         cx.spawn(async move |this, cx| {
@@ -285,9 +286,9 @@ impl Shell {
         cx.notify();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let result = crate::core::jdk::pick_folder().map(|path| {
+            let result = jdk::pick_folder().map(|path| {
                 let text = path.to_string_lossy().into_owned();
-                let scanned = crate::core::jdk::scan_custom_dir(&text);
+                let scanned = jdk::scan_custom_dir(&text);
                 (text, scanned)
             });
             let _ = tx.send(result);
@@ -333,7 +334,7 @@ impl Shell {
         self.settings.save();
     }
 
-    pub(crate) fn select_jdk(&mut self, info: crate::core::jdk::JdkInfo) {
+    pub(crate) fn select_jdk(&mut self, info: jdk::JdkInfo) {
         self.jdk_auto = false;
         self.jdk_selected = Some(info.path.clone());
         self.settings.jdk.auto = false;

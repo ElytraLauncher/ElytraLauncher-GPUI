@@ -1,14 +1,14 @@
 use super::*;
+use crate::core::config::persist_download::downloader_config;
+use crate::core::download::progress::ProgressCounters;
+use crate::core::game::versions::scan_versions;
+use crate::core::install::task_model::LoaderKind;
+use crate::core::install::version_install::InstallProgress;
+use crate::core::loader::ctx::{InstallCtx, VersionTarget};
+use crate::core::loader::dispatch::install_loader;
+use crate::core::loader::version_query::{fabric_versions, quilt_versions};
 
 impl Shell {
-    /// 打开 ModLoader 安装弹窗并拉取版本列表。
-    pub(crate) fn open_loader_dialog(&mut self, cx: &mut Context<Self>) {
-        self.install.loader_open = true;
-        self.install.loader_error = None;
-        self.install.loader_busy = false;
-        self.refresh_loader_versions(cx);
-    }
-
     /// 按输入版本与 loader 类型拉取可用版本。
     pub(crate) fn refresh_loader_versions(&mut self, cx: &mut Context<Self>) {
         let mc = self
@@ -37,9 +37,9 @@ impl Shell {
                 .and_then(|runtime| {
                     runtime.block_on(async {
                         if kind == "quilt" {
-                            crate::core::loader::version_query::quilt_versions(&mc).await
+                            quilt_versions(&mc).await
                         } else {
-                            crate::core::loader::version_query::fabric_versions(&mc).await
+                            fabric_versions(&mc).await
                         }
                     })
                 });
@@ -103,15 +103,12 @@ impl Shell {
         };
         let kind_label = if kind == "quilt" { "Quilt" } else { "Fabric" };
         let title = format!("{kind_label} {loader}");
-        let progress = Arc::new(std::sync::Mutex::new(
-            crate::core::install::version_install::InstallProgress::default(),
-        ));
+        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
         let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let error = Arc::new(std::sync::Mutex::new(None));
         self.install.tasks.push(InstallTaskState {
             title: title.clone(),
-            version: format!("{mc}-{kind}-{loader}"),
             progress: progress.clone(),
             cancel: cancel.clone(),
             done: done.clone(),
@@ -126,39 +123,30 @@ impl Shell {
         let done_thread = done.clone();
         let error_slot = error.clone();
         std::thread::spawn(move || {
-            let mut report = |done_count: u64, total: u64, current: &str| {
-                if let Ok(mut slot) = progress.lock() {
-                    *slot = crate::core::install::version_install::InstallProgress {
-                        done: done_count,
-                        total,
-                        current: current.to_string(),
-                    };
-                }
-            };
             let kind_enum = match kind {
-                "quilt" => crate::core::install::task_model::LoaderKind::Quilt,
-                "forge" => crate::core::install::task_model::LoaderKind::Forge,
-                "neoforge" => crate::core::install::task_model::LoaderKind::NeoForge,
-                _ => crate::core::install::task_model::LoaderKind::Fabric,
+                "quilt" => LoaderKind::Quilt,
+                "forge" => LoaderKind::Forge,
+                "neoforge" => LoaderKind::NeoForge,
+                _ => LoaderKind::Fabric,
             };
             let dir_name = format!("{mc}-{kind}-{loader}");
             let version_dir = game_dir.join("versions").join(&dir_name);
-            let config = crate::core::config::persist_download::downloader_config();
-            let pc = crate::core::download::progress::ProgressCounters::default();
+            let config = downloader_config();
+            let pc = ProgressCounters::default();
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build();
             let result = match runtime {
-                Ok(runtime) => runtime.block_on(crate::core::loader::dispatch::install_loader(
+                Ok(runtime) => runtime.block_on(install_loader(
                     kind_enum,
                     &mc,
                     &loader,
-                    crate::core::loader::ctx::VersionTarget {
+                    VersionTarget {
                         dir_name: &dir_name,
                         vdir: &version_dir,
                     },
                     "",
-                    crate::core::loader::ctx::InstallCtx {
+                    InstallCtx {
                         config: &config,
                         pc: &pc,
                         cancel: &cancel,
@@ -183,8 +171,7 @@ impl Shell {
                         cx.notify();
                         if finished {
                             this.install.loader_busy = false;
-                            this.versions =
-                                crate::core::game::versions::scan_versions(&this.game_dir);
+                            this.versions = scan_versions(&this.game_dir);
                             this.push_sys_log(
                                 t!("settings.loader.installed", loader = title.clone()).to_string(),
                             );

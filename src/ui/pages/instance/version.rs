@@ -80,14 +80,17 @@ impl Shell {
             return div()
                 .flex()
                 .flex_1()
+                .flex_col()
                 .items_center()
                 .justify_center()
-                .bg(rgba(self.palette.surface_card))
-                .border_1()
-                .border_color(rgba(self.palette.border_default))
-                .rounded(px(radius::LG))
-                .text_size(px(font::BASE))
+                .gap(px(spacing::N12))
+                .text_size(px(font::MD))
                 .text_color(rgba(self.palette.text_tertiary))
+                .child(
+                    Icon::new(IconName::FileText)
+                        .size(px(size::ICON_2XL))
+                        .opacity(0.3),
+                )
                 .child(t!("launch.noSelection").to_string())
                 .into_any_element();
         };

@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 //! 指令生成器数据表（由 Tauri 版 nbt.ts / mcData.ts 转换，勿手改）。
 
-pub use crate::core::tools::nbt_data::NamedEntry;
+pub use super::nbt_data::NamedEntry;
 
 pub const POTION_EFFECTS: &[NamedEntry] = &[
     NamedEntry {

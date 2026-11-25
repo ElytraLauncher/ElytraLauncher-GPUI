@@ -6,7 +6,7 @@ use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 impl Shell {
-    pub(crate) fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let detail = self.active.is_detail();
         let left: AnyElement = if detail {
             self.hoverable(
@@ -111,6 +111,7 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N4))
                     .child(self.window_button(IconName::Minus, false, cx))
+                    .child(self.maximize_button(window, cx))
                     .child(self.window_button(IconName::X, true, cx)),
             )
     }
@@ -141,6 +142,7 @@ impl Shell {
         .flex()
         .items_center()
         .gap(px(spacing::N6))
+        .min_w(px(nav.min_width()))
         .px(px(spacing::N14))
         .py(px(spacing::N6))
         .rounded(px(radius::SM))
@@ -198,6 +200,34 @@ impl Shell {
             } else {
                 window.minimize_window();
             }
+        }))
+        .child(Icon::new(icon).size(px(size::ICON_XS)))
+    }
+
+    fn maximize_button(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+        let icon = if window.is_maximized() {
+            IconName::Copy
+        } else {
+            IconName::Square
+        };
+        self.hoverable(
+            "win-max",
+            HoverConfig::new()
+                .bg(color::TRANSPARENT, self.palette.titlebar_hover)
+                .radius(radius::SM),
+            cx,
+        )
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(size::WINDOW_CONTROL))
+        .rounded(px(radius::SM))
+        .cursor_pointer()
+        .text_color(rgba(self.palette.titlebar_fg_dim))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(|_, _, window, cx| {
+            window.zoom_window();
+            cx.notify();
         }))
         .child(Icon::new(icon).size(px(size::ICON_XS)))
     }

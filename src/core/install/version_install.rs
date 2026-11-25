@@ -1,6 +1,6 @@
-#![allow(dead_code)]
 //! 版本安装：清单获取、版本 JSON、客户端 jar 与支持库下载。
 
+use crate::core::game::launch::Rule;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -53,7 +53,7 @@ struct InstallArtifact {
 #[derive(Deserialize)]
 struct InstallLibrary {
     downloads: Option<InstallLibraryDownloads>,
-    rules: Option<Vec<crate::core::game::launch::Rule>>,
+    rules: Option<Vec<Rule>>,
 }
 
 #[derive(Deserialize)]

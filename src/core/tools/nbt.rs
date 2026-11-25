@@ -1,5 +1,7 @@
 //! 生物 NBT 生成逻辑（对照 Tauri 版 nbt.ts / EntityNbtTool）。
 
+use super::give::normalize_fragment;
+use super::nbt_data::{VILLAGER_PROFESSIONS, VILLAGER_TYPES};
 use crate::core::tools::give::{ItemMods, build_trade_item, localized, max_version};
 
 #[derive(Clone, Debug, Default)]
@@ -47,7 +49,7 @@ fn clamp(value: u32, min: u32, max: u32) -> u32 {
 pub fn build_villager_nbt(options: &VillagerOptions, version: &str) -> String {
     let mut tags: Vec<String> = Vec::new();
     if options.era_modern {
-        let profession = if crate::core::tools::nbt_data::VILLAGER_PROFESSIONS
+        let profession = if VILLAGER_PROFESSIONS
             .iter()
             .any(|entry| entry.id == options.profession)
         {
@@ -55,7 +57,7 @@ pub fn build_villager_nbt(options: &VillagerOptions, version: &str) -> String {
         } else {
             "none"
         };
-        let villager_type = if crate::core::tools::nbt_data::VILLAGER_TYPES
+        let villager_type = if VILLAGER_TYPES
             .iter()
             .any(|entry| entry.id == options.villager_type)
         {
@@ -148,7 +150,7 @@ pub fn build_entity_nbt(
             parts.push(villager_nbt);
         }
     }
-    let extra = crate::core::tools::give::normalize_fragment(extra);
+    let extra = normalize_fragment(extra);
     if !extra.is_empty() {
         parts.push(extra);
     }
@@ -204,7 +206,7 @@ pub fn build_entity_command(
 }
 
 pub fn villager_profession_name(id: &str) -> String {
-    crate::core::tools::nbt_data::VILLAGER_PROFESSIONS
+    VILLAGER_PROFESSIONS
         .iter()
         .find(|entry| entry.id == id)
         .map(|entry| localized(entry.name, entry.name_en).to_string())
@@ -212,7 +214,7 @@ pub fn villager_profession_name(id: &str) -> String {
 }
 
 pub fn villager_type_name(id: &str) -> String {
-    crate::core::tools::nbt_data::VILLAGER_TYPES
+    VILLAGER_TYPES
         .iter()
         .find(|entry| entry.id == id)
         .map(|entry| localized(entry.name, entry.name_en).to_string())

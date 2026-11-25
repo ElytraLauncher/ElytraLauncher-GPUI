@@ -1,5 +1,6 @@
 // ── 任务数据模型（前端经 invoke 传入的统一配置入口）──
 
+use crate::core::util::path::is_simple_name;
 use serde::{Deserialize, Serialize};
 
 use crate::core::install::modpack_stub::ModpackRequest;
@@ -355,9 +356,7 @@ impl DownloadFilesTask {
         for f in &self.files {
             validate_file_item(&f.url, &f.filename)?;
             for name in &f.replace {
-                if !crate::core::util::path::is_simple_name(name)
-                    || self.files.iter().any(|other| other.filename == *name)
-                {
+                if !is_simple_name(name) || self.files.iter().any(|other| other.filename == *name) {
                     return Err(keyed_msg!("errors.task.fileNameInvalid", "文件名不合法"));
                 }
             }

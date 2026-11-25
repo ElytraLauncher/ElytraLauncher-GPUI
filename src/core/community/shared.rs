@@ -2,7 +2,7 @@
 
 use crate::core::config::download::{DownloadSourceMode, DownloaderConfig};
 use crate::core::config::persist_download::downloader_config;
-use crate::core::download;
+use crate::core::download::endpoints::CommunityEndpoints;
 /// 搜索类交互请求超时（默认 client 300s 太长，搜索卡住不该让前端挂 5 分钟）
 pub(super) const QUERY_TIMEOUT_SECS: u64 = 10;
 
@@ -19,24 +19,12 @@ pub(crate) enum ApiPlatform {
 pub(crate) fn api_routes(platform: ApiPlatform, path: &str) -> Vec<String> {
     let (official, mirror) = match platform {
         ApiPlatform::Modrinth => (
-            format!(
-                "{}{path}",
-                crate::core::download::endpoints::CommunityEndpoints::MODRINTH_API_BASE
-            ),
-            format!(
-                "{}{path}",
-                crate::core::download::endpoints::CommunityEndpoints::MODRINTH_MIRROR_BASE
-            ),
+            format!("{}{path}", CommunityEndpoints::MODRINTH_API_BASE),
+            format!("{}{path}", CommunityEndpoints::MODRINTH_MIRROR_BASE),
         ),
         ApiPlatform::CurseForge => (
-            format!(
-                "{}{path}",
-                crate::core::download::endpoints::CommunityEndpoints::CURSEFORGE_API_BASE
-            ),
-            format!(
-                "{}{path}",
-                crate::core::download::endpoints::CommunityEndpoints::CURSEFORGE_MIRROR_BASE
-            ),
+            format!("{}{path}", CommunityEndpoints::CURSEFORGE_API_BASE),
+            format!("{}{path}", CommunityEndpoints::CURSEFORGE_MIRROR_BASE),
         ),
     };
     let cfg: DownloaderConfig = downloader_config();

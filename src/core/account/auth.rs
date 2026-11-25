@@ -1,5 +1,7 @@
 //! 第三方 Yggdrasil（authlib-injector）登录。
 
+use crate::core::download::UA;
+use crate::core::game::launch::offline_uuid;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +38,7 @@ pub fn authenticate(
 ) -> Result<ExternalAccount, String> {
     let base = api_url.trim_end_matches('/');
     let url = format!("{base}/authserver/authenticate");
-    let client_token = crate::core::game::launch::offline_uuid(username);
+    let client_token = offline_uuid(username);
     let body = serde_json::json!({
         "agent": {"name": "Minecraft", "version": 1},
         "username": username,
@@ -45,7 +47,7 @@ pub fn authenticate(
         "requestUser": true,
     });
     let mut response = ureq::post(&url)
-        .header("User-Agent", crate::core::download::UA)
+        .header("User-Agent", UA)
         .send_json(&body)
         .map_err(|error| format!("{}\n{error}", t!("errors.external.request")))?;
     let auth: AuthResponse = response

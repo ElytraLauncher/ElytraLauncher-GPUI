@@ -45,7 +45,7 @@ fn validate_curseforge_key(key: &str) -> Result<(), String> {
 }
 
 fn read_user_api_key() -> Result<Option<String>, String> {
-    let Some(bytes) = crate::core::config::secrets::read_secret(CURSEFORGE_KEY_SECRET) else {
+    let Some(bytes) = secrets::read_secret(CURSEFORGE_KEY_SECRET) else {
         return Ok(None);
     };
     if bytes.is_empty() {
@@ -77,9 +77,7 @@ pub(crate) fn api_key() -> Result<String, String> {
 }
 
 pub fn curseforge_key_source() -> CurseForgeKeySource {
-    if crate::core::config::secrets::read_secret(CURSEFORGE_KEY_SECRET)
-        .is_some_and(|v| !v.is_empty())
-    {
+    if secrets::read_secret(CURSEFORGE_KEY_SECRET).is_some_and(|v| !v.is_empty()) {
         CurseForgeKeySource::User
     } else if constants::CURSEFORGE_API_KEY.is_some() {
         CurseForgeKeySource::BuiltIn
@@ -91,11 +89,11 @@ pub fn curseforge_key_source() -> CurseForgeKeySource {
 pub fn set_curseforge_key(key: &str) -> Result<(), String> {
     let key = key.trim();
     validate_curseforge_key(key)?;
-    crate::core::config::secrets::write_secret(CURSEFORGE_KEY_SECRET, key.as_bytes())
+    secrets::write_secret(CURSEFORGE_KEY_SECRET, key.as_bytes())
 }
 
 pub fn clear_curseforge_key() -> Result<(), String> {
-    crate::core::config::secrets::clear_secret(CURSEFORGE_KEY_SECRET)
+    secrets::clear_secret(CURSEFORGE_KEY_SECRET)
 }
 
 /// CurseForge modLoaderType 枚举（部分）：forge=1、fabric=4、quilt=5、neoforge=6。

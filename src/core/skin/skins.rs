@@ -1,5 +1,6 @@
 //! 本地皮肤衣柜（exe 旁 skins/*.png）。
 
+use crate::core::platform::dialogs;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
@@ -41,7 +42,7 @@ pub fn load_skins() -> Vec<SkinItem> {
 }
 
 pub fn import_skin() -> Option<SkinItem> {
-    let file = crate::core::platform::dialogs::pick_file()?;
+    let file = dialogs::pick_file()?;
     let dir = skins_dir();
     std::fs::create_dir_all(&dir).ok()?;
     let stem = file

@@ -1,4 +1,8 @@
 use super::*;
+use crate::core::config::settings::AutoTaskAction;
+use crate::core::download::{set_source_mode, set_speed_limit};
+use crate::core::game::versions::scan_worlds;
+use crate::core::jdk::JdkInfo;
 
 /// `Shell` 构造期的核心数据与各领域初始状态。
 pub(super) struct InitData {
@@ -18,7 +22,7 @@ pub(super) struct InitData {
     pub theme_kind: ThemeKind,
     pub theme_mode: ThemeMode,
     pub settings: Settings,
-    pub jdk_list: Vec<crate::core::jdk::JdkInfo>,
+    pub jdk_list: Vec<JdkInfo>,
     pub jdk_auto: bool,
     pub jdk_selected: Option<String>,
     pub versions: Vec<VersionEntry>,
@@ -36,8 +40,8 @@ impl InitData {
         cx: &mut Context<Shell>,
         mut settings: Settings,
     ) -> Self {
-        crate::core::download::set_speed_limit(settings.download.max_speed_kb);
-        crate::core::download::set_source_mode(&settings.download.source_mode);
+        set_speed_limit(settings.download.max_speed_kb);
+        set_source_mode(&settings.download.source_mode);
         let default_dir = std::env::var_os("ELY_GAME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_GAME_DIR));
@@ -104,7 +108,7 @@ impl InitData {
                     step.id = auto_next_step_id;
                     auto_next_step_id += 1;
                 }
-                if let crate::core::config::settings::AutoTaskAction::Command {
+                if let AutoTaskAction::Command {
                     command,
                     timeout_secs,
                 } = &step.action
@@ -125,7 +129,7 @@ impl InitData {
         }
         settings.auto_tasks = auto_tasks;
         settings.save();
-        let auto_worlds = crate::core::game::versions::scan_worlds(&game_dir);
+        let auto_worlds = scan_worlds(&game_dir);
         let launch = launch::LaunchState::new(window, cx, &settings);
         let accounts = accounts::AccountState::new(window, cx, &settings);
         let tools = tools::ToolsState::new(window, cx);

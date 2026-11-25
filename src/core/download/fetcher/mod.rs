@@ -7,9 +7,8 @@ mod redirect;
 mod routes;
 
 pub use api::{
-    DownloadResult, FetchError, fetch, fetch_bounded, fetch_bounded_c, fetch_fallback,
-    fetch_fallback_c, fetch_verified, fetch_verified_c, fetch_with, fetch_with_c,
+    DownloadResult, FetchError, fetch, fetch_bounded_c, fetch_fallback, fetch_fallback_c,
+    fetch_verified, fetch_verified_c, fetch_with_c,
 };
-pub use core::set_speed_limit;
 pub(crate) use core::{is_mirror_url, speed_limit};
-pub use redirect::{http, reset_http_client};
+pub use redirect::http;

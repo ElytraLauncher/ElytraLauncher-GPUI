@@ -8,7 +8,6 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{InstallTaskState, Shell};
-use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::theme::*;
 
@@ -321,7 +320,9 @@ impl Shell {
             .h_full()
             .bg(rgba(palette.surface_page))
             .p(px(spacing::N16))
-            .px(px(spacing::N20));
+            .px(px(spacing::N20))
+            .pb(px(spacing::N20))
+            .overflow_hidden();
         if has_tasks {
             page = page.child(overview);
         }

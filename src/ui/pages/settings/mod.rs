@@ -163,7 +163,9 @@ impl Shell {
                     .min_h_0()
                     .h_full()
                     .bg(rgba(self.palette.surface_page))
-                    .p(px(spacing::N24))
+                    .px(px(spacing::N24))
+                    .pt(px(size::SETTINGS_BODY_PY))
+                    .pb(px(size::SETTINGS_BODY_PY))
                     .overflow_y_scroll()
                     .child(
                         div()
@@ -171,6 +173,7 @@ impl Shell {
                             .flex_col()
                             .gap(px(spacing::N16))
                             .w_full()
+                            .max_w(px(size::CONTENT_MAX_W))
                             .min_w(px(0.))
                             .child(match self.settings_tab {
                                 SettingsTab::Launch => self.settings_launch_panel(cx),
@@ -223,12 +226,13 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::N2))
-            .w(px(180.))
+            .w(px(size::SETTINGS_NAV_W))
             .h_full()
             .bg(rgba(self.palette.surface_card))
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
-            .p(px(spacing::N8))
+            .px(px(spacing::N8))
+            .py(px(spacing::N12))
             .child(
                 div()
                     .px(px(spacing::N12))
@@ -259,9 +263,9 @@ impl Shell {
             .min_h(px(32.))
             .child(
                 div()
-                    .w(px(96.))
+                    .w(px(size::FORM_LABEL_W))
                     .flex_none()
-                    .text_size(px(font::SM))
+                    .text_size(px(font::BASE))
                     .text_color(rgba(self.palette.text_secondary))
                     .child(label),
             )

@@ -259,7 +259,7 @@ mod tests {
     /// NeoForge 的 `/releases` 段必须去掉（BMCLAPI 的 `/maven` 前缀已指向该仓库根，保留即 404）。
     #[test]
     fn mirror_url_rewrites_modloader_maven_on_china_source() {
-        let china = crate::core::download::endpoints::mirror_source();
+        let china = endpoints::mirror_source();
         assert_eq!(
             china.mirror_url(
                 "https://maven.neoforged.net/releases/net/neoforged/bus/8.0.5/bus-8.0.5.jar"
@@ -285,7 +285,7 @@ mod tests {
             "https://bmclapi2.bangbang93.com/libraries/com/x/y.jar"
         );
         // 官方源不重写
-        let official = crate::core::download::endpoints::official_source();
+        let official = endpoints::official_source();
         assert_eq!(
             official.mirror_url(
                 "https://maven.neoforged.net/releases/net/neoforged/bus/8.0.5/bus-8.0.5.jar"
@@ -330,14 +330,8 @@ mod tests {
         assert_eq!(cfg.game_source_mode, DownloadSourceMode::MirrorOnly);
         assert_eq!(cfg.community_source_mode, DownloadSourceMode::MirrorOnly);
         assert_eq!(cfg.sources.len(), 2);
-        assert_eq!(
-            cfg.sources[0].manifest_url,
-            crate::core::download::endpoints::MOJANG_MANIFEST
-        );
-        assert_eq!(
-            cfg.sources[1].manifest_url,
-            crate::core::download::endpoints::BMCLAPI
-        );
+        assert_eq!(cfg.sources[0].manifest_url, endpoints::MOJANG_MANIFEST);
+        assert_eq!(cfg.sources[1].manifest_url, endpoints::BMCLAPI);
         // 序列化不含 sources 段（Settings.toml 只落模式，不落 URL）
         let out = toml::to_string(&cfg).unwrap();
         assert!(!out.contains("sources"), "不应再写 sources 段: {out}");

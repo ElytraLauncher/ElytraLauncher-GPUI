@@ -213,7 +213,7 @@ impl Shell {
                     .flex_col()
                     .items_center()
                     .justify_center()
-                    .gap(px(spacing::N10))
+                    .gap(px(spacing::N12))
                     .flex_1()
                     .child(if current.is_empty() {
                         div()
@@ -258,16 +258,6 @@ impl Shell {
                             }))
                             .into_any_element()
                     })
-                    .child(if offline && !current.is_empty() {
-                        div()
-                            .text_size(px(font::MD))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(current.clone())
-                            .into_any_element()
-                    } else {
-                        div().into_any_element()
-                    })
                     .child(
                         div()
                             .w_full()
@@ -296,7 +286,10 @@ impl Shell {
             active,
             cx,
         )
-        .py(px(spacing::N6));
+        .py(px(spacing::N6))
+        .rounded(px(radius::SM))
+        .border_color(rgba(color::TRANSPARENT))
+        .text_size(px(font::BASE));
         on_activate(element, cx, move |this, _, cx| {
             this.accounts.auth_mode = mode;
             if this.accounts.offline_open {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::tools::{command, give_data, nbt};
 
 /// 工具箱：物品、实体、指令、MOTD、下载与种子面板状态。
 pub(crate) struct ToolsState {
@@ -33,7 +34,7 @@ pub(crate) struct ToolsState {
     pub(crate) entity_profession: Option<usize>,
     pub(crate) entity_vtype: Option<usize>,
     pub(crate) entity_level: Entity<InputState>,
-    pub(crate) entity_trades: Vec<crate::core::tools::nbt::VillagerTrade>,
+    pub(crate) entity_trades: Vec<nbt::VillagerTrade>,
     pub(crate) entity_buy: Entity<InputState>,
     pub(crate) entity_buy_count: Entity<InputState>,
     pub(crate) entity_sell: Entity<InputState>,
@@ -65,13 +66,13 @@ impl ToolsState {
         let mut command_areas: HashMap<String, Entity<TextareaState>> = HashMap::new();
         let mut command_selects: HashMap<String, String> = HashMap::new();
         let mut command_checks: HashMap<String, bool> = HashMap::new();
-        for def in crate::core::tools::command::COMMANDS {
+        for def in command::COMMANDS {
             for field in def.fields {
                 let key = format!("{}:{}", def.id, field.key);
                 match field.kind {
-                    crate::core::tools::command::FieldKind::Text
-                    | crate::core::tools::command::FieldKind::Num
-                    | crate::core::tools::command::FieldKind::Item => {
+                    command::FieldKind::Text
+                    | command::FieldKind::Num
+                    | command::FieldKind::Item => {
                         command_inputs.insert(
                             key,
                             cx.new(|cx| {
@@ -79,10 +80,10 @@ impl ToolsState {
                             }),
                         );
                     }
-                    crate::core::tools::command::FieldKind::Textarea => {
+                    command::FieldKind::Textarea => {
                         command_areas.insert(key, cx.new(|cx| TextareaState::new(window, cx)));
                     }
-                    crate::core::tools::command::FieldKind::Check => {
+                    command::FieldKind::Check => {
                         command_checks.insert(key, field.default == "true");
                     }
                     _ => {
@@ -165,7 +166,7 @@ impl ToolsState {
                 .placeholder(t!("tools.download.saveDirPlaceholder").to_string())
         });
         Self {
-            give_version: crate::core::tools::give_data::VERSION_OPTIONS.len() - 1,
+            give_version: give_data::VERSION_OPTIONS.len() - 1,
             give_item: None,
             give_item_query,
             give_item_open: false,
@@ -184,7 +185,7 @@ impl ToolsState {
             give_attributes: Vec::new(),
             give_raw_modern,
             give_raw_legacy,
-            entity_version: crate::core::tools::give_data::VERSION_OPTIONS.len() - 1,
+            entity_version: give_data::VERSION_OPTIONS.len() - 1,
             entity_id: None,
             entity_query,
             entity_open: false,

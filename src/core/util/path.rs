@@ -1,5 +1,6 @@
 //! 路径 / 文件名解析与安全校验、目录枚举。
 
+use crate::core::util::dirs::config_dir as dirs_config_dir;
 use std::path::{Path, PathBuf};
 
 use crate::core::util::time::modified_secs;
@@ -186,5 +187,5 @@ mod tests {
 
 /// 配置目录（复用平台数据目录逻辑）。
 pub fn config_dir() -> std::path::PathBuf {
-    crate::core::util::dirs::config_dir()
+    dirs_config_dir()
 }

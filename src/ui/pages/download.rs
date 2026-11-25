@@ -17,8 +17,14 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::N2))
-            .w(px(170.))
-            .flex_none()
+            .w(px(size::DOWNLOAD_NAV_W))
+            .min_w(px(size::DOWNLOAD_NAV_MIN_W))
+            .h_full()
+            .bg(rgba(self.palette.surface_card))
+            .border_r_1()
+            .border_color(rgba(self.palette.border_default))
+            .px(px(spacing::N12))
+            .py(px(spacing::N16))
             .child(self.download_tab(0, t!("download.tabs.vanilla").to_string(), cx))
             .child(
                 div()
@@ -46,29 +52,23 @@ impl Shell {
             .flex_1()
             .h_full()
             .bg(rgba(self.palette.surface_page))
-            .p(px(spacing::N24))
+            .child(nav)
             .child(
                 div()
+                    .id("download-body")
                     .flex()
-                    .flex_row()
-                    .gap(px(spacing::N20))
+                    .flex_col()
+                    .gap(px(spacing::N16))
                     .flex_1()
+                    .min_w(px(0.))
                     .min_h_0()
-                    .child(nav)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(spacing::N16))
-                            .flex_1()
-                            .min_w(px(0.))
-                            .min_h_0()
-                            .child(self.section_title(match self.dl_tab {
-                                0 => t!("download.tabs.vanilla").to_string(),
-                                _ => t!("download.tabs.mod").to_string(),
-                            }))
-                            .child(content),
-                    ),
+                    .p(px(spacing::N24))
+                    .overflow_y_scroll()
+                    .child(self.section_title(match self.dl_tab {
+                        0 => t!("download.tabs.vanilla").to_string(),
+                        _ => t!("download.tabs.mod").to_string(),
+                    }))
+                    .child(content),
             )
             .into_any_element()
     }
@@ -356,8 +356,8 @@ impl Shell {
         };
         let names = ["Fabric", "Quilt", "Forge", "NeoForge", "OptiFine"];
         let mut cards: Vec<AnyElement> = Vec::new();
-        for index in 0..5 {
-            let name = names[index].to_string();
+        for (index, name) in names.iter().enumerate() {
+            let name = name.to_string();
             let selected = self.install.vd_loader_selected[index]
                 .and_then(|version_index| {
                     self.install.vd_loaders[index]

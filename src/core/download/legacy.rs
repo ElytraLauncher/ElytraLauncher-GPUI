@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! 传输层：HTTP 下载、SHA-1 校验、镜像重写与取消。
 
 use std::io::{Read, Write};
