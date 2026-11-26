@@ -1,7 +1,9 @@
 //! 最小设置持久化：探针阶段落 exe 旁，正式化后改走配置目录。
 
 pub(crate) mod download;
+pub(crate) mod online;
 mod preferences;
+pub(crate) mod update;
 
 use std::path::Path;
 use std::path::PathBuf;
@@ -37,6 +39,12 @@ pub struct LaunchConfig {
     pub disable_wrapper: bool,
     pub disable_agent: bool,
     pub high_gpu: bool,
+    #[serde(default = "default_close_action")]
+    pub close_action: String,
+}
+
+fn default_close_action() -> String {
+    "ask".into()
 }
 
 impl Default for LaunchConfig {
@@ -45,20 +53,21 @@ impl Default for LaunchConfig {
             window_title: String::new(),
             priority: "normal".into(),
             win_mode: "Default".into(),
-            win_w: 854,
-            win_h: 480,
-            game_lang: "auto".into(),
-            verify_ssl: false,
+            win_w: 1280,
+            win_h: 720,
+            game_lang: crate::tools::minecraft_languages_data::detect_system_language(),
+            verify_ssl: true,
             mem_mode: "Auto".into(),
             mem_mb: 4096,
             min_mem: None,
             mem_optimize: false,
-            jvm_args: String::new(),
+            jvm_args: "-XX:-OmitStackTraceInFastThrow\n-Djdk.lang.Process.allowAmbiguousCommands=True\n-Dfml.ignoreInvalidMinecraftCertificates=True\n-Dfml.ignorePatchDiscrepancies=True".into(),
             game_args: String::new(),
-            gc: "tuned_g1".into(),
+            gc: "TunedG1Gc".into(),
             disable_wrapper: false,
             disable_agent: false,
-            high_gpu: false,
+            high_gpu: true,
+            close_action: default_close_action(),
         }
     }
 }
@@ -69,10 +78,29 @@ pub struct PresetServer {
     pub value: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExternalConfig {
     pub server: String,
     pub presets: Vec<PresetServer>,
+}
+
+impl Default for ExternalConfig {
+    fn default() -> Self {
+        let presets = vec![
+            PresetServer {
+                label: "LittleSkin".into(),
+                value: "https://littleskin.cn/api/yggdrasil".into(),
+            },
+            PresetServer {
+                label: "Ely.by".into(),
+                value: "https://authserver.ely.by".into(),
+            },
+        ];
+        Self {
+            server: presets[0].value.clone(),
+            presets,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -230,6 +258,10 @@ impl AutoTasks {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Settings {
+    #[serde(default)]
+    pub settings_version: u32,
+    #[serde(default = "default_true")]
+    pub update_notifications: bool,
     pub locale: Option<String>,
     pub theme: Option<String>,
     #[serde(default)]
@@ -262,10 +294,235 @@ fn settings_path() -> PathBuf {
 
 impl Settings {
     pub fn load() -> Self {
-        std::fs::read_to_string(settings_path())
+        let path = settings_path();
+        let mut settings: Self = std::fs::read_to_string(&path)
             .ok()
             .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if settings.settings_version == 0 {
+            settings.import_domain();
+            settings.settings_version = 1;
+            settings.save();
+        }
+        let normalized = crate::tools::minecraft_languages_data::normalize_game_language(
+            &settings.launch.game_lang,
+        );
+        if normalized != settings.launch.game_lang {
+            settings.launch.game_lang = normalized;
+            settings.save();
+        }
+        if !matches!(
+            settings.launch.close_action.as_str(),
+            "ask" | "tray" | "exit"
+        ) {
+            settings.launch.close_action = "ask".into();
+            settings.save();
+        }
+        let priority = match settings.launch.priority.as_str() {
+            "Low" | "low" => "low",
+            "High" | "high" => "high",
+            "RealTime" | "realtime" => "realtime",
+            _ => "normal",
+        };
+        if settings.launch.priority != priority {
+            settings.launch.priority = priority.into();
+            settings.save();
+        }
+        let win_mode = if settings.launch.win_mode.eq_ignore_ascii_case("custom") {
+            "Custom"
+        } else {
+            "Default"
+        };
+        if settings.launch.win_mode != win_mode {
+            settings.launch.win_mode = win_mode.into();
+            settings.save();
+        }
+        let mem_mode = if settings.launch.mem_mode.eq_ignore_ascii_case("custom") {
+            "Custom"
+        } else {
+            "Auto"
+        };
+        if settings.launch.mem_mode != mem_mode {
+            settings.launch.mem_mode = mem_mode.into();
+            settings.save();
+        }
+        let normalized_gc = match settings.launch.gc.as_str() {
+            "prefer_zgc" | "zgc" => "PreferZgc",
+            "prefer_gen_zgc" | "generation_zgc" => "PreferGenerationalZgc",
+            "standard_g1" | "g1" => "StandardG1Gc",
+            "custom" => "Custom",
+            _ => "TunedG1Gc",
+        };
+        if settings.launch.gc != normalized_gc {
+            settings.launch.gc = normalized_gc.into();
+            settings.save();
+        }
+        let normalize_mode = |mode: &str| -> String {
+            match mode {
+                "officialOnly" | "official_only" => "official_only".into(),
+                "mirrorOnly" | "mirror_only" => "mirror_only".into(),
+                _ => "auto".into(),
+            }
+        };
+        let game_mode = normalize_mode(&settings.download.source_mode);
+        let community_mode = normalize_mode(&settings.download.community_mode);
+        let jdk_mode = normalize_mode(&settings.download.jdk_mode);
+        if game_mode != settings.download.source_mode
+            || community_mode != settings.download.community_mode
+            || jdk_mode != settings.download.jdk_mode
+        {
+            settings.download.source_mode = game_mode;
+            settings.download.community_mode = community_mode;
+            settings.download.jdk_mode = jdk_mode;
+            settings.save();
+        }
+        settings.download.concurrency = settings.download.concurrency.clamp(1, 256);
+        if !matches!(settings.download.translate_mode.as_str(), "zh" | "en") {
+            settings.download.translate_mode = "zh".into();
+            settings.save();
+        }
+        if settings.external.presets.is_empty() {
+            let external = elytra_domain::auth::external::ExternalConfig::load();
+            settings.external.presets = external
+                .servers
+                .into_iter()
+                .map(|server| PresetServer {
+                    label: server.label,
+                    value: server.value,
+                })
+                .collect();
+            if settings.external.server.is_empty() {
+                settings.external.server = settings
+                    .external
+                    .presets
+                    .first()
+                    .map(|server| server.value.clone())
+                    .unwrap_or_default();
+            }
+            settings.save();
+        }
+        if !settings.download.curseforge_key.is_empty() {
+            let key = settings.download.curseforge_key.clone();
+            if elytra_domain::game::community::set_curseforge_key(&key).is_ok() {
+                settings.download.curseforge_key.clear();
+                settings.save();
+            }
+        }
+        settings
+    }
+
+    /// 首次启动时从领域层已有配置恢复，避免 GPUI 重写覆盖旧版设置。
+    fn import_domain(&mut self) {
+        use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};
+        use elytra_domain::launcher::model::{GcType, MemoryMode, ProcessPriority, WindowSize};
+
+        let launch = elytra_domain::persist::launch_options();
+        self.launch.window_title = launch.window_title;
+        self.launch.priority = match launch.process_priority {
+            ProcessPriority::Low => "low",
+            ProcessPriority::Normal => "normal",
+            ProcessPriority::High => "high",
+            ProcessPriority::RealTime => "realtime",
+        }
+        .into();
+        match launch.window_size {
+            WindowSize::Default => self.launch.win_mode = "Default".into(),
+            WindowSize::Custom(width, height) => {
+                self.launch.win_mode = "Custom".into();
+                self.launch.win_w = width;
+                self.launch.win_h = height;
+            }
+        }
+        self.launch.game_lang =
+            crate::tools::minecraft_languages_data::normalize_game_language(&launch.game_language);
+        self.launch.verify_ssl = launch.verify_ssl;
+        match launch.memory {
+            MemoryMode::Auto => self.launch.mem_mode = "Auto".into(),
+            MemoryMode::Custom(max) => {
+                self.launch.mem_mode = "Custom".into();
+                self.launch.mem_mb = max;
+            }
+        }
+        self.launch.min_mem = launch.min_memory;
+        self.launch.mem_optimize = launch.pre_launch_memory_optimize;
+        self.launch.jvm_args = launch.jvm_args.join("\n");
+        self.launch.game_args = launch.game_args.join("\n");
+        self.launch.gc = match launch.gc_type {
+            GcType::PreferZgc => "PreferZgc",
+            GcType::PreferGenerationalZgc => "PreferGenerationalZgc",
+            GcType::StandardG1Gc => "StandardG1Gc",
+            GcType::TunedG1Gc => "TunedG1Gc",
+            GcType::Custom => "Custom",
+        }
+        .into();
+        self.launch.disable_wrapper = launch.disable_launch_wrapper;
+        self.launch.disable_agent = launch.disable_lwjgl_unsafe_agent;
+        self.launch.high_gpu = launch.use_high_performance_gpu;
+
+        let download = elytra_domain::persist::downloader_config();
+        self.download.source_mode = match download.game_source_mode {
+            DownloadSourceMode::OfficialOnly => "official_only",
+            DownloadSourceMode::MirrorOnly => "mirror_only",
+            DownloadSourceMode::Auto => "auto",
+        }
+        .into();
+        self.download.community_mode = match download.community_source_mode {
+            DownloadSourceMode::OfficialOnly => "official_only",
+            DownloadSourceMode::MirrorOnly => "mirror_only",
+            DownloadSourceMode::Auto => "auto",
+        }
+        .into();
+        self.download.jdk_mode = match download.jdk_source_mode {
+            JdkSourceMode::OfficialOnly => "official_only",
+            JdkSourceMode::MirrorOnly => "mirror_only",
+            JdkSourceMode::Auto => "auto",
+        }
+        .into();
+        self.download.network_mode = match download.network_mode {
+            NetworkMode::System => "system",
+            NetworkMode::Direct => "direct",
+            NetworkMode::Auto => "auto",
+        }
+        .into();
+        self.download.translate_mode = download.translate_display;
+        self.download.show_release_only = download.show_release_only;
+        self.download.concurrency = download.concurrency;
+        self.download.max_speed_kb = (download.max_speed / 1024) as u32;
+
+        let online = elytra_domain::persist::online_config();
+        self.online.nodes = online.public_nodes;
+        self.online.broadcast = online.advertise_motd.unwrap_or_default();
+        self.online.nickname = online.nickname.unwrap_or_default();
+        self.online.allow_relay = online.allow_relay;
+
+        let external = elytra_domain::auth::external::ExternalConfig::load();
+        self.external.presets = external
+            .servers
+            .into_iter()
+            .map(|server| PresetServer {
+                label: server.label,
+                value: server.value,
+            })
+            .collect();
+        self.external.server = self
+            .external
+            .presets
+            .first()
+            .map(|server| server.value.clone())
+            .unwrap_or_default();
+
+        let jdk = elytra_domain::jdk::config::read();
+        match jdk.selection {
+            elytra_domain::jdk::model::JdkSelection::Auto => {
+                self.jdk.auto = true;
+                self.jdk.path = None;
+            }
+            elytra_domain::jdk::model::JdkSelection::Manual { path } => {
+                self.jdk.auto = false;
+                self.jdk.path = Some(path);
+            }
+        }
+        self.jdk.scanned = elytra_domain::jdk::config::read_cache().jdks;
     }
 
     pub fn save(&self) {

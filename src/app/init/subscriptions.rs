@@ -144,6 +144,7 @@ impl Shell {
                 if let SliderEvent::Change(value) = event {
                     this.settings.download.concurrency = value.end().round() as u32;
                     this.settings.save();
+                    crate::app::settings::download::sync(&this.game_dir);
                     cx.notify();
                 }
             },
@@ -223,6 +224,30 @@ impl Shell {
                 cx.notify();
             },
         ));
+        let category_inputs: Vec<_> = DownloadTab::community()
+            .into_iter()
+            .filter_map(|tab| {
+                self.community_state(tab)
+                    .map(|state| (tab, state.input.clone()))
+            })
+            .collect();
+        for (tab, input) in category_inputs {
+            subs.push(cx.subscribe_in(
+                &input,
+                window,
+                move |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::PressEnter { .. }) {
+                        if let Some(state) = this
+                            .community_searches
+                            .get_mut(tab.community_index().unwrap_or(0))
+                        {
+                            state.page = 1;
+                        }
+                        this.search_community_category(tab, cx);
+                    }
+                },
+            ));
+        }
         self._subs = subs;
     }
 }

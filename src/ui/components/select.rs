@@ -48,6 +48,7 @@ pub(crate) fn drop_select(
     let open = shell.open_select.as_deref() == Some(id);
     let closing = shell.select_closing.as_deref() == Some(id);
     let above = shell.select_above.get(id).copied().unwrap_or(false);
+    let right_aligned = shell.select_right_aligned.get(id).copied().unwrap_or(false);
     let selected_label = current.clone();
     let option_count = options.len();
     let selected_index = options
@@ -237,9 +238,13 @@ pub(crate) fn drop_select(
     } else {
         div().absolute().top_full().mt(px(spacing::N4))
     };
+    let panel = if right_aligned {
+        panel.right_0()
+    } else {
+        panel.left_0()
+    };
     let panel = panel
         .id(SharedString::from(format!("select-panel-{id}")))
-        .left(px(0.))
         .w_full()
         .min_w(px(180.))
         .max_w(px(380.))
@@ -283,13 +288,17 @@ pub(crate) fn drop_select(
                 };
                 // 预留面板最大高度，空间不足时向上展开。
                 let above = trigger.bottom() + px(284.) > window.viewport_size().height;
+                let right_aligned = trigger.right() + px(220.) > window.viewport_size().width;
                 let key = key.clone();
                 weak_shell
                     .update(cx, |this, cx| {
-                        if this.select_above.get(&key).copied() == Some(above) {
+                        if this.select_above.get(&key).copied() == Some(above)
+                            && this.select_right_aligned.get(&key).copied() == Some(right_aligned)
+                        {
                             return;
                         }
-                        this.select_above.insert(key, above);
+                        this.select_above.insert(key.clone(), above);
+                        this.select_right_aligned.insert(key, right_aligned);
                         cx.notify();
                     })
                     .ok();

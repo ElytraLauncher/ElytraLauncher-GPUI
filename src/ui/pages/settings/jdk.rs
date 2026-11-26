@@ -102,34 +102,38 @@ impl Shell {
             }),
             cx,
         );
-        let status: AnyElement = if self.jdk_loading {
-            div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(px(spacing::N8))
-                .child(gpui_kit::component::spinner::Spinner::new())
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("settings.jdk.processing").to_string()),
-                )
-                .into_any_element()
+        let status: Option<AnyElement> = if self.jdk_loading {
+            Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(spacing::N8))
+                    .child(gpui_kit::component::spinner::Spinner::new())
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("settings.jdk.processing").to_string()),
+                    )
+                    .into_any_element(),
+            )
         } else if let Some(error) = &self.jdk_error {
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(self.palette.danger))
-                .child(error.clone())
-                .into_any_element()
-        } else if let Some(notice) = &self.jdk_notice {
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(self.palette.text_tertiary))
-                .child(notice.clone())
-                .into_any_element()
+            Some(
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(self.palette.danger))
+                    .child(error.clone())
+                    .into_any_element(),
+            )
         } else {
-            div().h(px(18.)).into_any_element()
+            self.jdk_notice.as_ref().map(|notice| {
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(notice.clone())
+                    .into_any_element()
+            })
         };
 
         let gc = self.settings.launch.gc.clone();
@@ -140,27 +144,30 @@ impl Shell {
             gc_label,
             vec![
                 (
-                    "prefer_zgc".into(),
+                    "PreferZgc".into(),
                     t!("settings.jdk.gc.preferZgc").to_string(),
                 ),
                 (
-                    "prefer_gen_zgc".into(),
+                    "PreferGenerationalZgc".into(),
                     t!("settings.jdk.gc.preferGenerationalZgc").to_string(),
                 ),
                 (
-                    "standard_g1".into(),
+                    "StandardG1Gc".into(),
                     t!("settings.jdk.gc.standardG1").to_string(),
                 ),
-                ("tuned_g1".into(), t!("settings.jdk.gc.tunedG1").to_string()),
-                ("custom".into(), t!("settings.jdk.gc.custom").to_string()),
+                (
+                    "TunedG1Gc".into(),
+                    t!("settings.jdk.gc.tunedG1").to_string(),
+                ),
+                ("Custom".into(), t!("settings.jdk.gc.custom").to_string()),
             ],
             std::rc::Rc::new(|index, this, cx| {
                 let values = [
-                    "prefer_zgc",
-                    "prefer_gen_zgc",
-                    "standard_g1",
-                    "tuned_g1",
-                    "custom",
+                    "PreferZgc",
+                    "PreferGenerationalZgc",
+                    "StandardG1Gc",
+                    "TunedG1Gc",
+                    "Custom",
                 ];
                 this.settings.launch.gc = values[index].into();
                 this.settings.save();
@@ -249,7 +256,7 @@ impl Shell {
                                 .child(download),
                         ),
                 )
-                .child(status)
+                .children(status)
                 .child(
                     div()
                         .h(px(1.))

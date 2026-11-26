@@ -84,9 +84,24 @@ impl Shell {
                         cx.notify();
                         if finished {
                             let downloaded = home.lock().ok().and_then(|value| value.clone());
-                            if downloaded.is_some() {
+                            if let Some(path) = downloaded {
                                 this.jdk_list = auto_scan(Some(&this.game_dir.join("runtime")));
                                 this.sync_jdk_cache();
+                                if let Some(info) = this
+                                    .jdk_list
+                                    .iter()
+                                    .find(|jdk| jdk.path == path.display().to_string())
+                                    .cloned()
+                                {
+                                    this.select_jdk(info);
+                                    this.jdk_notice = Some(
+                                        t!(
+                                            "settings.jdk.installedSelected",
+                                            major = major.to_string()
+                                        )
+                                        .to_string(),
+                                    );
+                                }
                                 this.push_sys_log(
                                     t!("logs.jdkDownloadDone", major = major.to_string())
                                         .to_string(),

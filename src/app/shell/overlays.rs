@@ -10,6 +10,7 @@ impl Shell {
             "rename" => self.rename_open,
             "delete" => self.pending_delete.is_some(),
             "relay" => self.accounts.relay_confirm_open,
+            "quit" => self.close_confirm_open,
             _ => false,
         };
         if !open {
@@ -27,6 +28,7 @@ impl Shell {
                         "rename" => this.rename_open = false,
                         "delete" => this.pending_delete = None,
                         "relay" => this.accounts.relay_confirm_open = false,
+                        "quit" => this.close_confirm_open = false,
                         _ => {}
                     }
                     this.dialog_closing = None;

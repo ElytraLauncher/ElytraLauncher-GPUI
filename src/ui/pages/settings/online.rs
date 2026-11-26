@@ -90,6 +90,48 @@ impl Shell {
                             .child(node.clone()),
                     )
                     .child(
+                        if let Some(check) =
+                            self.online_checks.iter().find(|check| &check.node == node)
+                        {
+                            let (label, color) = match check.status {
+                                "ok" => (
+                                    check.latency_ms.map_or_else(
+                                        || t!("settings.online.nodeOk").to_string(),
+                                        |ms| {
+                                            t!("settings.online.nodeOkLatency", ms = ms.to_string())
+                                                .to_string()
+                                        },
+                                    ),
+                                    palette.brand,
+                                ),
+                                "unreachable" => (
+                                    t!("settings.online.nodeUnreachable").to_string(),
+                                    palette.danger,
+                                ),
+                                "invalid" => (
+                                    t!("settings.online.nodeInvalid").to_string(),
+                                    palette.danger,
+                                ),
+                                "not_node" => (
+                                    t!("settings.online.nodeNotNode").to_string(),
+                                    palette.danger,
+                                ),
+                                _ => (
+                                    t!("settings.online.nodeUnchecked").to_string(),
+                                    palette.text_tertiary,
+                                ),
+                            };
+                            div()
+                                .flex_none()
+                                .text_size(px(font::SM))
+                                .text_color(rgba(color))
+                                .child(label)
+                                .into_any_element()
+                        } else {
+                            div().into_any_element()
+                        },
+                    )
+                    .child(
                         self.hoverable(
                             SharedString::from(format!("online-node-del-{index}")),
                             HoverConfig::new()
@@ -107,7 +149,9 @@ impl Shell {
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.settings.online.nodes.remove(index);
+                            this.online_checks.clear();
                             this.settings.save();
+                            this.persist_online_config();
                             cx.notify();
                         }))
                         .child(Icon::new(IconName::X).size(px(size::ICON_SM)))
@@ -147,7 +191,9 @@ impl Shell {
                         return;
                     }
                     this.settings.online.nodes.push(value);
+                    this.online_checks.clear();
                     this.settings.save();
+                    this.persist_online_config();
                     this.accounts
                         .online_node_input
                         .update(cx, |state, cx| state.set_value("", window, cx));
@@ -158,11 +204,14 @@ impl Shell {
         let check_nodes = online_btn(
             "check",
             Some(IconName::SearchCheck),
-            t!("settings.online.nodeCheck").to_string(),
+            if self.online_checking {
+                t!("settings.online.nodeChecking").to_string()
+            } else {
+                t!("settings.online.nodeCheck").to_string()
+            },
             std::rc::Rc::new(
-                |this: &mut Shell, _window: &mut Window, _cx: &mut Context<Shell>| {
-                    this.jdk_notice = Some(t!("settings.online.nodeCheck").to_string());
-                    this.push_sys_log(t!("settings.online.nodeCheck").to_string());
+                |this: &mut Shell, _window: &mut Window, cx: &mut Context<Shell>| {
+                    this.check_online_nodes(cx);
                 },
             ),
             cx,
@@ -174,6 +223,7 @@ impl Shell {
             std::rc::Rc::new(
                 |this: &mut Shell, _window: &mut Window, _cx: &mut Context<Shell>| {
                     this.settings.save();
+                    this.persist_online_config();
                     this.push_sys_log(t!("settings.online.savedConfig").to_string());
                 },
             ),
@@ -265,6 +315,7 @@ impl Shell {
             if this.settings.online.allow_relay {
                 this.settings.online.allow_relay = false;
                 this.settings.save();
+                this.persist_online_config();
             } else {
                 this.close_all_transient_popups(cx);
                 this.accounts.relay_confirm_open = true;
@@ -294,6 +345,7 @@ impl Shell {
                         .value()
                         .to_string();
                     this.settings.save();
+                    this.persist_online_config();
                     this.push_sys_log(t!("settings.online.savedMotd").to_string());
                 },
             ),
@@ -339,6 +391,7 @@ impl Shell {
                         .value()
                         .to_string();
                     this.settings.save();
+                    this.persist_online_config();
                     this.push_sys_log(t!("settings.online.savedNickname").to_string());
                 },
             ),

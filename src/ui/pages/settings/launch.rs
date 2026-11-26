@@ -6,8 +6,6 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{Shell, auto_memory_range, memory_info};
-use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
@@ -100,58 +98,67 @@ impl Shell {
             div().into_any_element()
         };
         let game_lang = self.settings.launch.game_lang.clone();
-        let lang_label = match game_lang.as_str() {
-            "zh_CN" => t!("settings.launch.gameLanguageAuto").to_string(),
-            "en_US" => "English".to_string(),
-            "ja_JP" => t!("common.language.japanese").to_string(),
-            _ => t!("settings.launch.gameLanguageAuto").to_string(),
-        };
+        let lang_options: Vec<(String, String)> =
+            crate::tools::minecraft_languages_data::MINECRAFT_LANGUAGES
+                .iter()
+                .map(|lang| {
+                    (
+                        lang.code.to_string(),
+                        crate::tools::minecraft_languages_data::minecraft_language_label(lang.code),
+                    )
+                })
+                .collect();
+        let lang_label =
+            crate::tools::minecraft_languages_data::minecraft_language_label(&game_lang);
+        let lang_codes: Vec<String> = lang_options.iter().map(|(code, _)| code.clone()).collect();
         let lang_select = controls::select_field(
             self,
             "lo-lang",
             lang_label,
-            vec![
-                (
-                    "auto".into(),
-                    t!("settings.launch.gameLanguageAuto").to_string(),
-                ),
-                ("zh_CN".into(), t!("common.language.zhCN").to_string()),
-                ("en_US".into(), "English".to_string()),
-                ("ja_JP".into(), t!("common.language.japanese").to_string()),
-            ],
-            std::rc::Rc::new(|index, this, cx| {
-                let values = ["auto", "zh_CN", "en_US", "ja_JP"];
-                this.settings.launch.game_lang = values[index].into();
-                this.settings.save();
+            lang_options,
+            std::rc::Rc::new(move |index, this, cx| {
+                if let Some(code) = lang_codes.get(index) {
+                    this.settings.launch.game_lang = code.clone();
+                    this.settings.save();
+                }
                 cx.notify();
             }),
             cx,
         );
-        let gc = self.settings.launch.gc.clone();
-        let gc_label = match gc.as_str() {
-            "g1" => "G1".to_string(),
-            "zgc" => "ZGC".to_string(),
-            "parallel" => "Parallel".to_string(),
-            "serial" => "Serial".to_string(),
-            "custom" => t!("settings.launch.gcCustom").to_string(),
-            _ => t!("settings.launch.gcTuned").to_string(),
+        let close_action = self.settings.launch.close_action.clone();
+        let close_label = match close_action.as_str() {
+            "tray" => t!("settings.launch.closeTray").to_string(),
+            "exit" => t!("settings.launch.closeExit").to_string(),
+            _ => t!("settings.launch.closeAsk").to_string(),
         };
-        let gc_select = controls::select_field(
+        let mut close_options = vec![(
+            "ask".to_string(),
+            t!("settings.launch.closeAsk").to_string(),
+        )];
+        if self.tray_available {
+            close_options.push((
+                "tray".to_string(),
+                t!("settings.launch.closeTray").to_string(),
+            ));
+        }
+        close_options.push((
+            "exit".to_string(),
+            t!("settings.launch.closeExit").to_string(),
+        ));
+        let close_values: Vec<String> = close_options
+            .iter()
+            .map(|(value, _)| value.clone())
+            .collect();
+        let close_select = controls::select_field(
             self,
-            "lo-gc",
-            gc_label,
-            vec![
-                ("tuned_g1".into(), t!("settings.launch.gcTuned").to_string()),
-                ("g1".into(), "G1".to_string()),
-                ("zgc".into(), "ZGC".to_string()),
-                ("parallel".into(), "Parallel".to_string()),
-                ("serial".into(), "Serial".to_string()),
-                ("custom".into(), t!("settings.launch.gcCustom").to_string()),
-            ],
-            std::rc::Rc::new(|index, this, cx| {
-                let values = ["tuned_g1", "g1", "zgc", "parallel", "serial", "custom"];
-                this.settings.launch.gc = values[index].into();
-                this.settings.save();
+            "lo-close",
+            close_label,
+            close_options,
+            std::rc::Rc::new(move |index, this, cx| {
+                if let Some(value) = close_values.get(index) {
+                    this.settings.launch.close_action = value.clone();
+                    this.settings.save();
+                }
                 cx.notify();
             }),
             cx,
@@ -212,24 +219,14 @@ impl Shell {
                             .into_any_element(),
                     ),
                 )
-                .child(
-                    self.settings_field_row(
-                        t!("settings.launch.gameLanguage").to_string(),
-                        div()
-                            .w(px(size::SETTING_SELECT_W_LG))
-                            .child(lang_select)
-                            .into_any_element(),
-                    ),
-                )
-                .child(
-                    self.settings_field_row(
-                        t!("settings.launch.gc").to_string(),
-                        div()
-                            .w(px(size::SETTING_SELECT_W_LG))
-                            .child(gc_select)
-                            .into_any_element(),
-                    ),
-                )
+                .child(self.settings_field_row(
+                    t!("settings.launch.gameLanguage").to_string(),
+                    div().w(px(280.)).child(lang_select).into_any_element(),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.launch.closeBehavior").to_string(),
+                    div().w(px(180.)).child(close_select).into_any_element(),
+                ))
                 .child(
                     div()
                         .flex()
@@ -242,37 +239,31 @@ impl Shell {
         );
 
         let mem_custom = self.settings.launch.mem_mode == "Custom";
-        // 单开关：勾选 = 自动，取消 = 自定义（滑块随单选状态出现）
-        // 滑块始终可拖：拖动即自定义；「自动」按钮恢复按可用内存自动计算的范围
-        let auto_button = {
-            let active = !mem_custom;
-            ui_button(
-                self,
-                "mem-auto",
-                if active {
-                    ButtonTone::Soft
-                } else {
-                    ButtonTone::Secondary
-                },
-                false,
-                cx,
-            )
-            .gap(px(spacing::N6))
-            .h(px(size::ROW_H))
-            .px(px(spacing::N10))
-            .activate(cx, |this, _window, cx| {
+        let auto_mem = controls::check_toggle(
+            self,
+            SharedString::from("mem-auto"),
+            !mem_custom,
+            t!("settings.launch.memoryAuto").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            let to_auto = this.settings.launch.mem_mode != "Auto";
+            if to_auto {
                 this.settings.launch.mem_mode = "Auto".into();
                 let (start, end) = auto_memory_range();
                 this.settings.launch.min_mem = Some(start);
                 this.settings.launch.mem_mb = end;
-                this.refresh_mem_slider(cx);
-                this.settings.save();
-                cx.notify();
-            })
-            .child(t!("settings.launch.memoryAuto").to_string())
-            .into_any_element()
-        };
-        let mem_slider = controls::slider(self, &self.launch.mem_slider, false);
+            } else {
+                let (_, end) = auto_memory_range();
+                this.settings.launch.mem_mode = "Custom".into();
+                this.settings.launch.min_mem = Some(1024);
+                this.settings.launch.mem_mb = end;
+            }
+            this.refresh_mem_slider(cx);
+            this.settings.save();
+            cx.notify();
+        }));
+        let mem_slider = controls::slider(self, &self.launch.mem_slider, !mem_custom);
         let (auto_min, auto_max) = auto_memory_range();
         let (mem_total, mem_avail) = memory_info();
         let mem_min = self.settings.launch.min_mem.unwrap_or(auto_min);
@@ -281,11 +272,7 @@ impl Shell {
         } else {
             auto_max
         };
-        let mem_label = format!(
-            "{:.1} GB – {:.1} GB",
-            mem_min as f32 / 1024.0,
-            mem_max as f32 / 1024.0
-        );
+        let mem_min_label = format!("{:.1} GB", mem_min as f32 / 1024.0);
         let mem_value = format!("{:.1} GB", mem_max as f32 / 1024.0);
         let used_pct = if mem_total > 0 {
             (mem_total - mem_avail) as f32 / mem_total as f32
@@ -310,13 +297,21 @@ impl Shell {
                         .items_center()
                         .gap(px(spacing::N12))
                         .h(px(size::BUTTON_H))
-                        .child(auto_button)
+                        .child(auto_mem)
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_size(px(font::SM))
+                                .text_color(rgba(self.palette.text_secondary))
+                                .child(mem_min_label),
+                        )
                         .child(mem_slider)
                         .child(
                             div()
+                                .flex_none()
                                 .text_size(px(font::SM))
                                 .text_color(rgba(self.palette.text_secondary))
-                                .child(mem_label),
+                                .child(mem_value.clone()),
                         ),
                 )
                 .child(
@@ -393,7 +388,7 @@ impl Shell {
                                         .left_0()
                                         .h_full()
                                         .w(relative(used_pct))
-                                        .rounded(px(radius::XS))
+                                        .rounded_l(px(radius::XS))
                                         .bg(rgba(self.palette.danger)),
                                 )
                                 .child(
@@ -501,7 +496,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::N4))
-            .ml(px(size::ARG_LIST_OFFSET + spacing::N12))
+            .ml(px(size::FORM_LABEL_W + spacing::N12))
             .max_h(px(size::ROW_H * 4.0 + spacing::N4 * 3.0))
             .track_scroll(if is_jvm {
                 &self.launch.jvm_args_scroll

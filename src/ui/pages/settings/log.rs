@@ -36,7 +36,7 @@ impl Shell {
             .child(label)
             .into_any_element()
         };
-        let log_dir = self.game_dir.clone();
+        let log_dir = self.game_dir.join("logs");
         let open_dir = small_btn(
             "open-dir",
             IconName::FolderOpen,
@@ -52,13 +52,18 @@ impl Shell {
             "refresh",
             IconName::RefreshCw,
             t!("settings.log.refresh").to_string(),
-            std::rc::Rc::new(|_this: &mut Shell, _cx: &mut Context<Shell>| {}),
+            std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
+                this.load_launcher_log();
+                cx.notify();
+            }),
         );
-        let text = if self.sys_log.is_empty() {
-            t!("settings.log.empty").to_string()
-        } else {
-            self.sys_log.join("\n")
-        };
+        let text = self.log_text.clone().unwrap_or_else(|| {
+            if self.sys_log.is_empty() {
+                t!("settings.log.empty").to_string()
+            } else {
+                self.sys_log.join("\n")
+            }
+        });
         div()
             .flex()
             .flex_col()
@@ -123,5 +128,22 @@ impl Shell {
                     .child(text),
             )
             .into_any_element()
+    }
+}
+
+impl Shell {
+    pub(crate) fn load_launcher_log(&mut self) {
+        let path = self.game_dir.join("logs").join("elytra-launch.log");
+        let text = std::fs::read_to_string(&path).ok().or_else(|| {
+            let path = elytra_domain::util::config_dir().join("launcher.log");
+            std::fs::read_to_string(path).ok()
+        });
+        self.log_text = Some(text.unwrap_or_else(|| {
+            if self.sys_log.is_empty() {
+                t!("settings.log.empty").to_string()
+            } else {
+                self.sys_log.join("\n")
+            }
+        }));
     }
 }

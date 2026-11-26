@@ -57,7 +57,7 @@ impl Shell {
         self.theme_kind = kind;
         self.settings.set_theme(kind);
         self.settings.save();
-        let to = *kind.palette(self.theme_mode);
+        let to = *kind.palette(self.effective_theme_mode());
         self.transition_palette(to, cx);
     }
 
@@ -65,7 +65,7 @@ impl Shell {
         self.theme_mode = mode;
         self.settings.set_theme_mode(mode);
         self.settings.save();
-        let to = *self.theme_kind.palette(mode);
+        let to = *self.theme_kind.palette(self.effective_theme_mode());
         self.transition_palette(to, cx);
     }
 
@@ -75,7 +75,7 @@ impl Shell {
         let from = self.palette;
 
         // 动画开始前先让库控件与当前自绘色一致，避免第一帧跳变。
-        kit_theme::sync(&from, self.theme_mode, cx);
+        kit_theme::sync(&from, self.effective_theme_mode(), cx);
 
         let mut highlight = (*gpui_kit::component::Theme::global(cx).highlight_theme).clone();
         highlight.style.editor_background = Some(rgba(to.surface_card).into());
@@ -99,7 +99,7 @@ impl Shell {
                     } else {
                         lerp_palette(&from, &to, eased)
                     };
-                    kit_theme::sync(&this.palette, this.theme_mode, cx);
+                    kit_theme::sync(&this.palette, this.effective_theme_mode(), cx);
                     cx.notify();
                     true
                 });

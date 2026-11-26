@@ -16,6 +16,7 @@ pub(crate) struct AccountState {
     pub(crate) ext_pass_input: Entity<InputState>,
     pub(crate) external_error: Option<String>,
     pub(crate) external_busy: bool,
+    pub(crate) external_form_open: bool,
     pub(crate) preset_label_input: Entity<InputState>,
     pub(crate) preset_value_input: Entity<InputState>,
     pub(crate) online_node_input: Entity<InputState>,
@@ -23,6 +24,7 @@ pub(crate) struct AccountState {
     pub(crate) online_nickname_input: Entity<InputState>,
     pub(crate) online_room_input: Entity<InputState>,
     pub(crate) online_expanded: bool,
+    pub(crate) online_tab: usize,
     pub(crate) online_closing: bool,
     pub(crate) avatar: Option<Arc<RenderImage>>,
     pub(crate) relay_confirm_open: bool,
@@ -160,6 +162,7 @@ impl AccountState {
             ext_pass_input,
             external_error: None,
             external_busy: false,
+            external_form_open: false,
             preset_label_input,
             preset_value_input,
             online_node_input,
@@ -167,6 +170,7 @@ impl AccountState {
             online_nickname_input,
             online_room_input,
             online_expanded: false,
+            online_tab: 0,
             online_closing: false,
             avatar: steve_avatar(),
             relay_confirm_open: false,
@@ -217,6 +221,7 @@ impl Shell {
                     Ok(account) => {
                         let _ = elytra_domain::auth::external::save(&account);
                         this.accounts.external_accounts = elytra_domain::auth::external::read_all();
+                        this.accounts.external_form_open = false;
                         this.accounts
                             .ext_pass_input
                             .update(cx, |state, cx| state.set_value("", window, cx));

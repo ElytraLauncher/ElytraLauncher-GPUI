@@ -26,6 +26,8 @@ pub(crate) struct InstallState {
     pub(crate) loader_busy: bool,
     pub(crate) loader_error: Option<String>,
     pub(crate) vanilla_versions: Vec<VersionMeta>,
+    pub(crate) vanilla_latest_release: Option<String>,
+    pub(crate) vanilla_latest_snapshot: Option<String>,
     pub(crate) vanilla_loading: bool,
     pub(crate) vanilla_error: Option<String>,
     pub(crate) vd_selected: Option<String>,
@@ -33,6 +35,8 @@ pub(crate) struct InstallState {
     pub(crate) vd_loaders: [Option<Vec<String>>; 5],
     pub(crate) vd_loader_selected: [Option<usize>; 5],
     pub(crate) vd_loader_expanded: [bool; 5],
+    pub(crate) vd_loader_closing: Option<usize>,
+    pub(crate) vd_loader_loading: [bool; 5],
     pub(crate) vd_loader_busy: bool,
     pub(crate) vd_install_busy: bool,
     pub(crate) vd_error: Option<String>,
@@ -57,6 +61,8 @@ impl InstallState {
             loader_busy: false,
             loader_error: None,
             vanilla_versions: Vec::new(),
+            vanilla_latest_release: None,
+            vanilla_latest_snapshot: None,
             vanilla_loading: false,
             vanilla_error: None,
             vd_selected: None,
@@ -64,6 +70,8 @@ impl InstallState {
             vd_loaders: std::array::from_fn(|_| None),
             vd_loader_selected: std::array::from_fn(|_| None),
             vd_loader_expanded: std::array::from_fn(|_| false),
+            vd_loader_closing: None,
+            vd_loader_loading: std::array::from_fn(|_| false),
             vd_loader_busy: false,
             vd_install_busy: false,
             vd_error: None,
@@ -98,6 +106,7 @@ impl Shell {
             .vd_loader_selected
             .iter()
             .enumerate()
+            .take(4)
             .find_map(|(index, selected)| selected.map(|version| (index, version)));
         let loader_spec = loader.and_then(|(index, version_index)| {
             let kind = ["fabric", "quilt", "forge", "neoforge", "optifine"][index];
@@ -225,7 +234,12 @@ impl Shell {
             this.update(cx, |this, cx| {
                 this.install.vanilla_loading = false;
                 match result {
-                    Ok(list) => this.install.vanilla_versions = list,
+                    Ok(manifest) => {
+                        this.install.vanilla_latest_release = Some(manifest.latest.release.clone());
+                        this.install.vanilla_latest_snapshot =
+                            Some(manifest.latest.snapshot.clone());
+                        this.install.vanilla_versions = manifest.versions;
+                    }
                     Err(error) => this.install.vanilla_error = Some(error),
                 }
                 cx.notify();
@@ -249,7 +263,13 @@ impl Shell {
         self.install.vd_loaders = std::array::from_fn(|_| None);
         self.install.vd_loader_selected = std::array::from_fn(|_| None);
         self.install.vd_loader_expanded = std::array::from_fn(|_| false);
+        self.install.vd_loader_closing = None;
+        self.install.vd_loader_loading = std::array::from_fn(|_| false);
         self.install.vd_error = None;
+        self.hover_states.clear();
+        for index in 0..5 {
+            self.fetch_vd_loader(index, cx);
+        }
         cx.notify();
     }
 
@@ -258,6 +278,10 @@ impl Shell {
         let Some(mc) = self.install.vd_selected.clone() else {
             return;
         };
+        if self.install.vd_loader_loading[index] {
+            return;
+        }
+        self.install.vd_loader_loading[index] = true;
         self.install.vd_loader_busy = true;
         self.install.vd_error = None;
         cx.notify();
@@ -287,11 +311,11 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.loader.meta").to_string()));
             this.update(cx, |this, cx| {
-                this.install.vd_loader_busy = false;
+                this.install.vd_loader_loading[index] = false;
+                this.install.vd_loader_busy = this.install.vd_loader_loading.iter().any(|v| *v);
                 match result {
                     Ok(list) => {
                         this.install.vd_loaders[index] = Some(list);
-                        this.install.vd_loader_expanded[index] = true;
                     }
                     Err(error) => this.install.vd_error = Some(error),
                 }

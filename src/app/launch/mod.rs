@@ -74,15 +74,11 @@ impl LaunchState {
                 settings.launch.mem_mb as f32,
             )
         };
-        let mem_capacity = if mem_auto {
-            auto_max.max(1024) as f32
-        } else {
-            avail_mb.max(settings.launch.mem_mb).max(1024) as f32
-        };
+        let mem_capacity = avail_mb.max(settings.launch.mem_mb).max(1024) as f32;
         let mem_slider = cx.new(|_| {
             SliderState::new()
                 .max(mem_capacity)
-                .min(256.)
+                .min(0.)
                 .step(256.)
                 .default_value(mem_range)
         });
@@ -153,21 +149,21 @@ impl Shell {
         };
         let gc = self.settings.launch.gc.as_str();
         let (gc_type, extra_gc_args) = match gc {
-            "tuned_g1" | "Auto" => (GcType::TunedG1Gc, Vec::new()),
-            "g1" => (GcType::StandardG1Gc, Vec::new()),
-            "zgc" => (GcType::PreferZgc, Vec::new()),
-            "generation_zgc" => (GcType::PreferGenerationalZgc, Vec::new()),
+            "TunedG1Gc" | "tuned_g1" | "Auto" => (GcType::TunedG1Gc, Vec::new()),
+            "StandardG1Gc" | "standard_g1" | "g1" => (GcType::StandardG1Gc, Vec::new()),
+            "PreferZgc" | "prefer_zgc" | "zgc" => (GcType::PreferZgc, Vec::new()),
+            "PreferGenerationalZgc" | "prefer_gen_zgc" | "generation_zgc" => {
+                (GcType::PreferGenerationalZgc, Vec::new())
+            }
             "parallel" => (GcType::Custom, vec!["-XX:+UseParallelGC".to_string()]),
             "serial" => (GcType::Custom, vec!["-XX:+UseSerialGC".to_string()]),
             _ => (GcType::Custom, Vec::new()),
         };
         let mut jvm_args = self.launch.jvm_args.clone();
         jvm_args.extend(extra_gc_args);
-        let game_language = if self.settings.launch.game_lang == "auto" {
-            "auto_zh_CN".to_string()
-        } else {
-            self.settings.launch.game_lang.clone()
-        };
+        let game_language = crate::tools::minecraft_languages_data::normalize_game_language(
+            &self.settings.launch.game_lang,
+        );
         let options = LaunchOptions {
             memory: if self.settings.launch.mem_mode == "Auto" {
                 MemoryMode::Auto

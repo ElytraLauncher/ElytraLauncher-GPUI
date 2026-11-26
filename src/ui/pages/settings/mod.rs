@@ -150,6 +150,9 @@ impl Shell {
                     if tab == SettingsTab::Launch {
                         this.refresh_mem_slider(cx);
                     }
+                    if tab == SettingsTab::Log {
+                        this.load_launcher_log();
+                    }
                     cx.notify();
                 })
                 .into_any_element()
@@ -200,10 +203,12 @@ impl Shell {
 
 fn gc_label(gc: &str) -> String {
     match gc {
-        "prefer_zgc" => t!("settings.jdk.gc.preferZgc").to_string(),
-        "prefer_gen_zgc" => t!("settings.jdk.gc.preferGenerationalZgc").to_string(),
-        "standard_g1" => t!("settings.jdk.gc.standardG1").to_string(),
-        "custom" => t!("settings.jdk.gc.custom").to_string(),
+        "PreferZgc" | "prefer_zgc" | "zgc" => t!("settings.jdk.gc.preferZgc").to_string(),
+        "PreferGenerationalZgc" | "prefer_gen_zgc" | "generation_zgc" => {
+            t!("settings.jdk.gc.preferGenerationalZgc").to_string()
+        }
+        "StandardG1Gc" | "standard_g1" | "g1" => t!("settings.jdk.gc.standardG1").to_string(),
+        "Custom" | "custom" => t!("settings.jdk.gc.custom").to_string(),
         _ => t!("settings.jdk.gc.tunedG1").to_string(),
     }
 }

@@ -1183,6 +1183,7 @@ impl Shell {
     fn online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let expanded = self.accounts.online_expanded;
         let closing = self.accounts.online_closing;
+        let host_tab = self.accounts.online_tab == 0;
         let trigger = self
             .hoverable(
                 "online-header",
@@ -1257,6 +1258,155 @@ impl Shell {
                 |id: &'static str, icon: IconName, label: String, cx: &mut Context<Self>| {
                     simple_button(self, SharedString::from(id), icon, label, false, cx)
                 };
+            let tab = |host: bool, label: String, cx: &mut Context<Self>| -> Stateful<Div> {
+                let active = host_tab == host;
+                div()
+                    .id(SharedString::from(if host {
+                        "online-tab-host"
+                    } else {
+                        "online-tab-join"
+                    }))
+                    .flex_1()
+                    .h(px(30.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_size(px(font::BASE))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgba(if active {
+                        self.palette.brand
+                    } else {
+                        self.palette.text_secondary
+                    }))
+                    .bg(rgba(if active {
+                        self.palette.surface_card
+                    } else {
+                        color::TRANSPARENT
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.accounts.online_tab = if host { 0 } else { 1 };
+                        cx.notify();
+                    }))
+                    .child(label)
+            };
+            let settings_link = div()
+                .id("online-open-settings")
+                .flex()
+                .items_center()
+                .gap(px(spacing::N4))
+                .cursor_pointer()
+                .text_size(px(font::XS))
+                .text_color(rgba(self.palette.brand))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.active = Nav::Settings;
+                    this.settings_tab = crate::ui::pages::settings::SettingsTab::Online;
+                    this.accounts.online_expanded = false;
+                    cx.notify();
+                }))
+                .child(t!("tools.online.openOnlineSettings").to_string());
+            let host_section = div()
+                .flex()
+                .flex_col()
+                .py(px(spacing::N12))
+                .border_t_1()
+                .border_color(rgba(self.palette.border_default))
+                .child(
+                    div()
+                        .text_size(px(font::MD))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(self.palette.text_primary))
+                        .mb(px(spacing::N4))
+                        .child(t!("tools.online.hostSection").to_string()),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.palette.text_tertiary))
+                        .mb(px(spacing::N8))
+                        .child(t!("tools.online.hostDesc1").to_string()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(spacing::N8))
+                        .mb(px(spacing::N8))
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(font::XS))
+                                .text_color(rgba(self.palette.text_tertiary))
+                                .child(t!("tools.online.hostDesc2").to_string()),
+                        )
+                        .child(settings_link),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .pt(px(spacing::N8))
+                        .child(primary(
+                            "online-start-host",
+                            IconName::Link,
+                            t!("tools.online.startHost").to_string(),
+                            cx,
+                        )),
+                );
+            let join_section =
+                div()
+                    .flex()
+                    .flex_col()
+                    .py(px(spacing::N12))
+                    .border_t_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .child(
+                        div()
+                            .text_size(px(font::MD))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgba(self.palette.text_primary))
+                            .mb(px(spacing::N4))
+                            .child(t!("tools.online.joinSection").to_string()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .mb(px(spacing::N8))
+                            .child(t!("tools.online.joinDesc").to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N10))
+                            .py(px(spacing::N5))
+                            .child(
+                                div()
+                                    .w(px(size::ROOM_LABEL_W))
+                                    .text_size(px(font::BASE))
+                                    .text_color(rgba(self.palette.text_secondary))
+                                    .child(t!("tools.online.roomCode").to_string()),
+                            )
+                            .child(div().flex_1().child(controls::text_field(
+                                self,
+                                &self.accounts.online_room_input,
+                            ))),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .justify_end()
+                            .pt(px(spacing::N8))
+                            .child(secondary(
+                                "online-join",
+                                IconName::Link,
+                                t!("tools.online.join").to_string(),
+                                cx,
+                            )),
+                    );
             deferred(
                 div()
                     .id("online-pop")
@@ -1358,94 +1508,19 @@ impl Shell {
                     .child(
                         div()
                             .flex()
-                            .flex_col()
-                            .py(px(spacing::N12))
-                            .border_t_1()
-                            .border_color(rgba(self.palette.border_default))
-                            .child(
-                                div()
-                                    .text_size(px(font::MD))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(self.palette.text_primary))
-                                    .mb(px(spacing::N4))
-                                    .child(t!("tools.online.hostSection").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .mb(px(spacing::N8))
-                                    .child(t!("tools.online.hostDesc1").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .mb(px(spacing::N8))
-                                    .child(t!("tools.online.hostDesc2").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .justify_end()
-                                    .pt(px(spacing::N8))
-                                    .child(primary(
-                                        "online-start-host",
-                                        IconName::Link,
-                                        t!("tools.online.startHost").to_string(),
-                                        cx,
-                                    )),
-                            ),
+                            .gap(px(spacing::N4))
+                            .p(px(spacing::N4))
+                            .mb(px(spacing::N2))
+                            .rounded(px(radius::MD))
+                            .bg(rgba(self.palette.surface_hover))
+                            .child(tab(true, t!("tools.online.hostSection").to_string(), cx))
+                            .child(tab(false, t!("tools.online.joinSection").to_string(), cx)),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .py(px(spacing::N12))
-                            .border_t_1()
-                            .border_color(rgba(self.palette.border_default))
-                            .child(
-                                div()
-                                    .text_size(px(font::MD))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(self.palette.text_primary))
-                                    .mb(px(spacing::N4))
-                                    .child(t!("tools.online.joinSection").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .mb(px(spacing::N8))
-                                    .child(t!("tools.online.joinDesc").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N10))
-                                    .py(px(spacing::N5))
-                                    .child(
-                                        div()
-                                            .w(px(size::ROOM_LABEL_W))
-                                            .text_size(px(font::BASE))
-                                            .text_color(rgba(self.palette.text_secondary))
-                                            .child(t!("tools.online.roomCode").to_string()),
-                                    )
-                                    .child(div().flex_1().child(controls::text_field(
-                                        self,
-                                        &self.accounts.online_room_input,
-                                    ))),
-                            )
-                            .child(div().flex().justify_end().pt(px(spacing::N8)).child(
-                                secondary(
-                                    "online-join",
-                                    IconName::Link,
-                                    t!("tools.online.join").to_string(),
-                                    cx,
-                                ),
-                            )),
-                    ),
+                    .child(if host_tab {
+                        host_section.into_any_element()
+                    } else {
+                        join_section.into_any_element()
+                    }),
             )
             .into_any_element()
         } else {
@@ -1512,7 +1587,12 @@ impl Shell {
 
     pub(crate) fn launch_area(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = self.selected.and_then(|index| self.versions.get(index));
+        let running = self.launch.running;
         let (label, subtitle) = match selected {
+            Some(version) if running => (
+                t!("launch.action.launching").to_string(),
+                version.id.clone(),
+            ),
             Some(version) => (t!("launch.action.launch").to_string(), version.id.clone()),
             None => (
                 t!("launch.action.downloadGame").to_string(),

@@ -7,18 +7,18 @@ use crate::app::settings::Settings;
 use crate::ui::motion::HoverState;
 use crate::ui::skin::avatar::steve_avatar;
 use crate::ui::skin::skin3d::{render_skin, render_skin_preview_animated};
-use elytra_domain::game::community::CommunitySearchResult;
 use elytra_domain::jdk::model::JdkInfo;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
 use rust_i18n::t;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 mod account;
+mod community_search;
 pub(crate) mod init;
 mod install;
 pub(crate) mod launch;
@@ -34,6 +34,7 @@ pub(crate) use tools::AuxColorTarget;
 use crate::ui::pages::settings::SettingsTab;
 
 actions!(elytra, [NavigateBack, Escape]);
+use crate::ui::pages::download::DownloadTab;
 use crate::ui::pages::instance::{DetailTab, LaunchTab};
 use crate::ui::theme::*;
 
@@ -137,7 +138,9 @@ pub(crate) struct Shell {
     pub(crate) launch_tab: LaunchTab,
     pub(crate) game_dir: PathBuf,
     pub(crate) detail_items: Vec<ResourceItem>,
-    pub(crate) search_input: Entity<InputState>,
+    pub(crate) community_searches: Vec<crate::app::model::community::CommunityCategoryState>,
+    pub(crate) community_icons: HashMap<String, Arc<RenderImage>>,
+    pub(crate) community_icon_pending: HashSet<String>,
     pub(crate) instance_search: Entity<InputState>,
     pub(crate) detail_search: Entity<InputState>,
     pub(crate) instance_expanded: bool,
@@ -154,6 +157,7 @@ pub(crate) struct Shell {
     pub(crate) popup: shell::popups::PopupState,
     pub(crate) select_closing: Option<SharedString>,
     pub(crate) select_above: HashMap<SharedString, bool>,
+    pub(crate) select_right_aligned: HashMap<SharedString, bool>,
     pub(crate) select_highlight: HashMap<SharedString, usize>,
     pub(crate) auto_menu_closing: Option<usize>,
     pub(crate) cf_key_input: Entity<InputState>,
@@ -161,8 +165,13 @@ pub(crate) struct Shell {
     pub(crate) threads_slider: Entity<SliderState>,
     pub(crate) speed_slider: Entity<SliderState>,
     pub(crate) dl_detail_open: bool,
+    pub(crate) download_error: Option<String>,
     pub(crate) dl_detail_closing: bool,
     pub(crate) dialog_closing: Option<&'static str>,
+    pub(crate) close_confirm_open: bool,
+    pub(crate) close_remember: bool,
+    pub(crate) allow_quit: bool,
+    pub(crate) tray_available: bool,
     pub(crate) last_back: Option<std::time::Instant>,
     pub(crate) auto_cmd_inputs: HashMap<u64, Entity<InputState>>,
     pub(crate) auto_timeout_inputs: HashMap<u64, Entity<InputState>>,
@@ -172,14 +181,15 @@ pub(crate) struct Shell {
     pub(crate) tools_tab: usize,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
-    pub(crate) search_results: Vec<CommunitySearchResult>,
-    pub(crate) search_error: Option<String>,
-    pub(crate) searching: bool,
-    pub(crate) dl_tab: usize,
+    pub(crate) dl_tab: DownloadTab,
+    pub(crate) dl_expanded: [bool; 4],
+    pub(crate) dl_closing: Option<usize>,
+    pub(crate) dl_visible: [usize; 4],
     pub(crate) focus_handle: FocusHandle,
     pub(crate) palette: Palette,
     pub(crate) theme_kind: ThemeKind,
     pub(crate) theme_mode: ThemeMode,
+    pub(crate) system_dark: bool,
     pub(crate) theme_anim: u64,
     pub(crate) chevron_key: u64,
     pub(crate) hover_states: HashMap<SharedString, HoverState>,
@@ -191,8 +201,14 @@ pub(crate) struct Shell {
     pub(crate) jdk_auto: bool,
     pub(crate) jdk_selected: Option<String>,
     pub(crate) jdk_download_major: u32,
+    pub(crate) online_checks: Vec<crate::app::settings::online::OnlineNodeCheck>,
+    pub(crate) online_checking: bool,
+    pub(crate) update_state: crate::app::settings::update::UpdateState,
+    pub(crate) update_info: Option<crate::app::settings::update::LauncherUpdateInfo>,
+    pub(crate) update_error: Option<String>,
     pub(crate) versions: Vec<VersionEntry>,
     pub(crate) sys_log: Vec<String>,
+    pub(crate) log_text: Option<String>,
     pub(crate) selected: Option<usize>,
     pub(crate) last_action: String,
     pub(crate) _subs: Vec<Subscription>,
@@ -312,19 +328,24 @@ impl Shell {
             ))
     }
 
+    pub(crate) fn effective_theme_mode(&self) -> ThemeMode {
+        match self.theme_mode {
+            ThemeMode::System => {
+                if self.system_dark {
+                    ThemeMode::Dark
+                } else {
+                    ThemeMode::Light
+                }
+            }
+            mode => mode,
+        }
+    }
+
     pub(crate) fn push_sys_log(&mut self, line: String) {
         self.sys_log.push(line);
         if self.sys_log.len() > 8 {
             self.sys_log.drain(..self.sys_log.len() - 8);
         }
-    }
-
-    pub(crate) fn section_title(&self, text: impl Into<SharedString>) -> impl IntoElement {
-        div()
-            .text_size(px(16.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(self.palette.text_primary))
-            .child(text.into())
     }
 }
 
@@ -406,6 +427,11 @@ impl Render for Shell {
             })
             .child(if self.pending_delete.is_some() {
                 self.delete_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.close_confirm_open {
+                self.quit_confirm_dialog(window, cx)
             } else {
                 div().into_any_element()
             })

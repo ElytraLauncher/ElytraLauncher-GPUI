@@ -12,6 +12,7 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
+use elytra_domain::game::community::CurseForgeKeySource;
 
 impl Shell {
     pub(crate) fn settings_download_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -74,20 +75,28 @@ impl Shell {
                     t!("settings.download.sourceMode.officialOnly.label").to_string()
                 }
                 "mirror_only" => t!("settings.download.sourceMode.mirrorOnly.label").to_string(),
+                "custom" => t!("settings.download.masterCustom").to_string(),
                 _ => t!("settings.download.sourceMode.auto.label").to_string(),
             }
+        };
+        let master_mode = if dl.source_mode == dl.community_mode && dl.source_mode == dl.jdk_mode {
+            dl.source_mode.clone()
+        } else {
+            "custom".to_string()
         };
         let master_select = controls::select_field_desc(
             self,
             "dl-master",
-            source_label(&dl.source_mode),
+            source_label(&master_mode),
             source_options(),
             std::rc::Rc::new(|index, this, cx| {
                 let values = ["auto", "official_only", "mirror_only"];
                 let value = values[index];
                 this.settings.download.source_mode = value.into();
+                this.settings.download.community_mode = value.into();
                 this.settings.download.jdk_mode = value.into();
                 this.settings.save();
+                crate::app::settings::download::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -177,6 +186,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.community_mode = values[index].into();
                 this.settings.save();
+                crate::app::settings::download::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -207,6 +217,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.jdk_mode = values[index].into();
                 this.settings.save();
+                crate::app::settings::download::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -237,6 +248,7 @@ impl Shell {
                 let values = ["auto", "system", "direct"];
                 this.settings.download.network_mode = values[index].into();
                 this.settings.save();
+                crate::app::settings::download::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -261,6 +273,7 @@ impl Shell {
             std::rc::Rc::new(|index, this, cx| {
                 this.settings.download.translate_mode = if index == 1 { "en" } else { "zh" }.into();
                 this.settings.save();
+                crate::app::settings::download::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -275,6 +288,7 @@ impl Shell {
         .on_click(cx.listener(|this, _, _, cx| {
             this.settings.download.show_release_only = !this.settings.download.show_release_only;
             this.settings.save();
+            crate::app::settings::download::sync(&this.game_dir);
             cx.notify();
         }));
         let threads_slider = controls::slider(self, &self.threads_slider, false);
@@ -287,6 +301,18 @@ impl Shell {
             format!("{} KB/s", dl.max_speed_kb)
         };
         let key_ready = !self.cf_key_input.read(cx).value().trim().is_empty();
+        let key_source = elytra_domain::game::community::curseforge_key_source();
+        let key_source_label = match key_source {
+            CurseForgeKeySource::User => {
+                t!("settings.download.curseforgeKey.sourceUser").to_string()
+            }
+            CurseForgeKeySource::BuiltIn => {
+                t!("settings.download.curseforgeKey.sourceBuiltIn").to_string()
+            }
+            CurseForgeKeySource::None => {
+                t!("settings.download.curseforgeKey.sourceNone").to_string()
+            }
+        };
         let save_key = ui_button(self, "cf-save", ButtonTone::Primary, !key_ready, cx)
             .h(px(size::INPUT_H))
             .px(px(spacing::N12))
@@ -296,14 +322,44 @@ impl Shell {
                 if key.is_empty() {
                     return;
                 }
-                this.settings.download.curseforge_key = key;
-                this.settings.save();
-                this.cf_key_input
-                    .update(cx, |state, cx| state.set_value("", window, cx));
-                this.push_sys_log(t!("settings.download.curseforgeKey.saved").to_string());
+                match elytra_domain::game::community::set_curseforge_key(&key) {
+                    Ok(()) => {
+                        this.settings.download.curseforge_key.clear();
+                        this.settings.save();
+                        this.download_error = None;
+                        this.cf_key_input
+                            .update(cx, |state, cx| state.set_value("", window, cx));
+                        this.push_sys_log(t!("settings.download.curseforgeKey.saved").to_string());
+                    }
+                    Err(error) => this.download_error = Some(error.to_string()),
+                }
                 cx.notify();
             })
             .child(t!("settings.download.curseforgeKey.save").to_string());
+        let clear_key = if key_source == CurseForgeKeySource::User {
+            Some(
+                ui_button(self, "cf-clear", ButtonTone::Secondary, false, cx)
+                    .h(px(size::INPUT_H))
+                    .px(px(spacing::N12))
+                    .flex_none()
+                    .activate(cx, |this, _, cx| {
+                        match elytra_domain::game::community::clear_curseforge_key() {
+                            Ok(()) => {
+                                this.download_error = None;
+                                this.push_sys_log(
+                                    t!("settings.download.curseforgeKey.cleared").to_string(),
+                                );
+                            }
+                            Err(error) => this.download_error = Some(error.to_string()),
+                        }
+                        cx.notify();
+                    })
+                    .child(t!("settings.download.curseforgeKey.clear").to_string())
+                    .into_any_element(),
+            )
+        } else {
+            None
+        };
         let key_field = div()
             .flex()
             .items_center()
@@ -314,17 +370,27 @@ impl Shell {
                     .min_w(px(0.))
                     .child(controls::text_field_masked(self, &self.cf_key_input)),
             )
-            .child(save_key)
-            .into_any_element();
+            .child(save_key);
+        let key_field = if let Some(clear_key) = clear_key {
+            key_field.child(clear_key)
+        } else {
+            key_field
+        }
+        .into_any_element();
         let key_hint = div()
             .flex()
             .items_center()
             .gap(px(spacing::N8))
-            .ml(px(size::HINT_OFFSET))
+            .ml(px(size::LABEL_W + spacing::N14))
             .pb(px(spacing::N4))
             .text_size(px(font::XXS))
             .text_color(rgba(self.palette.text_secondary))
             .child(t!("settings.download.curseforgeKey.hint").to_string())
+            .child(
+                div()
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(key_source_label),
+            )
             .child(
                 div()
                     .id("cf-get-key")
@@ -337,7 +403,7 @@ impl Shell {
                     .child(t!("settings.download.curseforgeKey.getKey").to_string()),
             );
         let auto_note = div()
-            .ml(px(size::HINT_OFFSET))
+            .ml(px(size::LABEL_W + spacing::N14))
             .pb(px(spacing::N4))
             .text_size(px(font::XS))
             .line_height(relative(font::LH_NORMAL))
@@ -426,24 +492,28 @@ impl Shell {
                     t!("settings.download.releaseOnlyLabel").to_string(),
                     release_only.into_any_element(),
                 ))
-                .child(dl_row(
-                    t!("settings.download.threads").to_string(),
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N8))
-                        .child(threads_slider)
-                        .child(
-                            div()
-                                .w(px(size::VALUE_W))
-                                .flex_none()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_secondary))
-                                .text_align(gpui_kit::TextAlign::Right)
-                                .child(format!("{} / 256", dl.concurrency)),
-                        )
-                        .into_any_element(),
-                ))
+                .child(if dl.source_mode == "mirror_only" {
+                    div().into_any_element()
+                } else {
+                    dl_row(
+                        t!("settings.download.threads").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N8))
+                            .child(threads_slider)
+                            .child(
+                                div()
+                                    .w(px(size::VALUE_W))
+                                    .flex_none()
+                                    .text_size(px(font::SM))
+                                    .text_color(rgba(self.palette.text_secondary))
+                                    .text_align(gpui_kit::TextAlign::Right)
+                                    .child(format!("{} / 256", dl.concurrency)),
+                            )
+                            .into_any_element(),
+                    )
+                })
                 .child(dl_row(
                     t!("settings.download.speedLimit").to_string(),
                     div()
@@ -462,7 +532,20 @@ impl Shell {
                         )
                         .into_any_element(),
                 ))
-                .child(auto_note)
+                .child(if dl.source_mode == "auto" {
+                    auto_note.into_any_element()
+                } else {
+                    div().into_any_element()
+                })
+                .child(if let Some(error) = &self.download_error {
+                    div()
+                        .text_size(px(font::SM))
+                        .text_color(rgba(self.palette.danger))
+                        .child(error.clone())
+                        .into_any_element()
+                } else {
+                    div().into_any_element()
+                })
                 .into_any_element(),
         )
     }

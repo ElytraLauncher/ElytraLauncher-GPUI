@@ -11,7 +11,6 @@ pub(crate) enum ButtonTone {
     Primary,
     Secondary,
     Ghost,
-    Soft,
 }
 
 /// 返回已套好样式的按钮容器；调用方继续 `.child(...)` 和 `.on_click(...)`。
@@ -45,14 +44,6 @@ pub(crate) fn button(
             color::TRANSPARENT,
             color::TRANSPARENT,
             shell.palette.text_secondary,
-            shell.palette.brand,
-        ),
-        ButtonTone::Soft => (
-            shell.palette.brand_bg,
-            shell.palette.brand_bg,
-            shell.palette.brand_bg,
-            shell.palette.brand,
-            shell.palette.brand,
             shell.palette.brand,
         ),
     };

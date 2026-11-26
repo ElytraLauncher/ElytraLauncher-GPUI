@@ -231,9 +231,9 @@ impl Shell {
         .text_size(px(font::BASE))
         .text_color(rgba(self.palette.titlebar_fg_dim))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(cx.listener(move |_, _, window, cx| {
+        .on_click(cx.listener(move |this, _, window, cx| {
             if close {
-                cx.quit();
+                this.request_close(cx);
             } else {
                 window.minimize_window();
             }

@@ -9,7 +9,7 @@ use crate::ui::theme::*;
 /// 主题切换动画每帧调用，库控件与自绘 UI 同步渐变。
 pub(crate) fn sync(palette: &Palette, mode: ThemeMode, cx: &mut App) {
     let kit_mode = match mode {
-        ThemeMode::Light => gpui_kit::component::ThemeMode::Light,
+        ThemeMode::Light | ThemeMode::System => gpui_kit::component::ThemeMode::Light,
         ThemeMode::Dark => gpui_kit::component::ThemeMode::Dark,
     };
     if gpui_kit::component::Theme::global(cx).mode != kit_mode {
@@ -41,7 +41,7 @@ pub(crate) fn sync(palette: &Palette, mode: ThemeMode, cx: &mut App) {
         theme.colors.link_hover = rgba(palette.brand_dark).into();
         theme.colors.selection = rgba(palette.brand_bg).into();
         theme.colors.caret = rgba(palette.brand).into();
-        theme.colors.scrollbar = rgba(palette.border_default).into();
+        theme.colors.scrollbar = rgba(color::TRANSPARENT).into();
         theme.colors.scrollbar_thumb = rgba(palette.border_strong).into();
         theme.colors.scrollbar_thumb_hover = rgba(palette.text_tertiary).into();
         theme.colors.slider_bar = rgba(palette.brand).into();
@@ -137,6 +137,6 @@ pub(crate) fn sync(palette: &Palette, mode: ThemeMode, cx: &mut App) {
         theme.radius = px(radius::SM);
         theme.radius_lg = px(radius::LG);
         theme.focus_ring = false;
-        theme.scrollbar_mode = gpui_kit::base::ScrollbarMode::Always;
+        theme.scrollbar_mode = gpui_kit::base::ScrollbarMode::Hover;
     });
 }

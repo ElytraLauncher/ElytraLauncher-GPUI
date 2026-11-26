@@ -66,16 +66,6 @@ fn tab_base(
 }
 
 /// 返回已套好样式的标签容器；调用方继续 `.on_click(...)`。
-pub(crate) fn tab_item(
-    shell: &Shell,
-    id: impl Into<SharedString>,
-    label: String,
-    active: bool,
-    cx: &Context<Shell>,
-) -> Stateful<Div> {
-    tab_base(shell, id, active, cx).child(label)
-}
-
 /// 带图标的标签项。
 pub(crate) fn tab_with_icon(
     shell: &Shell,

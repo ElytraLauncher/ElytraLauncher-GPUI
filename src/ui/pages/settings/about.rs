@@ -8,6 +8,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -44,6 +45,93 @@ impl Shell {
             button.child(label)
         };
         let copy_info = format!("Elytra Launcher {version}");
+        let update_status: AnyElement = match self.update_state {
+            crate::app::settings::update::UpdateState::Checking => div()
+                .text_size(px(font::SM))
+                .text_color(rgba(palette.text_tertiary))
+                .child(t!("settings.about.checkingUpdate").to_string())
+                .into_any_element(),
+            crate::app::settings::update::UpdateState::Available => {
+                if let Some(info) = &self.update_info {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(palette.danger))
+                                .child(
+                                    t!(
+                                        "settings.about.newVersion",
+                                        version = info.latest_version.clone()
+                                    )
+                                    .to_string(),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .id("ab-update-download")
+                                .cursor_pointer()
+                                .rounded(px(radius::SM))
+                                .border_1()
+                                .border_color(rgba(palette.danger))
+                                .px(px(spacing::N8))
+                                .py(px(spacing::N2))
+                                .text_size(px(font::SM))
+                                .text_color(rgba(palette.danger))
+                                .child(t!("settings.about.downloadUpdate").to_string())
+                                .on_click(cx.listener({
+                                    let url = info.url.clone();
+                                    move |_this, _, _, cx| {
+                                        cx.open_url(&url);
+                                        cx.notify();
+                                    }
+                                })),
+                        )
+                        .into_any_element()
+                } else {
+                    div().into_any_element()
+                }
+            }
+            crate::app::settings::update::UpdateState::Latest => div()
+                .flex()
+                .items_center()
+                .gap(px(spacing::N4))
+                .text_size(px(font::SM))
+                .text_color(rgba(palette.success))
+                .child(Icon::new(IconName::Check).size(px(size::ICON_XS)))
+                .child(t!("settings.about.upToDate").to_string())
+                .into_any_element(),
+            crate::app::settings::update::UpdateState::None => div()
+                .text_size(px(font::SM))
+                .text_color(rgba(palette.text_tertiary))
+                .child(t!("settings.about.noRelease").to_string())
+                .into_any_element(),
+            crate::app::settings::update::UpdateState::Error => div()
+                .text_size(px(font::SM))
+                .text_color(rgba(palette.danger))
+                .child(
+                    self.update_error
+                        .clone()
+                        .unwrap_or_else(|| t!("settings.about.checkFailed").to_string()),
+                )
+                .into_any_element(),
+            crate::app::settings::update::UpdateState::Idle => div().into_any_element(),
+        };
+        let update_notify = controls::check_toggle(
+            self,
+            SharedString::from("about-update-notify"),
+            self.settings.update_notifications,
+            t!("settings.about.updateNotifications").to_string(),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.settings.update_notifications = !this.settings.update_notifications;
+            this.settings.save();
+            cx.notify();
+        }));
         let hero = div()
             .flex()
             .items_center()
@@ -86,7 +174,8 @@ impl Shell {
                                     .child(
                                         t!("settings.about.version", version = version).to_string(),
                                     ),
-                            ),
+                            )
+                            .child(update_status),
                     )
                     .child(
                         div()
@@ -100,6 +189,7 @@ impl Shell {
                         div()
                             .flex()
                             .flex_wrap()
+                            .w_full()
                             .gap(px(spacing::N6))
                             .child(
                                 quick_btn("repo", t!("settings.about.repo").to_string(), None, cx)
@@ -155,13 +245,25 @@ impl Shell {
                                     },
                                 ),
                             )
-                            .child(quick_btn(
-                                "update",
-                                t!("settings.about.checkUpdate").to_string(),
-                                Some(IconName::RefreshCw),
-                                cx,
-                            )),
+                            .child(
+                                quick_btn(
+                                    "update",
+                                    if self.update_state
+                                        == crate::app::settings::update::UpdateState::Checking
+                                    {
+                                        t!("settings.about.checkingUpdate").to_string()
+                                    } else {
+                                        t!("settings.about.checkUpdate").to_string()
+                                    },
+                                    Some(IconName::RefreshCw),
+                                    cx,
+                                )
+                                .activate(cx, |this, _, cx| {
+                                    this.check_launcher_update(cx);
+                                }),
+                            ),
                     )
+                    .child(div().mt(px(spacing::N8)).child(update_notify))
                     .child(
                         div()
                             .flex()

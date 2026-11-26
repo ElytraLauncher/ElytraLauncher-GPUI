@@ -7,7 +7,7 @@ use elytra_domain::jdk::model::JdkInfo;
 pub(super) struct InitData {
     pub game_dir: PathBuf,
     pub game_dir_name: String,
-    pub search_input: Entity<InputState>,
+    pub community_searches: Vec<crate::app::model::community::CommunityCategoryState>,
     pub instance_search: Entity<InputState>,
     pub detail_search: Entity<InputState>,
     pub rename_state: Entity<InputState>,
@@ -21,6 +21,8 @@ pub(super) struct InitData {
     pub palette: Palette,
     pub theme_kind: ThemeKind,
     pub theme_mode: ThemeMode,
+    pub system_dark: bool,
+    pub tray_available: bool,
     pub settings: Settings,
     pub jdk_list: Vec<JdkInfo>,
     pub jdk_auto: bool,
@@ -91,12 +93,33 @@ impl InitData {
             InputState::new(window, cx)
                 .placeholder(t!("settings.version.setup.mods.searchPlaceholder").to_string())
         });
-        let search_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("community.searchPlaceholder").to_string())
-        });
+        let community_searches = crate::ui::pages::download::DownloadTab::community()
+            .into_iter()
+            .map(|tab| crate::app::model::community::CommunityCategoryState::new(window, cx, tab))
+            .collect();
         let theme_kind = settings.theme_kind();
+        let tray_available = crate::platform::tray::available();
+        let mut settings = settings;
+        if !tray_available && settings.launch.close_action == "tray" {
+            settings.launch.close_action = "ask".into();
+            settings.save();
+        }
         let theme_mode = settings.theme_mode();
-        let palette = *theme_kind.palette(theme_mode);
+        let system_dark = matches!(
+            window.appearance(),
+            gpui_kit::WindowAppearance::Dark | gpui_kit::WindowAppearance::VibrantDark
+        );
+        let effective_mode = match theme_mode {
+            ThemeMode::System => {
+                if system_dark {
+                    ThemeMode::Dark
+                } else {
+                    ThemeMode::Light
+                }
+            }
+            mode => mode,
+        };
+        let palette = *theme_kind.palette(effective_mode);
         let versions = versions::scan_versions(&game_dir);
         let selected = (!versions.is_empty()).then_some(0);
         let jdk_list = settings.jdk.scanned.clone();
@@ -142,7 +165,7 @@ impl InitData {
         Self {
             game_dir,
             game_dir_name,
-            search_input,
+            community_searches,
             instance_search,
             detail_search,
             rename_state,
@@ -156,6 +179,8 @@ impl InitData {
             palette,
             theme_kind,
             theme_mode,
+            system_dark,
+            tray_available,
             settings,
             jdk_list,
             jdk_auto,

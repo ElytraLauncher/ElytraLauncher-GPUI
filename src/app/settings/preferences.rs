@@ -26,7 +26,7 @@ impl Shell {
             .value()
             .trim()
             .to_string();
-        if text.is_empty() {
+        if text.is_empty() || self.launch.jvm_args.contains(&text) {
             return;
         }
         self.launch.jvm_args.push(text);
@@ -45,7 +45,7 @@ impl Shell {
             .value()
             .trim()
             .to_string();
-        if text.is_empty() {
+        if text.is_empty() || self.launch.game_args.contains(&text) {
             return;
         }
         self.launch.game_args.push(text);
@@ -274,7 +274,20 @@ impl Shell {
                 } else {
                     this.jdk_list = list;
                     this.jdk_error = None;
-                    this.jdk_selected = this.jdk_list.first().map(|info| info.path.clone());
+                    this.sync_jdk_cache();
+                    if !this.jdk_auto {
+                        let path = this.jdk_selected.clone();
+                        let found = path
+                            .as_deref()
+                            .and_then(|path| this.jdk_list.iter().find(|jdk| jdk.path == path));
+                        if found.is_none() {
+                            this.jdk_auto = true;
+                            this.jdk_selected = None;
+                            this.settings.jdk.auto = true;
+                            this.settings.jdk.path = None;
+                            this.settings.save();
+                        }
+                    }
                 }
                 cx.notify();
             })
@@ -314,8 +327,20 @@ impl Shell {
                         } else {
                             this.jdk_list = scanned;
                             this.jdk_error = None;
-                            this.jdk_selected = this.jdk_list.first().map(|info| info.path.clone());
-                            this.settings.save();
+                            this.sync_jdk_cache();
+                            if !this.jdk_auto {
+                                let path = this.jdk_selected.clone();
+                                let found = path.as_deref().and_then(|path| {
+                                    this.jdk_list.iter().find(|jdk| jdk.path == path)
+                                });
+                                if found.is_none() {
+                                    this.jdk_auto = true;
+                                    this.jdk_selected = None;
+                                    this.settings.jdk.auto = true;
+                                    this.settings.jdk.path = None;
+                                    this.settings.save();
+                                }
+                            }
                             this.push_sys_log(
                                 t!(
                                     "settings.jdk.scanDone",
@@ -340,19 +365,28 @@ impl Shell {
         self.settings.jdk.auto = true;
         self.settings.jdk.path = None;
         self.settings.save();
+        let _ = elytra_domain::jdk::config::save(&elytra_domain::jdk::model::JdkOptions {
+            selection: elytra_domain::jdk::model::JdkSelection::Auto,
+        });
     }
 
     pub(crate) fn select_jdk(&mut self, info: jdk::JdkInfo) {
         self.jdk_auto = false;
         self.jdk_selected = Some(info.path.clone());
         self.settings.jdk.auto = false;
-        self.settings.jdk.path = Some(info.path);
+        self.settings.jdk.path = Some(info.path.clone());
         self.settings.save();
+        let _ = elytra_domain::jdk::config::save(&elytra_domain::jdk::model::JdkOptions {
+            selection: elytra_domain::jdk::model::JdkSelection::Manual { path: info.path },
+        });
     }
 
     pub(crate) fn sync_jdk_cache(&mut self) {
         self.settings.jdk.scanned = self.jdk_list.clone();
         self.settings.save();
+        let _ = elytra_domain::jdk::config::save_cache(&elytra_domain::jdk::model::JdkScanCache {
+            jdks: self.jdk_list.clone(),
+        });
     }
 
     /// 按当前可用内存重建内存滑块（SliderState 的上限不可变，只能重建）。
@@ -367,15 +401,11 @@ impl Shell {
                 self.settings.launch.mem_mb.min(avail.max(1024)),
             )
         };
-        let capacity = if auto {
-            max.max(1024)
-        } else {
-            avail.max(max).max(1024)
-        };
+        let capacity = avail.max(max).max(1024);
         self.launch.mem_slider = cx.new(|_| {
             SliderState::new()
                 .max(capacity as f32)
-                .min(256.)
+                .min(0.)
                 .step(256.)
                 .default_value((min as f32, max as f32))
         });

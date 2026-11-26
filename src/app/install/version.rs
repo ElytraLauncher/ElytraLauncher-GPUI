@@ -7,7 +7,7 @@ use elytra_domain::config::downloader::DownloaderConfig;
 use elytra_domain::game::resource::extract::matches_rules;
 use elytra_domain::game::version::manifest::fetch_version_list;
 use elytra_domain::game::version::meta::download_version_json;
-use elytra_domain::game::version::model::VersionMeta;
+use elytra_domain::game::version::model::VersionManifest;
 use rust_i18n::t;
 
 #[derive(Clone, Debug, Default)]
@@ -17,11 +17,9 @@ pub struct InstallProgress {
     pub current: String,
 }
 
-pub fn fetch_manifest() -> Result<Vec<VersionMeta>, String> {
+pub fn fetch_manifest() -> Result<VersionManifest, String> {
     let config = crate::app::settings::download::downloader_config();
-    elytra_domain::util::block_on(fetch_version_list(&config))
-        .map(|manifest| manifest.versions)
-        .map_err(|error| error.to_string())
+    elytra_domain::util::block_on(fetch_version_list(&config)).map_err(|error| error.to_string())
 }
 
 fn source_urls(config: &DownloaderConfig, url: &str) -> Vec<String> {

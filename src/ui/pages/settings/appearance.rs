@@ -8,9 +8,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::theme::*;
 
-use crate::ui::components::activation::on_activate;
 use crate::ui::components::controls;
-use crate::ui::components::tab::tab_item;
 use crate::ui::motion::HoverConfig;
 
 use super::theme_copy;
@@ -22,7 +20,7 @@ impl Shell {
             .map(|kind| {
                 let active = self.theme_kind == kind;
                 let (label, desc) = theme_copy(kind);
-                let colors = kind.palette(self.theme_mode);
+                let colors = kind.palette(self.effective_theme_mode());
                 self.hoverable(
                     SharedString::from(format!("theme-card-{}", kind.key())),
                     HoverConfig::new()
@@ -165,46 +163,105 @@ impl Shell {
                 cx.notify();
             }))
             .into_any_element();
+        let mode_button = |mode: ThemeMode, label: String, cx: &Context<Shell>| -> Stateful<Div> {
+            let active = self.theme_mode == mode;
+            self.hoverable(
+                SharedString::from(format!("theme-mode-{}", mode.key())),
+                HoverConfig::new()
+                    .bg(
+                        if active {
+                            self.palette.brand_bg
+                        } else {
+                            color::TRANSPARENT
+                        },
+                        self.palette.surface_hover,
+                    )
+                    .fg(
+                        if active {
+                            self.palette.brand
+                        } else {
+                            self.palette.text_secondary
+                        },
+                        self.palette.brand,
+                    )
+                    .radius(radius::XS),
+                cx,
+            )
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .px(px(spacing::N12))
+            .py(px(spacing::N5))
+            .rounded(px(radius::XS))
+            .cursor_pointer()
+            .text_size(px(font::SM))
+            .font_weight(if active {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::MEDIUM
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if mode == ThemeMode::System {
+                    this.system_dark = matches!(
+                        window.appearance(),
+                        gpui_kit::WindowAppearance::Dark | gpui_kit::WindowAppearance::VibrantDark
+                    );
+                }
+                this.apply_theme_mode(mode, cx);
+            }))
+            .child(label)
+        };
+        let mode_group = div()
+            .flex()
+            .gap(px(spacing::N2))
+            .p(px(spacing::N2))
+            .rounded(px(radius::SM))
+            .bg(rgba(self.palette.surface_page))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .child(mode_button(
+                ThemeMode::Light,
+                t!("settings.appearance.modeLight").to_string(),
+                cx,
+            ))
+            .child(mode_button(
+                ThemeMode::Dark,
+                t!("settings.appearance.modeDark").to_string(),
+                cx,
+            ))
+            .child(mode_button(
+                ThemeMode::System,
+                t!("settings.appearance.modeSystem").to_string(),
+                cx,
+            ));
+        let mode_row = div()
+            .flex()
+            .items_center()
+            .flex_wrap()
+            .gap(px(spacing::N10))
+            .child(
+                div()
+                    .text_size(px(font::BASE))
+                    .text_color(rgba(self.palette.text_secondary))
+                    .child(t!("settings.appearance.modeTitle").to_string()),
+            )
+            .child(mode_group);
+        let theme_grid = div()
+            .grid()
+            .grid_cols(4)
+            .gap(px(spacing::N12))
+            .children(themes)
+            .child(add_custom);
         let theme_card = self.settings_card(
             t!("settings.appearance.title").to_string(),
             t!("settings.appearance.subtitle").to_string(),
             div()
-                .grid()
-                .grid_cols(4)
-                .gap(px(spacing::N12))
-                .children(themes)
-                .child(add_custom)
-                .into_any_element(),
-        );
-
-        let mode_button = |mode: ThemeMode, label: String, cx: &Context<Shell>| -> Stateful<Div> {
-            let element = tab_item(
-                self,
-                SharedString::from(format!("theme-mode-{}", mode.key())),
-                label,
-                self.theme_mode == mode,
-                cx,
-            );
-            on_activate(element, cx, move |this, _, cx| {
-                this.apply_theme_mode(mode, cx);
-            })
-        };
-        let mode_card = self.settings_card(
-            t!("settings.appearance.modeTitle").to_string(),
-            t!("settings.appearance.modeSubtitle").to_string(),
-            div()
                 .flex()
-                .gap(px(spacing::N8))
-                .child(mode_button(
-                    ThemeMode::Light,
-                    t!("settings.appearance.modeLight").to_string(),
-                    cx,
-                ))
-                .child(mode_button(
-                    ThemeMode::Dark,
-                    t!("settings.appearance.modeDark").to_string(),
-                    cx,
-                ))
+                .flex_col()
+                .gap(px(spacing::N14))
+                .child(mode_row)
+                .child(theme_grid)
                 .into_any_element(),
         );
 
@@ -260,7 +317,6 @@ impl Shell {
             .gap(px(spacing::N16))
             .overflow_hidden()
             .child(theme_card)
-            .child(mode_card)
             .child(lang_card)
             .into_any_element()
     }

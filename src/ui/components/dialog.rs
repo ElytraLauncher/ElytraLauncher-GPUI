@@ -17,45 +17,73 @@ pub(crate) fn overlay(
     id: &'static str,
     closing: bool,
     spec: DialogSpec,
-    window: &Window,
+    _window: &Window,
     palette: &Palette,
     dismiss: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let view = window.bounds().size;
+    let separator = |top: bool| {
+        let line = div()
+            .absolute()
+            .left(px(spacing::N20))
+            .right(px(spacing::N20))
+            .h(px(1.))
+            .bg(rgba(palette.text_tertiary));
+        if top { line.top_0() } else { line.bottom_0() }
+    };
     let card = div()
-        .w(px(360.))
-        .p(px(spacing::N20))
+        .w(px(440.))
         .bg(rgba(palette.surface_card))
-        .border_1()
-        .border_color(rgba(palette.border_default))
         .rounded(px(radius::LG))
         .shadow_lg()
+        .overflow_hidden()
         .flex()
         .flex_col()
-        .gap(px(spacing::N12))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             div()
-                .text_size(px(font::MD))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(palette.text_primary))
-                .child(spec.title),
+                .relative()
+                .flex_none()
+                .px(px(spacing::N20))
+                .pt(px(spacing::N16))
+                .pb(px(spacing::N14))
+                .child(separator(false))
+                .child(
+                    div()
+                        .text_size(px(font::XL))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgba(palette.brand))
+                        .child(spec.title),
+                ),
         )
-        .child(spec.body)
         .child(
             div()
+                .flex_1()
+                .min_h(px(0.))
+                .overflow_hidden()
+                .px(px(spacing::N20))
+                .py(px(spacing::N18))
+                .child(spec.body),
+        )
+        .child(
+            div()
+                .relative()
+                .flex_none()
                 .flex()
                 .justify_end()
+                .items_center()
                 .gap(px(spacing::N8))
+                .px(px(spacing::N20))
+                .py(px(spacing::N14))
+                .child(separator(true))
                 .children(spec.footer),
         );
     deferred(
         div()
             .absolute()
-            .top(px(0.))
-            .left(px(0.))
-            .w(view.width)
-            .h(view.height)
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom_0()
             .flex()
             .flex_col()
             .items_center()
@@ -84,18 +112,25 @@ pub(crate) fn cancel_button(
     let hover = palette.surface_hover;
     div()
         .id("dialog-cancel")
-        .px(px(spacing::N16))
+        .px(px(spacing::N14))
         .py(px(spacing::N6))
         .rounded(px(radius::SM))
-        .text_size(px(font::SM))
-        .text_color(rgba(palette.text_secondary))
+        .border_1()
+        .border_color(rgba(palette.border_strong))
+        .bg(rgba(color::TRANSPARENT))
+        .text_size(px(font::BASE))
+        .text_color(rgba(palette.text_primary))
         .cursor_pointer()
-        .hover(move |style| style.bg(rgba(hover)))
+        .hover(move |style| {
+            style
+                .bg(rgba(hover))
+                .border_color(rgba(palette.brand))
+                .text_color(rgba(palette.brand))
+        })
         .on_click(on_click)
         .child(label.into())
         .into_any_element()
 }
-
 pub(crate) fn confirm_button(
     label: impl Into<SharedString>,
     palette: &Palette,
@@ -103,10 +138,12 @@ pub(crate) fn confirm_button(
 ) -> AnyElement {
     div()
         .id("dialog-confirm")
-        .px(px(spacing::N16))
+        .px(px(spacing::N14))
         .py(px(spacing::N6))
         .rounded(px(radius::SM))
-        .text_size(px(font::SM))
+        .border_1()
+        .border_color(rgba(palette.brand))
+        .text_size(px(font::BASE))
         .text_color(rgba(palette.text_inverse))
         .bg(rgba(palette.brand))
         .cursor_pointer()

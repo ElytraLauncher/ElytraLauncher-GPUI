@@ -14,6 +14,23 @@ use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
 
+fn site_root(url: &str) -> String {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let without_scheme = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .unwrap_or(trimmed);
+    let host = without_scheme.split('/').next().unwrap_or(without_scheme);
+    if host.is_empty() {
+        String::new()
+    } else {
+        format!("https://{host}")
+    }
+}
+
 impl Shell {
     pub(crate) fn settings_external_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let palette = self.palette;
@@ -76,7 +93,7 @@ impl Shell {
             .px(px(spacing::N8))
             .flex_none()
             .activate(cx, |this, _, cx| {
-                let url = this.settings.external.server.clone();
+                let url = site_root(&this.settings.external.server);
                 if !url.is_empty() {
                     cx.open_url(&url);
                 }
@@ -100,10 +117,29 @@ impl Shell {
             cx,
         );
         let accounts = self.accounts.external_accounts.clone();
-        let active = (!accounts.is_empty()).then_some(accounts.len() - 1);
+        let active = accounts.len().checked_sub(1);
         let mut account_rows: Vec<AnyElement> = Vec::new();
         for (index, account) in accounts.iter().enumerate() {
             let is_active = active == Some(index);
+            let api_url = account.api_url.clone();
+            let uuid = account.uuid.clone();
+            let switch_api = api_url.clone();
+            let switch_uuid = uuid.clone();
+            let display_name = account
+                .site_username
+                .clone()
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| account.name.clone());
+            let display_name = if display_name.is_empty() {
+                t!("settings.external.unknownAccount").to_string()
+            } else {
+                display_name
+            };
+            let server_text = account
+                .server_name
+                .clone()
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| account.api_url.clone());
             let delete = self
                 .hoverable(
                     SharedString::from(format!("ext-del-{index}")),
@@ -121,11 +157,9 @@ impl Shell {
                 .rounded(px(radius::SM))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(account) = this.accounts.external_accounts.get(index).cloned() {
-                        let _ =
-                            elytra_domain::auth::external::remove(&account.api_url, &account.uuid);
-                        this.accounts.external_accounts = elytra_domain::auth::external::read_all();
-                    }
+                    cx.stop_propagation();
+                    let _ = elytra_domain::auth::external::remove(&api_url, &uuid);
+                    this.accounts.external_accounts = elytra_domain::auth::external::read_all();
                     cx.notify();
                 }))
                 .child(Icon::new(IconName::Delete).size(px(size::ICON_XS)))
@@ -135,21 +169,35 @@ impl Shell {
                 .flex_row()
                 .items_center()
                 .gap(px(spacing::N8))
+                .px(px(spacing::N8))
+                .py(px(spacing::N4))
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(14.))
+                        .text_color(rgba(palette.brand))
+                        .child(if is_active { "✓" } else { "" }),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w(px(150.))
+                        .truncate()
+                        .text_size(px(font::BASE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(palette.text_primary))
+                        .child(display_name),
+                )
                 .child(
                     div()
                         .flex_1()
                         .min_w(px(0.))
                         .truncate()
-                        .text_size(px(font::BASE))
-                        .text_color(rgba(palette.text_primary))
-                        .child(account.name.clone()),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(font::SM))
+                        .text_size(px(font::XS))
                         .text_color(rgba(palette.text_tertiary))
-                        .child(account.server_name.clone().unwrap_or_default()),
+                        .child(server_text),
                 );
             if is_active {
                 row = row.child(
@@ -164,7 +212,16 @@ impl Shell {
                         .child(t!("settings.external.current").to_string()),
                 );
             }
-            account_rows.push(row.child(delete).into_any_element());
+            account_rows.push(
+                row.id(SharedString::from(format!("ext-account-{index}")))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let _ = elytra_domain::auth::external::switch(&switch_api, &switch_uuid);
+                        this.accounts.external_accounts = elytra_domain::auth::external::read_all();
+                        cx.notify();
+                    }))
+                    .child(delete)
+                    .into_any_element(),
+            );
         }
         let mut login_body_children: Vec<AnyElement> = Vec::new();
         if !account_rows.is_empty() {
@@ -187,12 +244,37 @@ impl Shell {
                     .into_any_element(),
             );
         }
-        let login_body = div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N8))
-            .children(login_body_children)
-            .child(
+        let show_form = accounts.is_empty() || self.accounts.external_form_open;
+        if !accounts.is_empty() {
+            let toggle = div()
+                .id("ext-login-toggle")
+                .flex()
+                .items_center()
+                .gap(px(spacing::N10))
+                .my(px(spacing::N6))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.accounts.external_form_open = !this.accounts.external_form_open;
+                    this.accounts.external_error = None;
+                    cx.notify();
+                }))
+                .child(div().flex_1().h(px(1.)).bg(rgba(palette.border_default)))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(font::SM))
+                        .text_color(rgba(palette.text_tertiary))
+                        .child(if self.accounts.external_form_open {
+                            t!("settings.external.collapse").to_string()
+                        } else {
+                            t!("settings.external.loginNew").to_string()
+                        }),
+                )
+                .child(div().flex_1().h(px(1.)).bg(rgba(palette.border_default)));
+            login_body_children.push(toggle.into_any_element());
+        }
+        if show_form {
+            login_body_children.push(
                 div()
                     .flex()
                     .items_center()
@@ -205,9 +287,10 @@ impl Shell {
                             .child(t!("settings.external.server").to_string()),
                     )
                     .child(div().w(px(size::SERVER_SELECT_W)).child(server_select))
-                    .child(open_site),
-            )
-            .child(
+                    .child(open_site)
+                    .into_any_element(),
+            );
+            login_body_children.push(
                 div()
                     .flex()
                     .items_center()
@@ -231,8 +314,15 @@ impl Shell {
                                 &self.accounts.ext_pass_input,
                             )),
                     )
-                    .child(login_btn),
-            )
+                    .child(login_btn)
+                    .into_any_element(),
+            );
+        }
+        let login_body = div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::N8))
+            .children(login_body_children)
             .into_any_element();
         let login_card = self.settings_card(
             t!("settings.external.title").to_string(),
@@ -293,8 +383,10 @@ impl Shell {
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(preset) = this.settings.external.presets.get(index) {
-                                let url = preset.value.clone();
-                                cx.open_url(&url);
+                                let url = site_root(&preset.value);
+                                if !url.is_empty() {
+                                    cx.open_url(&url);
+                                }
                             }
                             cx.notify();
                         }))
@@ -335,6 +427,7 @@ impl Shell {
                                     .unwrap_or_default();
                             }
                             this.settings.save();
+                            this.persist_external_presets();
                             cx.notify();
                         }))
                         .child(Icon::new(IconName::Trash).size(px(size::ICON_SM)))
@@ -398,6 +491,7 @@ impl Shell {
                     this.settings.external.server = value;
                 }
                 this.settings.save();
+                this.persist_external_presets();
                 this.accounts
                     .preset_label_input
                     .update(cx, |state, cx| state.set_value("", window, cx));
@@ -465,5 +559,22 @@ impl Shell {
             .child(login_card)
             .child(preset_card)
             .into_any_element()
+    }
+}
+
+impl Shell {
+    fn persist_external_presets(&self) {
+        let servers = self
+            .settings
+            .external
+            .presets
+            .iter()
+            .map(|preset| elytra_domain::auth::external::ExternalServer {
+                label: preset.label.clone(),
+                value: preset.value.clone(),
+            })
+            .collect();
+        let config = elytra_domain::auth::external::ExternalConfig { servers };
+        let _ = elytra_domain::persist::save(elytra_domain::constants::SECT_EXTERNAL, &config);
     }
 }

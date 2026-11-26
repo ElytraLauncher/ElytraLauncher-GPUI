@@ -272,6 +272,7 @@ pub const ICE_DARK: Palette = Palette {
 pub enum ThemeMode {
     Light,
     Dark,
+    System,
 }
 
 impl ThemeMode {
@@ -279,18 +280,20 @@ impl ThemeMode {
         match self {
             ThemeMode::Light => "light",
             ThemeMode::Dark => "dark",
+            ThemeMode::System => "system",
         }
     }
 
     pub fn from_key(key: &str) -> Self {
         match key {
             "dark" => ThemeMode::Dark,
+            "system" => ThemeMode::System,
             _ => ThemeMode::Light,
         }
     }
 
-    pub fn all() -> [ThemeMode; 2] {
-        [ThemeMode::Light, ThemeMode::Dark]
+    pub fn all() -> [ThemeMode; 3] {
+        [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System]
     }
 }
 
@@ -354,6 +357,10 @@ impl ThemeKind {
             (ThemeKind::Nether, ThemeMode::Dark) => &NETHER_DARK,
             (ThemeKind::Ice, ThemeMode::Light) => &ICE,
             (ThemeKind::Ice, ThemeMode::Dark) => &ICE_DARK,
+            (ThemeKind::Grass, ThemeMode::System) => &GRASS,
+            (ThemeKind::End, ThemeMode::System) => &END,
+            (ThemeKind::Nether, ThemeMode::System) => &NETHER,
+            (ThemeKind::Ice, ThemeMode::System) => &ICE,
         }
     }
 

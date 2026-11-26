@@ -96,6 +96,7 @@ impl Shell {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.settings.online.allow_relay = true;
                             this.settings.save();
+                            this.persist_online_config();
                             this.close_dialog("relay", cx);
                         }))
                         .child(t!("settings.online.relayConfirmOk").to_string())

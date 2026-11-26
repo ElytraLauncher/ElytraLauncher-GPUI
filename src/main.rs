@@ -51,6 +51,7 @@ fn main() {
         ]);
         let theme_mode = settings.theme_mode();
         ui::theme::kit::sync(settings.theme_kind().palette(theme_mode), theme_mode, cx);
+        platform::tray::start();
 
         // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关
         cx.set_reduce_motion(false);
@@ -98,6 +99,12 @@ fn main() {
                 if shell.jdk_list.is_empty() {
                     shell.refresh_jdks(cx);
                 }
+            });
+            let close_target = shell.downgrade();
+            window.on_window_should_close(cx, move |_window, cx| {
+                close_target
+                    .update(cx, |shell, cx| shell.should_window_close(cx))
+                    .unwrap_or(true)
             });
             cx.new(|cx| Root::new(shell, window, cx))
         })
