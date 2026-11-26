@@ -39,6 +39,7 @@ pub(crate) fn dropdown(
         .max_h(px(240.))
         .overflow_y_scroll()
         .on_scroll(|_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .p(px(spacing::N4))
         .bg(rgba(shell.palette.surface_card))
         .border_1()

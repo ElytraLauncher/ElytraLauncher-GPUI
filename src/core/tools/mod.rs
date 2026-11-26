@@ -2,6 +2,7 @@
 
 pub(crate) mod command;
 pub(crate) mod command_data;
+pub(crate) mod gamerule_data;
 pub(crate) mod give;
 pub(crate) mod give_data;
 pub(crate) mod motd;

@@ -19,12 +19,6 @@ mod jdk;
 mod launch;
 mod log;
 mod online;
-mod tool_command;
-mod tool_entity;
-mod tool_give;
-mod tool_skinpaint;
-mod tools;
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettingsTab {
     Launch,
@@ -33,12 +27,11 @@ pub(crate) enum SettingsTab {
     Appearance,
     Online,
     Log,
-    Tools,
     About,
 }
 
 impl SettingsTab {
-    pub(crate) fn all() -> [SettingsTab; 8] {
+    pub(crate) fn all() -> [SettingsTab; 7] {
         [
             SettingsTab::Launch,
             SettingsTab::External,
@@ -46,7 +39,6 @@ impl SettingsTab {
             SettingsTab::Appearance,
             SettingsTab::Online,
             SettingsTab::Log,
-            SettingsTab::Tools,
             SettingsTab::About,
         ]
     }
@@ -59,7 +51,6 @@ impl SettingsTab {
             SettingsTab::Appearance => "appearance",
             SettingsTab::Online => "online",
             SettingsTab::Log => "log",
-            SettingsTab::Tools => "tools",
             SettingsTab::About => "about",
         }
     }
@@ -76,65 +67,10 @@ impl SettingsTab {
             SettingsTab::Appearance => IconName::Palette,
             SettingsTab::Online => IconName::Link2,
             SettingsTab::Log => IconName::FileText,
-            SettingsTab::Tools => IconName::Wrench,
             SettingsTab::About => IconName::Info,
         }
     }
 }
-
-struct ToolDef {
-    icon: IconName,
-    title_key: &'static str,
-    desc_key: &'static str,
-}
-
-const TOOLS: [ToolDef; 9] = [
-    ToolDef {
-        icon: IconName::Server,
-        title_key: "tools.tabs.status",
-        desc_key: "tools.status.subtitle",
-    },
-    ToolDef {
-        icon: IconName::Type,
-        title_key: "tools.tabs.motd",
-        desc_key: "tools.motd.subtitle",
-    },
-    ToolDef {
-        icon: IconName::Sword,
-        title_key: "tools.tabs.give",
-        desc_key: "tools.give.subtitle",
-    },
-    ToolDef {
-        icon: IconName::PawPrint,
-        title_key: "tools.tabs.entity",
-        desc_key: "tools.entity.subtitle",
-    },
-    ToolDef {
-        icon: IconName::Terminal,
-        title_key: "tools.tabs.command",
-        desc_key: "tools.command.subtitle",
-    },
-    ToolDef {
-        icon: IconName::Paintbrush,
-        title_key: "tools.tabs.skinpaint",
-        desc_key: "tools.skinpainter.subtitle",
-    },
-    ToolDef {
-        icon: IconName::Map,
-        title_key: "tools.tabs.seedmap",
-        desc_key: "tools.seedmap.subtitle",
-    },
-    ToolDef {
-        icon: IconName::MapPin,
-        title_key: "tools.tabs.worldpreview",
-        desc_key: "tools.worldpreview.subtitle",
-    },
-    ToolDef {
-        icon: IconName::Download,
-        title_key: "tools.tabs.download",
-        desc_key: "tools.download.subtitle",
-    },
-];
 
 impl Shell {
     pub(crate) fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -173,7 +109,6 @@ impl Shell {
                             .flex_col()
                             .gap(px(spacing::N16))
                             .w_full()
-                            .max_w(px(size::CONTENT_MAX_W))
                             .min_w(px(0.))
                             .child(match self.settings_tab {
                                 SettingsTab::Launch => self.settings_launch_panel(cx),
@@ -182,7 +117,6 @@ impl Shell {
                                 SettingsTab::Appearance => self.settings_appearance_panel(cx),
                                 SettingsTab::Online => self.settings_online_panel(cx),
                                 SettingsTab::Log => self.settings_log_panel(cx),
-                                SettingsTab::Tools => self.settings_tools_panel(cx),
                                 SettingsTab::About => self.settings_about_panel(cx),
                             })
                             .with_animation(
@@ -213,7 +147,6 @@ impl Shell {
                 );
                 on_activate(element, cx, move |this, _, cx| {
                     this.settings_tab = tab;
-                    this.settings_tool = None;
                     if tab == SettingsTab::Launch {
                         this.refresh_mem_slider(cx);
                     }
@@ -233,15 +166,6 @@ impl Shell {
             .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N8))
             .py(px(spacing::N12))
-            .child(
-                div()
-                    .px(px(spacing::N12))
-                    .py(px(spacing::N8))
-                    .text_size(px(font::XS))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("nav.settings").to_string()),
-            )
             .children(tabs)
             .into_any_element()
     }

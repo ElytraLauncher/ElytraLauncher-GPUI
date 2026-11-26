@@ -5,7 +5,7 @@ use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::Shell;
+use crate::app::{PopupId, Shell};
 use crate::core::game::versions::{VersionEntry, loader_title, scan_versions};
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
@@ -178,10 +178,11 @@ impl Shell {
                     .flex_1()
                     .min_h_0()
                     .bg(rgba(self.palette.surface_page))
-                    .p(px(spacing::N20))
+                    .px(px(spacing::N24))
+                    .py(px(spacing::N20))
                     .child(
                         div()
-                            .w(px(360.))
+                            .w_full()
                             .child(controls::text_field(self, &self.instance_search)),
                     )
                     .child(
@@ -208,7 +209,7 @@ impl Shell {
                                             cx.stop_propagation();
                                             if this.instance_expanded {
                                                 this.close_instance_list(cx);
-                                            } else {
+                                            } else if this.open_popup(PopupId::InstanceList, cx) {
                                                 this.instance_closing = false;
                                                 this.instance_expanded = true;
                                                 cx.notify();
@@ -353,6 +354,7 @@ impl Shell {
                 item(t!("settings.version.select.rename").to_string(), cx).on_click(cx.listener(
                     |this, _, window, cx| {
                         this.rename_target = Some(this.game_dir.display().to_string());
+                        this.close_all_transient_popups(cx);
                         this.rename_open = true;
                         this.rename_error = None;
                         this.close_dir_menu(cx);
@@ -428,6 +430,7 @@ impl Shell {
             .copied()
             .unwrap_or_default();
         div()
+            .id("instance-sidebar")
             .w(px(240.))
             .min_w(px(220.))
             .h_full()
@@ -436,7 +439,9 @@ impl Shell {
             .bg(rgba(self.palette.surface_card))
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
-            .p(px(spacing::N16))
+            .px(px(spacing::N12))
+            .py(px(spacing::N16))
+            .overflow_y_scroll()
             .child(group_label(
                 t!("settings.version.select.gameList").to_string(),
                 self.palette.text_tertiary,
@@ -452,7 +457,8 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N8))
-                .p(px(spacing::N8))
+                .px(px(spacing::N10))
+                .py(px(spacing::N9))
                 .child(
                     div()
                         .flex()
@@ -495,7 +501,7 @@ impl Shell {
                             cx.stop_propagation();
                             if this.dir_menu_open {
                                 this.close_dir_menu(cx);
-                            } else {
+                            } else if this.open_popup(PopupId::DirMenu, cx) {
                                 this.dir_menu_closing = false;
                                 this.dir_menu_open = true;
                                 cx.notify();
@@ -527,8 +533,9 @@ impl Shell {
                 )
                 .flex()
                 .items_center()
-                .gap(px(spacing::N8))
-                .p(px(spacing::N8))
+                .gap(px(spacing::N10))
+                .px(px(spacing::N10))
+                .py(px(spacing::N9))
                 .text_size(px(font::BASE))
                 .text_color(rgba(self.palette.text_secondary))
                 .on_click(cx.listener(|_this, _, _, cx| {
@@ -562,7 +569,8 @@ impl Shell {
 fn group_label(text: String, color: u32) -> AnyElement {
     div()
         .px(px(spacing::N8))
-        .py(px(spacing::N8))
+        .pt(px(spacing::N8))
+        .pb(px(spacing::N6))
         .text_size(px(font::XS))
         .text_color(rgba(color))
         .child(text)

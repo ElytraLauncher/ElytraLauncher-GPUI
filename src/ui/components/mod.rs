@@ -3,6 +3,7 @@
 pub(crate) mod activation;
 pub(crate) mod button;
 pub(crate) mod card;
+pub(crate) mod color_picker;
 pub(crate) mod combobox;
 pub(crate) mod controls;
 pub(crate) mod dialog;

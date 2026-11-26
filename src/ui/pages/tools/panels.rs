@@ -1,4 +1,4 @@
-//! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
+//! 工具面板：状态、MOTD、下载、种子与地图预览。
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
@@ -6,16 +6,17 @@ use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::Shell;
-use crate::core::tools::motd::parse_motd;
+use crate::app::{AuxColorTarget, PopupId, Shell};
+use crate::core::tools::motd::{
+    escape_server_properties, gradient_motd, parse_motd, strip_codes, visible_length,
+};
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::theme::*;
 
+use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
-
-use super::TOOLS;
 
 impl Shell {
     /// 工具详情卡（对齐 Tauri `.tool-card`）：16×18 内边距、8px 圆角、标题 15 / 副标题 12。
@@ -116,7 +117,12 @@ impl Shell {
 
     /// MOTD 游戏内效果预览：按 § 码渲染颜色/样式，深色输出区。
     pub(crate) fn motd_preview(&self) -> AnyElement {
-        let segments = parse_motd(&self.tools.motd_text);
+        self.motd_preview_text(&self.tools.motd_text)
+    }
+
+    /// 按任意 § 文本渲染一段 MOTD 效果（用于渐变实时预览）。
+    pub(crate) fn motd_preview_text(&self, input: &str) -> AnyElement {
+        let segments = parse_motd(input);
         if segments.is_empty() {
             return div()
                 .flex()
@@ -206,7 +212,29 @@ impl Shell {
             (0xFFFF55FF, "e"),
             (0xFFFFFFFF, "f"),
         ];
-        let swatches: Vec<AnyElement> = COLORS
+        let insert_code =
+            |code: &str, this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+                let mut text = this.tools.motd_input.read(cx).value().to_string();
+                text.push_str(code);
+                this.tools.motd_input.update(cx, |state, cx| {
+                    state.set_value(text.clone(), window, cx);
+                });
+                this.tools.motd_text = text;
+                cx.notify();
+            };
+        let open_picker = |this: &mut Shell,
+                           target: AuxColorTarget,
+                           color: u32,
+                           anchor: Bounds<Pixels>,
+                           window: &Window,
+                           cx: &mut Context<Shell>| {
+            if this.popup_is_open(&PopupId::ColorPicker(target)) {
+                this.close_aux_color_picker(cx);
+            } else {
+                this.open_aux_color_picker(target, color, anchor, window, cx);
+            }
+        };
+        let mut swatches: Vec<AnyElement> = COLORS
             .iter()
             .map(|(color, code)| {
                 let code = code.to_string();
@@ -219,17 +247,57 @@ impl Shell {
                     .border_color(rgba(self.palette.border_default))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        let mut text = this.tools.motd_input.read(cx).value().to_string();
-                        text.push_str(&format!("§{code}"));
-                        this.tools.motd_input.update(cx, |state, cx| {
-                            state.set_value(text.clone(), window, cx);
-                        });
-                        this.tools.motd_text = text;
-                        cx.notify();
+                        insert_code(&format!("§{code}"), this, window, cx);
                     }))
                     .into_any_element()
             })
             .collect();
+        let custom_color = self.tools.motd_custom_color;
+        let custom_anchor = std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
+        let custom_anchor_canvas = canvas(
+            {
+                let anchor = custom_anchor.clone();
+                move |bounds, _, _| anchor.set(bounds)
+            },
+            |_, _, _, _| {},
+        )
+        .size_full();
+        let custom_trigger = div()
+            .relative()
+            .id("motd-custom-color")
+            .size(px(size::ICON_ACTION))
+            .rounded(px(radius::XS))
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(hsla(0.0, 0.9, 0.55, 1.0), 0.),
+                linear_color_stop(hsla(0.72, 0.9, 0.55, 1.0), 1.),
+            ))
+            .border_1()
+            .border_color(rgba(self.palette.border_strong))
+            .cursor_pointer()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .child(custom_anchor_canvas),
+            )
+            .on_click(cx.listener({
+                let anchor = custom_anchor.clone();
+                move |this, _, window, cx| {
+                    open_picker(
+                        this,
+                        AuxColorTarget::MotdColor,
+                        custom_color,
+                        anchor.get(),
+                        window,
+                        cx,
+                    );
+                }
+            }))
+            .into_any_element();
+        swatches.push(custom_trigger);
         let style_codes: [(&'static str, IconName); 6] = [
             ("l", IconName::Bold),
             ("o", IconName::Italic),
@@ -252,47 +320,154 @@ impl Shell {
                 .size(px(size::ICON_BOX_MD))
                 .px(px(0.))
                 .activate(cx, move |this, window, cx| {
-                    let mut text = this.tools.motd_input.read(cx).value().to_string();
-                    text.push_str(&format!("§{code}"));
-                    this.tools.motd_input.update(cx, |state, cx| {
-                        state.set_value(text.clone(), window, cx);
-                    });
-                    this.tools.motd_text = text;
-                    cx.notify();
+                    insert_code(&format!("§{code}"), this, window, cx);
                 })
                 .child(Icon::new(*icon).size(px(size::ICON_SM)))
                 .into_any_element()
             })
             .collect();
-        let clear = self.tool_button(
-            "motd-clear",
-            IconName::Eraser,
-            t!("tools.motd.clearFormat").to_string(),
-            cx,
-        );
-        let copy_raw = self.tool_button(
+        let clear = ui_button(self, "motd-clear", ButtonTone::Secondary, false, cx)
+            .gap(px(spacing::N6))
+            .h(px(size::INPUT_H))
+            .px(px(spacing::N14))
+            .activate(cx, |this, window, cx| {
+                let text = strip_codes(&this.tools.motd_text);
+                this.tools.motd_text = text.clone();
+                this.tools.motd_input.update(cx, |state, cx| {
+                    state.set_value(text, window, cx);
+                });
+                cx.notify();
+            })
+            .child(Icon::new(IconName::Eraser).size(px(size::ICON_SM)))
+            .child(t!("tools.motd.clearFormat").to_string());
+        let copy_raw = self.tool_button_action(
             "motd-copy-raw",
             IconName::Copy,
             t!("tools.motd.copyRaw").to_string(),
+            std::rc::Rc::new(|this, cx| {
+                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+                    this.tools.motd_text.clone(),
+                ));
+                this.push_sys_log(t!("tools.motd.copiedRaw").to_string());
+                cx.notify();
+            }),
             cx,
         );
-        let copy_escaped = self.tool_button(
+        let copy_escaped = self.tool_button_action(
             "motd-copy-escaped",
             IconName::Copy,
             t!("tools.motd.copyEscaped").to_string(),
+            std::rc::Rc::new(|this, cx| {
+                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+                    escape_server_properties(&this.tools.motd_text),
+                ));
+                this.push_sys_log(t!("tools.motd.copiedEscaped").to_string());
+                cx.notify();
+            }),
             cx,
         );
-        let count = self.tools.motd_text.chars().count();
+        let grad_from = self.tools.motd_grad_from;
+        let grad_to = self.tools.motd_grad_to;
+        let grad_swatch =
+            |id: &'static str, color: u32, target: AuxColorTarget, cx: &mut Context<Shell>| {
+                let anchor = std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
+                let anchor_canvas = canvas(
+                    {
+                        let anchor = anchor.clone();
+                        move |bounds, _, _| anchor.set(bounds)
+                    },
+                    |_, _, _, _| {},
+                )
+                .size_full();
+                div()
+                    .relative()
+                    .id(id)
+                    .size(px(30.))
+                    .rounded(px(radius::XS))
+                    .bg(rgba(color))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .child(anchor_canvas),
+                    )
+                    .on_click(cx.listener({
+                        let anchor = anchor.clone();
+                        move |this, _, window, cx| {
+                            let color = match target {
+                                AuxColorTarget::MotdGradFrom => this.tools.motd_grad_from,
+                                AuxColorTarget::MotdGradTo => this.tools.motd_grad_to,
+                                _ => this.tools.motd_custom_color,
+                            };
+                            open_picker(this, target, color, anchor.get(), window, cx);
+                        }
+                    }))
+                    .into_any_element()
+            };
+        let apply_gradient = ui_button(self, "motd-gradient", ButtonTone::Secondary, false, cx)
+            .gap(px(spacing::N6))
+            .h(px(size::INPUT_H))
+            .px(px(spacing::N14))
+            .activate(cx, |this, window, cx| {
+                let text = gradient_motd(
+                    &this.tools.motd_text,
+                    this.tools.motd_grad_from,
+                    this.tools.motd_grad_to,
+                );
+                this.tools.motd_text = text.clone();
+                this.tools.motd_input.update(cx, |state, cx| {
+                    state.set_value(text, window, cx);
+                });
+                cx.notify();
+            })
+            .child(t!("tools.motd.applyGradient").to_string());
+        let broadcast = self.settings.online.broadcast.clone();
+        let online_label = if broadcast.trim().is_empty() {
+            t!("tools.motd.onlineAuto").to_string()
+        } else {
+            t!("tools.motd.onlineCustom").to_string()
+        };
+        let set_advertise = ui_button(
+            self,
+            "motd-set-advertise",
+            ButtonTone::Secondary,
+            self.tools.motd_text.trim().is_empty(),
+            cx,
+        )
+        .gap(px(spacing::N6))
+        .h(px(size::INPUT_H))
+        .px(px(spacing::N14))
+        .activate(cx, |this, _, cx| {
+            this.settings.online.broadcast = this.tools.motd_text.clone();
+            this.settings.save();
+            this.push_sys_log(t!("tools.motd.advertiseSet").to_string());
+            cx.notify();
+        })
+        .child(Icon::new(IconName::Save).size(px(size::ICON_SM)))
+        .child(t!("tools.motd.setAdvertise").to_string());
+        let count = visible_length(&self.tools.motd_text);
+        let gradient_plain = strip_codes(&self.tools.motd_text);
+        let gradient_sample_text = if gradient_plain.trim().is_empty() {
+            t!("tools.motd.gradientPreview").to_string()
+        } else {
+            gradient_plain
+        };
+        let gradient_sample = gradient_motd(&gradient_sample_text, grad_from, grad_to);
         div()
+            .relative()
             .flex()
             .flex_col()
             .gap(px(spacing::N12))
             .child(
                 div()
-                    .min_h(px(84.))
+                    .min_h(px(72.))
                     .child(Textarea::new(&self.tools.motd_input)),
             )
-            .child(self.motd_preview())
             .child(
                 div()
                     .flex()
@@ -320,26 +495,147 @@ impl Shell {
                             .child(t!("tools.motd.style").to_string()),
                     )
                     .children(style_buttons)
+                    .child(div().flex_1())
                     .child(clear),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(spacing::N16))
+                    .gap(px(spacing::N6))
                     .child(
                         div()
+                            .w(px(48.))
                             .text_size(px(font::XS))
                             .text_color(rgba(self.palette.text_tertiary))
-                            .child(format!(
-                                "{} {}",
-                                t!("tools.motd.preview"),
-                                t!("tools.motd.charCount", count = count)
-                            )),
+                            .child(t!("tools.motd.gradient").to_string()),
                     )
+                    .child(grad_swatch(
+                        "motd-grad-from",
+                        grad_from,
+                        AuxColorTarget::MotdGradFrom,
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child("→"),
+                    )
+                    .child(grad_swatch(
+                        "motd-grad-to",
+                        grad_to,
+                        AuxColorTarget::MotdGradTo,
+                        cx,
+                    ))
+                    .child(apply_gradient),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N8))
+                    .child(
+                        div()
+                            .w(px(48.))
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.text_tertiary))
+                            .child(t!("tools.motd.gradientPreview").to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(self.motd_preview_text(&gradient_sample)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_secondary))
+                    .child(t!("tools.motd.preview").to_string())
+                    .child(t!("tools.motd.charCount", count = count.to_string()).to_string()),
+            )
+            .child(self.motd_preview())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N8))
                     .child(copy_raw)
                     .child(copy_escaped),
             )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N8))
+                    .pt(px(spacing::N8))
+                    .border_t_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .child(
+                        Icon::new(IconName::Server)
+                            .size(px(size::ICON_SM))
+                            .text_color(rgba(self.palette.text_tertiary)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(font::SM))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(format!(
+                                "{}{}",
+                                t!("tools.motd.onlineCurrent"),
+                                online_label
+                            )),
+                    )
+                    .child(set_advertise),
+            )
+            .child({
+                let root_bounds = self.tools.aux_picker_root.clone();
+                div().absolute().top_0().left_0().size_full().child(
+                    canvas(move |bounds, _, _| root_bounds.set(bounds), |_, _, _, _| {})
+                        .size_full(),
+                )
+            })
+            .children(if self.tools.aux_picker_target.is_some() {
+                Some(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| this.close_aux_color_picker(cx)),
+                        ),
+                )
+            } else {
+                None
+            })
+            .children(if self.tools.aux_picker_target.is_some() {
+                let pos = self.tools.aux_picker_pos;
+                Some(
+                    div()
+                        .absolute()
+                        .left(px(f32::from(pos.x)))
+                        .top(px(f32::from(pos.y)))
+                        .child(color_picker_popup(
+                            self,
+                            &self.tools.aux_picker,
+                            std::rc::Rc::new(|this, window, cx, color| {
+                                this.commit_aux_color(color, window, cx)
+                            }),
+                            std::rc::Rc::new(|this, cx| this.close_aux_color_picker(cx)),
+                            cx,
+                        )),
+                )
+            } else {
+                None
+            })
             .into_any_element()
     }
 
@@ -614,159 +910,6 @@ impl Shell {
                     .text_color(rgba(self.palette.text_tertiary))
                     .child(Icon::new(IconName::Radio).size(px(size::ICON_SM)))
                     .child(t!("tools.status.hint").to_string()),
-            )
-            .into_any_element()
-    }
-
-    pub(crate) fn settings_tools_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        if let Some(index) = self.settings_tool {
-            let tool = &TOOLS[index];
-            let content = match index {
-                0 => self.tool_status_panel(cx),
-                1 => self.tool_motd_panel(cx),
-                2 => self.tool_give_panel(cx),
-                3 => self.tool_entity_panel(cx),
-                4 => self.tool_command_panel(cx),
-                5 => self.tool_skinpaint_panel(cx),
-                6 => self.tool_seedmap_panel(cx),
-                7 => self.tool_worldpreview_panel(cx),
-                8 => self.tool_download_panel(cx),
-                _ => div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .min_h(px(240.))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("settings.tools.pending").to_string())
-                    .into_any_element(),
-            };
-            return div()
-                .flex()
-                .flex_col()
-                .gap(px(spacing::N16))
-                .h_full()
-                .min_h(px(0.))
-                .with_animation(
-                    SharedString::from(format!("tool-detail-{index}")),
-                    Animation::new(motion::NORMAL).with_easing(motion::ease),
-                    move |el, delta| el.opacity(delta),
-                )
-                .child(
-                    self.hoverable(
-                        "tool-back",
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, self.palette.surface_hover)
-                            .radius(radius::SM),
-                        cx,
-                    )
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N6))
-                    .px(px(spacing::N8))
-                    .py(px(spacing::N4))
-                    .w(px(96.))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.settings_tool = None;
-                        this.hover_states.clear();
-                        cx.notify();
-                    }))
-                    .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_SM)))
-                    .child(t!("settings.tools.back").to_string()),
-                )
-                .child(self.tool_card(
-                    t!(tool.title_key).to_string(),
-                    t!(tool.desc_key).to_string(),
-                    content,
-                ))
-                .into_any_element();
-        }
-        let cards: Vec<AnyElement> = TOOLS
-            .iter()
-            .enumerate()
-            .map(|(index, tool)| {
-                self.hoverable(
-                    SharedString::from(format!("tool-card-{index}")),
-                    HoverConfig::new()
-                        .bg(self.palette.surface_card, self.palette.surface_card)
-                        .border(self.palette.border_default, self.palette.brand)
-                        .radius(12.),
-                    cx,
-                )
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap(px(spacing::N6))
-                .min_h(px(100.))
-                .p(px(spacing::N16))
-                .rounded(px(radius::LG))
-                .border_1()
-                .border_color(rgba(self.palette.border_default))
-                .cursor_pointer()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(size::CREDIT_ICON_BOX))
-                        .mb(px(spacing::N2))
-                        .rounded(px(radius::SM))
-                        .bg(rgba(self.palette.brand_bg))
-                        .child(
-                            Icon::new(tool.icon)
-                                .size(px(size::ICON_BOX))
-                                .text_color(rgba(self.palette.brand)),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::MD))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(self.palette.text_primary))
-                        .child(t!(tool.title_key).to_string()),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .line_height(relative(font::LH_NORMAL))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!(tool.desc_key).to_string()),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.settings_tool = Some(index);
-                    cx.notify();
-                }))
-                .into_any_element()
-            })
-            .collect();
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N16))
-            .overflow_hidden()
-            .with_animation(
-                SharedString::from("tools-list"),
-                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                |el, delta| el.opacity(delta),
-            )
-            .child(
-                div()
-                    .text_size(px(font::XXL))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(self.palette.text_primary))
-                    .child(t!("tools.tabs.title").to_string()),
-            )
-            .child(
-                div()
-                    .grid()
-                    .grid_cols(3)
-                    .gap(px(spacing::N12))
-                    .children(cards),
             )
             .into_any_element()
     }

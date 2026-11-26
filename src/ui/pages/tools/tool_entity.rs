@@ -6,8 +6,8 @@ use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::Shell;
-use crate::core::tools::give::{check_fragment, max_version};
+use crate::app::{PopupId, Shell};
+use crate::core::tools::give::{check_fragment, localized, max_version};
 use crate::core::tools::give_data::VERSION_OPTIONS;
 use crate::core::tools::nbt::{
     EntityFlags, VillagerOptions, VillagerTrade, build_entity_command, build_entity_fragment,
@@ -16,7 +16,7 @@ use crate::core::tools::nbt::{
 use crate::core::tools::nbt_data::{
     NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES,
 };
-use crate::ui::components::combobox::results_popup;
+use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -26,27 +26,6 @@ impl Shell {
         self.tools
             .entity_id
             .and_then(|index| SUMMON_ENTITIES.get(index))
-    }
-
-    fn entity_query_filtered(&self, cx: &Context<Self>) -> Vec<(usize, &'static NamedEntry)> {
-        let query = self
-            .tools
-            .entity_query
-            .read(cx)
-            .value()
-            .trim()
-            .to_lowercase();
-        SUMMON_ENTITIES
-            .iter()
-            .enumerate()
-            .filter(|(_, entry)| {
-                query.is_empty()
-                    || entry.id.contains(&query)
-                    || entry.name.contains(&query)
-                    || entry.name_en.to_lowercase().contains(&query)
-            })
-            .take(50)
-            .collect()
     }
 
     fn entity_flag_values(&self) -> EntityFlags {
@@ -133,115 +112,42 @@ impl Shell {
             cx,
         );
 
-        let entity_input = div()
-            .flex()
-            .items_center()
-            .gap(px(spacing::N8))
-            .flex_1()
-            .min_w(px(0.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .max_w(px(360.))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            cx.stop_propagation();
-                            if !this.tools.entity_open {
-                                this.tools.entity_open = true;
-                                cx.notify();
-                            }
-                        }),
-                    )
-                    .child(controls::text_field(self, &self.tools.entity_query)),
-            )
-            .child(
-                div()
-                    .id("entity-item-toggle")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(size::ICON_BOX_MD))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
-                    .cursor_pointer()
-                    .text_color(rgba(palette.text_tertiary))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            cx.stop_propagation();
-                            if this.tools.entity_open {
-                                this.close_entity_list(cx);
-                            } else {
-                                this.tools.entity_closing = false;
-                                this.tools.entity_open = true;
-                                cx.notify();
-                            }
-                        }),
-                    )
-                    .child(
-                        Icon::new(if self.tools.entity_open {
-                            IconName::ChevronUp
-                        } else {
-                            IconName::ChevronDown
-                        })
-                        .size(px(size::ICON_SM)),
-                    ),
-            )
-            .into_any_element();
-        let open = self.tools.entity_open;
-        let rows: Vec<AnyElement> = if self.tools.entity_open || self.tools.entity_closing {
-            self.entity_query_filtered(cx)
-                .into_iter()
-                .map(|(index, entry)| {
-                    self.hoverable(
-                        SharedString::from(format!("entity-item-{index}")),
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, palette.surface_hover)
-                            .radius(radius::SM),
-                        cx,
-                    )
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(spacing::N8))
-                    .px(px(spacing::N8))
-                    .py(px(spacing::N5))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.tools.entity_id = Some(index);
-                        this.tools.entity_open = false;
-                        cx.notify();
-                    }))
-                    .child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(palette.text_primary))
-                            .child(entry.name.to_string()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(entry.id.to_string()),
-                    )
-                    .into_any_element()
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let entity_picker = results_popup(
+        let selected_entity = self.entity_entry().map(|entry| entry.id);
+        let options: Vec<SearchOption> = SUMMON_ENTITIES
+            .iter()
+            .map(|entry| SearchOption {
+                value: entry.id.to_string(),
+                label: localized(entry.name, entry.name_en).to_string(),
+                desc: entry.id.to_string(),
+            })
+            .collect();
+        let entity_picker = search_select(
             self,
-            SharedString::from("entity-item"),
-            open,
-            self.tools.entity_closing,
-            entity_input,
-            rows,
+            SearchSelect {
+                id: SharedString::from("entity-item"),
+                input: self.tools.entity_query.clone(),
+                open: self.tools.entity_open,
+                closing: self.tools.entity_closing,
+                options,
+                selected: selected_entity.map(str::to_string),
+                allow_custom: false,
+                on_open: std::rc::Rc::new(|this, cx| {
+                    if !this.open_popup(PopupId::EntityPicker, cx) {
+                        return;
+                    }
+                    this.tools.entity_open = true;
+                    this.tools.entity_closing = false;
+                    cx.notify();
+                }),
+                on_close: std::rc::Rc::new(|this, cx| this.close_entity_list(cx)),
+                on_pick: std::rc::Rc::new(|value, this, cx| {
+                    if let Some(index) = SUMMON_ENTITIES.iter().position(|entry| entry.id == value)
+                    {
+                        this.tools.entity_id = Some(index);
+                    }
+                    this.close_entity_list(cx);
+                }),
+            },
             cx,
         );
         let entity_section = div()
@@ -252,7 +158,13 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N8))
                     .child(label(t!("tools.entity.entity").to_string()))
-                    .child(entity_picker),
+                    .child(
+                        div()
+                            .flex_1()
+                            .max_w(px(360.))
+                            .min_w(px(0.))
+                            .child(entity_picker),
+                    ),
             )
             .into_any_element();
         let mut sections: Vec<AnyElement> = vec![entity_section];

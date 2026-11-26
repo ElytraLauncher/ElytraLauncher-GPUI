@@ -22,6 +22,20 @@ use ui::theme::*;
 rust_i18n::i18n!("locales", fallback = "zh-CN");
 
 fn main() {
+    // core 是进程级单例；在读取配置、调用下载/认证前完成身份与运行时注入。
+    let _ = elytra_domain::host::init(elytra_domain::host::Config {
+        identity: elytra_domain::host::Identity {
+            app_version: env!("CARGO_PKG_VERSION").to_string(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let _core_runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("core tokio runtime");
+    elytra_domain::util::set_handle(_core_runtime.handle().clone());
+
     let settings = Settings::load();
     let locale = settings.locale().to_string();
     rust_i18n::set_locale(&locale);
@@ -68,7 +82,8 @@ fn main() {
                 .ok()
                 .map(|image| Arc::new(image.to_rgba8())),
             window_background: WindowBackgroundAppearance::Transparent,
-            is_resizable: false,
+            is_resizable: true,
+            window_min_size: Some(size(px(size::WINDOW_W), px(size::WINDOW_H))),
             is_movable: true,
             is_minimizable: true,
             app_owns_titlebar_drag: true,

@@ -12,6 +12,8 @@ cancel = "取消"
 search = "搜索"
 save = "保存"
 copy = "复制"
+apply = "应用"
+textPreview = "Aa 文本预览"
 select = "请选择"
 
 [common.status]
@@ -207,7 +209,6 @@ download = "下载设置"
 appearance = "外观与语言"
 online = "联机设置"
 log = "启动器日志"
-tools = "工具"
 about = "关于"
 
 [settings.launch]
@@ -598,12 +599,11 @@ desc = "界面显示语言；自动模式跟随系统"
 zhCN = "中文（简体）"
 enUS = "English"
 
-[settings.tools]
-back = "返回工具列表"
-pending = "该工具面板迁移中"
+[tools.search]
+empty = "没有匹配条目"
 
 [tools.tabs]
-title = "工具"
+title = "工具箱"
 status = "服务器状态"
 motd = "MOTD 生成器"
 give = "物品 NBT 生成"
@@ -625,6 +625,18 @@ check = "检测"
 checking = "检测中…"
 hint = "联机时可用它确认主机游戏端口是否已开放；地址不填端口时默认 Java 25565 / 基岩版 19132。"
 [tools.motd]
+gradient = "渐变"
+gradientFrom = "渐变起色"
+gradientTo = "渐变止色"
+applyGradient = "应用渐变"
+gradientPreview = "渐变预览"
+copiedRaw = "已复制原始 MOTD"
+copiedEscaped = "已复制转义 MOTD"
+onlineCurrent = "当前联机广播名："
+onlineCustom = "自定义（在联机设置中可清除恢复自动）"
+onlineAuto = "自动（host 世界名）"
+setAdvertise = "设为联机广播名"
+advertiseSet = "已设为联机广播名"
 subtitle = "编辑服务器欢迎语 / 联机广播名，支持 16 色、样式与 1.16+ 渐变（§x 代码）"
 
 
@@ -648,6 +660,7 @@ noColor = "无"
 customColorTitle = "自定义颜色（§x，需 1.16+）"
 customName = "自定义名称"
 customNamePlaceholder = "留空使用默认名称"
+namePreview = "名称预览"
 lore = "背景故事"
 lorePlaceholder = "每行一条（可多行）"
 unbreakable = "破坏无效"
@@ -709,16 +722,18 @@ nbtCopied = "NBT 片段已复制"
 fullCommand = "完整指令"
 commandCopied = "指令已复制"
 outputEmpty = "（配置后生成）"
+emptyFragment = "（空）"
 addTrade = "添加交易"
 rewardExp = "奖励经验"
 selectFirst = "请先选择实体"
 
 [tools.command]
+searchPlaceholder = "搜索或直接输入…"
 title = "指令生成器"
 subtitle = "原版 Java 指令可视化生成"
 output = "生成的指令"
 copied = "指令已复制"
-outputEmpty = "（配置后生成）"
+outputEmpty = "（填写参数后生成）"
 
 [tools.command.defs.give]
 desc = "给予玩家物品（附加段可贴「物品 NBT 生成」的修饰内容）"
@@ -726,6 +741,15 @@ desc = "给予玩家物品（附加段可贴「物品 NBT 生成」的修饰内�
 item = "物品"
 count = "数量"
 nbt = "附加 NBT"
+
+
+[tools.command.defs.give.placeholders]
+item = "搜索物品…"
+nbt = "按组件/NBT 语法书写（如 custom_model_data=7 或 CustomModelData:7）；完整修饰用「物品 NBT 生成」"
+[tools.command.defs.summon.placeholders]
+nbt = "实体 NBT（如 {NoAI:1b}；村民整套 NBT 可贴村民交易工具的产物）"
+[tools.command.defs.gamerule.placeholders]
+value = "true / false / 数字（留空 = 查询）"
 
 [tools.command.defs.summon]
 desc = "生成实体（位置默认跟随执行者，NBT 可贴村民交易等场景的构造）"
@@ -757,23 +781,45 @@ rule = "规则"
 value = "值"
 
 [tools.skinpainter]
-hintLine = "滚轮缩放 · 抓手平移 · 右键拖动旋转 · Ctrl+Z 撤销"
+hintLine = "滚轮缩放 · 空格抓手 · B/E/G/I/H 工具 · Ctrl+Z 撤销"
 title = "皮肤绘画器"
-hint3d = "在 3D 模型上直接绘制（右键拖动旋转）"
+hint3d = "在 3D 模型上直接绘制（左键空白旋转，右键平移）"
 layerInner = "内层"
 layerOuter = "外层"
 import = "导入"
-mode2d = "2D"
-mode3d = "3D"
+mode2d = "展开图"
+mode3d = "3D 直绘"
 export = "导出"
 size = "笔刷"
 hint2d = "在展开图上绘制"
 subtitle = "展开图逐像素 + 3D 直绘双模式"
+brushColor = "画笔颜色"
+opacity = "不透明度"
+pixelGrid = "像素网格"
+partLabels = "部位标注"
+zoomOut = "缩小"
+zoomIn = "放大"
+fit = "适应窗口"
+resetView = "重置视角"
 brush = "画笔"
 eraser = "橡皮"
 undo = "撤销"
 clear = "清空"
 hint = "左键绘制、右键擦除；透明像素在游戏中显示为透明"
+[tools.skinpainter.regions]
+head = "头"
+hat = "帽子层"
+rightLeg = "右腿"
+body = "身体"
+rightArm = "右臂"
+rightPants = "右裤层"
+jacket = "外套层"
+rightSleeve = "右袖层"
+leftPants = "左裤层"
+leftLeg = "左腿"
+leftArm = "左臂"
+leftSleeve = "左袖层"
+
 
 [tools.seedmap]
 seedPlaceholder = "种子：数字或任意字符串"

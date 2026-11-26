@@ -430,7 +430,6 @@ pub mod size {
     pub const LAUNCH_SIDEBAR_RATIO: f32 = 0.35;
     pub const LAUNCH_SIDEBAR_MIN_W: f32 = 280.0;
     pub const LAUNCH_SIDEBAR_MAX_W: f32 = 400.0;
-    pub const CONTENT_MAX_W: f32 = 720.0;
     pub const SETTINGS_NAV_W: f32 = 180.0;
     pub const DOWNLOAD_NAV_W: f32 = 180.0;
     pub const DOWNLOAD_NAV_MIN_W: f32 = 160.0;
@@ -465,7 +464,7 @@ pub mod size {
     pub const INPUT_H: f32 = 30.0;
     pub const INPUT_H_LG: f32 = 32.0;
     pub const STATUS_DOT: f32 = 8.0;
-    pub const PAINT_TOOL: f32 = 46.0;
+    pub const PAINT_TOOL: f32 = 32.0;
     pub const BUTTON_H: f32 = 32.0;
     pub const BUTTON_H_SM: f32 = 24.0;
     pub const ROW_H: f32 = 28.0;

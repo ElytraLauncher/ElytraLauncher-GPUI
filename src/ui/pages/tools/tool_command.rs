@@ -7,9 +7,10 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::core::tools::command::{COMMANDS, CommandField, FieldKind, build};
+use crate::core::tools::command::{self, COMMANDS, CommandDef, CommandField, FieldKind, build};
 use crate::core::tools::give::{enchant_name, localized};
-use crate::core::tools::give_data::ENCHANTMENTS;
+use crate::core::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
+use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
 use crate::ui::theme::*;
 
@@ -20,11 +21,17 @@ impl Shell {
         for field in def.fields {
             let key = format!("{}:{}", def.id, field.key);
             let value = match field.kind {
-                FieldKind::Text | FieldKind::Num | FieldKind::Item => self
+                FieldKind::Text | FieldKind::Num => self
                     .tools
                     .command_inputs
                     .get(&key)
                     .map(|input| input.read(cx).value().to_string())
+                    .unwrap_or_default(),
+                FieldKind::Item => self
+                    .tools
+                    .command_selects
+                    .get(&key)
+                    .cloned()
                     .unwrap_or_default(),
                 FieldKind::Textarea => self
                     .tools
@@ -32,6 +39,30 @@ impl Shell {
                     .get(&key)
                     .map(|area| area.read(cx).value().to_string())
                     .unwrap_or_default(),
+                FieldKind::Search => {
+                    let input = self
+                        .tools
+                        .command_inputs
+                        .get(&key)
+                        .map(|input| input.read(cx).value().trim().to_string())
+                        .unwrap_or_default();
+                    let selected = self
+                        .tools
+                        .command_selects
+                        .get(&key)
+                        .cloned()
+                        .unwrap_or_default();
+                    let selected_label = field
+                        .options
+                        .and_then(|options| options.iter().find(|entry| entry.id == selected))
+                        .map(|entry| command::option_label(def.id, entry))
+                        .unwrap_or_default();
+                    if input.is_empty() || input == selected_label {
+                        selected
+                    } else {
+                        input
+                    }
+                }
                 _ => self
                     .tools
                     .command_selects
@@ -44,42 +75,55 @@ impl Shell {
         values
     }
 
-    fn command_label(&self, field: &CommandField) -> String {
-        match field.kind {
-            FieldKind::Search => {
-                let selected = self
-                    .tools
-                    .command_selects
-                    .get(&format!(
-                        "{}:{}",
-                        COMMANDS[self.tools.command_active].id, field.key
-                    ))
-                    .cloned()
-                    .unwrap_or_default();
-                field
-                    .options
-                    .and_then(|options| options.iter().find(|entry| entry.id == selected))
-                    .map(|entry| localized(entry.name, entry.name_en).to_string())
-                    .unwrap_or_else(|| selected.clone())
-            }
-            FieldKind::EnchantSearch => {
-                let selected = self
-                    .tools
-                    .command_selects
-                    .get(&format!(
-                        "{}:{}",
-                        COMMANDS[self.tools.command_active].id, field.key
-                    ))
-                    .cloned()
-                    .unwrap_or_default();
-                if selected.is_empty() {
-                    "—".to_string()
-                } else {
-                    enchant_name(&selected)
-                }
-            }
-            _ => String::new(),
-        }
+    fn command_search_field(
+        &self,
+        def: &CommandDef,
+        field: &CommandField,
+        options: Vec<SearchOption>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let key = format!("{}:{}", def.id, field.key);
+        let Some(input) = self.tools.command_inputs.get(&key) else {
+            return div().into_any_element();
+        };
+        let id = format!("command-search-{key}");
+        let open = self.open_select.as_deref() == Some(id.as_str());
+        let closing = self.select_closing.as_deref() == Some(id.as_str());
+        let selected = self.tools.command_selects.get(&key).cloned();
+        let pick_key = key.clone();
+        let open_id = id.clone();
+        let close_id = id.clone();
+        let select = search_select(
+            self,
+            SearchSelect {
+                id: SharedString::from(id),
+                input: input.clone(),
+                open,
+                closing,
+                options,
+                selected,
+                allow_custom: field.kind == FieldKind::Search,
+                on_open: std::rc::Rc::new(move |this, cx| {
+                    this.toggle_select(SharedString::from(open_id.clone()), cx);
+                }),
+                on_close: std::rc::Rc::new(move |this, cx| {
+                    if this.open_select.as_deref() == Some(close_id.as_str()) {
+                        this.close_select(cx);
+                    }
+                }),
+                on_pick: std::rc::Rc::new(move |value, this, cx| {
+                    this.tools.command_selects.insert(pick_key.clone(), value);
+                    this.close_select(cx);
+                }),
+            },
+            cx,
+        );
+        div()
+            .flex_1()
+            .min_w(px(0.))
+            .max_w(px(360.))
+            .child(select)
+            .into_any_element()
     }
 
     pub(crate) fn tool_command_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -103,14 +147,15 @@ impl Shell {
                         rgba(palette.border_default)
                     })
                     .bg(if active {
-                        rgba(palette.brand_bg)
+                        rgba(palette.surface_page)
                     } else {
-                        rgba(color::TRANSPARENT)
+                        rgba(palette.surface_hover)
                     })
+                    .font_family("Consolas")
                     .cursor_pointer()
                     .text_size(px(font::SM))
                     .text_color(if active {
-                        rgba(palette.brand)
+                        rgba(palette.text_primary)
                     } else {
                         rgba(palette.text_secondary)
                     })
@@ -127,21 +172,36 @@ impl Shell {
         for field in def.fields {
             let key = format!("{}:{}", def.id, field.key);
             let label = div()
-                .w(px(96.))
+                .w(px(92.))
                 .flex_none()
                 .text_size(px(font::BASE))
                 .text_color(rgba(palette.text_secondary))
                 .child(t!(field.label_key).to_string());
             let control: AnyElement = match field.kind {
-                FieldKind::Text | FieldKind::Num | FieldKind::Item => {
+                FieldKind::Text | FieldKind::Num => {
                     let input = self.tools.command_inputs.get(&key);
+                    let container = if field.kind == FieldKind::Num {
+                        div().w(px(96.))
+                    } else {
+                        div().flex_1().min_w(px(0.))
+                    };
                     match input {
-                        Some(input) => div()
-                            .w(px(240.))
+                        Some(input) => container
                             .child(Input::new(input).h(px(30.)))
                             .into_any_element(),
                         None => div().into_any_element(),
                     }
+                }
+                FieldKind::Item => {
+                    let options = GIVE_ITEMS
+                        .iter()
+                        .map(|item| SearchOption {
+                            value: item.id.to_string(),
+                            label: localized(item.name, item.name_en).to_string(),
+                            desc: item.id.to_string(),
+                        })
+                        .collect();
+                    self.command_search_field(def, field, options, cx)
                 }
                 FieldKind::Textarea => {
                     let area = self.tools.command_areas.get(&key);
@@ -155,75 +215,35 @@ impl Shell {
                     }
                 }
                 FieldKind::Search => {
-                    let options: Vec<(String, String)> = field
+                    let options = field
                         .options
                         .map(|entries| {
                             entries
                                 .iter()
-                                .map(|entry| {
-                                    (
-                                        entry.id.to_string(),
-                                        localized(entry.name, entry.name_en).to_string(),
-                                    )
+                                .map(|entry| SearchOption {
+                                    value: entry.id.to_string(),
+                                    label: command::option_label(def.id, entry),
+                                    desc: if def.id == "gamerule" {
+                                        String::new()
+                                    } else {
+                                        entry.id.to_string()
+                                    },
                                 })
                                 .collect()
                         })
                         .unwrap_or_default();
-                    let current = self.command_label(field);
-                    let command_id = def.id;
-                    let field_key = field.key;
-                    let select = controls::select_field(
-                        self,
-                        "command-search",
-                        current,
-                        options,
-                        std::rc::Rc::new(move |index, this, cx| {
-                            let options = COMMANDS
-                                .iter()
-                                .find(|command| command.id == command_id)
-                                .and_then(|command| {
-                                    command.fields.iter().find(|field| field.key == field_key)
-                                })
-                                .and_then(|field| field.options);
-                            if let Some(entries) = options
-                                && let Some(entry) = entries.get(index)
-                            {
-                                this.tools.command_selects.insert(
-                                    format!("{command_id}:{field_key}"),
-                                    entry.id.to_string(),
-                                );
-                            }
-                            cx.notify();
-                        }),
-                        cx,
-                    );
-                    div().w(px(260.)).child(select).into_any_element()
+                    self.command_search_field(def, field, options, cx)
                 }
                 FieldKind::EnchantSearch => {
-                    let options: Vec<(String, String)> = ENCHANTMENTS
+                    let options = ENCHANTMENTS
                         .iter()
-                        .map(|enchant| (enchant.id.to_string(), enchant_name(enchant.id)))
+                        .map(|enchant| SearchOption {
+                            value: enchant.id.to_string(),
+                            label: enchant_name(enchant.id),
+                            desc: enchant.id.to_string(),
+                        })
                         .collect();
-                    let current = self.command_label(field);
-                    let command_id = def.id;
-                    let field_key = field.key;
-                    let select = controls::select_field(
-                        self,
-                        "command-enchant",
-                        current,
-                        options,
-                        std::rc::Rc::new(move |index, this, cx| {
-                            if let Some(enchant) = ENCHANTMENTS.get(index) {
-                                this.tools.command_selects.insert(
-                                    format!("{command_id}:{field_key}"),
-                                    enchant.id.to_string(),
-                                );
-                            }
-                            cx.notify();
-                        }),
-                        cx,
-                    );
-                    div().w(px(260.)).child(select).into_any_element()
+                    self.command_search_field(def, field, options, cx)
                 }
                 FieldKind::Target => {
                     let targets = ["@p", "@a", "@s", "@r", "@e"];
@@ -282,16 +302,17 @@ impl Shell {
                     .into_any_element()
                 }
             };
-            fields.push(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .mb(px(spacing::N8))
-                    .child(label)
-                    .child(control)
-                    .into_any_element(),
-            );
+            let row = div()
+                .flex()
+                .gap(px(spacing::N8))
+                .mb(px(spacing::N8))
+                .child(label)
+                .child(control);
+            fields.push(if field.kind == FieldKind::Textarea {
+                row.items_start().into_any_element()
+            } else {
+                row.items_center().into_any_element()
+            });
         }
 
         let values = self.command_values(cx);

@@ -393,6 +393,7 @@ impl Shell {
                                         .left_0()
                                         .h_full()
                                         .w(relative(used_pct))
+                                        .rounded(px(radius::XS))
                                         .bg(rgba(self.palette.danger)),
                                 )
                                 .child(

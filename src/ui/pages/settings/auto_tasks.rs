@@ -6,7 +6,7 @@ use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::Shell;
+use crate::app::{PopupId, Shell};
 use crate::core::config::settings::{AutoTaskAction, BackupScope};
 use crate::ui::components::menu::dropdown;
 use crate::ui::motion::HoverConfig;
@@ -585,12 +585,12 @@ impl Shell {
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        this.auto_add_menu = if this.auto_add_menu == Some(phase) {
-                            None
-                        } else {
-                            Some(phase)
-                        };
-                        cx.notify();
+                        if this.auto_add_menu == Some(phase) {
+                            this.close_auto_menu(cx);
+                        } else if this.open_popup(PopupId::AutoMenu, cx) {
+                            this.auto_add_menu = Some(phase);
+                            cx.notify();
+                        }
                     }),
                 )
                 .child(Icon::new(IconName::Plus).size(px(size::ICON_XS)))

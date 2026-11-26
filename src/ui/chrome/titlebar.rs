@@ -117,6 +117,15 @@ impl Shell {
     }
 
     pub(crate) fn nav_item(&self, nav: Nav, active: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        let active_tasks = if nav == Nav::Tasks {
+            self.install
+                .tasks
+                .iter()
+                .filter(|task| !task.done.load(std::sync::atomic::Ordering::Relaxed))
+                .count()
+        } else {
+            0
+        };
         self.hoverable(
             SharedString::from(format!("nav-{}", nav as u8)),
             HoverConfig::new()
@@ -151,6 +160,7 @@ impl Shell {
         .font_weight(FontWeight::MEDIUM)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, _, cx| {
+            this.close_all_transient_popups(cx);
             this.active = nav;
             if nav == Nav::Download
                 && this.install.vanilla_versions.is_empty()
@@ -163,6 +173,24 @@ impl Shell {
         }))
         .child(Icon::new(nav.icon()).size(px(size::ICON_MD)))
         .child(nav.label())
+        .child(if active_tasks > 0 {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .min_w(px(16.))
+                .h(px(16.))
+                .px(px(spacing::N4))
+                .rounded(px(radius::MD))
+                .bg(rgba(self.palette.logo_bg))
+                .text_size(px(font::XS))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgba(self.palette.brand_dark))
+                .child(active_tasks.to_string())
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        })
     }
 
     pub(crate) fn window_button(

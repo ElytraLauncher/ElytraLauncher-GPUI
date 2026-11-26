@@ -33,12 +33,16 @@ impl InitData {
         } = self;
 
         Shell {
-            active: match std::env::var("ELY_PAGE").as_deref() {
-                Ok("settings") => Nav::Settings,
-                Ok("skins") => Nav::Skins,
-                Ok("download") => Nav::Download,
-                Ok("tasks") => Nav::Tasks,
-                _ => Nav::Launch,
+            active: if std::env::var("ELY_TOOL").is_ok() {
+                Nav::Tools
+            } else {
+                match std::env::var("ELY_PAGE").as_deref() {
+                    Ok("settings") => Nav::Settings,
+                    Ok("skins") => Nav::Skins,
+                    Ok("download") => Nav::Download,
+                    Ok("tasks") => Nav::Tasks,
+                    _ => Nav::Launch,
+                }
             },
             detail_tab: DetailTab::Worlds,
             game_dir,
@@ -59,12 +63,9 @@ impl InitData {
             game_dir_name,
             rename_target: None,
             pending_delete: None,
-            settings_tab: if std::env::var("ELY_TOOL").is_ok() {
-                SettingsTab::Tools
-            } else {
-                SettingsTab::Launch
-            },
+            settings_tab: SettingsTab::Launch,
             open_select: None,
+            popup: Default::default(),
             select_closing: None,
             select_above: HashMap::new(),
             select_highlight: HashMap::new(),
@@ -82,10 +83,17 @@ impl InitData {
             auto_worlds,
             auto_add_menu: None,
             auto_next_step_id,
-            settings_tool: match std::env::var("ELY_TOOL").as_deref() {
-                Ok("motd") => Some(1),
-                Ok("skinpaint") => Some(5),
-                _ => None,
+            tools_tab: match std::env::var("ELY_TOOL").as_deref() {
+                Ok("status") => 0,
+                Ok("motd") => 1,
+                Ok("give") => 2,
+                Ok("entity") => 3,
+                Ok("command") => 4,
+                Ok("skinpaint") => 5,
+                Ok("seedmap") => 6,
+                Ok("worldpreview") => 7,
+                Ok("download") => 8,
+                _ => 0,
             },
             rename_error: None,
             rename_state,

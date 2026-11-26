@@ -4,7 +4,7 @@ use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::{AuthMode, Shell};
+use crate::app::{AuthMode, PopupId, Shell};
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::motion::HoverConfig;
@@ -103,7 +103,7 @@ impl Shell {
                                     cx.stop_propagation();
                                     if this.accounts.offline_open {
                                         this.close_offline(cx);
-                                    } else {
+                                    } else if this.open_popup(PopupId::OfflineAccount, cx) {
                                         this.accounts.offline_closing = false;
                                         this.accounts.offline_open = true;
                                         this.chevron_key += 1;

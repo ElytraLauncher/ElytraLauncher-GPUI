@@ -110,3 +110,17 @@ pub(crate) fn slider(_shell: &Shell, state: &Entity<SliderState>, disabled: bool
         .child(Slider::new(state).disabled(disabled).w_full())
         .into_any_element()
 }
+
+/// 窄容器用滑条：不保留 120px 最小宽度，避免撑破底栏分组。
+pub(crate) fn slider_compact(
+    _shell: &Shell,
+    state: &Entity<SliderState>,
+    disabled: bool,
+) -> AnyElement {
+    div()
+        .w_full()
+        .flex_1()
+        .min_w(px(0.))
+        .child(Slider::new(state).disabled(disabled).w_full())
+        .into_any_element()
+}

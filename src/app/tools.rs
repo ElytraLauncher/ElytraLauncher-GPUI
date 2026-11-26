@@ -1,5 +1,16 @@
 use super::*;
+use crate::app::popups::place_popup;
+use crate::core::tools::give::{enchant_name, hex_to_section_x, localized};
 use crate::core::tools::{command, give_data, nbt};
+use crate::ui::components::color_picker::AuxColorPicker;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AuxColorTarget {
+    MotdColor,
+    MotdGradFrom,
+    MotdGradTo,
+    GiveColor,
+}
 
 /// 工具箱：物品、实体、指令、MOTD、下载与种子面板状态。
 pub(crate) struct ToolsState {
@@ -51,6 +62,13 @@ pub(crate) struct ToolsState {
     pub(crate) tool_status_edition: String,
     pub(crate) motd_input: Entity<TextareaState>,
     pub(crate) motd_text: String,
+    pub(crate) motd_grad_from: u32,
+    pub(crate) motd_grad_to: u32,
+    pub(crate) motd_custom_color: u32,
+    pub(crate) aux_picker: Entity<AuxColorPicker>,
+    pub(crate) aux_picker_target: Option<AuxColorTarget>,
+    pub(crate) aux_picker_root: Rc<std::cell::Cell<Bounds<Pixels>>>,
+    pub(crate) aux_picker_pos: Point<Pixels>,
     pub(crate) tool_dl_urls_input: Entity<TextareaState>,
     pub(crate) tool_dl_dir_input: Entity<InputState>,
     pub(crate) tool_dl_max_files: u32,
@@ -58,6 +76,8 @@ pub(crate) struct ToolsState {
     pub(crate) tool_dl_segments_input: Entity<InputState>,
     pub(crate) tool_dl_segments: u32,
     pub(crate) tool_seed_input: Entity<InputState>,
+    /// 皮肤绘画器色板弹层是否展开。
+    pub(crate) paint_palette_open: bool,
 }
 
 impl ToolsState {
@@ -69,31 +89,82 @@ impl ToolsState {
         for def in command::COMMANDS {
             for field in def.fields {
                 let key = format!("{}:{}", def.id, field.key);
+                let placeholder = command::field_placeholder(def.id, field.key)
+                    .map(|key| t!(key).to_string())
+                    .unwrap_or_default();
                 match field.kind {
-                    command::FieldKind::Text
-                    | command::FieldKind::Num
-                    | command::FieldKind::Item => {
+                    command::FieldKind::Text | command::FieldKind::Num => {
                         command_inputs.insert(
                             key,
                             cx.new(|cx| {
-                                InputState::new(window, cx).default_value(field.default.to_string())
+                                InputState::new(window, cx)
+                                    .default_value(field.default.to_string())
+                                    .placeholder(placeholder.clone())
                             }),
                         );
                     }
+                    command::FieldKind::Item => {
+                        command_inputs.insert(
+                            key,
+                            cx.new(|cx| {
+                                InputState::new(window, cx).placeholder(if placeholder.is_empty() {
+                                    t!("tools.give.itemPlaceholder").to_string()
+                                } else {
+                                    placeholder.clone()
+                                })
+                            }),
+                        );
+                    }
+                    command::FieldKind::Search | command::FieldKind::EnchantSearch => {
+                        let default_label = match field.kind {
+                            command::FieldKind::Search => field
+                                .options
+                                .and_then(|options| {
+                                    options.iter().find(|entry| entry.id == field.default)
+                                })
+                                .map(|entry| command::option_label(def.id, entry))
+                                .unwrap_or_default(),
+                            _ if field.default.is_empty() => String::new(),
+                            _ => enchant_name(field.default),
+                        };
+                        command_inputs.insert(
+                            key.clone(),
+                            cx.new(|cx| {
+                                InputState::new(window, cx)
+                                    .default_value(default_label)
+                                    .placeholder(t!("tools.command.searchPlaceholder").to_string())
+                            }),
+                        );
+                        command_selects.insert(key, field.default.to_string());
+                    }
                     command::FieldKind::Textarea => {
-                        command_areas.insert(key, cx.new(|cx| TextareaState::new(window, cx)));
+                        command_areas.insert(
+                            key,
+                            cx.new(|cx| {
+                                TextareaState::new(window, cx).placeholder(placeholder.clone())
+                            }),
+                        );
                     }
                     command::FieldKind::Check => {
                         command_checks.insert(key, field.default == "true");
                     }
-                    _ => {
+                    command::FieldKind::Target => {
                         command_selects.insert(key, field.default.to_string());
                     }
                 }
             }
         }
+        let entity_default_id = crate::core::tools::nbt_data::SUMMON_ENTITIES
+            .iter()
+            .position(|entry| entry.id == "zombie")
+            .unwrap_or(0);
+        let entity_default_label = crate::core::tools::nbt_data::SUMMON_ENTITIES
+            .get(entity_default_id)
+            .map(|entry| localized(entry.name, entry.name_en).to_string())
+            .unwrap_or_default();
         let entity_query = cx.new(|cx| {
             InputState::new(window, cx)
+                .default_value(entity_default_label)
                 .placeholder(t!("tools.entity.entityPlaceholder").to_string())
         });
         let entity_name = cx.new(|cx| {
@@ -111,8 +182,18 @@ impl ToolsState {
             TextareaState::new(window, cx)
                 .placeholder(t!("tools.entity.extraPlaceholder").to_string())
         });
+        let give_default_item = give_data::GIVE_ITEMS
+            .iter()
+            .position(|item| item.id == "stone")
+            .unwrap_or(0);
+        let give_default_label = give_data::GIVE_ITEMS
+            .get(give_default_item)
+            .map(|item| localized(item.name, item.name_en).to_string())
+            .unwrap_or_default();
         let give_item_query = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("tools.give.itemPlaceholder").to_string())
+            InputState::new(window, cx)
+                .default_value(give_default_label)
+                .placeholder(t!("tools.give.itemPlaceholder").to_string())
         });
         let give_name = cx.new(|cx| {
             InputState::new(window, cx)
@@ -137,6 +218,7 @@ impl ToolsState {
                 .placeholder(t!("tools.status.addressPlaceholder").to_string())
         });
         let initial_motd = std::env::var("ELY_MOTD").unwrap_or_default();
+        let aux_picker = cx.new(|_| AuxColorPicker::new(0xFFAA00FF));
         let motd_input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(3)
@@ -167,7 +249,7 @@ impl ToolsState {
         });
         Self {
             give_version: give_data::VERSION_OPTIONS.len() - 1,
-            give_item: None,
+            give_item: Some(give_default_item),
             give_item_query,
             give_item_open: false,
             give_item_closing: false,
@@ -186,7 +268,7 @@ impl ToolsState {
             give_raw_modern,
             give_raw_legacy,
             entity_version: give_data::VERSION_OPTIONS.len() - 1,
-            entity_id: None,
+            entity_id: Some(entity_default_id),
             entity_query,
             entity_open: false,
             entity_closing: false,
@@ -214,6 +296,13 @@ impl ToolsState {
             tool_status_edition: "java".into(),
             motd_input,
             motd_text: initial_motd,
+            motd_grad_from: 0xFFAA00FF,
+            motd_grad_to: 0xFF5555FF,
+            motd_custom_color: 0xFFAA00FF,
+            aux_picker,
+            aux_picker_target: None,
+            aux_picker_root: std::rc::Rc::new(std::cell::Cell::new(Bounds::default())),
+            aux_picker_pos: point(px(0.), px(0.)),
             tool_dl_urls_input,
             tool_dl_dir_input,
             tool_dl_max_files: 3,
@@ -221,6 +310,86 @@ impl ToolsState {
             tool_dl_segments_input,
             tool_dl_segments: 8,
             tool_seed_input,
+            paint_palette_open: false,
         }
+    }
+}
+
+impl Shell {
+    pub(crate) fn open_aux_color_picker(
+        &mut self,
+        target: AuxColorTarget,
+        color: u32,
+        anchor: Bounds<Pixels>,
+        _window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.open_popup(PopupId::ColorPicker(target), cx) {
+            return;
+        }
+        let root = self.tools.aux_picker_root.get();
+        self.tools.aux_picker_pos = place_popup(anchor, root, size(px(252.), px(320.)), 8.0);
+        self.tools.aux_picker_target = Some(target);
+        self.tools.aux_picker.update(cx, |picker, cx| {
+            picker.set_color(color);
+            picker.drag = None;
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn close_aux_color_picker(&mut self, cx: &mut Context<Self>) {
+        if let Some(target) = self.tools.aux_picker_target.take() {
+            self.popup_closed(PopupId::ColorPicker(target));
+        }
+        self.tools.aux_picker.update(cx, |picker, cx| {
+            picker.drag = None;
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn commit_aux_color(
+        &mut self,
+        color: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self.tools.aux_picker_target else {
+            return;
+        };
+        let rgb = color >> 8;
+        let hex = format!(
+            "#{:02X}{:02X}{:02X}",
+            (rgb >> 16) & 0xFF,
+            (rgb >> 8) & 0xFF,
+            rgb & 0xFF
+        );
+        match target {
+            AuxColorTarget::MotdColor => {
+                self.tools.motd_custom_color = color;
+                if let Some(code) = hex_to_section_x(&hex) {
+                    let mut text = self.tools.motd_input.read(cx).value().to_string();
+                    text.push_str(&code);
+                    self.tools.motd_input.update(cx, |state, cx| {
+                        state.set_value(text.clone(), window, cx);
+                    });
+                    self.tools.motd_text = text;
+                }
+            }
+            AuxColorTarget::MotdGradFrom => self.tools.motd_grad_from = color,
+            AuxColorTarget::MotdGradTo => self.tools.motd_grad_to = color,
+            AuxColorTarget::GiveColor => {
+                if let Some(code) = hex_to_section_x(&hex) {
+                    self.tools.give_color = code;
+                }
+                self.tools.give_hex.update(cx, |state, cx| {
+                    state.set_value(hex, window, cx);
+                });
+            }
+        }
+        self.tools.aux_picker_target = None;
+        self.popup_closed(PopupId::ColorPicker(target));
+        cx.notify();
     }
 }

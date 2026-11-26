@@ -31,18 +31,13 @@ impl Shell {
             self.close_dialog(id, cx);
             return;
         }
-        if self.active == Nav::Settings && self.settings_tool.is_some() {
-            self.settings_tool = None;
-            self.hover_states.clear();
-            cx.notify();
-            return;
-        }
         if self.active == Nav::Launch && self.instance_detail {
             self.instance_detail = false;
             cx.notify();
             return;
         }
         if self.active != Nav::Launch {
+            self.close_all_transient_popups(cx);
             self.active = Nav::Launch;
             cx.notify();
         }

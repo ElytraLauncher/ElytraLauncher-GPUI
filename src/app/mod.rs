@@ -8,7 +8,7 @@ use crate::core::game::versions::{self, VersionEntry};
 use crate::core::install::version_install::InstallProgress;
 use crate::core::jdk::JdkInfo;
 use crate::core::skin::avatar::steve_avatar;
-use crate::core::skin::skin3d::{render_skin, render_skin_preview};
+use crate::core::skin::skin3d::{render_skin, render_skin_preview_animated};
 use crate::ui::motion::HoverState;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
@@ -28,9 +28,13 @@ mod install_tasks;
 mod launch;
 mod navigation;
 mod overlays;
+mod popups;
 mod preferences;
 mod skin;
+pub(crate) use skin::PaintPickerPart;
 mod tools;
+pub(crate) use popups::PopupId;
+pub(crate) use tools::AuxColorTarget;
 
 use crate::ui::pages::settings::SettingsTab;
 
@@ -69,6 +73,7 @@ pub(crate) enum Nav {
     Download,
     Tasks,
     Settings,
+    Tools,
     InstanceManage,
     Skins,
 }
@@ -84,13 +89,14 @@ impl Nav {
             Nav::Download => t!("nav.download").to_string(),
             Nav::Tasks => t!("nav.downloadDetail").to_string(),
             Nav::Settings => t!("nav.settings").to_string(),
+            Nav::Tools => t!("tools.tabs.title").to_string(),
             Nav::InstanceManage => t!("launch.action.selectVersion").to_string(),
             Nav::Skins => t!("skin.studio.title").to_string(),
         }
     }
 
     pub(crate) fn is_detail(self) -> bool {
-        matches!(self, Nav::InstanceManage | Nav::Skins)
+        matches!(self, Nav::Tools | Nav::InstanceManage | Nav::Skins)
     }
 
     pub(crate) fn icon(self) -> IconName {
@@ -99,6 +105,7 @@ impl Nav {
             Nav::Download => IconName::Download,
             Nav::Tasks => IconName::ListChecks,
             Nav::Settings => IconName::Settings,
+            Nav::Tools => IconName::Wrench,
             Nav::InstanceManage => IconName::LayoutGrid,
             Nav::Skins => IconName::User,
         }
@@ -110,7 +117,7 @@ impl Nav {
             Nav::Download => 112.0,
             Nav::Tasks => 102.0,
             Nav::Settings => 82.0,
-            Nav::InstanceManage | Nav::Skins => 100.0,
+            Nav::Tools | Nav::InstanceManage | Nav::Skins => 100.0,
         }
     }
 }
@@ -147,6 +154,7 @@ pub(crate) struct Shell {
     pub(crate) pending_delete: Option<(String, String)>,
     pub(crate) settings_tab: SettingsTab,
     pub(crate) open_select: Option<SharedString>,
+    pub(crate) popup: popups::PopupState,
     pub(crate) select_closing: Option<SharedString>,
     pub(crate) select_above: HashMap<SharedString, bool>,
     pub(crate) select_highlight: HashMap<SharedString, usize>,
@@ -164,7 +172,7 @@ pub(crate) struct Shell {
     pub(crate) auto_worlds: Vec<String>,
     pub(crate) auto_add_menu: Option<usize>,
     pub(crate) auto_next_step_id: u64,
-    pub(crate) settings_tool: Option<usize>,
+    pub(crate) tools_tab: usize,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
     pub(crate) search_results: Vec<Project>,
@@ -210,8 +218,16 @@ fn swap_rb(pixels: &mut [u8]) {
 }
 
 /// 64×64 RGBA → 3D 预览图。
-fn render_skin3d(pixels: &[u8], yaw: f32, pitch: f32, slim: bool) -> Option<Arc<RenderImage>> {
-    let image = render_skin_preview(pixels, yaw, pitch, 8.0, slim);
+fn render_skin3d(
+    pixels: &[u8],
+    yaw: f32,
+    pitch: f32,
+    slim: bool,
+    animation: usize,
+    phase: f32,
+    unit: f32,
+) -> Option<Arc<RenderImage>> {
+    let image = render_skin_preview_animated(pixels, yaw, pitch, unit, slim, animation, phase);
     let mut rgba = image.pixels;
     swap_rb(&mut rgba);
     let buffer = image::RgbaImage::from_raw(image.width, image.height, rgba)?;
@@ -282,6 +298,7 @@ impl Shell {
             Nav::Download => self.download_page(window, cx),
             Nav::Tasks => self.tasks_page(cx),
             Nav::Settings => self.settings_page(cx),
+            Nav::Tools => self.tools_page(cx),
             Nav::InstanceManage => self.instance_page(cx),
             Nav::Skins => self.skins_page(cx),
         };

@@ -266,6 +266,7 @@ impl Shell {
                 this.settings.online.allow_relay = false;
                 this.settings.save();
             } else {
+                this.close_all_transient_popups(cx);
                 this.accounts.relay_confirm_open = true;
             }
             cx.notify();

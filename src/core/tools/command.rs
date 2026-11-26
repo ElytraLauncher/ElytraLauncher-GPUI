@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use crate::core::tools::command_data::{GAMERULES, NamedEntry, POTION_EFFECTS};
-use crate::core::tools::give::normalize_fragment;
+use crate::core::tools::gamerule_data;
+use crate::core::tools::give::{localized, normalize_fragment};
 use crate::core::tools::nbt_data::SUMMON_ENTITIES;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,6 +36,33 @@ pub struct CommandDef {
     pub name: &'static str,
     pub desc_key: &'static str,
     pub fields: &'static [CommandField],
+}
+
+/// `/gamerule` 选项显示为 `中文名（规则 ID）`；其他指令保留原标签。
+pub fn option_label(def_id: &str, entry: &NamedEntry) -> String {
+    let name = if def_id == "gamerule" {
+        gamerule_data::label(entry.id)
+            .map(|(zh, en)| localized(zh, en))
+            .unwrap_or_else(|| localized(entry.name, entry.name_en))
+    } else {
+        localized(entry.name, entry.name_en)
+    };
+    if def_id == "gamerule" {
+        format!("{name}（{}）", entry.id)
+    } else {
+        name.to_string()
+    }
+}
+
+/// 指令参数字段的默认占位文案（对齐 Tauri 的 placeholders）。
+pub fn field_placeholder(def_id: &str, field_key: &str) -> Option<&'static str> {
+    match (def_id, field_key) {
+        ("give", "item") => Some("tools.command.defs.give.placeholders.item"),
+        ("give", "nbt") => Some("tools.command.defs.give.placeholders.nbt"),
+        ("summon", "nbt") => Some("tools.command.defs.summon.placeholders.nbt"),
+        ("gamerule", "value") => Some("tools.command.defs.gamerule.placeholders.value"),
+        _ => None,
+    }
 }
 
 const GIVE_FIELDS: &[CommandField] = &[

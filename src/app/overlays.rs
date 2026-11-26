@@ -45,6 +45,7 @@ impl Shell {
         }
         self.instance_expanded = false;
         self.instance_closing = true;
+        self.popup_closed(PopupId::InstanceList);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -87,6 +88,7 @@ impl Shell {
         }
         self.dir_menu_open = false;
         self.dir_menu_closing = true;
+        self.popup_closed(PopupId::DirMenu);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -108,6 +110,7 @@ impl Shell {
         }
         self.accounts.offline_open = false;
         self.accounts.offline_closing = true;
+        self.popup_closed(PopupId::OfflineAccount);
         self.chevron_key += 1;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -124,6 +127,17 @@ impl Shell {
         .detach();
     }
 
+    /// 收起皮肤绘画器的 HSV 色板。
+    pub(crate) fn close_skin_palette(&mut self, cx: &mut Context<Self>) {
+        let was_open = self.tools.paint_palette_open || self.skin.paint_picker_drag.is_some();
+        self.tools.paint_palette_open = false;
+        self.skin.paint_picker_drag = None;
+        self.popup_closed(PopupId::SkinPalette);
+        if was_open {
+            cx.notify();
+        }
+    }
+
     /// 收起物品搜索浮层（带收起动画）。
     pub(crate) fn close_give_items(&mut self, cx: &mut Context<Self>) {
         if !self.tools.give_item_open {
@@ -131,6 +145,7 @@ impl Shell {
         }
         self.tools.give_item_open = false;
         self.tools.give_item_closing = true;
+        self.popup_closed(PopupId::GiveItemPicker);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -152,6 +167,7 @@ impl Shell {
         }
         self.tools.entity_open = false;
         self.tools.entity_closing = true;
+        self.popup_closed(PopupId::EntityPicker);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -173,6 +189,7 @@ impl Shell {
         };
         self.select_closing = Some(id.clone());
         self.open_select = None;
+        self.popup_closed(PopupId::Select(id.clone()));
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -195,6 +212,9 @@ impl Shell {
             self.close_select(cx);
             return;
         }
+        if !self.open_popup(PopupId::Select(id.clone()), cx) {
+            return;
+        }
         self.select_closing = None;
         self.open_select = Some(id);
         cx.notify();
@@ -206,6 +226,7 @@ impl Shell {
             return;
         };
         self.auto_menu_closing = Some(phase);
+        self.popup_closed(PopupId::AutoMenu);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -224,24 +245,7 @@ impl Shell {
 
     /// 启动当前实例（离线账号 + 本地已装配版本）。
     pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
-        if self.open_select.is_some() {
-            self.close_select(cx);
-        }
-        if self.auto_add_menu.is_some() {
-            self.close_auto_menu(cx);
-        }
-        if self.dir_menu_open {
-            self.close_dir_menu(cx);
-        }
-        if self.accounts.offline_open {
-            self.close_offline(cx);
-        }
-        if self.tools.give_item_open {
-            self.close_give_items(cx);
-        }
-        if self.tools.entity_open {
-            self.close_entity_list(cx);
-        }
+        self.close_all_transient_popups(cx);
     }
 
     pub(crate) fn start_online_close(&mut self, cx: &mut Context<Self>) {

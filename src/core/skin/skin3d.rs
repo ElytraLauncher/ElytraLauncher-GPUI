@@ -8,6 +8,29 @@ pub struct SkinImage {
     pub pixels: Vec<u8>,
 }
 
+/// 3D 预览姿态：animation 0=无、1=待机、2=行走，phase 为弧度。
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pose {
+    pub animation: usize,
+    pub phase: f32,
+}
+
+type HitBuffer = Vec<Option<(u32, u32, u8)>>;
+
+/// 3D 直绘拾取参数：屏幕坐标、目标图层与当前姿态。
+#[derive(Clone, Copy, Debug)]
+pub struct PickSpec {
+    pub screen: (f32, f32),
+    pub layer: u8,
+    pub pose: Pose,
+}
+
+struct PickBuffer {
+    layer: u8,
+    hits: HitBuffer,
+    depths: Vec<f32>,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct V3 {
     x: f32,
@@ -34,6 +57,8 @@ struct VoxelBox {
     v: f32,
     inflate: f32,
     mirror: bool,
+    /// 绕 X 轴摆动弧度(四肢动画),枢轴在盒子顶部中心。
+    swing: f32,
 }
 
 /// UV 矩形（左上角 + 宽高，皮肤像素）。
@@ -131,7 +156,7 @@ fn faces_of(b: &VoxelBox) -> [FaceDef; 6] {
 }
 
 /// 组装玩家模型（原点：双脚间地面中心，y 向上，z 向正面）。
-fn build_player(slim: bool, legacy: bool) -> Vec<VoxelBox> {
+fn build_player(slim: bool, legacy: bool, animation: usize, phase: f32) -> Vec<VoxelBox> {
     let arm_w = if slim { 3.0_f32 } else { 4.0_f32 };
     let arm_d = 4.0_f32;
     let arm_x = if slim { 5.5_f32 } else { 6.0_f32 };
@@ -152,9 +177,10 @@ fn build_player(slim: bool, legacy: bool) -> Vec<VoxelBox> {
                 v: uv.1,
                 inflate,
                 mirror,
+                swing: 0.0,
             }
         };
-    vec![
+    let mut boxes = vec![
         mk(0.0, 28.0, 8.0, 8.0, 8.0, UV_HEAD, 0.0, false),
         mk(0.0, 28.0, 8.0, 8.0, 8.0, UV_HAT, INFLATE_HEAD, false),
         mk(0.0, 18.0, 8.0, 12.0, 4.0, UV_BODY, 0.0, false),
@@ -211,7 +237,30 @@ fn build_player(slim: bool, legacy: bool) -> Vec<VoxelBox> {
             INFLATE_LIMB,
             legacy,
         ),
-    ]
+    ];
+    // 摆动以肩/髋顶部为枢轴;手脚反相,行走时更自然。
+    match animation {
+        1 => {
+            let idle = phase.sin() * 0.06;
+            boxes[4].swing = idle;
+            boxes[5].swing = idle;
+            boxes[6].swing = -idle;
+            boxes[7].swing = -idle;
+        }
+        2 => {
+            let walk = phase.sin() * 0.6;
+            boxes[4].swing = walk;
+            boxes[5].swing = walk;
+            boxes[6].swing = -walk;
+            boxes[7].swing = -walk;
+            boxes[8].swing = -walk;
+            boxes[9].swing = -walk;
+            boxes[10].swing = walk;
+            boxes[11].swing = walk;
+        }
+        _ => {}
+    }
+    boxes
 }
 
 struct PaintedFace {
@@ -279,7 +328,7 @@ pub struct PickResult {
 
 /// 渲染皮肤（`yaw`/`pitch` 为弧度；`unit` 为每体素像素数）。
 pub fn render_skin(pixels: &[u8], yaw: f32, pitch: f32, unit: f32, slim: bool) -> SkinImage {
-    render_impl(pixels, yaw, pitch, unit, slim, None)
+    render_impl(pixels, yaw, pitch, unit, slim, None, Pose::default())
 }
 
 /// 预览渲染：透明像素显示棋盘格。
@@ -290,7 +339,28 @@ pub fn render_skin_preview(
     unit: f32,
     slim: bool,
 ) -> SkinImage {
-    render_impl(pixels, yaw, pitch, unit, slim, None)
+    render_impl(pixels, yaw, pitch, unit, slim, None, Pose::default())
+}
+
+/// 带姿态的预览渲染：animation 0=无、1=待机、2=行走，phase 为弧度。
+pub fn render_skin_preview_animated(
+    pixels: &[u8],
+    yaw: f32,
+    pitch: f32,
+    unit: f32,
+    slim: bool,
+    animation: usize,
+    phase: f32,
+) -> SkinImage {
+    render_impl(
+        pixels,
+        yaw,
+        pitch,
+        unit,
+        slim,
+        None,
+        Pose { animation, phase },
+    )
 }
 
 /// 3D 直绘拾取：给定预览坐标（逻辑像素），返回皮肤像素与图层。
@@ -300,19 +370,23 @@ pub fn pick_skin(
     pitch: f32,
     unit: f32,
     slim: bool,
-    screen_x: f32,
-    screen_y: f32,
+    spec: PickSpec,
 ) -> Option<PickResult> {
     // 预览尺寸 = 20×36 体素（与渲染一致），unit 由调用方按显示尺寸换算。
-    let mut hits: Vec<Option<(u32, u32, u8)>> = Vec::new();
-    let image = render_impl(pixels, yaw, pitch, unit, slim, Some(&mut hits));
-    let px = screen_x.floor() as i64;
-    let py = screen_y.floor() as i64;
+    let mut pick = PickBuffer {
+        layer: spec.layer,
+        hits: Vec::new(),
+        depths: Vec::new(),
+    };
+    let image = render_impl(pixels, yaw, pitch, unit, slim, Some(&mut pick), spec.pose);
+    let px = spec.screen.0.floor() as i64;
+    let py = spec.screen.1.floor() as i64;
     if px < 0 || py < 0 || px >= image.width as i64 || py >= image.height as i64 {
         return None;
     }
     let index = (py as u32 * image.width + px as u32) as usize;
-    hits.get(index)
+    pick.hits
+        .get(index)
         .copied()
         .flatten()
         .map(|(x, y, layer)| PickResult { x, y, layer })
@@ -324,7 +398,8 @@ fn render_impl(
     pitch: f32,
     unit: f32,
     slim: bool,
-    mut hits: Option<&mut Vec<Option<(u32, u32, u8)>>>,
+    mut pick: Option<&mut PickBuffer>,
+    pose: Pose,
 ) -> SkinImage {
     let (sin_y, cos_y) = yaw.sin_cos();
     let (sin_p, cos_p) = pitch.sin_cos();
@@ -334,20 +409,40 @@ fn render_impl(
     let mut max_x = f32::NEG_INFINITY;
     let mut max_y = f32::NEG_INFINITY;
 
-    for voxel in build_player(slim, false) {
+    for voxel in build_player(slim, false, pose.animation, pose.phase) {
+        let (swing_sin, swing_cos) = voxel.swing.sin_cos();
+        let pivot = voxel.h / 2.0;
         for face in faces_of(&voxel) {
+            // 法线与顶点做同一旋转,背面剔除与明暗才不会错位。
+            let normal = if voxel.swing == 0.0 {
+                face.normal
+            } else {
+                V3::new(
+                    face.normal.x,
+                    face.normal.y * swing_cos - face.normal.z * swing_sin,
+                    face.normal.y * swing_sin + face.normal.z * swing_cos,
+                )
+            };
             // 背面剔除：法线转视空间后深度分量 > 0 才朝向观察者。
-            let nz1 = face.normal.x * sin_y + face.normal.z * cos_y;
-            let depth_normal = face.normal.y * sin_p + nz1 * cos_p;
+            let nz1 = normal.x * sin_y + normal.z * cos_y;
+            let depth_normal = normal.y * sin_p + nz1 * cos_p;
             if depth_normal <= 1e-4 {
                 continue;
             }
             let mut points = [(0.0_f32, 0.0_f32); 4];
             let mut zs = [0.0_f32; 4];
             for (index, corner) in face.corners.iter().enumerate() {
+                let (mut ly, mut lz) = (corner.y, corner.z);
+                if voxel.swing != 0.0 {
+                    let dy = ly - pivot;
+                    let ny = pivot + dy * swing_cos - lz * swing_sin;
+                    let nz = dy * swing_sin + lz * swing_cos;
+                    ly = ny;
+                    lz = nz;
+                }
                 let wx = voxel.cx + corner.x;
-                let wy = voxel.cy + corner.y;
-                let wz = voxel.cz + corner.z;
+                let wy = voxel.cy + ly;
+                let wz = voxel.cz + lz;
                 let (sx, sy, depth) = project(wx, wy, wz, cos_y, sin_y, cos_p, sin_p);
                 points[index] = (sx, sy);
                 zs[index] = depth;
@@ -360,7 +455,7 @@ fn render_impl(
                 points,
                 zs,
                 uv: face.uv,
-                shade: shade_for(face.normal),
+                shade: shade_for(normal),
                 layer: if voxel.inflate > 0.0 { 1 } else { 0 },
             });
         }
@@ -384,9 +479,12 @@ fn render_impl(
 
     let mut color = vec![0u8; (width * height * 4) as usize];
     let mut z_buffer = vec![f32::NEG_INFINITY; (width * height) as usize];
-    if let Some(hit_buffer) = hits.as_mut() {
-        hit_buffer.clear();
-        hit_buffer.resize((width * height) as usize, None);
+    if let Some(pick) = pick.as_deref_mut() {
+        pick.hits.clear();
+        pick.hits.resize((width * height) as usize, None);
+        pick.depths.clear();
+        pick.depths
+            .resize((width * height) as usize, f32::NEG_INFINITY);
     }
 
     for face in &faces {
@@ -442,18 +540,30 @@ fn render_impl(
                     }
                     let z = w0 * za + w1 * zb + w2 * zc;
                     let index = (py * width + px) as usize;
+                    let tx = (w0 * ua + w1 * ub + w2 * uc).floor() as i32;
+                    let ty = (w0 * va + w1 * vb + w2 * vc).floor() as i32;
+                    // 拾取按目标图层单独维护深度：外层挡住内层时仍能画内层。
+                    if let Some(pick) = pick.as_deref_mut()
+                        && face.layer == pick.layer
+                        && z > pick.depths[index]
+                    {
+                        pick.depths[index] = z;
+                        pick.hits[index] = Some((tx as u32, ty as u32, face.layer));
+                    }
                     if z <= z_buffer[index] {
                         continue;
                     }
-                    let tx = (w0 * ua + w1 * ub + w2 * uc).floor() as i32;
-                    let ty = (w0 * va + w1 * vb + w2 * vc).floor() as i32;
                     let pixel = match texel(pixels, tx, ty) {
                         Some(pixel) => pixel,
                         None => {
-                            // 预览：透明像素垫棋盘格（4 像素一格），否则空白皮肤看起来是空白。
-                            let checker =
-                                ((tx.max(0) as u32 / 4) + (ty.max(0) as u32 / 4)) % 2 == 0;
-                            let tone = if checker { 200u8 } else { 170u8 };
+                            // 第二层透明处必须透出内层；只有内层空白才垫棋盘。
+                            if face.layer > 0 {
+                                continue;
+                            }
+                            // 棋盘按每个皮肤像素一格（与 Tauri checkerTexture 一致），
+                            // 4 像素一组会显得非常粗糙。
+                            let checker = (tx + ty).rem_euclid(2) == 0;
+                            let tone = if checker { 204u8 } else { 182u8 };
                             [tone, tone, tone, 255]
                         }
                     };
@@ -464,11 +574,6 @@ fn render_impl(
                     color[offset + 2] = ((pixel[2] as f32 * shade) as u32).min(255) as u8;
                     color[offset + 3] = 255;
                     z_buffer[index] = z;
-                    if let Some(hit_buffer) = hits.as_mut()
-                        && let Some(slot) = hit_buffer.get_mut(index)
-                    {
-                        *slot = Some((tx as u32, ty as u32, face.layer));
-                    }
                 }
             }
         }

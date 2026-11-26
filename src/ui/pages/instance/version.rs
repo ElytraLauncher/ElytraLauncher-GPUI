@@ -435,6 +435,7 @@ impl Shell {
                                                         .cursor_pointer()
                                                         .on_click(cx_ref.listener(
                                                             move |this, _, _, cx| {
+                                                                this.close_all_transient_popups(cx);
                                                                 this.pending_delete = Some((
                                                                     delete_kind.clone(),
                                                                     delete_name.clone(),
@@ -886,34 +887,64 @@ impl Shell {
                     ),
             )
             .child(
-                self.hoverable(
-                    "manage-instances",
-                    HoverConfig::new()
-                        .bg(self.palette.surface_card, self.palette.surface_card)
-                        .border(self.palette.border_default, self.palette.brand)
-                        .fg(self.palette.text_secondary, self.palette.brand)
-                        .radius(radius::MD),
-                    cx,
-                )
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(px(spacing::N6))
-                .py(px(spacing::N8))
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(self.palette.border_strong))
-                .bg(rgba(self.palette.surface_card))
-                .text_size(px(font::SM))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.active = Nav::InstanceManage;
-                    cx.notify();
-                }))
-                .child(Icon::new(IconName::LayoutGrid).size(px(size::ICON_SM)))
-                .child(t!("launch.action.selectVersion").to_string()),
+                div()
+                    .flex()
+                    .gap(px(spacing::N8))
+                    .w_full()
+                    .child(self.launch_shortcut(
+                        "manage-instances",
+                        IconName::LayoutGrid,
+                        t!("launch.action.selectVersion").to_string(),
+                        Nav::InstanceManage,
+                        cx,
+                    ))
+                    .child(self.launch_shortcut(
+                        "open-tools",
+                        IconName::Wrench,
+                        t!("tools.tabs.title").to_string(),
+                        Nav::Tools,
+                        cx,
+                    )),
             )
+    }
+
+    fn launch_shortcut(
+        &self,
+        id: &'static str,
+        icon: IconName,
+        label: String,
+        target: Nav,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        self.hoverable(
+            id,
+            HoverConfig::new()
+                .bg(self.palette.surface_card, self.palette.surface_card)
+                .border(self.palette.border_default, self.palette.brand)
+                .fg(self.palette.text_secondary, self.palette.brand)
+                .radius(radius::MD),
+            cx,
+        )
+        .flex()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap(px(spacing::N6))
+        .py(px(spacing::N8))
+        .rounded(px(radius::MD))
+        .border_1()
+        .border_color(rgba(self.palette.border_strong))
+        .bg(rgba(self.palette.surface_card))
+        .text_size(px(font::SM))
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.active = target;
+            cx.notify();
+        }))
+        .child(Icon::new(icon).size(px(size::ICON_SM)))
+        .child(label)
+        .into_any_element()
     }
 }
 
