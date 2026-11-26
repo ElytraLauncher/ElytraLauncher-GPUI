@@ -3,65 +3,53 @@
 use std::sync::atomic::Ordering;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{InstallTaskState, Shell};
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::badge::{Badge, BadgeTone, badge};
+use crate::ui::components::button::{IconActionTone, icon_action};
+use crate::ui::components::empty::{EmptyState, empty_state};
+use crate::ui::components::progress::{ProgressBar, progress_bar};
 use crate::ui::theme::*;
 
 impl Shell {
-    fn task_status(&self, task: &InstallTaskState) -> (String, u32, String) {
+    fn task_status(&self, task: &InstallTaskState) -> (String, BadgeTone, String) {
         let error = task.error.lock().ok().and_then(|value| value.clone());
         let finished = task.done.load(Ordering::Relaxed);
         let cancelled = task.cancel.load(Ordering::Relaxed);
         if let Some(error) = error {
             return (
                 t!("tasks.status.failed").to_string(),
-                self.palette.danger,
+                BadgeTone::Danger,
                 error.lines().next().unwrap_or("").to_string(),
             );
         }
         if finished {
             return (
                 t!("tasks.status.done").to_string(),
-                self.palette.success,
+                BadgeTone::Success,
                 String::new(),
             );
         }
         if cancelled {
             return (
                 t!("tasks.status.cancelled").to_string(),
-                self.palette.text_tertiary,
+                BadgeTone::Neutral,
                 String::new(),
             );
         }
         (
             t!("tasks.status.running").to_string(),
-            self.palette.brand,
+            BadgeTone::Brand,
             String::new(),
         )
     }
 
-    pub(crate) fn tasks_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// 任务总览统计块：整体进度、任务数与剩余文件数。
+    fn tasks_overview(&self, total_percent: f32, total_done: u64, total_all: u64) -> AnyElement {
         let palette = self.palette;
-        let mut total_done = 0u64;
-        let mut total_all = 0u64;
-        for task in &self.install.tasks {
-            if let Ok(progress) = task.progress.lock() {
-                total_done += progress.done;
-                total_all += progress.total;
-            }
-        }
-        let total_percent = if total_all > 0 {
-            (total_done as f32 / total_all as f32 * 100.0).clamp(0.0, 100.0)
-        } else {
-            0.0
-        };
-        let has_tasks = !self.install.tasks.is_empty();
-
-        let overview = div()
+        div()
             .flex()
             .items_center()
             .gap(px(spacing::N28))
@@ -98,22 +86,15 @@ impl Shell {
                                     .child("%"),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(60.))
-                            .h(px(8.))
-                            .rounded(px(radius::XS))
-                            .bg(rgba(palette.surface_hover))
-                            .overflow_hidden()
-                            .child(
-                                div()
-                                    .h_full()
-                                    .w(relative(total_percent / 100.0))
-                                    .rounded(px(radius::XS))
-                                    .bg(rgba(palette.brand)),
-                            ),
-                    )
+                    .child(div().flex().flex_1().min_w(px(60.)).child(progress_bar(
+                        self,
+                        ProgressBar {
+                            percent: total_percent,
+                            height: 8.0,
+                            fill: palette.brand,
+                            track: Some(palette.surface_hover),
+                        },
+                    )))
                     .child(
                         div()
                             .text_size(px(font::SM))
@@ -148,7 +129,27 @@ impl Shell {
                                 .child(format!("{}", total_all.saturating_sub(total_done))),
                         ),
                 ),
-            );
+            )
+            .into_any_element()
+    }
+
+    pub(crate) fn tasks_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let palette = self.palette;
+        let mut total_done = 0u64;
+        let mut total_all = 0u64;
+        for task in &self.install.tasks {
+            if let Ok(progress) = task.progress.lock() {
+                total_done += progress.done;
+                total_all += progress.total;
+            }
+        }
+        let total_percent = if total_all > 0 {
+            (total_done as f32 / total_all as f32 * 100.0).clamp(0.0, 100.0)
+        } else {
+            0.0
+        };
+        let has_tasks = !self.install.tasks.is_empty();
+        let overview = self.tasks_overview(total_percent, total_done, total_all);
 
         let cards: Vec<AnyElement> = self
             .install
@@ -161,7 +162,7 @@ impl Shell {
                     .lock()
                     .map(|value| value.clone())
                     .unwrap_or_default();
-                let (status_text, status_color, error_text) = self.task_status(task);
+                let (status_text, status_tone, error_text) = self.task_status(task);
                 let canceled = task.cancel.load(Ordering::Relaxed);
                 let finished = task.done.load(Ordering::Relaxed);
                 let percent = if progress.total > 0 {
@@ -194,32 +195,22 @@ impl Shell {
                                     .text_color(rgba(palette.text_primary))
                                     .child(task.title.clone()),
                             )
-                            .child(
-                                div()
-                                    .px(px(spacing::N7))
-                                    .py(px(spacing::N2))
-                                    .rounded(px(radius::XS))
-                                    .bg(rgba(palette.surface_hover))
-                                    .text_size(px(font::XS))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgba(status_color))
-                                    .child(status_text),
-                            )
+                            .child(badge(self, Badge::new(status_text, status_tone)))
                             .children(if !finished && !canceled {
                                 Some(
-                                    ui_button(
+                                    icon_action(
                                         self,
                                         SharedString::from(format!("task-cancel-{index}")),
-                                        ButtonTone::Ghost,
-                                        false,
+                                        IconName::X,
+                                        IconActionTone::Neutral,
+                                        size::ICON_BOX_LG,
                                         cx,
                                     )
-                                    .size(px(size::ICON_BOX_LG))
-                                    .px(px(0.))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.cancel_install(index, cx);
-                                    }))
-                                    .child(Icon::new(IconName::X).size(px(size::ICON_SM))),
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.cancel_install(index, cx);
+                                        },
+                                    )),
                                 )
                             } else {
                                 None
@@ -231,21 +222,15 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .h(px(6.))
-                                    .rounded(px(radius::XXS))
-                                    .bg(rgba(palette.surface_hover))
-                                    .overflow_hidden()
-                                    .child(
-                                        div()
-                                            .h_full()
-                                            .w(relative(percent / 100.0))
-                                            .rounded(px(radius::XXS))
-                                            .bg(rgba(palette.brand)),
-                                    ),
-                            )
+                            .child(progress_bar(
+                                self,
+                                ProgressBar {
+                                    percent,
+                                    height: 6.0,
+                                    fill: palette.brand,
+                                    track: Some(palette.surface_hover),
+                                },
+                            ))
                             .child(
                                 div()
                                     .text_size(px(font::SM))
@@ -275,31 +260,14 @@ impl Shell {
             .collect();
 
         let body: AnyElement = if !has_tasks {
-            div()
-                .flex_1()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(spacing::N8))
-                .child(
-                    Icon::new(IconName::Download)
-                        .size(px(44.))
-                        .text_color(rgba(palette.text_tertiary)),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::MD))
-                        .text_color(rgba(palette.text_secondary))
-                        .child(t!("tasks.empty").to_string()),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(t!("tasks.emptyHint").to_string()),
-                )
-                .into_any_element()
+            empty_state(
+                self,
+                EmptyState::page(t!("tasks.empty").to_string())
+                    .icon(IconName::Download)
+                    .icon_size(44.)
+                    .hint(t!("tasks.emptyHint").to_string())
+                    .grow(),
+            )
         } else {
             div()
                 .flex_1()

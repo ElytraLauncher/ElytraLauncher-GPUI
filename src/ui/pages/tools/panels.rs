@@ -2,7 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::input::Textarea;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -12,53 +12,31 @@ use crate::tools::motd::{
 };
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::card::{SectionCard, section_card};
 use crate::ui::theme::*;
 
+use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;
+use crate::ui::components::empty::{EmptyState, empty_hint, empty_state};
+use crate::ui::components::field::number_input;
 use crate::ui::motion::HoverConfig;
 
 impl Shell {
-    /// 工具详情卡（对齐 Tauri `.tool-card`）：16×18 内边距、8px 圆角、标题 15 / 副标题 12。
+    /// 工具详情卡（对齐 Tauri `.tool-card`）：紧凑密度 + 标题/副标题。
     pub(crate) fn tool_card(
         &self,
         title: String,
         subtitle: String,
         content: AnyElement,
     ) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .min_w(px(0.))
-            .px(px(spacing::N18))
-            .py(px(spacing::N16))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .rounded(px(radius::MD))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::N4))
-                    .mb(px(spacing::N14))
-                    .child(
-                        div()
-                            .text_size(px(font::LG))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(subtitle),
-                    ),
-            )
-            .child(content)
-            .into_any_element()
+        section_card(
+            self,
+            SectionCard::new(content)
+                .title(title)
+                .subtitle(subtitle)
+                .compact(),
+        )
     }
 
     pub(crate) fn tool_button(
@@ -238,18 +216,17 @@ impl Shell {
             .iter()
             .map(|(color, code)| {
                 let code = code.to_string();
-                div()
-                    .id(SharedString::from(format!("motd-color-{code}")))
-                    .size(px(size::ICON_ACTION))
-                    .rounded(px(radius::XS))
-                    .bg(rgba(*color))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        insert_code(&format!("§{code}"), this, window, cx);
-                    }))
-                    .into_any_element()
+                color_swatch(
+                    self,
+                    SharedString::from(format!("motd-color-{code}")),
+                    *color,
+                    false,
+                    size::ICON_ACTION,
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    insert_code(&format!("§{code}"), this, window, cx);
+                }))
+                .into_any_element()
             })
             .collect();
         let custom_color = self.tools.motd_custom_color;
@@ -739,22 +716,14 @@ impl Shell {
                             .text_color(rgba(self.palette.text_secondary))
                             .child(t!("tools.download.concurrent").to_string()),
                     )
-                    .child(
-                        div()
-                            .w(px(56.))
-                            .child(Input::new(&self.tools.tool_dl_files_input).h(px(30.))),
-                    )
+                    .child(number_input(self, &self.tools.tool_dl_files_input, 56.))
                     .child(
                         div()
                             .text_size(px(font::SM))
                             .text_color(rgba(self.palette.text_secondary))
                             .child(t!("tools.download.segments").to_string()),
                     )
-                    .child(
-                        div()
-                            .w(px(56.))
-                            .child(Input::new(&self.tools.tool_dl_segments_input).h(px(30.))),
-                    ),
+                    .child(number_input(self, &self.tools.tool_dl_segments_input, 56.)),
             )
             .child(
                 div()
@@ -764,19 +733,10 @@ impl Shell {
                     .child(start)
                     .child(clear),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .min_h(px(120.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("tools.download.empty").to_string()),
-            )
+            .child(empty_state(
+                self,
+                EmptyState::panel(t!("tools.download.empty").to_string(), 120.),
+            ))
             .into_any_element()
     }
 
@@ -810,19 +770,10 @@ impl Shell {
                     )
                     .child(view),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .min_h(px(280.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("tools.seedmap.empty").to_string()),
-            )
+            .child(empty_state(
+                self,
+                EmptyState::panel(t!("tools.seedmap.empty").to_string(), 280.),
+            ))
             .into_any_element()
     }
 
@@ -838,19 +789,10 @@ impl Shell {
             .flex_col()
             .gap(px(spacing::N12))
             .child(pick)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .min_h(px(280.))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("tools.worldpreview.empty").to_string()),
-            )
+            .child(empty_state(
+                self,
+                EmptyState::panel(t!("tools.worldpreview.empty").to_string(), 280.),
+            ))
             .into_any_element()
     }
 
@@ -906,10 +848,8 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(spacing::N6))
-                    .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.text_tertiary))
                     .child(Icon::new(IconName::Radio).size(px(size::ICON_SM)))
-                    .child(t!("tools.status.hint").to_string()),
+                    .child(empty_hint(self, t!("tools.status.hint").to_string())),
             )
             .into_any_element()
     }

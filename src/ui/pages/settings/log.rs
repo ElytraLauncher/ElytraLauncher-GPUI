@@ -1,14 +1,15 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::components::card::{SectionCard, section_card};
 use crate::ui::components::controls;
+use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -18,22 +19,20 @@ impl Shell {
                          label: String,
                          action: controls::ActionHandler|
          -> AnyElement {
-            ui_button(
+            action_button(
                 self,
                 SharedString::from(format!("slog-{id}")),
+                Some(icon),
+                label,
                 ButtonTone::Secondary,
+                ButtonSize::Sm,
                 false,
                 cx,
             )
-            .gap(px(spacing::N4))
-            .h(px(size::BUTTON_H_SM))
-            .px(px(spacing::N10))
             .activate(cx, move |this, _, cx| {
                 action(this, cx);
                 cx.notify();
             })
-            .child(Icon::new(icon).size(px(size::ICON_SM)))
-            .child(label)
             .into_any_element()
         };
         let log_dir = self.game_dir.join("logs");
@@ -57,77 +56,51 @@ impl Shell {
                 cx.notify();
             }),
         );
+        let empty_message = t!("settings.log.empty").to_string();
         let text = self.log_text.clone().unwrap_or_else(|| {
             if self.sys_log.is_empty() {
-                t!("settings.log.empty").to_string()
+                empty_message.clone()
             } else {
                 self.sys_log.join("\n")
             }
         });
-        div()
+        let actions = div()
             .flex()
-            .flex_col()
-            .p(px(spacing::N20))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .rounded(px(radius::LG))
-            .child(
-                div()
-                    .flex()
-                    .items_end()
-                    .justify_between()
-                    .gap(px(spacing::N12))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(spacing::N2))
-                            .min_w(px(0.))
-                            .child(
-                                div()
-                                    .text_size(px(font::LG))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(self.palette.text_primary))
-                                    .child(t!("settings.log.title").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .child(t!("settings.log.subtitle").to_string()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N8))
-                            .flex_none()
-                            .child(open_dir)
-                            .child(refresh),
-                    ),
-            )
-            .child(
-                div()
-                    .id("slog-pre")
-                    .mt(px(spacing::N12))
-                    .p(px(spacing::N12))
-                    .max_h(px(size::LOG_VIEW_MAX_H))
-                    .min_h(px(size::LOG_VIEW_MIN_H))
-                    .overflow_y_scroll()
-                    .on_scroll(|_, _, cx| cx.stop_propagation())
-                    .bg(rgba(self.palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .rounded(px(radius::MD))
-                    .font_family("Consolas")
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_CODE))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(text),
-            )
-            .into_any_element()
+            .items_center()
+            .gap(px(spacing::N8))
+            .flex_none()
+            .child(open_dir)
+            .child(refresh)
+            .into_any_element();
+        let log_view = if text.trim().is_empty() || text == empty_message {
+            empty_state(self, EmptyState::panel(empty_message, size::LOG_VIEW_MIN_H))
+        } else {
+            div()
+                .id("slog-pre")
+                .p(px(spacing::N12))
+                .max_h(px(size::LOG_VIEW_MAX_H))
+                .min_h(px(size::LOG_VIEW_MIN_H))
+                .overflow_y_scroll()
+                .on_scroll(|_, _, cx| cx.stop_propagation())
+                .bg(rgba(self.palette.surface_card))
+                .border_1()
+                .border_color(rgba(self.palette.border_default))
+                .rounded(px(radius::MD))
+                .font_family("Consolas")
+                .text_size(px(font::SM))
+                .line_height(relative(font::LH_CODE))
+                .text_color(rgba(self.palette.text_secondary))
+                .child(text)
+                .into_any_element()
+        };
+        section_card(
+            self,
+            SectionCard::new(div().flex().flex_col().child(log_view).into_any_element())
+                .title(t!("settings.log.title").to_string())
+                .subtitle(t!("settings.log.subtitle").to_string())
+                .actions(actions)
+                .compact(),
+        )
     }
 }
 

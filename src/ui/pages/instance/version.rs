@@ -8,7 +8,13 @@ use rust_i18n::t;
 
 use crate::app::model::versions::loader_title;
 use crate::app::{Nav, Shell};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
 use crate::ui::components::controls;
+use crate::ui::components::empty::{EmptyState, empty_state};
+use crate::ui::components::list_row::{ResourceRow, resource_row};
+use crate::ui::components::nav::{NavColumn, NavItemSpec, nav_column, nav_item_spec};
 use crate::ui::format::fmt_size;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::{color, font, lerp_color, motion, radius, size, spacing};
@@ -181,7 +187,10 @@ impl Shell {
                 .items_center()
                 .justify_center()
                 .size_full()
-                .child(t!("settings.version.select.noVersions").to_string())
+                .child(empty_state(
+                    self,
+                    EmptyState::page(t!("settings.version.select.noVersions").to_string()),
+                ))
                 .into_any_element();
         };
         div()
@@ -198,20 +207,7 @@ impl Shell {
         version: &crate::app::model::versions::VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut nav = div()
-            .id("settings-nav")
-            .w(px(240.))
-            .h_full()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .p(px(spacing::N12))
-            .min_h_0()
-            .overflow_y_scroll()
-            .bg(rgba(self.palette.surface_card))
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default));
+        let mut children: Vec<AnyElement> = Vec::new();
         for tab in DetailTab::all() {
             let active = self.detail_tab == tab;
             let tab_id = tab as u8;
@@ -222,79 +218,58 @@ impl Shell {
                 .map(|state| state.hovered)
                 .unwrap_or(false);
             let refreshable = !tab.dir_name().is_empty() && tab != DetailTab::Export;
-            let label = tab.label();
-
-            let mut item = self
-                .hoverable(
-                    id,
-                    HoverConfig::new()
-                        .bg(
-                            if active {
-                                self.palette.brand_bg
-                            } else {
-                                color::TRANSPARENT
-                            },
-                            self.palette.surface_hover,
-                        )
-                        .radius(radius::SM),
+            let mut spec = NavItemSpec::new(id, tab.icon(), tab.label(), active);
+            if refreshable {
+                let refresh = icon_action(
+                    self,
+                    SharedString::from(format!("settings-refresh-{tab_id}")),
+                    IconName::RefreshCw,
+                    IconActionTone::Brand,
+                    22.,
                     cx,
                 )
-                .h(px(36.))
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .px(px(spacing::N12))
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .text_size(px(font::BASE))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(if active {
-                    rgba(self.palette.brand)
-                } else {
-                    rgba(self.palette.text_secondary)
-                })
+                .opacity(if hovered { 1.0 } else { 0.0 })
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.detail_tab = tab;
                     this.refresh_detail_items();
-                    this.hover_states.clear();
                     cx.notify();
-                }))
-                .child(Icon::new(tab.icon()).size(px(16.)).text_color(if active {
-                    rgba(self.palette.brand)
-                } else {
-                    rgba(self.palette.text_tertiary)
-                }))
-                .child(div().flex_1().min_w_0().child(label));
-            if refreshable {
-                item = item.child(
+                }));
+                spec = spec.trailing(
                     div()
-                        .id(SharedString::from(format!("settings-refresh-{tab_id}")))
-                        .w(px(22.))
-                        .h(px(22.))
-                        .flex_none()
+                        .flex_1()
                         .flex()
                         .items_center()
-                        .justify_center()
-                        .rounded(px(radius::SM))
-                        .opacity(if hovered { 1.0 } else { 0.0 })
-                        .hover(|style| style.bg(rgba(self.palette.brand_bg)))
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.detail_tab = tab;
-                            this.refresh_detail_items();
-                            cx.notify();
-                        }))
-                        .child(
-                            Icon::new(IconName::RefreshCw)
-                                .size(px(12.))
-                                .text_color(rgba(self.palette.text_tertiary)),
-                        ),
+                        .justify_end()
+                        .child(refresh)
+                        .into_any_element(),
                 );
             }
-            nav = nav.child(item);
+            children.push(
+                nav_item_spec(self, spec, cx)
+                    .h(px(36.))
+                    .text_size(px(font::BASE))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.detail_tab = tab;
+                        this.refresh_detail_items();
+                        this.hover_states.clear();
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
         }
         let _ = version;
-        nav.into_any_element()
+        nav_column(
+            self,
+            NavColumn {
+                width: 240.,
+                min_width: None,
+                padding_x: spacing::N12,
+                padding_y: spacing::N12,
+                scroll: true,
+                children,
+            },
+        )
     }
 
     fn instance_settings_body(
@@ -365,22 +340,17 @@ impl Shell {
             );
         }
         if !query.is_empty() && total == 0 {
-            page = page.child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(font::BASE))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(
-                        t!(
-                            "settings.version.setup.mods.noMatch",
-                            query = query.as_str()
-                        )
-                        .to_string(),
-                    ),
-            );
+            page = page.child(empty_state(
+                self,
+                EmptyState::text(
+                    t!(
+                        "settings.version.setup.mods.noMatch",
+                        query = query.as_str()
+                    )
+                    .to_string(),
+                )
+                .grow(),
+            ));
             return page.into_any_element();
         }
         let mut panel = div()
@@ -452,21 +422,15 @@ impl Shell {
                     ),
             );
         if items.is_empty() {
-            panel = panel.child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .p(px(spacing::N24))
-                    .text_size(px(font::BASE))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(if is_mods {
-                        t!("launch.version.emptyMods").to_string()
-                    } else {
-                        self.detail_tab.empty()
-                    }),
-            );
+            panel = panel.child(empty_state(
+                self,
+                EmptyState::text(if is_mods {
+                    t!("launch.version.emptyMods").to_string()
+                } else {
+                    self.detail_tab.empty()
+                })
+                .grow(),
+            ));
         } else {
             let mut list = div()
                 .id("settings-resource-list")
@@ -494,43 +458,33 @@ impl Shell {
         label: String,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .id(id)
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .px(px(spacing::N10))
-            .py(px(spacing::N6))
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .text_size(px(font::SM))
-            .text_color(rgba(self.palette.text_secondary))
-            .cursor_pointer()
-            .hover(|style| {
-                style
-                    .border_color(rgba(self.palette.brand))
-                    .text_color(rgba(self.palette.brand))
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if id == "settings-open-folder" {
-                    if let Some(dir) = this.current_version_dir() {
-                        let target = if this.detail_tab.dir_name().is_empty() {
-                            dir
-                        } else {
-                            dir.join(this.detail_tab.dir_name())
-                        };
-                        let _ = std::fs::create_dir_all(&target);
-                        let _ = std::process::Command::new("explorer").arg(target).spawn();
-                    }
-                } else {
-                    this.refresh_detail_items();
+        action_button(
+            self,
+            id,
+            Some(icon),
+            label,
+            ButtonTone::Secondary,
+            ButtonSize::Sm,
+            false,
+            cx,
+        )
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if id == "settings-open-folder" {
+                if let Some(dir) = this.current_version_dir() {
+                    let target = if this.detail_tab.dir_name().is_empty() {
+                        dir
+                    } else {
+                        dir.join(this.detail_tab.dir_name())
+                    };
+                    let _ = std::fs::create_dir_all(&target);
+                    let _ = std::process::Command::new("explorer").arg(target).spawn();
                 }
-                cx.notify();
-            }))
-            .child(Icon::new(icon).size(px(14.)))
-            .child(label)
-            .into_any_element()
+            } else {
+                this.refresh_detail_items();
+            }
+            cx.notify();
+        }))
+        .into_any_element()
     }
 
     fn settings_resource_row(
@@ -542,207 +496,105 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = SharedString::from(format!("settings-resource-{name}"));
-        let hovered = self
-            .hover_states
-            .get(&id)
-            .map(|state| state.hovered)
-            .unwrap_or(false);
         let kind = self.detail_tab.dir_name().to_string();
         let toggle_kind = kind.clone();
-        let action_name = name.clone();
         let toggle_name = name.clone();
-        let enabled_for_icon = enabled;
-        self.hoverable(
-            id,
-            HoverConfig::new()
-                .bg(self.palette.surface_card, self.palette.surface_hover)
-                .border(self.palette.border_default, self.palette.border_strong)
-                .radius(radius::MD),
-            cx,
-        )
-        .flex()
-        .items_center()
-        .gap(px(spacing::N12))
-        .p(px(spacing::N12))
-        .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(self.palette.border_default))
-        .child(
-            div()
-                .w(px(40.))
-                .h(px(40.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(radius::SM))
-                .bg(rgba(self.palette.brand_bg))
-                .child(
-                    Icon::new(if is_dir {
-                        IconName::Folder
-                    } else if self.detail_tab == DetailTab::Mods {
-                        IconName::Puzzle
-                    } else {
-                        IconName::File
-                    })
-                    .size(px(20.))
-                    .text_color(rgba(self.palette.brand)),
-                ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(self.palette.text_primary))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .child(name),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(format!(
-                            "{}{}{}",
-                            fmt_size(size),
-                            if enabled { "" } else { " · " },
-                            if enabled {
-                                String::new()
-                            } else {
-                                t!("settings.version.setup.mods.disabledBadge").to_string()
-                            }
-                        )),
-                ),
-        )
-        .child(
-            div()
-                .w(px(72.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap(px(4.))
-                .child(if hovered {
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .child(
-                            div()
-                                .id(SharedString::from(format!(
-                                    "settings-toggle-{}",
-                                    toggle_name
-                                )))
-                                .w(px(28.))
-                                .h(px(28.))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(radius::SM))
-                                .cursor_pointer()
-                                .hover(|style| style.bg(rgba(self.palette.surface_hover)))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.toggle_resource(&toggle_kind, &toggle_name);
-                                    cx.notify();
-                                }))
-                                .child(
-                                    Icon::new(if enabled_for_icon {
-                                        IconName::Eye
-                                    } else {
-                                        IconName::EyeOff
-                                    })
-                                    .size(px(15.))
-                                    .text_color(rgba(self.palette.text_tertiary)),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .id(SharedString::from(format!(
-                                    "settings-delete-{}",
-                                    action_name
-                                )))
-                                .w(px(28.))
-                                .h(px(28.))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(radius::SM))
-                                .cursor_pointer()
-                                .hover(|style| style.bg(rgba(self.palette.surface_hover)))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.delete_resource(&kind, &action_name);
-                                    cx.notify();
-                                }))
-                                .child(
-                                    Icon::new(IconName::Trash)
-                                        .size(px(15.))
-                                        .text_color(rgba(self.palette.text_tertiary)),
-                                ),
-                        )
-                        .into_any_element()
-                } else {
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(fmt_size(size))
-                        .into_any_element()
-                }),
-        )
-        .into_any_element()
-    }
-
-    fn settings_placeholder(&self, _cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex_1()
+        let delete_kind = kind;
+        let delete_name = name.clone();
+        let leading = div()
+            .w(px(40.))
+            .h(px(40.))
+            .flex_none()
             .flex()
             .items_center()
             .justify_center()
-            .p(px(spacing::N24))
+            .rounded(px(radius::SM))
+            .bg(rgba(self.palette.brand_bg))
             .child(
-                div()
-                    .max_w(px(420.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(spacing::N12))
-                    .text_center()
-                    .child(
-                        div()
-                            .w(px(52.))
-                            .h(px(52.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(radius::LG))
-                            .bg(rgba(self.palette.brand_bg))
-                            .child(
-                                Icon::new(self.detail_tab.icon())
-                                    .size(px(24.))
-                                    .text_color(rgba(self.palette.brand)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::LG))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(self.detail_tab.label()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.version.setup.notMigrated").to_string()),
-                    ),
+                Icon::new(if is_dir {
+                    IconName::Folder
+                } else if self.detail_tab == DetailTab::Mods {
+                    IconName::Puzzle
+                } else {
+                    IconName::File
+                })
+                .size(px(20.))
+                .text_color(rgba(self.palette.brand)),
             )
-            .into_any_element()
+            .into_any_element();
+        let subtitle = format!(
+            "{}{}{}",
+            fmt_size(size),
+            if enabled { "" } else { " · " },
+            if enabled {
+                String::new()
+            } else {
+                t!("settings.version.setup.mods.disabledBadge").to_string()
+            }
+        );
+        let trailing = div()
+            .text_size(px(font::SM))
+            .text_color(rgba(self.palette.text_tertiary))
+            .child(fmt_size(size))
+            .into_any_element();
+        let actions = div()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .child(
+                icon_action(
+                    self,
+                    SharedString::from(format!("settings-toggle-{toggle_name}")),
+                    if enabled {
+                        IconName::Eye
+                    } else {
+                        IconName::EyeOff
+                    },
+                    IconActionTone::Neutral,
+                    28.,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_resource(&toggle_kind, &toggle_name);
+                    cx.notify();
+                })),
+            )
+            .child(
+                icon_action(
+                    self,
+                    SharedString::from(format!("settings-delete-{delete_name}")),
+                    IconName::Trash,
+                    IconActionTone::Neutral,
+                    28.,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.delete_resource(&delete_kind, &delete_name);
+                    cx.notify();
+                })),
+            )
+            .into_any_element();
+        resource_row(
+            self,
+            ResourceRow::new(id, leading, name)
+                .subtitle(subtitle)
+                .tail_width(72.)
+                .trailing(trailing)
+                .actions(actions)
+                .bordered(),
+            None,
+            cx,
+        )
+    }
+
+    fn settings_placeholder(&self, _cx: &mut Context<Self>) -> AnyElement {
+        empty_state(
+            self,
+            EmptyState::page(self.detail_tab.label())
+                .icon(self.detail_tab.icon())
+                .hint(t!("settings.version.setup.notMigrated").to_string())
+                .grow(),
+        )
     }
 
     #[allow(dead_code)]
@@ -751,18 +603,14 @@ impl Shell {
             return div()
                 .flex()
                 .flex_1()
-                .flex_col()
                 .items_center()
                 .justify_center()
-                .gap(px(spacing::N12))
-                .text_size(px(font::MD))
-                .text_color(rgba(self.palette.text_tertiary))
-                .child(
-                    Icon::new(IconName::FileText)
-                        .size(px(size::ICON_2XL))
-                        .opacity(0.3),
-                )
-                .child(t!("launch.noSelection").to_string())
+                .child(empty_state(
+                    self,
+                    EmptyState::page(t!("launch.noSelection").to_string())
+                        .icon(IconName::FileText)
+                        .icon_size(size::ICON_2XL),
+                ))
                 .into_any_element();
         };
 
@@ -964,25 +812,13 @@ impl Shell {
                             .flex_1()
                             .min_h_0()
                             .child(if self.detail_items.is_empty() {
-                                div()
-                                    .flex_1()
-                                    .flex()
-                                    .flex_col()
-                                    .items_center()
-                                    .justify_center()
-                                    .gap(px(spacing::N12))
-                                    .child(
-                                        Icon::new(tab.icon())
-                                            .size(px(size::ICON_2XL))
-                                            .text_color(rgba(self.palette.text_tertiary)),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(font::BASE))
-                                            .text_color(rgba(self.palette.text_tertiary))
-                                            .child(tab.empty()),
-                                    )
-                                    .into_any_element()
+                                empty_state(
+                                    self,
+                                    EmptyState::page(tab.empty())
+                                        .icon(tab.icon())
+                                        .icon_size(size::ICON_2XL)
+                                        .grow(),
+                                )
                             } else {
                                 div()
                                     .flex_1()
@@ -1456,24 +1292,19 @@ impl Shell {
                             .text_color(rgba(self.palette.text_primary))
                             .child(t!("tools.online.title").to_string())
                             .child(
-                                self.hoverable(
+                                icon_action(
+                                    self,
                                     "online-close",
-                                    HoverConfig::new()
-                                        .bg(color::TRANSPARENT, self.palette.surface_hover)
-                                        .fg(self.palette.text_tertiary, self.palette.text_primary)
-                                        .radius(radius::SM),
+                                    IconName::X,
+                                    IconActionTone::Neutral,
+                                    size::ICON_BOX_LG,
                                     cx,
                                 )
-                                .size(px(size::ICON_BOX_LG))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(radius::SM))
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.start_online_close(cx);
-                                }))
-                                .child(Icon::new(IconName::X).size(px(size::ICON_SM))),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.start_online_close(cx);
+                                    },
+                                )),
                             ),
                     )
                     .child(
@@ -1542,20 +1373,7 @@ impl Shell {
         icon: IconName,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        self.hoverable(
-            id,
-            HoverConfig::new()
-                .bg(color::TRANSPARENT, self.palette.brand_bg)
-                .radius(radius::SM),
-            cx,
-        )
-        .size(px(size::ICON_BOX_MD))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .text_color(rgba(self.palette.text_tertiary))
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
+        icon_action(self, id, icon, IconActionTone::Brand, size::ICON_BOX_MD, cx)
     }
 
     fn detail_foot_button(
@@ -1565,24 +1383,18 @@ impl Shell {
         label: String,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        self.hoverable(
+        action_button(
+            self,
             id,
-            HoverConfig::new()
-                .border(self.palette.border_default, self.palette.brand)
-                .fg(self.palette.text_secondary, self.palette.brand)
-                .radius(radius::MD),
+            Some(icon),
+            label,
+            ButtonTone::Secondary,
+            ButtonSize::Md,
+            false,
             cx,
         )
-        .flex()
         .flex_1()
-        .items_center()
-        .justify_center()
-        .gap(px(spacing::N4))
-        .py(px(spacing::N8))
-        .cursor_pointer()
-        .text_size(px(font::SM))
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
-        .child(label)
+        .rounded(px(radius::MD))
     }
 
     pub(crate) fn launch_area(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1718,65 +1530,24 @@ fn simple_button(
     primary: bool,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let log_text = label.clone();
-    shell
-        .hoverable(
-            id,
-            HoverConfig::new()
-                .bg(
-                    if primary {
-                        palette.brand
-                    } else {
-                        color::TRANSPARENT
-                    },
-                    if primary {
-                        palette.brand_dark
-                    } else {
-                        palette.brand_bg
-                    },
-                )
-                .border(
-                    if primary {
-                        palette.brand
-                    } else {
-                        palette.border_default
-                    },
-                    palette.brand,
-                )
-                .radius(radius::SM),
-            cx,
-        )
-        .flex()
-        .items_center()
-        .gap(px(spacing::N6))
-        .h(px(size::BUTTON_H))
-        .px(px(spacing::N14))
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(if primary {
-            rgba(palette.brand)
+    action_button(
+        shell,
+        id,
+        Some(icon),
+        label,
+        if primary {
+            ButtonTone::Primary
         } else {
-            rgba(palette.border_default)
-        })
-        .bg(if primary {
-            rgba(palette.brand)
-        } else {
-            rgba(color::TRANSPARENT)
-        })
-        .text_size(px(font::SM))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(if primary {
-            rgba(palette.text_inverse)
-        } else {
-            rgba(palette.text_secondary)
-        })
-        .cursor_pointer()
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.push_sys_log(t!("logs.migrating", label = log_text.clone()).to_string());
-            cx.notify();
-        }))
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
-        .child(label)
-        .into_any_element()
+            ButtonTone::Secondary
+        },
+        ButtonSize::Md,
+        false,
+        cx,
+    )
+    .on_click(cx.listener(move |this, _, _, cx| {
+        this.push_sys_log(t!("logs.migrating", label = log_text.clone()).to_string());
+        cx.notify();
+    }))
+    .into_any_element()
 }

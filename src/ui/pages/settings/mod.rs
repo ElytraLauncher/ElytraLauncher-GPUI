@@ -7,6 +7,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::card::settings_card as card_component;
+use crate::ui::components::field::{FieldRow, field_row};
 use crate::ui::components::nav::nav_item;
 use crate::ui::theme::*;
 
@@ -183,21 +184,7 @@ impl Shell {
     }
 
     pub(crate) fn settings_field_row(&self, label: String, control: AnyElement) -> AnyElement {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(spacing::N12))
-            .min_h(px(32.))
-            .child(
-                div()
-                    .w(px(size::FORM_LABEL_W))
-                    .flex_none()
-                    .text_size(px(font::BASE))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(label),
-            )
-            .child(div().flex_1().child(control))
-            .into_any_element()
+        field_row(self, FieldRow::new(label, control))
     }
 }
 

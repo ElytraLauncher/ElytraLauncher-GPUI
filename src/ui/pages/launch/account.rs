@@ -6,6 +6,10 @@ use rust_i18n::t;
 
 use crate::app::{AuthMode, PopupId, Shell};
 use crate::ui::components::activation::on_activate;
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
+use crate::ui::components::popover::{Popover, popover};
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -325,30 +329,20 @@ impl Shell {
         label: String,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        self.hoverable(
+        action_button(
+            self,
             id,
-            HoverConfig::new()
-                .border(self.palette.border_default, self.palette.brand)
-                .fg(self.palette.text_secondary, self.palette.brand)
-                .radius(radius::SM),
+            Some(icon),
+            label,
+            ButtonTone::Secondary,
+            ButtonSize::Sm,
+            false,
             cx,
         )
-        .flex()
-        .items_center()
-        .gap(px(spacing::N4))
-        .px(px(spacing::N10))
-        .py(px(spacing::N4))
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(self.palette.border_default))
-        .text_size(px(font::SM))
-        .cursor_pointer()
         .on_click(cx.listener(|this, _, _, cx| {
             this.push_sys_log(t!("launch.auth.pendingMigration").to_string());
             cx.notify();
         }))
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
-        .child(label)
     }
 
     fn offline_history(&self, cx: &Context<Self>) -> AnyElement {
@@ -395,28 +389,20 @@ impl Shell {
                     )
                     .child(div().flex_1().child(name.clone()))
                     .child(
-                        self.hoverable(
+                        icon_action(
+                            self,
                             SharedString::from(format!("hist-del-{name}")),
-                            HoverConfig::new()
-                                .bg(color::TRANSPARENT, self.palette.danger_bg)
-                                .fg(self.palette.text_tertiary, self.palette.danger)
-                                .radius(radius::XS),
+                            IconName::X,
+                            IconActionTone::Danger,
+                            size::ICON_BOX,
                             cx,
                         )
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(size::ICON_BOX))
-                        .rounded(px(radius::XS))
-                        .text_size(px(font::MD))
-                        .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             let _ = elytra_domain::auth::offline::remove(&target);
                             this.accounts.offline.retain(|n| n != &target);
                             cx.notify();
-                        }))
-                        .child("×"),
+                        })),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let _ = elytra_domain::auth::offline::save(&name);
@@ -429,38 +415,26 @@ impl Shell {
                 .collect()
         };
 
-        div()
-            .absolute()
-            .top_full()
-            .left(px(0.))
-            .right(px(0.))
-            .mt(px(spacing::N4))
-            .p(px(spacing::N6))
-            .rounded(px(radius::MD))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .shadow_lg()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N2))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .children(rows)
-            .with_animation(
-                SharedString::from(if open {
-                    "offline-pop"
-                } else {
-                    "offline-pop-out"
-                }),
-                Animation::new(motion::FAST),
-                move |el, delta| {
-                    if open {
-                        el.opacity(delta)
-                    } else {
-                        el.opacity(1.0 - delta)
-                    }
-                },
-            )
-            .into_any_element()
+        popover(
+            self,
+            Popover {
+                id: SharedString::from("offline-history-pop"),
+                open,
+                closing: self.accounts.offline_closing,
+                above: false,
+                width: None,
+                left: Some(0.),
+                right: Some(0.),
+                max_height: None,
+                offset: spacing::N4,
+                body: div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(spacing::N2))
+                    .p(px(spacing::N2))
+                    .children(rows)
+                    .into_any_element(),
+            },
+        )
     }
 }

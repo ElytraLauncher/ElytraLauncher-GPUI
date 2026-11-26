@@ -1,7 +1,5 @@
 //! 工具箱：指令生成器面板（对照 Tauri CommandGeneratorTool）。
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
@@ -12,6 +10,9 @@ use crate::tools::give::{enchant_name, localized};
 use crate::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
 use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
+use crate::ui::components::field::{FieldRow, field_row, number_input};
+use crate::ui::components::output::{OutputBlock, output_block};
+use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -127,66 +128,44 @@ impl Shell {
     }
 
     pub(crate) fn tool_command_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let def = &COMMANDS[self.tools.command_active];
 
-        let picker: Vec<AnyElement> = COMMANDS
-            .iter()
-            .enumerate()
-            .map(|(index, command)| {
-                let active = index == self.tools.command_active;
-                div()
-                    .id(SharedString::from(format!("command-pick-{index}")))
-                    .px(px(spacing::N12))
-                    .py(px(spacing::N5))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(if active {
-                        rgba(palette.brand)
-                    } else {
-                        rgba(palette.border_default)
+        let picker = segmented(
+            self,
+            SegmentedControl {
+                id: SharedString::from("command-pick"),
+                items: COMMANDS
+                    .iter()
+                    .enumerate()
+                    .map(|(index, command)| SegmentedItem {
+                        label: command.name.to_string(),
+                        active: index == self.tools.command_active,
                     })
-                    .bg(if active {
-                        rgba(palette.surface_page)
-                    } else {
-                        rgba(palette.surface_hover)
-                    })
-                    .font_family("Consolas")
-                    .cursor_pointer()
-                    .text_size(px(font::SM))
-                    .text_color(if active {
-                        rgba(palette.text_primary)
-                    } else {
-                        rgba(palette.text_secondary)
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.tools.command_active = index;
-                        cx.notify();
-                    }))
-                    .child(command.name.to_string())
-                    .into_any_element()
-            })
-            .collect();
+                    .collect(),
+                style: SegmentedStyle::Separate,
+                fill: false,
+            },
+            |index, this, cx| {
+                this.tools.command_active = index;
+                cx.notify();
+            },
+            cx,
+        );
 
         let mut fields: Vec<AnyElement> = Vec::new();
         for field in def.fields {
             let key = format!("{}:{}", def.id, field.key);
-            let label = div()
-                .w(px(92.))
-                .flex_none()
-                .text_size(px(font::BASE))
-                .text_color(rgba(palette.text_secondary))
-                .child(t!(field.label_key).to_string());
+            let label_text = t!(field.label_key).to_string();
             let control: AnyElement = match field.kind {
                 FieldKind::Text | FieldKind::Num => {
                     let input = self.tools.command_inputs.get(&key);
-                    let container = if field.kind == FieldKind::Num {
-                        div().w(px(96.))
-                    } else {
-                        div().flex_1().min_w(px(0.))
-                    };
                     match input {
-                        Some(input) => container
+                        Some(input) if field.kind == FieldKind::Num => {
+                            number_input(self, input, 96.)
+                        }
+                        Some(input) => div()
+                            .flex_1()
+                            .min_w(px(0.))
                             .child(Input::new(input).h(px(30.)))
                             .into_any_element(),
                         None => div().into_any_element(),
@@ -302,83 +281,39 @@ impl Shell {
                     .into_any_element()
                 }
             };
-            let row = div()
-                .flex()
-                .gap(px(spacing::N8))
-                .mb(px(spacing::N8))
-                .child(label)
-                .child(control);
             fields.push(if field.kind == FieldKind::Textarea {
-                row.items_start().into_any_element()
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(spacing::N8))
+                    .mb(px(spacing::N8))
+                    .child(
+                        div()
+                            .w(px(92.))
+                            .flex_none()
+                            .text_size(px(font::BASE))
+                            .text_color(rgba(self.palette.text_secondary))
+                            .child(label_text),
+                    )
+                    .child(control)
+                    .into_any_element()
             } else {
-                row.items_center().into_any_element()
+                field_row(self, FieldRow::tool(label_text, control).label_width(92.))
             });
         }
 
         let values = self.command_values(cx);
         let output = build(def, &values, &self.tools.command_checks);
-        let copy_output = output.clone();
-        let output_block = div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N8))
-            .pt(px(spacing::N10))
-            .border_t_1()
-            .border_color(rgba(palette.border_default))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(palette.text_primary))
-                            .child(t!("tools.command.output").to_string()),
-                    )
-                    .child(
-                        div()
-                            .id("command-copy")
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N4))
-                            .h(px(26.))
-                            .px(px(spacing::N8))
-                            .rounded(px(radius::SM))
-                            .border_1()
-                            .border_color(rgba(palette.border_default))
-                            .cursor_pointer()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if copy_output.is_empty() {
-                                    return;
-                                }
-                                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
-                                    copy_output.clone(),
-                                ));
-                                this.push_sys_log(t!("tools.command.copied").to_string());
-                                cx.notify();
-                            }))
-                            .child(Icon::new(IconName::Copy).size(px(size::ICON_SM)))
-                            .child(t!("common.action.copy").to_string()),
-                    ),
+        let output_block = output_block(
+            self,
+            OutputBlock::new(
+                t!("tools.command.output").to_string(),
+                output,
+                t!("tools.command.outputEmpty").to_string(),
             )
-            .child(
-                div()
-                    .p(px(spacing::N8))
-                    .rounded(px(radius::SM))
-                    .bg(rgba(palette.surface_page))
-                    .font_family("Consolas")
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_secondary))
-                    .child(if output.is_empty() {
-                        t!("tools.command.outputEmpty").to_string()
-                    } else {
-                        output
-                    }),
-            );
+            .copy("command-copy", Some(t!("tools.command.copied").to_string())),
+            cx,
+        );
 
         div()
             .flex()
@@ -389,13 +324,13 @@ impl Shell {
                     .flex_wrap()
                     .gap(px(spacing::N6))
                     .mb(px(spacing::N10))
-                    .children(picker),
+                    .child(picker),
             )
             .child(
                 div()
                     .mb(px(spacing::N10))
                     .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_tertiary))
+                    .text_color(rgba(self.palette.text_tertiary))
                     .child(t!(def.desc_key).to_string()),
             )
             .children(fields)

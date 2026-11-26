@@ -8,6 +8,13 @@ use rust_i18n::t;
 
 use crate::app::settings::{AutoTaskAction, BackupScope};
 use crate::app::{PopupId, Shell};
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
+use crate::ui::components::card::{SectionCard, SectionLevel, section_card, section_heading};
+use crate::ui::components::empty::empty_hint;
 use crate::ui::components::menu::dropdown;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -175,26 +182,22 @@ impl Shell {
                                             .border_color(rgba(palette.border_default))
                                             .into_any_element()
                                     })
-                                    .child(
-                                        div()
-                                            .flex_none()
-                                            .px(px(spacing::N6))
-                                            .py(px(spacing::N2))
-                                            .rounded(px(radius::XS))
-                                            .border_1()
-                                            .border_color(rgba(palette.border_default))
-                                            .text_size(px(font::XS))
-                                            .text_color(if kind == "command" {
-                                                rgba(palette.text_secondary)
-                                            } else {
-                                                rgba(palette.text_tertiary)
-                                            })
-                                            .child(if kind == "command" {
+                                    .child(badge(
+                                        self,
+                                        Badge::new(
+                                            if kind == "command" {
                                                 t!("settings.autoTasks.kindCommand").to_string()
                                             } else {
                                                 t!("settings.autoTasks.kindBuiltin").to_string()
-                                            }),
-                                    )
+                                            },
+                                            if kind == "command" {
+                                                BadgeTone::Color(palette.text_secondary)
+                                            } else {
+                                                BadgeTone::Neutral
+                                            },
+                                        )
+                                        .style(BadgeStyle::Outline),
+                                    ))
                                     .child(
                                         div()
                                             .min_w(px(0.))
@@ -206,24 +209,19 @@ impl Shell {
                             )
                             .child(div().flex_1())
                             .child(
-                                self.hoverable(
+                                icon_action(
+                                    self,
                                     SharedString::from(format!("auto-del-{step_id}")),
-                                    HoverConfig::new()
-                                        .fg(palette.text_tertiary, palette.danger)
-                                        .radius(radius::SM),
+                                    IconName::Trash,
+                                    IconActionTone::Danger,
+                                    size::ICON_BOX_LG,
                                     cx,
                                 )
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(size::ICON_BOX_LG))
-                                .rounded(px(radius::SM))
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.remove_auto_step(phase, index, cx);
-                                }))
-                                .child(Icon::new(IconName::Trash).size(px(size::ICON_XS))),
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.remove_auto_step(phase, index, cx);
+                                    },
+                                )),
                             ),
                     );
                 match &step.action {
@@ -524,11 +522,7 @@ impl Shell {
                                 );
                             }
                             let body = if worlds.is_empty() {
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_tertiary))
-                                    .child(t!("settings.autoTasks.noWorlds").to_string())
-                                    .into_any_element()
+                                empty_hint(self, t!("settings.autoTasks.noWorlds").to_string())
                             } else {
                                 div()
                                     .flex()
@@ -556,12 +550,7 @@ impl Shell {
                 step_cards.push(card.into_any_element());
             }
             let empty = if steps.is_empty() {
-                div()
-                    .py(px(spacing::N4))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("settings.autoTasks.notConfigured").to_string())
-                    .into_any_element()
+                empty_hint(self, t!("settings.autoTasks.notConfigured").to_string())
             } else {
                 div().into_any_element()
             };
@@ -652,26 +641,13 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
-                    .child(
-                        div()
-                            .flex()
-                            .items_baseline()
-                            .gap(px(spacing::N8))
-                            .mb(px(spacing::N6))
-                            .child(
-                                div()
-                                    .text_size(px(font::BASE))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.text_primary))
-                                    .child(t!(*label_key).to_string()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_tertiary))
-                                    .child(t!(*desc_key).to_string()),
-                            ),
-                    )
+                    .child(div().mb(px(spacing::N6)).child(section_heading(
+                        self,
+                        t!(*label_key).to_string(),
+                        Some(t!(*desc_key).to_string()),
+                        SectionLevel::Subsection,
+                        None,
+                    )))
                     .child(empty)
                     .children(step_cards)
                     .child(add_menu)
@@ -680,68 +656,23 @@ impl Shell {
         }
         let pre_failure = self.settings.auto_tasks.pre_on_failure.clone();
         let abort_checked = pre_failure != "continue";
-        div()
+        let save_button = action_button(
+            self,
+            "auto-save",
+            None,
+            t!("settings.autoTasks.save").to_string(),
+            ButtonTone::Primary,
+            ButtonSize::Md,
+            false,
+            cx,
+        )
+        .activate(cx, |this, _, cx| {
+            this.save_auto_tasks(cx);
+        })
+        .into_any_element();
+        let body = div()
             .flex()
             .flex_col()
-            .px(px(spacing::N24))
-            .py(px(spacing::N20))
-            .bg(rgba(palette.surface_card))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .rounded(px(radius::LG))
-            .child(
-                div()
-                    .flex()
-                    .items_end()
-                    .justify_between()
-                    .gap(px(spacing::N12))
-                    .mb(px(spacing::N12))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .min_w(px(0.))
-                            .child(
-                                div()
-                                    .text_size(px(font::LG))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.text_primary))
-                                    .child(t!("settings.autoTasks.title").to_string()),
-                            )
-                            .child(
-                                div()
-                                    .mt(px(spacing::N2))
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_tertiary))
-                                    .child(t!("settings.autoTasks.subtitle").to_string()),
-                            ),
-                    )
-                    .child(
-                        self.hoverable(
-                            "auto-save",
-                            HoverConfig::new()
-                                .bg(palette.brand, palette.brand_dark)
-                                .fg(palette.text_inverse, palette.text_inverse)
-                                .radius(radius::MD),
-                            cx,
-                        )
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .h(px(size::BUTTON_H))
-                        .px(px(spacing::N16))
-                        .rounded(px(radius::MD))
-                        .bg(rgba(palette.brand))
-                        .cursor_pointer()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::MEDIUM)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.save_auto_tasks(cx);
-                        }))
-                        .child(t!("settings.autoTasks.save").to_string()),
-                    ),
-            )
             .child(
                 div()
                     .flex()
@@ -778,6 +709,13 @@ impl Shell {
                         cx,
                     )),
             )
-            .into_any_element()
+            .into_any_element();
+        section_card(
+            self,
+            SectionCard::new(body)
+                .title(t!("settings.autoTasks.title").to_string())
+                .subtitle(t!("settings.autoTasks.subtitle").to_string())
+                .actions(save_button),
+        )
     }
 }

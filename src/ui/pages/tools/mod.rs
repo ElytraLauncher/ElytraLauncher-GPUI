@@ -7,13 +7,12 @@ mod tool_give;
 mod tool_skinpaint;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::on_activate;
-use crate::ui::motion::HoverConfig;
+use crate::ui::components::nav::{NavItemSpec, nav_item_spec};
 use crate::ui::theme::*;
 
 struct ToolDef {
@@ -138,67 +137,17 @@ impl Shell {
             .enumerate()
             .map(|(index, tool)| {
                 let active = self.tools_tab == index;
-                let element = self
-                    .hoverable(
+                let element = nav_item_spec(
+                    self,
+                    NavItemSpec::new(
                         SharedString::from(format!("tool-tab-{index}")),
-                        HoverConfig::new()
-                            .bg(
-                                if active {
-                                    self.palette.brand_bg
-                                } else {
-                                    color::TRANSPARENT
-                                },
-                                self.palette.surface_hover,
-                            )
-                            .radius(radius::SM),
-                        cx,
+                        tool.icon,
+                        t!(tool.title_key).to_string(),
+                        active,
                     )
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N10))
-                    .px(px(spacing::N10))
-                    .py(px(spacing::N8))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .focusable()
-                    .tab_stop(true)
-                    .child(
-                        Icon::new(tool.icon)
-                            .size(px(size::ICON_MD))
-                            .text_color(rgba(if active {
-                                self.palette.brand
-                            } else {
-                                self.palette.text_tertiary
-                            })),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .gap(px(spacing::N2))
-                            .child(
-                                div()
-                                    .text_size(px(font::BASE))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgba(if active {
-                                        self.palette.brand
-                                    } else {
-                                        self.palette.text_primary
-                                    }))
-                                    .child(t!(tool.title_key).to_string()),
-                            )
-                            .child(
-                                div()
-                                    .overflow_hidden()
-                                    .truncate()
-                                    .text_size(px(font::XS))
-                                    .line_height(relative(font::LH_TIGHT))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .child(t!(tool.desc_key).to_string()),
-                            ),
-                    );
+                    .desc(t!(tool.desc_key).to_string()),
+                    cx,
+                );
                 on_activate(element, cx, move |this, _, cx| {
                     this.close_all_transient_popups(cx);
                     this.tools_tab = index;

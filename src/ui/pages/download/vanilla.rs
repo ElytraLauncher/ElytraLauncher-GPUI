@@ -1,8 +1,11 @@
 use super::*;
 use crate::ui::components::controls;
+use crate::ui::components::empty::empty_hint;
 use crate::ui::components::expander::{ExpandableCard, expandable_card};
+use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
+use gpui_kit::assets::IconName;
 use std::path::Path;
 
 fn is_april_fools(version: &VersionMeta) -> bool {
@@ -46,21 +49,14 @@ impl Shell {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(font::BASE))
-                .text_color(rgba(self.palette.text_tertiary))
-                .child(t!("community.loading").to_string())
+                .child(loading_line(self, t!("community.loading").to_string()))
                 .into_any_element();
         }
         if let Some(error) = self.install.vanilla_error.clone() {
-            return div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px(font::SM))
-                .text_color(rgba(self.palette.danger))
-                .child(format_error_text(&error))
-                .into_any_element();
+            return alert(
+                self,
+                Alert::banner(AlertTone::Danger, format_error_text(&error)),
+            );
         }
 
         let latest_release = self
@@ -173,9 +169,7 @@ impl Shell {
                     div()
                         .px(px(spacing::N16))
                         .py(px(spacing::N12))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("download.vanilla.empty").to_string())
+                        .child(empty_hint(self, t!("download.vanilla.empty").to_string()))
                         .into_any_element()
                 } else {
                     let total = versions.len();

@@ -7,8 +7,11 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::components::card;
 use crate::ui::components::controls;
+use crate::ui::components::feedback::{AlertTone, status_line};
+use crate::ui::components::link::text_link;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -24,73 +27,45 @@ impl Shell {
             "https://github.com/nefelibetas/ElytraLauncher/blob/main/THIRD-PARTY-NOTICES.md";
         let security = "https://github.com/nefelibetas/ElytraLauncher/blob/main/SECURITY.md";
 
-        let quick_btn = |id: &'static str,
-                         label: String,
-                         icon: Option<IconName>,
-                         cx: &Context<Shell>|
-         -> Stateful<Div> {
-            let mut button = ui_button(
-                self,
-                SharedString::from(format!("ab-quick-{id}")),
-                ButtonTone::Secondary,
-                false,
-                cx,
-            )
-            .gap(px(spacing::N5))
-            .h(px(size::ROW_H))
-            .px(px(spacing::N10));
-            if let Some(icon) = icon {
-                button = button.child(Icon::new(icon).size(px(size::ICON_SM)));
-            }
-            button.child(label)
-        };
         let copy_info = format!("Elytra Launcher {version}");
         let update_status: AnyElement = match self.update_state {
-            crate::app::settings::update::UpdateState::Checking => div()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_tertiary))
-                .child(t!("settings.about.checkingUpdate").to_string())
-                .into_any_element(),
+            crate::app::settings::update::UpdateState::Checking => status_line(
+                self,
+                AlertTone::Info,
+                t!("settings.about.checkingUpdate").to_string(),
+                None,
+            ),
             crate::app::settings::update::UpdateState::Available => {
                 if let Some(info) = &self.update_info {
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N8))
-                        .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(palette.danger))
-                                .child(
-                                    t!(
-                                        "settings.about.newVersion",
-                                        version = info.latest_version.clone()
-                                    )
-                                    .to_string(),
-                                ),
+                    let download = div()
+                        .id("ab-update-download")
+                        .cursor_pointer()
+                        .rounded(px(radius::SM))
+                        .border_1()
+                        .border_color(rgba(palette.danger))
+                        .px(px(spacing::N8))
+                        .py(px(spacing::N2))
+                        .text_size(px(font::SM))
+                        .text_color(rgba(palette.danger))
+                        .child(t!("settings.about.downloadUpdate").to_string())
+                        .on_click(cx.listener({
+                            let url = info.url.clone();
+                            move |_this, _, _, cx| {
+                                cx.open_url(&url);
+                                cx.notify();
+                            }
+                        }))
+                        .into_any_element();
+                    status_line(
+                        self,
+                        AlertTone::Danger,
+                        t!(
+                            "settings.about.newVersion",
+                            version = info.latest_version.clone()
                         )
-                        .child(
-                            div()
-                                .id("ab-update-download")
-                                .cursor_pointer()
-                                .rounded(px(radius::SM))
-                                .border_1()
-                                .border_color(rgba(palette.danger))
-                                .px(px(spacing::N8))
-                                .py(px(spacing::N2))
-                                .text_size(px(font::SM))
-                                .text_color(rgba(palette.danger))
-                                .child(t!("settings.about.downloadUpdate").to_string())
-                                .on_click(cx.listener({
-                                    let url = info.url.clone();
-                                    move |_this, _, _, cx| {
-                                        cx.open_url(&url);
-                                        cx.notify();
-                                    }
-                                })),
-                        )
-                        .into_any_element()
+                        .to_string(),
+                        Some(download),
+                    )
                 } else {
                     div().into_any_element()
                 }
@@ -99,25 +74,28 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N4))
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.success))
                 .child(Icon::new(IconName::Check).size(px(size::ICON_XS)))
-                .child(t!("settings.about.upToDate").to_string())
+                .child(status_line(
+                    self,
+                    AlertTone::Success,
+                    t!("settings.about.upToDate").to_string(),
+                    None,
+                ))
                 .into_any_element(),
-            crate::app::settings::update::UpdateState::None => div()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_tertiary))
-                .child(t!("settings.about.noRelease").to_string())
-                .into_any_element(),
-            crate::app::settings::update::UpdateState::Error => div()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.danger))
-                .child(
-                    self.update_error
-                        .clone()
-                        .unwrap_or_else(|| t!("settings.about.checkFailed").to_string()),
-                )
-                .into_any_element(),
+            crate::app::settings::update::UpdateState::None => status_line(
+                self,
+                AlertTone::Info,
+                t!("settings.about.noRelease").to_string(),
+                None,
+            ),
+            crate::app::settings::update::UpdateState::Error => status_line(
+                self,
+                AlertTone::Danger,
+                self.update_error
+                    .clone()
+                    .unwrap_or_else(|| t!("settings.about.checkFailed").to_string()),
+                None,
+            ),
             crate::app::settings::update::UpdateState::Idle => div().into_any_element(),
         };
         let update_notify = controls::check_toggle(
@@ -192,17 +170,33 @@ impl Shell {
                             .w_full()
                             .gap(px(spacing::N6))
                             .child(
-                                quick_btn("repo", t!("settings.about.repo").to_string(), None, cx)
-                                    .activate(cx, move |_this, _, cx| {
+                                action_button(
+                                    self,
+                                    "ab-quick-repo",
+                                    None,
+                                    t!("settings.about.repo").to_string(),
+                                    ButtonTone::Secondary,
+                                    ButtonSize::Sm,
+                                    false,
+                                    cx,
+                                )
+                                .activate(
+                                    cx,
+                                    move |_this, _, cx| {
                                         cx.open_url(repo);
                                         cx.notify();
-                                    }),
+                                    },
+                                ),
                             )
                             .child(
-                                quick_btn(
-                                    "issues",
-                                    t!("settings.about.issues").to_string(),
+                                action_button(
+                                    self,
+                                    "ab-quick-issues",
                                     None,
+                                    t!("settings.about.issues").to_string(),
+                                    ButtonTone::Secondary,
+                                    ButtonSize::Sm,
+                                    false,
                                     cx,
                                 )
                                 .activate(
@@ -214,10 +208,14 @@ impl Shell {
                                 ),
                             )
                             .child(
-                                quick_btn(
-                                    "releases",
-                                    t!("settings.about.releases").to_string(),
+                                action_button(
+                                    self,
+                                    "ab-quick-releases",
                                     None,
+                                    t!("settings.about.releases").to_string(),
+                                    ButtonTone::Secondary,
+                                    ButtonSize::Sm,
+                                    false,
                                     cx,
                                 )
                                 .activate(
@@ -229,10 +227,14 @@ impl Shell {
                                 ),
                             )
                             .child(
-                                quick_btn(
-                                    "copy",
-                                    t!("settings.about.copyVersion").to_string(),
+                                action_button(
+                                    self,
+                                    "ab-quick-copy",
                                     Some(IconName::Copy),
+                                    t!("settings.about.copyVersion").to_string(),
+                                    ButtonTone::Secondary,
+                                    ButtonSize::Sm,
+                                    false,
                                     cx,
                                 )
                                 .activate(
@@ -246,8 +248,10 @@ impl Shell {
                                 ),
                             )
                             .child(
-                                quick_btn(
-                                    "update",
+                                action_button(
+                                    self,
+                                    "ab-quick-update",
+                                    Some(IconName::RefreshCw),
                                     if self.update_state
                                         == crate::app::settings::update::UpdateState::Checking
                                     {
@@ -255,7 +259,9 @@ impl Shell {
                                     } else {
                                         t!("settings.about.checkUpdate").to_string()
                                     },
-                                    Some(IconName::RefreshCw),
+                                    ButtonTone::Secondary,
+                                    ButtonSize::Sm,
+                                    false,
                                     cx,
                                 )
                                 .activate(cx, |this, _, cx| {
@@ -277,35 +283,18 @@ impl Shell {
                     ),
             );
 
-        let section_title = |title: String| {
-            div()
-                .text_size(px(font::MD))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(palette.text_primary))
-                .child(title)
-        };
-        let section_note = |note: String| {
-            div()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_tertiary))
-                .child(note)
+        let section_title = |title: String, desc: Option<String>| {
+            card::section_heading(self, title, desc, card::SectionLevel::Section, None)
         };
         let link_btn = |label: String, url: &'static str, cx: &mut Context<Shell>| -> AnyElement {
-            div()
-                .id(SharedString::from(format!("ab-link-{url}-{label}")))
-                .flex()
-                .items_center()
-                .gap(px(spacing::N3))
-                .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.brand))
-                .on_click(cx.listener(move |_this, _, _, cx| {
-                    cx.open_url(url);
-                    cx.notify();
-                }))
-                .child(label)
-                .child(Icon::new(IconName::ExternalLink).size(px(size::ICON_XS)))
-                .into_any_element()
+            text_link(
+                self,
+                SharedString::from(format!("ab-link-{url}-{label}")),
+                label,
+                url,
+                true,
+                cx,
+            )
         };
         let feature_card = |name: &'static str,
                             icon: &'static str,
@@ -641,6 +630,7 @@ impl Shell {
             .rounded(px(radius::LG))
             .child(section_title(
                 t!("settings.about.license.title").to_string(),
+                None,
             ))
             .child(
                 div()
@@ -707,9 +697,7 @@ impl Shell {
                     .gap(px(spacing::N8))
                     .child(section_title(
                         t!("settings.about.specialThanks").to_string(),
-                    ))
-                    .child(section_note(
-                        t!("settings.about.specialThanksNote").to_string(),
+                        Some(t!("settings.about.specialThanksNote").to_string()),
                     ))
                     .child(pcl2)
                     .child(hmcl),
@@ -719,7 +707,10 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
-                    .child(section_title(t!("settings.about.dataMirrors").to_string()))
+                    .child(section_title(
+                        t!("settings.about.dataMirrors").to_string(),
+                        None,
+                    ))
                     .child(grid(data_cards)),
             )
             .child(
@@ -727,7 +718,10 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
-                    .child(section_title(t!("settings.about.networking").to_string()))
+                    .child(section_title(
+                        t!("settings.about.networking").to_string(),
+                        None,
+                    ))
                     .child(grid(network_cards)),
             )
             .child(
@@ -735,7 +729,10 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
-                    .child(section_title(t!("settings.about.loaders").to_string()))
+                    .child(section_title(
+                        t!("settings.about.loaders").to_string(),
+                        None,
+                    ))
                     .child(grid(loader_cards)),
             )
             .child(
@@ -743,7 +740,10 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
-                    .child(section_title(t!("settings.about.runtime").to_string()))
+                    .child(section_title(
+                        t!("settings.about.runtime").to_string(),
+                        None,
+                    ))
                     .child(grid(runtime_cards)),
             )
             .child(license_card)

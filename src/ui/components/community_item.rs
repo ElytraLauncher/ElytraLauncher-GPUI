@@ -8,6 +8,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::format::fmt_count;
 use crate::ui::theme::*;
 
@@ -49,17 +50,12 @@ pub(crate) fn community_item(
     let mut loaders = div().flex().items_center().gap(px(spacing::N4));
     for loader in &project.loaders {
         let color = loader_color(loader, dark).unwrap_or(palette.brand);
-        loaders = loaders.child(
-            div()
-                .px(px(spacing::N4))
-                .py(px(1.))
-                .rounded(px(radius::XS))
-                .bg(rgba(color & 0xFFFFFF3A))
-                .text_size(px(font::XXS))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(color))
-                .child(loader.clone()),
-        );
+        loaders = loaders.child(badge(
+            shell,
+            Badge::new(loader.clone(), BadgeTone::Color(color))
+                .style(BadgeStyle::Tint)
+                .tiny(),
+        ));
     }
 
     div()
@@ -144,22 +140,19 @@ pub(crate) fn community_item(
                         }))
                         .children(if show_source {
                             let curseforge = source != "modrinth";
-                            Some(
-                                div()
-                                    .flex_none()
-                                    .rounded(px(radius::XS))
-                                    .bg(rgba(if curseforge {
+                            Some(badge(
+                                shell,
+                                Badge::new(
+                                    if curseforge { "CurseForge" } else { "Modrinth" },
+                                    BadgeTone::Color(if curseforge {
                                         palette.warning
                                     } else {
                                         palette.brand
-                                    }))
-                                    .px(px(spacing::N5))
-                                    .py(px(1.))
-                                    .text_size(px(font::XXS))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.text_inverse))
-                                    .child(if curseforge { "CurseForge" } else { "Modrinth" }),
-                            )
+                                    }),
+                                )
+                                .style(BadgeStyle::Solid)
+                                .tiny(),
+                            ))
                         } else {
                             None
                         })
@@ -200,16 +193,7 @@ pub(crate) fn community_item(
                         .child(loaders)
                         .child(div().flex_1())
                         .children(project.game_version_range.clone().map(|range| {
-                            div()
-                                .flex_none()
-                                .px(px(spacing::N5))
-                                .py(px(1.))
-                                .rounded(px(radius::XS))
-                                .bg(rgba(palette.surface_hover))
-                                .text_size(px(font::XXS))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(palette.text_secondary))
-                                .child(range)
+                            badge(shell, Badge::new(range, BadgeTone::Neutral).tiny())
                         })),
                 ),
         )

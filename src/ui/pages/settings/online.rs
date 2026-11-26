@@ -1,17 +1,20 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
+use crate::ui::components::card::{SectionLevel, section_heading};
+use crate::ui::components::empty::empty_hint;
+use crate::ui::components::link::text_link;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
-use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn settings_online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -22,46 +25,21 @@ impl Shell {
                           action: controls::WindowActionHandler,
                           cx: &mut Context<Shell>|
          -> AnyElement {
-            let mut button = ui_button(
+            action_button(
                 self,
                 SharedString::from(format!("online-{id}")),
+                icon,
+                label,
                 ButtonTone::Secondary,
+                ButtonSize::Md,
                 false,
                 cx,
             )
-            .gap(px(spacing::N6))
-            .h(px(size::BUTTON_H))
-            .px(px(spacing::N14))
-            .flex_none()
-            .text_size(px(font::BASE));
-            if let Some(icon) = icon {
-                button = button.child(Icon::new(icon).size(px(size::ICON_SM)));
-            }
-            button
-                .activate(cx, move |this, window, cx| {
-                    action(this, window, cx);
-                    cx.notify();
-                })
-                .child(label)
-                .into_any_element()
-        };
-        let sec_title = |title: String| {
-            div()
-                .text_size(px(font::MD))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(palette.text_primary))
-                .mb(px(spacing::N4))
-                .child(title)
-        };
-        let sec_desc = |desc: String| {
-            div()
-                .w_full()
-                .min_w(px(0.))
-                .mb(px(spacing::N10))
-                .text_size(px(font::SM))
-                .line_height(relative(font::LH_NORMAL))
-                .text_color(rgba(palette.text_tertiary))
-                .child(desc)
+            .activate(cx, move |this, window, cx| {
+                action(this, window, cx);
+                cx.notify();
+            })
+            .into_any_element()
         };
 
         let nodes = self.settings.online.nodes.clone();
@@ -132,30 +110,21 @@ impl Shell {
                         },
                     )
                     .child(
-                        self.hoverable(
+                        icon_action(
+                            self,
                             SharedString::from(format!("online-node-del-{index}")),
-                            HoverConfig::new()
-                                .bg(color::TRANSPARENT, palette.danger_bg)
-                                .fg(palette.text_tertiary, palette.danger)
-                                .radius(radius::XS),
+                            IconName::X,
+                            IconActionTone::Danger,
+                            size::ICON_BOX_LG,
                             cx,
                         )
-                        .size(px(size::ICON_BOX_LG))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.settings.online.nodes.remove(index);
                             this.online_checks.clear();
                             this.settings.save();
                             this.persist_online_config();
                             cx.notify();
-                        }))
-                        .child(Icon::new(IconName::X).size(px(size::ICON_SM)))
-                        .into_any_element(),
+                        })),
                     )
                     .into_any_element()
             })
@@ -163,9 +132,7 @@ impl Shell {
         let empty = if nodes.is_empty() {
             div()
                 .mt(px(spacing::N8))
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_tertiary))
-                .child(t!("settings.online.noNodes").to_string())
+                .child(empty_hint(self, t!("settings.online.noNodes").to_string()))
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -229,32 +196,30 @@ impl Shell {
             ),
             cx,
         );
-        let coord_link = div()
-            .id("online-coord-guide")
-            .flex()
-            .items_center()
-            .gap(px(spacing::N4))
-            .mb(px(spacing::N8))
-            .cursor_pointer()
-            .text_size(px(font::SM))
-            .text_color(rgba(palette.brand))
-            .on_click(cx.listener(|_this, _, _, cx| {
-                cx.open_url("https://easytier.cn");
-                cx.notify();
-            }))
-            .child(t!("settings.online.coordGuide").to_string())
-            .child(Icon::new(IconName::ExternalLink).size(px(size::ICON_XS)));
+        let coord_link = div().mb(px(spacing::N8)).child(text_link(
+            self,
+            "online-coord-guide",
+            t!("settings.online.coordGuide").to_string(),
+            "https://easytier.cn",
+            true,
+            cx,
+        ));
         let coord_sec = div()
             .flex()
             .flex_col()
             .py(px(spacing::N12))
-            .child(sec_title(t!("settings.online.coordTitle").to_string()))
-            .child(sec_desc(
-                t!(
-                    "settings.online.coordDesc",
-                    example = t!("settings.online.coordExample")
-                )
-                .to_string(),
+            .child(section_heading(
+                self,
+                t!("settings.online.coordTitle").to_string(),
+                Some(
+                    t!(
+                        "settings.online.coordDesc",
+                        example = t!("settings.online.coordExample")
+                    )
+                    .to_string(),
+                ),
+                SectionLevel::Section,
+                None,
             ))
             .child(coord_link)
             .child(
@@ -328,8 +293,13 @@ impl Shell {
             .py(px(spacing::N12))
             .border_t_1()
             .border_color(rgba(palette.border_default))
-            .child(sec_title(t!("settings.online.relayTitle").to_string()))
-            .child(sec_desc(t!("settings.online.relayDesc").to_string()))
+            .child(section_heading(
+                self,
+                t!("settings.online.relayTitle").to_string(),
+                Some(t!("settings.online.relayDesc").to_string()),
+                SectionLevel::Section,
+                None,
+            ))
             .child(relay);
 
         let save_motd = online_btn(
@@ -357,13 +327,18 @@ impl Shell {
             .py(px(spacing::N12))
             .border_t_1()
             .border_color(rgba(palette.border_default))
-            .child(sec_title(t!("settings.online.motdTitle").to_string()))
-            .child(sec_desc(
-                t!(
-                    "settings.online.motdDesc",
-                    example = t!("settings.online.motdExample")
-                )
-                .to_string(),
+            .child(section_heading(
+                self,
+                t!("settings.online.motdTitle").to_string(),
+                Some(
+                    t!(
+                        "settings.online.motdDesc",
+                        example = t!("settings.online.motdExample")
+                    )
+                    .to_string(),
+                ),
+                SectionLevel::Section,
+                None,
             ))
             .child(controls::text_field_sized(
                 self,
@@ -403,8 +378,13 @@ impl Shell {
             .py(px(spacing::N12))
             .border_t_1()
             .border_color(rgba(palette.border_default))
-            .child(sec_title(t!("settings.online.nicknameTitle").to_string()))
-            .child(sec_desc(t!("settings.online.nicknameDesc").to_string()))
+            .child(section_heading(
+                self,
+                t!("settings.online.nicknameTitle").to_string(),
+                Some(t!("settings.online.nicknameDesc").to_string()),
+                SectionLevel::Section,
+                None,
+            ))
             .child(controls::text_field_sized(
                 self,
                 &self.accounts.online_nickname_input,

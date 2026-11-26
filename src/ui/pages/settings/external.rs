@@ -10,9 +10,11 @@ use crate::app::settings::PresetServer;
 use crate::ui::theme::*;
 
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, button as ui_button, icon_action,
+};
 use crate::ui::components::controls;
-use crate::ui::motion::HoverConfig;
+use crate::ui::components::empty::empty_hint;
 
 fn site_root(url: &str) -> String {
     let trimmed = url.trim();
@@ -65,26 +67,24 @@ impl Shell {
                    action: controls::WindowActionHandler,
                    cx: &mut Context<Shell>|
          -> AnyElement {
-            ui_button(
+            action_button(
                 self,
                 SharedString::from(format!("ext-{id}")),
+                None,
+                label,
                 if primary {
                     ButtonTone::Primary
                 } else {
                     ButtonTone::Secondary
                 },
+                ButtonSize::Md,
                 false,
                 cx,
             )
-            .gap(px(spacing::N4))
-            .h(px(size::INPUT_H))
-            .px(px(spacing::N12))
-            .flex_none()
             .activate(cx, move |this, window, cx| {
                 action(this, window, cx);
                 cx.notify();
             })
-            .child(label)
             .into_any_element()
         };
         let open_site = ui_button(self, "ext-open-site", ButtonTone::Secondary, false, cx)
@@ -140,30 +140,21 @@ impl Shell {
                 .clone()
                 .filter(|name| !name.is_empty())
                 .unwrap_or_else(|| account.api_url.clone());
-            let delete = self
-                .hoverable(
-                    SharedString::from(format!("ext-del-{index}")),
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, palette.surface_hover)
-                        .fg(palette.text_tertiary, palette.danger)
-                        .radius(radius::SM),
-                    cx,
-                )
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(size::ICON_BOX_LG))
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    let _ = elytra_domain::auth::external::remove(&api_url, &uuid);
-                    this.accounts.external_accounts = elytra_domain::auth::external::read_all();
-                    cx.notify();
-                }))
-                .child(Icon::new(IconName::Delete).size(px(size::ICON_XS)))
-                .into_any_element();
+            let delete = icon_action(
+                self,
+                SharedString::from(format!("ext-del-{index}")),
+                IconName::Delete,
+                IconActionTone::Danger,
+                size::ICON_BOX_LG,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                let _ = elytra_domain::auth::external::remove(&api_url, &uuid);
+                this.accounts.external_accounts = elytra_domain::auth::external::read_all();
+                cx.notify();
+            }))
+            .into_any_element();
             let mut row = div()
                 .flex()
                 .flex_row()
@@ -368,19 +359,14 @@ impl Shell {
                             .child(preset.value.clone()),
                     )
                     .child(
-                        self.hoverable(
+                        icon_action(
+                            self,
                             SharedString::from(format!("preset-open-{index}")),
-                            HoverConfig::new()
-                                .fg(palette.text_tertiary, palette.brand)
-                                .radius(radius::XS),
+                            IconName::ExternalLink,
+                            IconActionTone::Brand,
+                            size::ICON_ACTION,
                             cx,
                         )
-                        .size(px(size::ICON_ACTION))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(preset) = this.settings.external.presets.get(index) {
                                 let url = site_root(&preset.value);
@@ -389,25 +375,17 @@ impl Shell {
                                 }
                             }
                             cx.notify();
-                        }))
-                        .child(Icon::new(IconName::ExternalLink).size(px(size::ICON_SM)))
-                        .into_any_element(),
+                        })),
                     )
                     .child(
-                        self.hoverable(
+                        icon_action(
+                            self,
                             SharedString::from(format!("preset-del-{index}")),
-                            HoverConfig::new()
-                                .bg(color::TRANSPARENT, palette.danger_bg)
-                                .fg(palette.text_tertiary, palette.danger)
-                                .radius(radius::XS),
+                            IconName::Trash,
+                            IconActionTone::Danger,
+                            size::ICON_ACTION,
                             cx,
                         )
-                        .size(px(size::ICON_ACTION))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.settings.external.presets.remove(index);
                             let current = this.settings.external.server.clone();
@@ -429,9 +407,7 @@ impl Shell {
                             this.settings.save();
                             this.persist_external_presets();
                             cx.notify();
-                        }))
-                        .child(Icon::new(IconName::Trash).size(px(size::ICON_SM)))
-                        .into_any_element(),
+                        })),
                     )
                     .into_any_element()
             })
@@ -439,69 +415,73 @@ impl Shell {
         let empty = if presets.is_empty() {
             div()
                 .py(px(spacing::N10))
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_tertiary))
                 .text_center()
-                .child(t!("settings.external.emptyPresets").to_string())
+                .child(empty_hint(
+                    self,
+                    t!("settings.external.emptyPresets").to_string(),
+                ))
                 .into_any_element()
         } else {
             div().into_any_element()
         };
-        let add_button = ui_button(self, "preset-add", ButtonTone::Secondary, false, cx)
-            .gap(px(spacing::N4))
-            .h(px(size::INPUT_H))
-            .px(px(spacing::N12))
-            .flex_none()
-            .activate(cx, |this, window, cx| {
-                let label = this
-                    .accounts
-                    .preset_label_input
-                    .read(cx)
-                    .value()
-                    .trim()
-                    .to_string();
-                let value = this
-                    .accounts
-                    .preset_value_input
-                    .read(cx)
-                    .value()
-                    .trim()
-                    .to_string();
-                if label.is_empty() || value.is_empty() {
-                    this.push_sys_log(t!("settings.external.nameAndUrlRequired").to_string());
-                    cx.notify();
-                    return;
-                }
-                if this
-                    .settings
-                    .external
-                    .presets
-                    .iter()
-                    .any(|preset| preset.value == value)
-                {
-                    this.push_sys_log(t!("settings.external.urlExists").to_string());
-                    cx.notify();
-                    return;
-                }
-                this.settings.external.presets.push(PresetServer {
-                    label: label.clone(),
-                    value: value.clone(),
-                });
-                if this.settings.external.server.is_empty() {
-                    this.settings.external.server = value;
-                }
-                this.settings.save();
-                this.persist_external_presets();
-                this.accounts
-                    .preset_label_input
-                    .update(cx, |state, cx| state.set_value("", window, cx));
-                this.accounts
-                    .preset_value_input
-                    .update(cx, |state, cx| state.set_value("", window, cx));
+        let add_button = action_button(
+            self,
+            "preset-add",
+            Some(IconName::Plus),
+            t!("settings.external.add").to_string(),
+            ButtonTone::Secondary,
+            ButtonSize::Md,
+            false,
+            cx,
+        )
+        .activate(cx, |this, window, cx| {
+            let label = this
+                .accounts
+                .preset_label_input
+                .read(cx)
+                .value()
+                .trim()
+                .to_string();
+            let value = this
+                .accounts
+                .preset_value_input
+                .read(cx)
+                .value()
+                .trim()
+                .to_string();
+            if label.is_empty() || value.is_empty() {
+                this.push_sys_log(t!("settings.external.nameAndUrlRequired").to_string());
                 cx.notify();
-            })
-            .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
-            .child(t!("settings.external.add").to_string());
+                return;
+            }
+            if this
+                .settings
+                .external
+                .presets
+                .iter()
+                .any(|preset| preset.value == value)
+            {
+                this.push_sys_log(t!("settings.external.urlExists").to_string());
+                cx.notify();
+                return;
+            }
+            this.settings.external.presets.push(PresetServer {
+                label: label.clone(),
+                value: value.clone(),
+            });
+            if this.settings.external.server.is_empty() {
+                this.settings.external.server = value;
+            }
+            this.settings.save();
+            this.persist_external_presets();
+            this.accounts
+                .preset_label_input
+                .update(cx, |state, cx| state.set_value("", window, cx));
+            this.accounts
+                .preset_value_input
+                .update(cx, |state, cx| state.set_value("", window, cx));
+            cx.notify();
+        });
         let add_row = div()
             .flex()
             .items_center()

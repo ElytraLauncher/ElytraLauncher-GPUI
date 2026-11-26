@@ -9,6 +9,7 @@ use crate::app::{Shell, auto_memory_range, memory_info};
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
+use crate::ui::components::progress::{ProgressSegment, stacked_progress_bar};
 use crate::ui::motion::HoverConfig;
 
 impl Shell {
@@ -373,34 +374,20 @@ impl Shell {
                                         ),
                                 ),
                         )
-                        .child(
-                            div()
-                                .relative()
-                                .h(px(size::MEM_BAR_H))
-                                .w_full()
-                                .rounded(px(radius::XS))
-                                .overflow_hidden()
-                                .bg(rgba(self.palette.border_default))
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left_0()
-                                        .h_full()
-                                        .w(relative(used_pct))
-                                        .rounded_l(px(radius::XS))
-                                        .bg(rgba(self.palette.danger)),
-                                )
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left(relative(used_pct))
-                                        .h_full()
-                                        .w(relative(game_pct))
-                                        .bg(rgba(self.palette.success)),
-                                ),
-                        )
+                        .child(stacked_progress_bar(
+                            vec![
+                                ProgressSegment {
+                                    percent: used_pct,
+                                    color: self.palette.danger,
+                                },
+                                ProgressSegment {
+                                    percent: game_pct,
+                                    color: self.palette.success,
+                                },
+                            ],
+                            size::MEM_BAR_H,
+                            self.palette.border_default,
+                        ))
                         .child(
                             div()
                                 .text_size(px(font::SM))

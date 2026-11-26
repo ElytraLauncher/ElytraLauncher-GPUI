@@ -11,6 +11,7 @@ use crate::app::{PaintPickerPart, PopupId, Shell, SkinEditMode, SkinTool};
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
+use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::theme::*;
 
 /// 部位标注（对齐 Tauri EDITOR_REGIONS：x/y/w/h 为 64 皮肤像素坐标）。
@@ -139,68 +140,62 @@ impl Shell {
         let image_side = 64.0 * scale;
 
         // ── 顶栏 ──
-        let mode = |index: usize, label: String, selected: bool| -> Stateful<Div> {
-            div()
-                .id(SharedString::from(format!("paint-mode-{index}")))
-                .h(px(30.))
-                .px(px(spacing::N10))
-                .flex()
-                .items_center()
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .text_size(px(font::BASE))
-                .text_color(rgba(if selected {
-                    palette.text_primary
+        let mode_switch = segmented(
+            self,
+            SegmentedControl {
+                id: SharedString::from("paint-mode"),
+                items: vec![
+                    SegmentedItem {
+                        label: t!("tools.skinpainter.mode2d").to_string(),
+                        active: self.skin.edit_mode == SkinEditMode::Flat,
+                    },
+                    SegmentedItem {
+                        label: t!("tools.skinpainter.mode3d").to_string(),
+                        active: self.skin.edit_mode == SkinEditMode::Model,
+                    },
+                ],
+                style: SegmentedStyle::Boxed,
+                fill: false,
+            },
+            |index, this, cx| {
+                this.skin.edit_mode = if index == 0 {
+                    SkinEditMode::Flat
                 } else {
-                    palette.text_secondary
-                }))
-                .bg(rgba(if selected {
-                    palette.surface_page
-                } else {
-                    color::TRANSPARENT
-                }))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.skin.edit_mode = if index == 0 {
-                        SkinEditMode::Flat
-                    } else {
-                        SkinEditMode::Model
-                    };
-                    if index == 1 {
-                        this.rerender_paint3d();
-                    } else {
-                        this.rebuild_flat_image();
-                    }
-                    cx.notify();
-                }))
-                .child(label)
-        };
-        let model = |slim: bool, label: String, selected: bool| -> Stateful<Div> {
-            div()
-                .id(SharedString::from(format!("paint-model-{slim}")))
-                .h(px(30.))
-                .px(px(spacing::N10))
-                .flex()
-                .items_center()
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .text_size(px(font::BASE))
-                .text_color(rgba(if selected {
-                    palette.text_primary
-                } else {
-                    palette.text_secondary
-                }))
-                .bg(rgba(if selected {
-                    palette.surface_page
-                } else {
-                    color::TRANSPARENT
-                }))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.skin.slim = slim;
+                    SkinEditMode::Model
+                };
+                if index == 1 {
                     this.rerender_paint3d();
-                    cx.notify();
-                }))
-                .child(label)
-        };
+                } else {
+                    this.rebuild_flat_image();
+                }
+                cx.notify();
+            },
+            cx,
+        );
+        let model_switch = segmented(
+            self,
+            SegmentedControl {
+                id: SharedString::from("paint-model"),
+                items: vec![
+                    SegmentedItem {
+                        label: t!("skin.studio.model.classic").to_string(),
+                        active: !self.skin.slim,
+                    },
+                    SegmentedItem {
+                        label: t!("skin.studio.model.slim").to_string(),
+                        active: self.skin.slim,
+                    },
+                ],
+                style: SegmentedStyle::Boxed,
+                fill: false,
+            },
+            |index, this, cx| {
+                this.skin.slim = index == 1;
+                this.rerender_paint3d();
+                cx.notify();
+            },
+            cx,
+        );
         let import = ui_button(self, "paint-import", ButtonTone::Secondary, false, cx)
             .gap(px(spacing::N6))
             .h(px(size::INPUT_H))
@@ -254,42 +249,8 @@ impl Shell {
                     .flex_none()
                     .items_center()
                     .gap(px(spacing::N6))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(spacing::N2))
-                            .p(px(spacing::N2))
-                            .rounded(px(radius::MD))
-                            .bg(rgba(palette.surface_hover))
-                            .child(mode(
-                                0,
-                                t!("tools.skinpainter.mode2d").to_string(),
-                                self.skin.edit_mode == SkinEditMode::Flat,
-                            ))
-                            .child(mode(
-                                1,
-                                t!("tools.skinpainter.mode3d").to_string(),
-                                self.skin.edit_mode == SkinEditMode::Model,
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(spacing::N2))
-                            .p(px(spacing::N2))
-                            .rounded(px(radius::MD))
-                            .bg(rgba(palette.surface_hover))
-                            .child(model(
-                                false,
-                                t!("skin.studio.model.classic").to_string(),
-                                !self.skin.slim,
-                            ))
-                            .child(model(
-                                true,
-                                t!("skin.studio.model.slim").to_string(),
-                                self.skin.slim,
-                            )),
-                    )
+                    .child(mode_switch)
+                    .child(model_switch)
                     .child(import)
                     .child(export),
             );
@@ -632,78 +593,53 @@ impl Shell {
                 })
                 .ok();
         });
-        let anim_labels = [
-            t!("skin.studio.anim.none").to_string(),
-            t!("skin.studio.anim.idle").to_string(),
-            t!("skin.studio.anim.walk").to_string(),
-        ];
-        let anim_buttons: Vec<AnyElement> = anim_labels
-            .iter()
-            .enumerate()
-            .map(|(index, label)| {
-                let active = self.skin.animation == index;
-                div()
-                    .id(SharedString::from(format!("paint-anim-{index}")))
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .py(px(spacing::N5))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(if active {
-                        palette.text_primary
-                    } else {
-                        palette.text_secondary
-                    }))
-                    .bg(rgba(if active {
-                        palette.surface_card
-                    } else {
-                        color::TRANSPARENT
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_skin_animation(index, cx);
-                    }))
-                    .child(label.clone())
-                    .into_any_element()
-            })
-            .collect();
-        let layer_bar: Vec<AnyElement> = [
-            (0usize, t!("tools.skinpainter.layerInner").to_string()),
-            (1usize, t!("tools.skinpainter.layerOuter").to_string()),
-        ]
-        .into_iter()
-        .map(|(layer, label)| {
-            let active = self.skin.layer == layer;
-            div()
-                .id(SharedString::from(format!("paint-layer-{layer}")))
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(px(26.))
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(if active {
-                    palette.text_primary
-                } else {
-                    palette.text_secondary
-                }))
-                .bg(rgba(if active {
-                    palette.surface_card
-                } else {
-                    color::TRANSPARENT
-                }))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.skin.layer = layer;
-                    cx.notify();
-                }))
-                .child(label)
-                .into_any_element()
-        })
-        .collect();
+        let anim_switch = segmented(
+            self,
+            SegmentedControl {
+                id: SharedString::from("paint-anim"),
+                items: [
+                    t!("skin.studio.anim.none").to_string(),
+                    t!("skin.studio.anim.idle").to_string(),
+                    t!("skin.studio.anim.walk").to_string(),
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(index, label)| SegmentedItem {
+                    label,
+                    active: self.skin.animation == index,
+                })
+                .collect(),
+                style: SegmentedStyle::Boxed,
+                fill: true,
+            },
+            |index, this, cx| {
+                this.set_skin_animation(index, cx);
+            },
+            cx,
+        );
+        let layer_switch = segmented(
+            self,
+            SegmentedControl {
+                id: SharedString::from("paint-layer"),
+                items: vec![
+                    SegmentedItem {
+                        label: t!("tools.skinpainter.layerInner").to_string(),
+                        active: self.skin.layer == 0,
+                    },
+                    SegmentedItem {
+                        label: t!("tools.skinpainter.layerOuter").to_string(),
+                        active: self.skin.layer == 1,
+                    },
+                ],
+                style: SegmentedStyle::Boxed,
+                fill: true,
+            },
+            |index, this, cx| {
+                this.skin.layer = index;
+                cx.notify();
+            },
+            cx,
+        );
         let mut preview_panel = div()
             .flex()
             .flex_col()
@@ -713,27 +649,9 @@ impl Shell {
             .gap(px(spacing::N8))
             .child(preview_area);
         if self.skin.edit_mode == SkinEditMode::Model {
-            preview_panel = preview_panel.child(
-                div()
-                    .flex()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .rounded(px(radius::MD))
-                    .bg(rgba(palette.surface_hover))
-                    .children(layer_bar),
-            );
+            preview_panel = preview_panel.child(layer_switch);
         }
-        let preview_panel = preview_panel
-            .child(
-                div()
-                    .flex()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .rounded(px(radius::MD))
-                    .bg(rgba(palette.surface_hover))
-                    .children(anim_buttons),
-            )
-            .into_any_element();
+        let preview_panel = preview_panel.child(anim_switch).into_any_element();
         // 2D 时预览是窄栏;3D 直绘时画布隐藏,预览承接整块主体宽度。
         let preview_card = if self.skin.edit_mode == SkinEditMode::Model {
             div()

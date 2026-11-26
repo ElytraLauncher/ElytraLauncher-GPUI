@@ -7,7 +7,10 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::ui::components::button::{IconActionTone, icon_action};
+use crate::ui::components::empty::{EmptyState, empty_state};
+use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -100,26 +103,25 @@ impl Shell {
             .absolute()
             .top(px(spacing::N12))
             .left(px(spacing::N12))
-            .px(px(spacing::N10))
-            .py(px(spacing::N2))
-            .rounded(px(radius::FULL))
-            .border_1()
-            .border_color(rgba(self.palette.brand))
-            .text_size(px(font::XS))
-            .text_color(rgba(self.palette.brand))
-            .child(t!("skin.studio.model.classic").to_string());
+            .child(badge(
+                self,
+                Badge::new(
+                    t!("skin.studio.model.classic").to_string(),
+                    BadgeTone::Brand,
+                )
+                .style(BadgeStyle::Outline)
+                .pill(),
+            ));
 
         let fab = |id: &'static str, icon: IconName, cx: &Context<Shell>| -> Stateful<Div> {
-            ui_button(
+            icon_action(
                 self,
                 SharedString::from(format!("skin-fab-{id}")),
-                ButtonTone::Secondary,
-                false,
+                icon,
+                IconActionTone::Neutral,
+                size::ICON_BOX_MD,
                 cx,
             )
-            .size(px(size::ICON_BOX_MD))
-            .px(px(0.))
-            .child(Icon::new(icon).size(px(size::ICON_SM)))
         };
         let reset_view = fab("reset", IconName::RotateCw, cx).activate(cx, |this, _, cx| {
             this.skin.yaw = 0.0;
@@ -147,40 +149,12 @@ impl Shell {
             t!("skin.studio.anim.idle").to_string(),
             t!("skin.studio.anim.walk").to_string(),
         ];
-        let anim_buttons: Vec<AnyElement> = anim_labels
+        let anim_items: Vec<SegmentedItem> = anim_labels
             .iter()
             .enumerate()
-            .map(|(index, label)| {
-                let active = self.skin.animation == index;
-                div()
-                    .id(SharedString::from(format!("skin-anim-{index}")))
-                    .px(px(spacing::N10))
-                    .py(px(spacing::N3))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(if active {
-                        self.palette.border_strong
-                    } else {
-                        self.palette.border_default
-                    }))
-                    .bg(rgba(if active {
-                        self.palette.surface_card
-                    } else {
-                        self.palette.surface_hover
-                    }))
-                    .cursor_pointer()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(if active {
-                        self.palette.text_primary
-                    } else {
-                        self.palette.text_tertiary
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.skin.animation = index;
-                        cx.notify();
-                    }))
-                    .child(label.clone())
-                    .into_any_element()
+            .map(|(index, label)| SegmentedItem {
+                label: label.clone(),
+                active: self.skin.animation == index,
             })
             .collect();
         let anim_bar = div()
@@ -190,8 +164,17 @@ impl Shell {
             .right(px(0.))
             .flex()
             .justify_center()
-            .gap(px(spacing::N4))
-            .children(anim_buttons);
+            .child(segmented(
+                self,
+                SegmentedControl {
+                    id: SharedString::from("skin-anim"),
+                    items: anim_items,
+                    style: SegmentedStyle::Separate,
+                    fill: false,
+                },
+                |index, this, _| this.skin.animation = index,
+                cx,
+            ));
 
         let stage_card = div()
             .relative()
@@ -214,52 +197,24 @@ impl Shell {
             t!("skin.studio.tabSkins").to_string(),
             t!("skin.studio.tabCapes").to_string(),
         ];
-        let tabs: Vec<AnyElement> = tab_labels
+        let tab_items: Vec<SegmentedItem> = tab_labels
             .iter()
             .enumerate()
-            .map(|(index, label)| {
-                let active = self.skin.tab == index;
-                div()
-                    .id(SharedString::from(format!("skin-tab-{index}")))
-                    .px(px(spacing::N12))
-                    .py(px(spacing::N5))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .text_size(px(font::SM))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgba(if active {
-                        self.palette.text_primary
-                    } else {
-                        self.palette.text_tertiary
-                    }))
-                    .bg(rgba(if active {
-                        self.palette.surface_card
-                    } else {
-                        color::TRANSPARENT
-                    }))
-                    .text_color(rgba(if active {
-                        self.palette.brand
-                    } else {
-                        self.palette.text_secondary
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.skin.tab = index;
-                        cx.notify();
-                    }))
-                    .child(label.clone())
-                    .into_any_element()
+            .map(|(index, label)| SegmentedItem {
+                label: label.clone(),
+                active: self.skin.tab == index,
             })
             .collect();
         let count = self.skin.items.len();
-        let count_label = if self.skin.tab == 0 {
-            if count > 0 {
-                t!("skin.studio.favorites", count = count.to_string()).to_string()
-            } else {
-                String::new()
-            }
-        } else {
-            String::new()
-        };
+        let count_badge = (self.skin.tab == 0 && count > 0).then(|| {
+            badge(
+                self,
+                Badge::new(
+                    t!("skin.studio.favorites", count = count.to_string()).to_string(),
+                    BadgeTone::Neutral,
+                ),
+            )
+        });
         let header = div()
             .flex()
             .items_center()
@@ -269,21 +224,18 @@ impl Shell {
             .py(px(spacing::N9))
             .border_b_1()
             .border_color(rgba(self.palette.border_default))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .rounded(px(radius::SM))
-                    .bg(rgba(self.palette.surface_hover))
-                    .children(tabs),
-            )
-            .child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(count_label),
-            );
+            .child(segmented(
+                self,
+                SegmentedControl {
+                    id: SharedString::from("skin-tab"),
+                    items: tab_items,
+                    style: SegmentedStyle::Boxed,
+                    fill: false,
+                },
+                |index, this, _| this.skin.tab = index,
+                cx,
+            ))
+            .children(count_badge);
 
         let body: AnyElement = if self.skin.tab == 0 {
             let mut cards: Vec<AnyElement> = self
@@ -294,23 +246,16 @@ impl Shell {
                 .map(|(index, item)| {
                     let thumbnail = self.skin.thumbnails.get(index).cloned();
                     let selected = self.skin.selected == Some(index);
-                    let delete = self
-                        .hoverable(
-                            SharedString::from(format!("skin-card-del-{index}")),
-                            HoverConfig::new()
-                                .bg(color::TRANSPARENT, self.palette.surface_hover)
-                                .radius(radius::XS),
-                            cx,
-                        )
-                        .size(px(size::ICON_XL))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, _, cx| this.delete_skin(index, cx)))
-                        .child(Icon::new(IconName::X).size(px(size::ICON_XS)));
+                    let delete = icon_action(
+                        self,
+                        SharedString::from(format!("skin-card-del-{index}")),
+                        IconName::X,
+                        IconActionTone::Neutral,
+                        size::ICON_XL,
+                        cx,
+                    )
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |this, _, _, cx| this.delete_skin(index, cx)));
                     let card = div()
                         .id(SharedString::from(format!("skin-card-{index}")))
                         .relative()
@@ -335,15 +280,15 @@ impl Shell {
                                 .absolute()
                                 .top(px(spacing::N8))
                                 .left(px(spacing::N8))
-                                .px(px(spacing::N8))
-                                .py(px(spacing::N2))
-                                .rounded(px(radius::FULL))
-                                .border_1()
-                                .border_color(rgba(self.palette.brand))
-                                .bg(rgba(self.palette.surface_card))
-                                .text_size(px(font::XS))
-                                .text_color(rgba(self.palette.brand))
-                                .child(t!("skin.studio.model.classic").to_string()),
+                                .child(badge(
+                                    self,
+                                    Badge::new(
+                                        t!("skin.studio.model.classic").to_string(),
+                                        BadgeTone::Brand,
+                                    )
+                                    .style(BadgeStyle::Outline)
+                                    .pill(),
+                                )),
                         )
                         .child(
                             div()
@@ -398,22 +343,30 @@ impl Shell {
                 )
                 .into_any_element();
             cards.push(upload);
-            let body = div()
+            let mut body = div()
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N12))
                 .px(px(spacing::N16))
                 .pt(px(spacing::N14))
-                .pb(px(spacing::N18))
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .flex_wrap()
-                        .gap(px(spacing::N12))
-                        .children(cards),
-                );
-            body.into_any_element()
+                .pb(px(spacing::N18));
+            if self.skin.items.is_empty() {
+                body = body.child(empty_state(
+                    self,
+                    EmptyState::panel(t!("skin.studio.wardrobeEmpty").to_string(), 120.)
+                        .icon(IconName::Shirt)
+                        .hint(t!("skin.studio.wardrobeEmptyHint").to_string()),
+                ));
+            }
+            body.child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .gap(px(spacing::N12))
+                    .children(cards),
+            )
+            .into_any_element()
         } else {
             div()
                 .flex()
@@ -421,29 +374,15 @@ impl Shell {
                 .h_full()
                 .min_h(px(120.))
                 .flex_col()
-                .items_center()
                 .justify_center()
-                .gap(px(spacing::N14))
                 .p(px(spacing::N20))
-                .child(
-                    Icon::new(IconName::Frame)
-                        .size(px(size::SMALL_BUTTON))
-                        .text_color(rgba(self.palette.text_tertiary)),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .line_height(relative(font::LH_LOOSE))
-                        .text_color(rgba(self.palette.text_secondary))
-                        .child(t!("skin.studio.noCapes").to_string()),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .line_height(relative(font::LH_LOOSE))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("skin.studio.capePremiumHint").to_string()),
-                )
+                .child(empty_state(
+                    self,
+                    EmptyState::panel(t!("skin.studio.noCapes").to_string(), 120.)
+                        .icon(IconName::Frame)
+                        .icon_size(size::SMALL_BUTTON)
+                        .hint(t!("skin.studio.capePremiumHint").to_string()),
+                ))
                 .into_any_element()
         };
 
@@ -455,7 +394,15 @@ impl Shell {
             .flex_col()
             .overflow_hidden()
             .child(header)
-            .child(div().flex_1().min_h(px(0.)).overflow_hidden().child(body));
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_hidden()
+                    .child(body),
+            );
 
         div()
             .flex()

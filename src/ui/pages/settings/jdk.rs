@@ -1,15 +1,16 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
+use crate::ui::components::feedback::{AlertTone, loading_line, status_line};
 
 use super::gc_label;
 
@@ -103,37 +104,16 @@ impl Shell {
             cx,
         );
         let status: Option<AnyElement> = if self.jdk_loading {
-            Some(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(spacing::N8))
-                    .child(gpui_kit::component::spinner::Spinner::new())
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.jdk.processing").to_string()),
-                    )
-                    .into_any_element(),
-            )
+            Some(loading_line(
+                self,
+                t!("settings.jdk.processing").to_string(),
+            ))
         } else if let Some(error) = &self.jdk_error {
-            Some(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.danger))
-                    .child(error.clone())
-                    .into_any_element(),
-            )
+            Some(status_line(self, AlertTone::Danger, error.clone(), None))
         } else {
-            self.jdk_notice.as_ref().map(|notice| {
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(notice.clone())
-                    .into_any_element()
-            })
+            self.jdk_notice
+                .as_ref()
+                .map(|notice| status_line(self, AlertTone::Info, notice.clone(), None))
         };
 
         let gc = self.settings.launch.gc.clone();
@@ -280,32 +260,22 @@ impl Shell {
                                         &self.launch.jvm_args_input,
                                     )))
                                     .child(
-                                        self.hoverable(
+                                        action_button(
+                                            self,
                                             "jvm-add",
-                                            HoverConfig::new()
-                                                .border(
-                                                    self.palette.border_default,
-                                                    self.palette.brand,
-                                                )
-                                                .fg(self.palette.text_secondary, self.palette.brand)
-                                                .radius(radius::MD),
+                                            Some(IconName::Plus),
+                                            t!("settings.jdk.addArg").to_string(),
+                                            ButtonTone::Secondary,
+                                            ButtonSize::Md,
+                                            false,
                                             cx,
                                         )
-                                        .h(px(size::BUTTON_H))
-                                        .px(px(spacing::N14))
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(spacing::N6))
-                                        .rounded(px(radius::MD))
-                                        .border_1()
-                                        .border_color(rgba(self.palette.border_default))
-                                        .cursor_pointer()
-                                        .text_size(px(font::SM))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.add_jvm_arg(window, cx);
-                                        }))
-                                        .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
-                                        .child(t!("settings.jdk.addArg").to_string()),
+                                        .activate(
+                                            cx,
+                                            |this, window, cx| {
+                                                this.add_jvm_arg(window, cx);
+                                            },
+                                        ),
                                     )
                                     .into_any_element(),
                             ),
@@ -329,32 +299,22 @@ impl Shell {
                                         &self.launch.game_args_input,
                                     )))
                                     .child(
-                                        self.hoverable(
+                                        action_button(
+                                            self,
                                             "game-add",
-                                            HoverConfig::new()
-                                                .border(
-                                                    self.palette.border_default,
-                                                    self.palette.brand,
-                                                )
-                                                .fg(self.palette.text_secondary, self.palette.brand)
-                                                .radius(radius::MD),
+                                            Some(IconName::Plus),
+                                            t!("settings.jdk.addArg").to_string(),
+                                            ButtonTone::Secondary,
+                                            ButtonSize::Md,
+                                            false,
                                             cx,
                                         )
-                                        .h(px(size::BUTTON_H))
-                                        .px(px(spacing::N14))
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(spacing::N6))
-                                        .rounded(px(radius::MD))
-                                        .border_1()
-                                        .border_color(rgba(self.palette.border_default))
-                                        .cursor_pointer()
-                                        .text_size(px(font::SM))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.add_game_arg(window, cx);
-                                        }))
-                                        .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
-                                        .child(t!("settings.jdk.addArg").to_string()),
+                                        .activate(
+                                            cx,
+                                            |this, window, cx| {
+                                                this.add_game_arg(window, cx);
+                                            },
+                                        ),
                                     )
                                     .into_any_element(),
                             ),

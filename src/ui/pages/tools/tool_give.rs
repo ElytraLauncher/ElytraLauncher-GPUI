@@ -2,7 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::input::Textarea;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -13,10 +13,16 @@ use crate::tools::give::{
     is_modern, localized, max_version,
 };
 use crate::tools::give_data::{GIVE_ITEMS, VERSION_OPTIONS};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
+use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
-use crate::ui::motion::HoverConfig;
+use crate::ui::components::empty::empty_hint;
+use crate::ui::components::field::{FieldRow, field_row, number_input};
+use crate::ui::components::output::{OutputBlock, copy_button, output_block};
 use crate::ui::theme::*;
 
 /// Minecraft 16 色写讲码与颜色值。
@@ -127,26 +133,6 @@ impl Shell {
             cx,
         );
 
-        let label = |text: String| {
-            div()
-                .w(px(80.))
-                .flex_none()
-                .text_size(px(font::BASE))
-                .text_color(rgba(palette.text_secondary))
-                .child(text)
-                .into_any_element()
-        };
-        let row = |children: Vec<AnyElement>| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .mb(px(spacing::N8))
-                .flex_wrap()
-                .children(children)
-                .into_any_element()
-        };
-
         let selected_item = GIVE_ITEMS.get(self.tools.give_item.unwrap_or(usize::MAX));
         let selected_item_id = self
             .tools
@@ -193,20 +179,18 @@ impl Shell {
         );
         let item_section = div()
             .mb(px(spacing::N8))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .child(label(t!("tools.give.item").to_string()))
-                    .child(
-                        div()
-                            .flex_1()
-                            .max_w(px(360.))
-                            .min_w(px(0.))
-                            .child(item_picker),
-                    ),
-            )
+            .child(field_row(
+                self,
+                FieldRow::tool(
+                    t!("tools.give.item").to_string(),
+                    div()
+                        .flex_1()
+                        .max_w(px(360.))
+                        .min_w(px(0.))
+                        .child(item_picker)
+                        .into_any_element(),
+                ),
+            ))
             .into_any_element();
         let mut sections: Vec<AnyElement> = vec![item_section];
 
@@ -241,27 +225,20 @@ impl Shell {
             ];
             for (code, color) in MC_COLORS {
                 let active = self.tools.give_color == format!("§{code}");
-                let mut chip = div()
-                    .id(SharedString::from(format!("give-color-{code}")))
-                    .size(px(size::ICON_XL))
-                    .rounded(px(radius::XXS))
-                    .bg(rgba(color))
-                    .border_color(if active {
-                        rgba(palette.brand)
-                    } else {
-                        rgba(palette.border_strong)
-                    })
-                    .cursor_pointer()
+                color_chips.push(
+                    color_swatch(
+                        self,
+                        SharedString::from(format!("give-color-{code}")),
+                        color,
+                        active,
+                        size::ICON_XL,
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.tools.give_color = format!("§{code}");
                         cx.notify();
-                    }));
-                chip = if active {
-                    chip.border_2()
-                } else {
-                    chip.border_1()
-                };
-                color_chips.push(chip.into_any_element());
+                    }))
+                    .into_any_element(),
+                );
             }
             let hex_apply = div()
                 .id("give-hex-apply")
@@ -282,99 +259,110 @@ impl Shell {
                 }))
                 .child(t!("tools.give.applyColor").to_string());
             let color_row = if max >= 16.0 {
-                row(vec![
-                    label(t!("tools.give.nameColor").to_string()),
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N6))
-                        .flex_wrap()
-                        .children(color_chips)
-                        .child({
-                            let anchor = std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
-                            let anchor_canvas = canvas(
-                                {
-                                    let anchor = anchor.clone();
-                                    move |bounds, _, _| anchor.set(bounds)
-                                },
-                                |_, _, _, _| {},
-                            )
-                            .size_full();
-                            let trigger = div()
-                                .relative()
-                                .id("give-color-picker")
-                                .size(px(size::ICON_XL))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(radius::XS))
-                                .border_1()
-                                .border_color(rgba(palette.border_default))
-                                .bg(rgba(palette.surface_page))
-                                .cursor_pointer()
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left_0()
-                                        .size_full()
-                                        .child(anchor_canvas),
+                field_row(
+                    self,
+                    FieldRow::tool(
+                        t!("tools.give.nameColor").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N6))
+                            .flex_wrap()
+                            .children(color_chips)
+                            .child({
+                                let anchor =
+                                    std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
+                                let anchor_canvas = canvas(
+                                    {
+                                        let anchor = anchor.clone();
+                                        move |bounds, _, _| anchor.set(bounds)
+                                    },
+                                    |_, _, _, _| {},
                                 )
-                                .on_click(cx.listener({
-                                    let anchor = anchor.clone();
-                                    move |this, _, window, cx| {
-                                        let raw = this.tools.give_hex.read(cx).value().to_string();
-                                        let hex = raw.trim().trim_start_matches('#');
-                                        let current = u32::from_str_radix(hex, 16)
-                                            .ok()
-                                            .filter(|_| hex.len() == 6)
-                                            .map(|rgb| (rgb << 8) | 0xFF)
-                                            .unwrap_or(0xFFAA00FF);
-                                        if this.tools.aux_picker_target
-                                            == Some(AuxColorTarget::GiveColor)
-                                        {
-                                            this.close_aux_color_picker(cx);
-                                        } else {
-                                            this.open_aux_color_picker(
-                                                AuxColorTarget::GiveColor,
-                                                current,
-                                                anchor.get(),
-                                                window,
-                                                cx,
-                                            );
+                                .size_full();
+                                let trigger = div()
+                                    .relative()
+                                    .id("give-color-picker")
+                                    .size(px(size::ICON_XL))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(radius::XS))
+                                    .border_1()
+                                    .border_color(rgba(palette.border_default))
+                                    .bg(rgba(palette.surface_page))
+                                    .cursor_pointer()
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .top_0()
+                                            .left_0()
+                                            .size_full()
+                                            .child(anchor_canvas),
+                                    )
+                                    .on_click(cx.listener({
+                                        let anchor = anchor.clone();
+                                        move |this, _, window, cx| {
+                                            let raw =
+                                                this.tools.give_hex.read(cx).value().to_string();
+                                            let hex = raw.trim().trim_start_matches('#');
+                                            let current = u32::from_str_radix(hex, 16)
+                                                .ok()
+                                                .filter(|_| hex.len() == 6)
+                                                .map(|rgb| (rgb << 8) | 0xFF)
+                                                .unwrap_or(0xFFAA00FF);
+                                            if this.tools.aux_picker_target
+                                                == Some(AuxColorTarget::GiveColor)
+                                            {
+                                                this.close_aux_color_picker(cx);
+                                            } else {
+                                                this.open_aux_color_picker(
+                                                    AuxColorTarget::GiveColor,
+                                                    current,
+                                                    anchor.get(),
+                                                    window,
+                                                    cx,
+                                                );
+                                            }
                                         }
-                                    }
-                                }))
-                                .child(Icon::new(IconName::Palette).size(px(size::ICON_SM)))
-                                .into_any_element();
-                            div().relative().child(trigger)
-                        })
-                        .child(hex_apply)
-                        .into_any_element(),
-                ])
+                                    }))
+                                    .child(Icon::new(IconName::Palette).size(px(size::ICON_SM)))
+                                    .into_any_element();
+                                div().relative().child(trigger)
+                            })
+                            .child(hex_apply)
+                            .into_any_element(),
+                    ),
+                )
             } else {
-                row(vec![
-                    label(t!("tools.give.nameColor").to_string()),
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N6))
-                        .flex_wrap()
-                        .children(color_chips)
-                        .into_any_element(),
-                ])
+                field_row(
+                    self,
+                    FieldRow::tool(
+                        t!("tools.give.nameColor").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N6))
+                            .flex_wrap()
+                            .children(color_chips)
+                            .into_any_element(),
+                    ),
+                )
             };
             sections.push(color_row);
 
             // 名称 + lore
-            sections.push(row(vec![
-                label(t!("tools.give.customName").to_string()),
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .child(controls::text_field(self, &self.tools.give_name))
-                    .into_any_element(),
-            ]));
+            sections.push(field_row(
+                self,
+                FieldRow::tool(
+                    t!("tools.give.customName").to_string(),
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .child(controls::text_field(self, &self.tools.give_name))
+                        .into_any_element(),
+                ),
+            ));
             let preview_name = self.tools.give_name.read(cx).value().trim().to_string();
             let preview_name = if preview_name.is_empty() {
                 localized(item.name, item.name_en).to_string()
@@ -383,24 +371,34 @@ impl Shell {
             };
             let preview_color =
                 section_color(&self.tools.give_color).unwrap_or(self.palette.text_primary);
-            sections.push(row(vec![
-                label(t!("tools.give.namePreview").to_string()),
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .text_size(px(font::LG))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(preview_color))
-                    .child(preview_name)
-                    .into_any_element(),
-            ]));
+            sections.push(field_row(
+                self,
+                FieldRow::tool(
+                    t!("tools.give.namePreview").to_string(),
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(px(font::LG))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(preview_color))
+                        .child(preview_name)
+                        .into_any_element(),
+                ),
+            ));
             sections.push(
                 div()
                     .flex()
                     .items_start()
                     .gap(px(spacing::N8))
                     .mb(px(spacing::N8))
-                    .child(label(t!("tools.give.lore").to_string()))
+                    .child(
+                        div()
+                            .w(px(80.))
+                            .flex_none()
+                            .text_size(px(font::BASE))
+                            .text_color(rgba(palette.text_secondary))
+                            .child(t!("tools.give.lore").to_string()),
+                    )
                     .child(
                         div()
                             .flex_1()
@@ -490,38 +488,33 @@ impl Shell {
                 }),
                 cx,
             );
-            let add_enchant = div()
-                .id("give-enchant-add")
-                .flex()
-                .items_center()
-                .gap(px(spacing::N4))
-                .h(px(30.))
-                .px(px(spacing::N10))
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(palette.border_default))
-                .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_secondary))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let Some(id) = this.tools.give_enchant_id.clone() else {
-                        return;
-                    };
-                    let level = this
-                        .tools
-                        .give_enchant_level
-                        .read(cx)
-                        .value()
-                        .trim()
-                        .parse::<u32>()
-                        .unwrap_or(1)
-                        .clamp(1, 255);
-                    this.tools.give_enchantments.push((id, level));
-                    this.tools.give_enchant_id = None;
-                    cx.notify();
-                }))
-                .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
-                .child(t!("tools.give.add").to_string());
+            let add_enchant = action_button(
+                self,
+                "give-enchant-add",
+                Some(IconName::Plus),
+                t!("tools.give.add").to_string(),
+                ButtonTone::Secondary,
+                ButtonSize::Sm,
+                false,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                let Some(id) = this.tools.give_enchant_id.clone() else {
+                    return;
+                };
+                let level = this
+                    .tools
+                    .give_enchant_level
+                    .read(cx)
+                    .value()
+                    .trim()
+                    .parse::<u32>()
+                    .unwrap_or(1)
+                    .clamp(1, 255);
+                this.tools.give_enchantments.push((id, level));
+                this.tools.give_enchant_id = None;
+                cx.notify();
+            }));
             let mut enchant_section = div()
                 .flex()
                 .flex_col()
@@ -543,11 +536,7 @@ impl Shell {
                         .items_center()
                         .gap(px(spacing::N8))
                         .child(div().w(px(180.)).child(enchant_select))
-                        .child(
-                            div()
-                                .w(px(80.))
-                                .child(Input::new(&self.tools.give_enchant_level).h(px(30.))),
-                        )
+                        .child(number_input(self, &self.tools.give_enchant_level, 80.))
                         .child(add_enchant),
                 );
             if !self.tools.give_enchantments.is_empty() {
@@ -571,19 +560,20 @@ impl Shell {
                             .text_color(rgba(palette.text_secondary))
                             .child(format!("{} {}", enchant_name(id), level))
                             .child(
-                                self.hoverable(
+                                icon_action(
+                                    self,
                                     SharedString::from(format!("give-ench-del-{index}")),
-                                    HoverConfig::new()
-                                        .fg(palette.text_tertiary, palette.danger)
-                                        .radius(radius::SM),
+                                    IconName::Trash,
+                                    IconActionTone::Danger,
+                                    size::ICON_BOX,
                                     cx,
                                 )
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.tools.give_enchantments.remove(index);
-                                    cx.notify();
-                                }))
-                                .child(Icon::new(IconName::Trash).size(px(size::ICON_XS))),
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.tools.give_enchantments.remove(index);
+                                        cx.notify();
+                                    },
+                                )),
                             )
                             .into_any_element()
                     })
@@ -623,37 +613,32 @@ impl Shell {
                 }),
                 cx,
             );
-            let add_attr = div()
-                .id("give-attr-add")
-                .flex()
-                .items_center()
-                .gap(px(spacing::N4))
-                .h(px(30.))
-                .px(px(spacing::N10))
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(palette.border_default))
-                .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_secondary))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let Some(id) = this.tools.give_attribute_id.clone() else {
-                        return;
-                    };
-                    let amount = this
-                        .tools
-                        .give_attribute_amount
-                        .read(cx)
-                        .value()
-                        .trim()
-                        .parse::<f32>()
-                        .unwrap_or(1.0);
-                    this.tools.give_attributes.push((id, amount));
-                    this.tools.give_attribute_id = None;
-                    cx.notify();
-                }))
-                .child(Icon::new(IconName::Plus).size(px(size::ICON_SM)))
-                .child(t!("tools.give.add").to_string());
+            let add_attr = action_button(
+                self,
+                "give-attr-add",
+                Some(IconName::Plus),
+                t!("tools.give.add").to_string(),
+                ButtonTone::Secondary,
+                ButtonSize::Sm,
+                false,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                let Some(id) = this.tools.give_attribute_id.clone() else {
+                    return;
+                };
+                let amount = this
+                    .tools
+                    .give_attribute_amount
+                    .read(cx)
+                    .value()
+                    .trim()
+                    .parse::<f32>()
+                    .unwrap_or(1.0);
+                this.tools.give_attributes.push((id, amount));
+                this.tools.give_attribute_id = None;
+                cx.notify();
+            }));
             let mut attr_section = div()
                 .flex()
                 .flex_col()
@@ -675,11 +660,7 @@ impl Shell {
                         .items_center()
                         .gap(px(spacing::N8))
                         .child(div().w(px(180.)).child(attr_select))
-                        .child(
-                            div()
-                                .w(px(80.))
-                                .child(Input::new(&self.tools.give_attribute_amount).h(px(30.))),
-                        )
+                        .child(number_input(self, &self.tools.give_attribute_amount, 80.))
                         .child(add_attr),
                 );
             if !self.tools.give_attributes.is_empty() {
@@ -703,19 +684,20 @@ impl Shell {
                             .text_color(rgba(palette.text_secondary))
                             .child(format!("{} +{}", attribute_name(id), amount))
                             .child(
-                                self.hoverable(
+                                icon_action(
+                                    self,
                                     SharedString::from(format!("give-attr-del-{index}")),
-                                    HoverConfig::new()
-                                        .fg(palette.text_tertiary, palette.danger)
-                                        .radius(radius::SM),
+                                    IconName::Trash,
+                                    IconActionTone::Danger,
+                                    size::ICON_BOX,
                                     cx,
                                 )
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.tools.give_attributes.remove(index);
-                                    cx.notify();
-                                }))
-                                .child(Icon::new(IconName::Trash).size(px(size::ICON_XS))),
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.tools.give_attributes.remove(index);
+                                        cx.notify();
+                                    },
+                                )),
                             )
                             .into_any_element()
                     })
@@ -744,8 +726,6 @@ impl Shell {
             } else {
                 Textarea::new(&self.tools.give_raw_legacy)
             };
-            let copy_fragment = fragment.clone();
-            let copy_command = command.clone();
             sections.push(
                 div()
                     .flex()
@@ -772,30 +752,14 @@ impl Shell {
                                         .to_string(),
                                     ),
                             )
-                            .child(
-                                div()
-                                    .id("give-copy-fragment")
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N4))
-                                    .h(px(26.))
-                                    .px(px(spacing::N8))
-                                    .rounded(px(radius::SM))
-                                    .border_1()
-                                    .border_color(rgba(palette.border_default))
-                                    .cursor_pointer()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_secondary))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
-                                            copy_fragment.clone(),
-                                        ));
-                                        this.push_sys_log(t!("tools.give.stackCopied").to_string());
-                                        cx.notify();
-                                    }))
-                                    .child(Icon::new(IconName::Copy).size(px(size::ICON_SM)))
-                                    .child(t!("common.action.copy").to_string()),
-                            ),
+                            .child(copy_button(
+                                self,
+                                "give-copy-fragment",
+                                t!("common.action.copy").to_string(),
+                                fragment.clone(),
+                                Some(t!("tools.give.stackCopied").to_string()),
+                                cx,
+                            )),
                     )
                     .child(
                         div()
@@ -832,106 +796,65 @@ impl Shell {
                             .text_size(px(font::SM))
                             .line_height(relative(font::LH_RELAXED))
                             .text_color(rgba(palette.text_primary))
-                            .child(fragment.clone()),
+                            .child(fragment),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .mt(px(spacing::N4))
-                            .child(
-                                div()
-                                    .text_size(px(font::BASE))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.text_primary))
-                                    .child(
-                                        t!(
-                                            "tools.give.fullCommand",
-                                            range = VERSION_OPTIONS[self.tools.give_version].range
-                                        )
-                                        .to_string(),
-                                    ),
+                        div().mt(px(spacing::N4)).child(output_block(
+                            self,
+                            OutputBlock::new(
+                                t!(
+                                    "tools.give.fullCommand",
+                                    range = VERSION_OPTIONS[self.tools.give_version].range
+                                )
+                                .to_string(),
+                                command,
+                                t!("tools.give.outputEmpty").to_string(),
                             )
-                            .child(
-                                div()
-                                    .id("give-copy-command")
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N4))
-                                    .h(px(26.))
-                                    .px(px(spacing::N8))
-                                    .rounded(px(radius::SM))
-                                    .border_1()
-                                    .border_color(rgba(palette.border_default))
-                                    .cursor_pointer()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_secondary))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
-                                            copy_command.clone(),
-                                        ));
-                                        this.push_sys_log(
-                                            t!("tools.give.commandCopied").to_string(),
-                                        );
-                                        cx.notify();
-                                    }))
-                                    .child(Icon::new(IconName::Copy).size(px(size::ICON_SM)))
-                                    .child(t!("common.action.copy").to_string()),
-                            ),
+                            .copy(
+                                "give-copy-command",
+                                Some(t!("tools.give.commandCopied").to_string()),
+                            )
+                            .overlay()
+                            .no_separator(),
+                            cx,
+                        )),
                     )
-                    .child(
-                        div()
-                            .px(px(spacing::N12))
-                            .py(px(spacing::N10))
-                            .rounded(px(radius::SM))
-                            .bg(rgba(color::OVERLAY_35))
-                            .font_family("Consolas")
-                            .text_size(px(font::SM))
-                            .line_height(relative(font::LH_RELAXED))
-                            .text_color(rgba(palette.text_primary))
-                            .child(if command.is_empty() {
-                                t!("tools.give.outputEmpty").to_string()
-                            } else {
-                                command
-                            }),
-                    )
-                    .child(hint(t!("tools.give.pasteHint").to_string(), &palette))
+                    .child(empty_hint(self, t!("tools.give.pasteHint").to_string()))
                     .child(if !modern {
-                        hint(t!("tools.give.legacyTagHint").to_string(), &palette)
+                        empty_hint(self, t!("tools.give.legacyTagHint").to_string())
                     } else {
                         div().into_any_element()
                     })
                     .child(if max < 13.0 {
-                        hint(t!("tools.give.legacyItemHint").to_string(), &palette)
+                        empty_hint(self, t!("tools.give.legacyItemHint").to_string())
                     } else {
                         div().into_any_element()
                     })
                     .child(if !self.tools.give_attributes.is_empty() {
-                        hint(t!("tools.give.attributeHint").to_string(), &palette)
+                        empty_hint(self, t!("tools.give.attributeHint").to_string())
                     } else {
                         div().into_any_element()
                     })
                     .into_any_element(),
             );
         } else {
-            sections.push(
-                div()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("tools.give.selectItemFirst").to_string())
-                    .into_any_element(),
-            );
+            sections.push(empty_hint(
+                self,
+                t!("tools.give.selectItemFirst").to_string(),
+            ));
         }
 
         div()
             .relative()
             .flex()
             .flex_col()
-            .child(row(vec![
-                label(t!("tools.give.version").to_string()),
-                div().w(px(230.)).child(version_select).into_any_element(),
-            ]))
+            .child(field_row(
+                self,
+                FieldRow::tool(
+                    t!("tools.give.version").to_string(),
+                    div().w(px(230.)).child(version_select).into_any_element(),
+                ),
+            ))
             .children(sections)
             .child({
                 let root_bounds = self.tools.aux_picker_root.clone();
@@ -994,13 +917,4 @@ fn section_color(code: &str) -> Option<u32> {
         .iter()
         .find(|(candidate, _)| *candidate == key)
         .map(|(_, color)| *color)
-}
-
-fn hint(text: String, palette: &Palette) -> AnyElement {
-    div()
-        .text_size(px(font::XS))
-        .line_height(relative(font::LH_NORMAL))
-        .text_color(rgba(palette.text_tertiary))
-        .child(text)
-        .into_any_element()
 }

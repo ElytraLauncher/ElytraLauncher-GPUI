@@ -1,13 +1,13 @@
 //! 资源中心：左侧分类导航 + 右侧内容页。
 //! 原版页沿用现有功能；社区分类先保留占位页，后续逐页接入。
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::{color, *};
 
@@ -147,45 +147,12 @@ impl Shell {
 
     /// 社区页占位：文件已按分类拆分，后续替换为实际内容。
     pub(crate) fn download_placeholder(&self, tab: DownloadTab) -> AnyElement {
-        div()
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(spacing::N10))
-                    .child(
-                        div()
-                            .size(px(56.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(radius::LG))
-                            .bg(rgba(self.palette.brand_bg))
-                            .child(
-                                Icon::new(tab.icon())
-                                    .size(px(24.))
-                                    .text_color(rgba(self.palette.brand)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::LG))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(tab.label()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("download.placeholder").to_string()),
-                    ),
-            )
-            .into_any_element()
+        empty_state(
+            self,
+            EmptyState::page(tab.label())
+                .icon(tab.icon())
+                .hint(t!("download.placeholder").to_string())
+                .grow(),
+        )
     }
 }

@@ -7,7 +7,11 @@ use rust_i18n::t;
 
 use crate::app::model::versions::{VersionEntry, loader_title, scan_versions};
 use crate::app::{PopupId, Shell};
+use crate::ui::components::button::{IconActionTone, icon_action};
 use crate::ui::components::controls;
+use crate::ui::components::empty::empty_hint;
+use crate::ui::components::list_row::{ResourceRow, resource_row};
+use crate::ui::components::nav::{NavColumn, nav_column};
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -51,80 +55,54 @@ impl Shell {
             .into_iter()
             .map(|(index, version)| {
                 let row_id = SharedString::from(format!("instance-row-{index}"));
-                let state = self.hover_states.get(&row_id).copied().unwrap_or_default();
                 let icon_path = loader_icon_path(&version.loader);
                 let name = version.id.clone();
                 let subtitle = format!("{} {}", loader_title(&version.loader), version.mc_version);
-                self.hoverable(
-                    row_id,
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, self.palette.surface_hover)
-                        .radius(radius::MD),
+                let actions = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N2))
+                    .child(icon_action(
+                        self,
+                        SharedString::from(format!("instance-row-settings-{index}")),
+                        IconName::Settings2,
+                        IconActionTone::Brand,
+                        size::ICON_BOX_MD,
+                        cx_ref,
+                    ))
+                    .child(icon_action(
+                        self,
+                        SharedString::from(format!("instance-row-delete-{index}")),
+                        IconName::Trash,
+                        IconActionTone::Danger,
+                        size::ICON_BOX_MD,
+                        cx_ref,
+                    ))
+                    .into_any_element();
+                resource_row(
+                    self,
+                    ResourceRow::new(
+                        row_id,
+                        img(Path::new(icon_path))
+                            .size(px(size::CREDIT_ICON_BOX))
+                            .rounded(px(radius::XXS))
+                            .object_fit(ObjectFit::Contain)
+                            .into_any_element(),
+                        name,
+                    )
+                    .subtitle(subtitle)
+                    .tail_width(56.)
+                    .trailing(div().into_any_element())
+                    .actions(actions),
+                    Some(Box::new(cx_ref.listener(move |this, _, _, cx| {
+                        this.selected = Some(index);
+                        this.refresh_detail_items();
+                        this.instance_detail = true;
+                        this.hover_states.clear();
+                        cx.notify();
+                    }))),
                     cx_ref,
                 )
-                .w_full()
-                .rounded(px(radius::MD))
-                .flex()
-                .items_center()
-                .gap(px(spacing::N12))
-                .px(px(spacing::N16))
-                .py(px(spacing::N12))
-                .on_click(cx_ref.listener(move |this, _, _, cx| {
-                    this.selected = Some(index);
-                    this.refresh_detail_items();
-                    this.instance_detail = true;
-                    this.hover_states.clear();
-                    cx.notify();
-                }))
-                .child(
-                    img(Path::new(icon_path))
-                        .size(px(size::CREDIT_ICON_BOX))
-                        .rounded(px(radius::XXS))
-                        .object_fit(ObjectFit::Contain),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .gap(px(spacing::N2))
-                        .child(
-                            div()
-                                .text_size(px(font::BASE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(self.palette.text_primary))
-                                .child(name),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .child(subtitle),
-                        ),
-                )
-                .child(
-                    div()
-                        .w(px(56.))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_end()
-                        .gap(px(spacing::N2))
-                        .children(if state.hovered {
-                            Some(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N2))
-                                    .child(row_action(IconName::Settings2, false, &self.palette))
-                                    .child(row_action(IconName::Trash, true, &self.palette))
-                                    .into_any_element(),
-                            )
-                        } else {
-                            None
-                        }),
-                )
-                .into_any_element()
             })
             .collect();
 
@@ -242,17 +220,14 @@ impl Shell {
                             }),
                     )
                     .child(if count == 0 && !query.is_empty() {
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(
-                                t!(
-                                    "settings.version.select.noMatch",
-                                    query = self.instance_search.read(cx).value().to_string()
-                                )
-                                .to_string(),
+                        empty_hint(
+                            self,
+                            t!(
+                                "settings.version.select.noMatch",
+                                query = self.instance_search.read(cx).value().to_string()
                             )
-                            .into_any_element()
+                            .to_string(),
+                        )
                     } else {
                         div().into_any_element()
                     }),
@@ -392,160 +367,157 @@ impl Shell {
             .get(&SharedString::from("dir-current"))
             .copied()
             .unwrap_or_default();
-        div()
-            .id("instance-sidebar")
-            .w(px(240.))
-            .min_w(px(220.))
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgba(self.palette.surface_card))
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default))
-            .px(px(spacing::N12))
-            .py(px(spacing::N16))
-            .overflow_y_scroll()
-            .child(group_label(
-                t!("settings.version.select.gameList").to_string(),
-                self.palette.text_tertiary,
-            ))
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .child(
-                        self.hoverable(
-                            "dir-current",
-                            HoverConfig::new()
-                                .bg(self.palette.brand_bg, self.palette.brand_bg)
-                                .radius(radius::MD),
-                            cx,
-                        )
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N8))
-                        .px(px(spacing::N10))
-                        .py(px(spacing::N9))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .text_size(px(font::BASE))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(rgba(self.palette.text_primary))
-                                        .child(dir_name),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(font::XS))
-                                        .text_color(rgba(self.palette.text_tertiary))
-                                        .overflow_hidden()
-                                        .child(dir_path),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .w(px(size::ICON_BOX_MD))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .children(if dir_state.hovered || self.dir_menu_open {
-                                    Some(
-                                        self.hoverable(
-                                            "dir-more",
-                                            HoverConfig::new()
-                                                .bg(color::TRANSPARENT, self.palette.surface_hover)
-                                                .fg(
-                                                    self.palette.text_tertiary,
-                                                    self.palette.text_primary,
-                                                )
-                                                .radius(radius::SM),
-                                            cx,
-                                        )
-                                        .size(px(size::ICON_BOX_MD))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .rounded(px(radius::SM))
-                                        .cursor_pointer()
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _, _, cx| {
-                                                cx.stop_propagation();
-                                                if this.dir_menu_open {
-                                                    this.close_dir_menu(cx);
-                                                } else if this.open_popup(PopupId::DirMenu, cx) {
-                                                    this.dir_menu_closing = false;
-                                                    this.dir_menu_open = true;
-                                                    cx.notify();
-                                                }
-                                            }),
-                                        )
-                                        .child(
-                                            Icon::new(IconName::Ellipsis).size(px(size::ICON_SM)),
-                                        )
-                                        .into_any_element(),
-                                    )
-                                } else {
-                                    None
-                                }),
-                        ),
+        let mut children: Vec<AnyElement> = vec![group_label(
+            t!("settings.version.select.gameList").to_string(),
+            self.palette.text_tertiary,
+        )];
+        children.push(
+            div()
+                .relative()
+                .w_full()
+                .child(
+                    self.hoverable(
+                        "dir-current",
+                        HoverConfig::new()
+                            .bg(self.palette.brand_bg, self.palette.brand_bg)
+                            .radius(radius::MD),
+                        cx,
                     )
-                    .child(deferred(if self.dir_menu_open || self.dir_menu_closing {
-                        self.dir_menu(cx)
-                    } else {
-                        div().into_any_element()
-                    })),
-            )
-            .child(group_label(
-                t!("settings.version.select.addOrImport").to_string(),
-                self.palette.text_tertiary,
-            ))
-            .child(
-                self.hoverable(
-                    "dir-add",
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, self.palette.surface_hover)
-                        .radius(radius::SM),
-                    cx,
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N8))
+                    .px(px(spacing::N10))
+                    .py(px(spacing::N9))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_size(px(font::BASE))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(rgba(self.palette.text_primary))
+                                    .child(dir_name),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(font::XS))
+                                    .text_color(rgba(self.palette.text_tertiary))
+                                    .overflow_hidden()
+                                    .child(dir_path),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w(px(size::ICON_BOX_MD))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .children(if dir_state.hovered || self.dir_menu_open {
+                                Some(
+                                    self.hoverable(
+                                        "dir-more",
+                                        HoverConfig::new()
+                                            .bg(color::TRANSPARENT, self.palette.surface_hover)
+                                            .fg(
+                                                self.palette.text_tertiary,
+                                                self.palette.text_primary,
+                                            )
+                                            .radius(radius::SM),
+                                        cx,
+                                    )
+                                    .size(px(size::ICON_BOX_MD))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(radius::SM))
+                                    .cursor_pointer()
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if this.dir_menu_open {
+                                                this.close_dir_menu(cx);
+                                            } else if this.open_popup(PopupId::DirMenu, cx) {
+                                                this.dir_menu_closing = false;
+                                                this.dir_menu_open = true;
+                                                cx.notify();
+                                            }
+                                        }),
+                                    )
+                                    .child(Icon::new(IconName::Ellipsis).size(px(size::ICON_SM)))
+                                    .into_any_element(),
+                                )
+                            } else {
+                                None
+                            }),
+                    ),
                 )
-                .flex()
-                .items_center()
-                .gap(px(spacing::N10))
-                .px(px(spacing::N10))
-                .py(px(spacing::N9))
-                .text_size(px(font::BASE))
-                .text_color(rgba(self.palette.text_secondary))
-                .on_click(cx.listener(|_this, _, _, cx| {
-                    let rx = cx.prompt_for_paths(PathPromptOptions {
-                        files: false,
-                        directories: true,
-                        multiple: false,
-                        prompt: None,
-                    });
-                    cx.spawn(async move |this, cx| {
-                        if let Ok(Ok(Some(paths))) = rx.await
-                            && let Some(path) = paths.first()
-                        {
-                            let path = path.clone();
-                            this.update(cx, |this, cx| {
-                                this.set_game_dir(path);
-                                cx.notify();
-                            })
-                            .ok();
-                        }
-                    })
-                    .detach();
+                .child(deferred(if self.dir_menu_open || self.dir_menu_closing {
+                    self.dir_menu(cx)
+                } else {
+                    div().into_any_element()
                 }))
-                .child(Icon::new(IconName::FolderPlus).size(px(size::ICON_SM)))
-                .child(t!("settings.version.select.addExistingDir").to_string()),
+                .into_any_element(),
+        );
+        children.push(group_label(
+            t!("settings.version.select.addOrImport").to_string(),
+            self.palette.text_tertiary,
+        ));
+        children.push(
+            self.hoverable(
+                "dir-add",
+                HoverConfig::new()
+                    .bg(color::TRANSPARENT, self.palette.surface_hover)
+                    .radius(radius::SM),
+                cx,
             )
-            .into_any_element()
+            .flex()
+            .items_center()
+            .gap(px(spacing::N10))
+            .px(px(spacing::N10))
+            .py(px(spacing::N9))
+            .text_size(px(font::BASE))
+            .text_color(rgba(self.palette.text_secondary))
+            .on_click(cx.listener(|_this, _, _, cx| {
+                let rx = cx.prompt_for_paths(PathPromptOptions {
+                    files: false,
+                    directories: true,
+                    multiple: false,
+                    prompt: None,
+                });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(Some(paths))) = rx.await
+                        && let Some(path) = paths.first()
+                    {
+                        let path = path.clone();
+                        this.update(cx, |this, cx| {
+                            this.set_game_dir(path);
+                            cx.notify();
+                        })
+                        .ok();
+                    }
+                })
+                .detach();
+            }))
+            .child(Icon::new(IconName::FolderPlus).size(px(size::ICON_SM)))
+            .child(t!("settings.version.select.addExistingDir").to_string())
+            .into_any_element(),
+        );
+        nav_column(
+            self,
+            NavColumn {
+                width: 240.,
+                min_width: Some(220.),
+                padding_x: spacing::N12,
+                padding_y: spacing::N16,
+                scroll: true,
+                children,
+            },
+        )
     }
 }
 
@@ -557,34 +529,5 @@ fn group_label(text: String, color: u32) -> AnyElement {
         .text_size(px(font::XS))
         .text_color(rgba(color))
         .child(text)
-        .into_any_element()
-}
-
-fn row_action(icon: IconName, danger: bool, palette: &Palette) -> AnyElement {
-    let color = if danger {
-        rgba(palette.danger)
-    } else {
-        rgba(palette.text_secondary)
-    };
-    div()
-        .size(px(size::ICON_BOX_MD))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(radius::SM))
-        .cursor_pointer()
-        .text_color(color)
-        .hover(move |style| {
-            if danger {
-                style
-                    .bg(rgba(palette.danger_bg))
-                    .text_color(rgba(palette.danger))
-            } else {
-                style
-                    .bg(rgba(palette.brand_bg))
-                    .text_color(rgba(palette.brand))
-            }
-        })
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
         .into_any_element()
 }

@@ -11,48 +11,15 @@ use crate::ui::theme::*;
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
+use crate::ui::components::feedback::{AlertTone, status_line};
+use crate::ui::components::field::{FieldRow, FieldRowStyle, field_row};
+use crate::ui::components::link::text_link;
 use crate::ui::motion::HoverConfig;
 use elytra_domain::game::community::CurseForgeKeySource;
 
 impl Shell {
     pub(crate) fn settings_download_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let dl = self.settings.download.clone();
-        let palette = self.palette;
-        let dl_row = |label: String, control: AnyElement| -> AnyElement {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N14))
-                .py(px(spacing::N9))
-                .child(
-                    div()
-                        .w(px(size::LABEL_W))
-                        .flex_none()
-                        .text_size(px(font::MD))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(label),
-                )
-                .child(div().flex_1().min_w(px(0.)).child(control))
-                .into_any_element()
-        };
-        let detail_row = |label: String, control: AnyElement| -> AnyElement {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N14))
-                .py(px(spacing::N6))
-                .child(
-                    div()
-                        .w(px(size::LABEL_W_SM))
-                        .flex_none()
-                        .text_size(px(font::BASE))
-                        .text_color(rgba(palette.text_secondary))
-                        .child(label),
-                )
-                .child(div().flex_1().min_w(px(0.)).child(control))
-                .into_any_element()
-        };
         let source_options = || {
             vec![
                 (
@@ -391,17 +358,14 @@ impl Shell {
                     .text_color(rgba(self.palette.text_tertiary))
                     .child(key_source_label),
             )
-            .child(
-                div()
-                    .id("cf-get-key")
-                    .cursor_pointer()
-                    .text_color(rgba(self.palette.brand))
-                    .on_click(cx.listener(|_this, _, _, cx| {
-                        cx.open_url("https://console.curseforge.com/");
-                        cx.notify();
-                    }))
-                    .child(t!("settings.download.curseforgeKey.getKey").to_string()),
-            );
+            .child(text_link(
+                self,
+                "cf-get-key",
+                t!("settings.download.curseforgeKey.getKey").to_string(),
+                "https://console.curseforge.com/",
+                false,
+                cx,
+            ));
         let auto_note = div()
             .ml(px(size::LABEL_W + spacing::N14))
             .pb(px(spacing::N4))
@@ -418,17 +382,23 @@ impl Shell {
                 .pl(px(spacing::N14))
                 .border_l_1()
                 .border_color(rgba(self.palette.border_default))
-                .child(detail_row(
-                    t!("settings.download.gameSource").to_string(),
-                    game_select,
+                .child(field_row(
+                    self,
+                    FieldRow::new(t!("settings.download.gameSource").to_string(), game_select)
+                        .style(FieldRowStyle::DownloadDetail),
                 ))
-                .child(detail_row(
-                    t!("settings.download.communitySource").to_string(),
-                    community_select,
+                .child(field_row(
+                    self,
+                    FieldRow::new(
+                        t!("settings.download.communitySource").to_string(),
+                        community_select,
+                    )
+                    .style(FieldRowStyle::DownloadDetail),
                 ))
-                .child(detail_row(
-                    t!("settings.download.jdkSource").to_string(),
-                    jdk_select,
+                .child(field_row(
+                    self,
+                    FieldRow::new(t!("settings.download.jdkSource").to_string(), jdk_select)
+                        .style(FieldRowStyle::DownloadDetail),
                 ))
                 .with_animation(
                     SharedString::from(if detail_open {
@@ -456,52 +426,86 @@ impl Shell {
             div()
                 .flex()
                 .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N14))
-                        .py(px(spacing::N9))
-                        .child(
-                            div()
-                                .w(px(size::LABEL_W))
-                                .flex_none()
-                                .text_size(px(font::MD))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(self.palette.text_primary))
-                                .child(t!("settings.download.source").to_string()),
-                        )
-                        .child(div().flex_1().min_w(px(0.)).child(master_select))
-                        .child(detail_toggle),
-                )
+                .child(field_row(
+                    self,
+                    FieldRow::new(
+                        t!("settings.download.source").to_string(),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N14))
+                            .child(div().flex_1().min_w(px(0.)).child(master_select))
+                            .child(detail_toggle)
+                            .into_any_element(),
+                    )
+                    .style(FieldRowStyle::Download),
+                ))
                 .child(detail)
-                .child(dl_row(
-                    t!("settings.download.curseforgeKey.label").to_string(),
-                    key_field,
+                .child(field_row(
+                    self,
+                    FieldRow::new(
+                        t!("settings.download.curseforgeKey.label").to_string(),
+                        key_field,
+                    )
+                    .style(FieldRowStyle::Download),
                 ))
                 .child(key_hint)
-                .child(dl_row(
-                    t!("settings.download.network").to_string(),
-                    network_select,
+                .child(field_row(
+                    self,
+                    FieldRow::new(t!("settings.download.network").to_string(), network_select)
+                        .style(FieldRowStyle::Download),
                 ))
-                .child(dl_row(
-                    t!("settings.download.translate").to_string(),
-                    translate_select,
+                .child(field_row(
+                    self,
+                    FieldRow::new(
+                        t!("settings.download.translate").to_string(),
+                        translate_select,
+                    )
+                    .style(FieldRowStyle::Download),
                 ))
-                .child(dl_row(
-                    t!("settings.download.releaseOnlyLabel").to_string(),
-                    release_only.into_any_element(),
+                .child(field_row(
+                    self,
+                    FieldRow::new(
+                        t!("settings.download.releaseOnlyLabel").to_string(),
+                        release_only.into_any_element(),
+                    )
+                    .style(FieldRowStyle::Download),
                 ))
                 .child(if dl.source_mode == "mirror_only" {
                     div().into_any_element()
                 } else {
-                    dl_row(
-                        t!("settings.download.threads").to_string(),
+                    field_row(
+                        self,
+                        FieldRow::new(
+                            t!("settings.download.threads").to_string(),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(spacing::N8))
+                                .child(threads_slider)
+                                .child(
+                                    div()
+                                        .w(px(size::VALUE_W))
+                                        .flex_none()
+                                        .text_size(px(font::SM))
+                                        .text_color(rgba(self.palette.text_secondary))
+                                        .text_align(gpui_kit::TextAlign::Right)
+                                        .child(format!("{} / 256", dl.concurrency)),
+                                )
+                                .into_any_element(),
+                        )
+                        .style(FieldRowStyle::Download),
+                    )
+                })
+                .child(field_row(
+                    self,
+                    FieldRow::new(
+                        t!("settings.download.speedLimit").to_string(),
                         div()
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
-                            .child(threads_slider)
+                            .child(speed_slider)
                             .child(
                                 div()
                                     .w(px(size::VALUE_W))
@@ -509,28 +513,11 @@ impl Shell {
                                     .text_size(px(font::SM))
                                     .text_color(rgba(self.palette.text_secondary))
                                     .text_align(gpui_kit::TextAlign::Right)
-                                    .child(format!("{} / 256", dl.concurrency)),
+                                    .child(speed_label),
                             )
                             .into_any_element(),
                     )
-                })
-                .child(dl_row(
-                    t!("settings.download.speedLimit").to_string(),
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N8))
-                        .child(speed_slider)
-                        .child(
-                            div()
-                                .w(px(size::VALUE_W))
-                                .flex_none()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_secondary))
-                                .text_align(gpui_kit::TextAlign::Right)
-                                .child(speed_label),
-                        )
-                        .into_any_element(),
+                    .style(FieldRowStyle::Download),
                 ))
                 .child(if dl.source_mode == "auto" {
                     auto_note.into_any_element()
@@ -538,11 +525,7 @@ impl Shell {
                     div().into_any_element()
                 })
                 .child(if let Some(error) = &self.download_error {
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.danger))
-                        .child(error.clone())
-                        .into_any_element()
+                    status_line(self, AlertTone::Danger, error.clone(), None)
                 } else {
                     div().into_any_element()
                 })

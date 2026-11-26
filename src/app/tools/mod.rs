@@ -4,6 +4,50 @@ use crate::tools::give::{enchant_name, hex_to_section_x, localized};
 use crate::tools::{command, give_data, nbt};
 use crate::ui::components::color_picker::AuxColorPicker;
 
+/// 占位文案没有布局宽度信息，按字符显示宽度做保守换行/截断。
+fn placeholder_units(ch: char) -> usize {
+    if ch.is_ascii() { 1 } else { 2 }
+}
+
+fn fit_input_placeholder(text: String) -> String {
+    const MAX_UNITS: usize = 64;
+    let mut used = 0;
+    let mut fitted = String::new();
+    for ch in text.chars() {
+        let width = placeholder_units(ch);
+        if used + width > MAX_UNITS {
+            fitted.push('…');
+            break;
+        }
+        fitted.push(ch);
+        used += width;
+    }
+    fitted
+}
+
+fn wrap_textarea_placeholder(text: String) -> String {
+    const MAX_UNITS: usize = 72;
+    let mut out = String::new();
+    let mut line_units = 0;
+    for ch in text.chars() {
+        if ch == '\n' {
+            out.push(ch);
+            line_units = 0;
+            continue;
+        }
+        out.push(ch);
+        line_units += placeholder_units(ch);
+        if ch == '；'
+            || ch == ';'
+            || (line_units >= MAX_UNITS && matches!(ch, '，' | '。' | ' ' | '/' | '）'))
+        {
+            out.push('\n');
+            line_units = 0;
+        }
+    }
+    out
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AuxColorTarget {
     MotdColor,
@@ -99,7 +143,7 @@ impl ToolsState {
                             cx.new(|cx| {
                                 InputState::new(window, cx)
                                     .default_value(field.default.to_string())
-                                    .placeholder(placeholder.clone())
+                                    .placeholder(fit_input_placeholder(placeholder.clone()))
                             }),
                         );
                     }
@@ -141,7 +185,8 @@ impl ToolsState {
                         command_areas.insert(
                             key,
                             cx.new(|cx| {
-                                TextareaState::new(window, cx).placeholder(placeholder.clone())
+                                TextareaState::new(window, cx)
+                                    .placeholder(wrap_textarea_placeholder(placeholder.clone()))
                             }),
                         );
                     }
@@ -179,8 +224,9 @@ impl ToolsState {
         let entity_sell_count = cx.new(|cx| InputState::new(window, cx).default_value("1"));
         let entity_max_uses = cx.new(|cx| InputState::new(window, cx).default_value("8"));
         let entity_extra = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(t!("tools.entity.extraPlaceholder").to_string())
+            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
+                t!("tools.entity.extraPlaceholder").to_string(),
+            ))
         });
         let give_default_item = give_data::GIVE_ITEMS
             .iter()
@@ -200,18 +246,22 @@ impl ToolsState {
                 .placeholder(t!("tools.give.customNamePlaceholder").to_string())
         });
         let give_lore = cx.new(|cx| {
-            TextareaState::new(window, cx).placeholder(t!("tools.give.lorePlaceholder").to_string())
+            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
+                t!("tools.give.lorePlaceholder").to_string(),
+            ))
         });
         let give_hex = cx.new(|cx| InputState::new(window, cx).placeholder("#RRGGBB".to_string()));
         let give_enchant_level = cx.new(|cx| InputState::new(window, cx).default_value("1"));
         let give_attribute_amount = cx.new(|cx| InputState::new(window, cx).default_value("1"));
         let give_raw_modern = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(t!("tools.give.rawPlaceholderModern").to_string())
+            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
+                t!("tools.give.rawPlaceholderModern").to_string(),
+            ))
         });
         let give_raw_legacy = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(t!("tools.give.rawPlaceholderLegacy").to_string())
+            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
+                t!("tools.give.rawPlaceholderLegacy").to_string(),
+            ))
         });
         let tool_status_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -222,13 +272,17 @@ impl ToolsState {
         let motd_input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder(t!("tools.motd.placeholder").to_string())
+                .placeholder(wrap_textarea_placeholder(
+                    t!("tools.motd.placeholder").to_string(),
+                ))
                 .default_value(initial_motd.clone())
         });
         let tool_dl_urls_input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder(t!("tools.download.urlsPlaceholder").to_string())
+                .placeholder(wrap_textarea_placeholder(
+                    t!("tools.download.urlsPlaceholder").to_string(),
+                ))
         });
         let tool_dl_files_input = cx.new(|cx| {
             InputState::new(window, cx)
