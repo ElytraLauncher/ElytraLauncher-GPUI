@@ -2,11 +2,9 @@
 
 //! Elytra 的 GPUI 重写：入口、i18n、单实例与窗口。
 
-#[macro_use]
-mod macros;
 mod app;
-mod core;
 mod platform;
+mod tools;
 mod ui;
 
 use std::sync::Arc;
@@ -14,8 +12,8 @@ use std::sync::Arc;
 use gpui_kit::component::Root;
 use gpui_kit::*;
 
+use app::settings::Settings;
 use app::{Escape, NavigateBack, Shell};
-use core::config::settings::Settings;
 use platform::system;
 use ui::theme::*;
 
@@ -132,28 +130,6 @@ mod tests {
                     .and_then(|name| name.to_str())
                     .is_some_and(|name| name.ends_with("_data.rs"))
                 {
-                    continue;
-                }
-                // 原样迁移自 Tauri 的模块（文案保持源项目风格，不参与本门禁）
-                const MIGRATED: [&str; 15] = [
-                    "/loader/",
-                    "/download/",
-                    "/community/",
-                    "/game/version_meta.rs",
-                    "/game/version_source.rs",
-                    "/game/resource_extract.rs",
-                    "/game/resource_library.rs",
-                    "/platform/process.rs",
-                    "/util/path.rs",
-                    "/util/dirs.rs",
-                    "/util/time.rs",
-                    "/install/task_model.rs",
-                    "/config/secrets.rs",
-                    "/config/download.rs",
-                    "/jdk/model.rs",
-                ];
-                let path_text = path.to_string_lossy().replace('\\', "/");
-                if MIGRATED.iter().any(|name| path_text.contains(name)) {
                     continue;
                 }
                 let Ok(text) = std::fs::read_to_string(&path) else {

@@ -7,15 +7,13 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{PopupId, Shell};
-use crate::core::tools::give::{check_fragment, localized, max_version};
-use crate::core::tools::give_data::VERSION_OPTIONS;
-use crate::core::tools::nbt::{
+use crate::tools::give::{check_fragment, localized, max_version};
+use crate::tools::give_data::VERSION_OPTIONS;
+use crate::tools::nbt::{
     EntityFlags, VillagerOptions, VillagerTrade, build_entity_command, build_entity_fragment,
     villager_profession_name, villager_type_name,
 };
-use crate::core::tools::nbt_data::{
-    NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES,
-};
+use crate::tools::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES};
 use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;

@@ -6,7 +6,6 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::core::download::set_source_mode;
 use crate::ui::theme::*;
 
 use crate::ui::components::activation::ActivateExt;
@@ -145,7 +144,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.source_mode = values[index].into();
                 this.settings.save();
-                set_source_mode(&this.settings.download.source_mode);
+                crate::app::settings::download::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,

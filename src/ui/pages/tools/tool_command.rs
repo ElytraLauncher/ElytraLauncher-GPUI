@@ -7,9 +7,9 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::core::tools::command::{self, COMMANDS, CommandDef, CommandField, FieldKind, build};
-use crate::core::tools::give::{enchant_name, localized};
-use crate::core::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
+use crate::tools::command::{self, COMMANDS, CommandDef, CommandField, FieldKind, build};
+use crate::tools::give::{enchant_name, localized};
+use crate::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
 use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
 use crate::ui::theme::*;

@@ -6,7 +6,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::core::config::settings::PresetServer;
+use crate::app::settings::PresetServer;
 use crate::ui::theme::*;
 
 use crate::ui::components::activation::ActivateExt;
@@ -99,8 +99,8 @@ impl Shell {
             ),
             cx,
         );
-        let accounts = self.settings.external.accounts.clone();
-        let active = self.settings.external.active;
+        let accounts = self.accounts.external_accounts.clone();
+        let active = (!accounts.is_empty()).then_some(accounts.len() - 1);
         let mut account_rows: Vec<AnyElement> = Vec::new();
         for (index, account) in accounts.iter().enumerate() {
             let is_active = active == Some(index);
@@ -121,19 +121,10 @@ impl Shell {
                 .rounded(px(radius::SM))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if index < this.settings.external.accounts.len() {
-                        this.settings.external.accounts.remove(index);
-                        this.settings.external.active =
-                            this.settings.external.active.and_then(|current| {
-                                if current == index {
-                                    None
-                                } else if current > index {
-                                    Some(current - 1)
-                                } else {
-                                    Some(current)
-                                }
-                            });
-                        this.settings.save();
+                    if let Some(account) = this.accounts.external_accounts.get(index).cloned() {
+                        let _ =
+                            elytra_domain::auth::external::remove(&account.api_url, &account.uuid);
+                        this.accounts.external_accounts = elytra_domain::auth::external::read_all();
                     }
                     cx.notify();
                 }))
@@ -151,14 +142,14 @@ impl Shell {
                         .truncate()
                         .text_size(px(font::BASE))
                         .text_color(rgba(palette.text_primary))
-                        .child(account.username.clone()),
+                        .child(account.name.clone()),
                 )
                 .child(
                     div()
                         .flex_none()
                         .text_size(px(font::SM))
                         .text_color(rgba(palette.text_tertiary))
-                        .child(account.server_name.clone()),
+                        .child(account.server_name.clone().unwrap_or_default()),
                 );
             if is_active {
                 row = row.child(

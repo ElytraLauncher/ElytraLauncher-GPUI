@@ -6,8 +6,8 @@ use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
+use crate::app::settings::{AutoTaskAction, BackupScope};
 use crate::app::{PopupId, Shell};
-use crate::core::config::settings::{AutoTaskAction, BackupScope};
 use crate::ui::components::menu::dropdown;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;

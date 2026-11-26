@@ -7,7 +7,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{AuxColorTarget, PopupId, Shell};
-use crate::core::tools::motd::{
+use crate::tools::motd::{
     escape_server_properties, gradient_motd, parse_motd, strip_codes, visible_length,
 };
 use crate::ui::components::activation::ActivateExt;

@@ -353,14 +353,7 @@ impl Shell {
 
     fn offline_history(&self, cx: &Context<Self>) -> AnyElement {
         let open = self.accounts.offline_open;
-        let accounts: Vec<String> = self
-            .accounts
-            .offline
-            .accounts
-            .iter()
-            .rev()
-            .cloned()
-            .collect();
+        let accounts: Vec<String> = self.accounts.offline.iter().rev().cloned().collect();
         let rows: Vec<AnyElement> = if accounts.is_empty() {
             vec![
                 div()
@@ -377,6 +370,7 @@ impl Shell {
                 .take(6)
                 .map(|name| {
                     let target = name.clone();
+                    let upsert_name = name.clone();
                     self.hoverable(
                         SharedString::from(format!("hist-{name}")),
                         HoverConfig::new()
@@ -418,15 +412,16 @@ impl Shell {
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.accounts.offline.accounts.retain(|n| n != &target);
-                            this.accounts.offline.save();
+                            let _ = elytra_domain::auth::offline::remove(&target);
+                            this.accounts.offline.retain(|n| n != &target);
                             cx.notify();
                         }))
                         .child("×"),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.accounts.offline.upsert(&name);
-                        this.accounts.offline.save();
+                        let _ = elytra_domain::auth::offline::save(&name);
+                        this.accounts.offline.retain(|n| n != &upsert_name);
+                        this.accounts.offline.push(upsert_name.clone());
                         this.close_offline(cx);
                     }))
                     .into_any_element()

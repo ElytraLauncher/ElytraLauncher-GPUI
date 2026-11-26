@@ -5,8 +5,8 @@ use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
+use crate::app::model::versions::{VersionEntry, loader_title, scan_versions};
 use crate::app::{PopupId, Shell};
-use crate::core::game::versions::{VersionEntry, loader_title, scan_versions};
 use crate::ui::components::controls;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;

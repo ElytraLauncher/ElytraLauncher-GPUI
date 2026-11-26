@@ -1,15 +1,14 @@
 //! 应用主体：状态、导航与页面组合。
 
-use crate::core::account::accounts::OfflineAccounts;
-use crate::core::community::Project;
-use crate::core::config::settings::Settings;
-use crate::core::game::resources::ResourceItem;
-use crate::core::game::versions::{self, VersionEntry};
-use crate::core::install::version_install::InstallProgress;
-use crate::core::jdk::JdkInfo;
-use crate::core::skin::avatar::steve_avatar;
-use crate::core::skin::skin3d::{render_skin, render_skin_preview_animated};
+use crate::app::install::version::InstallProgress;
+use crate::app::model::resources::ResourceItem;
+use crate::app::model::versions::VersionEntry;
+use crate::app::settings::Settings;
 use crate::ui::motion::HoverState;
+use crate::ui::skin::avatar::steve_avatar;
+use crate::ui::skin::skin3d::{render_skin, render_skin_preview_animated};
+use elytra_domain::game::community::CommunitySearchResult;
+use elytra_domain::jdk::model::JdkInfo;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
@@ -19,21 +18,17 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-mod accounts;
-mod dialogs;
-mod init;
+mod account;
+pub(crate) mod init;
 mod install;
-mod install_loader;
-mod install_tasks;
-mod launch;
-mod navigation;
-mod overlays;
-mod popups;
-mod preferences;
+pub(crate) mod launch;
+pub(crate) mod model;
+pub(crate) mod settings;
+pub(crate) mod shell;
 mod skin;
 pub(crate) use skin::PaintPickerPart;
 mod tools;
-pub(crate) use popups::PopupId;
+pub(crate) use shell::popups::PopupId;
 pub(crate) use tools::AuxColorTarget;
 
 use crate::ui::pages::settings::SettingsTab;
@@ -133,7 +128,7 @@ pub(crate) struct InstallTaskState {
 
 pub(crate) struct Shell {
     pub(crate) launch: launch::LaunchState,
-    pub(crate) accounts: accounts::AccountState,
+    pub(crate) accounts: account::AccountState,
     pub(crate) tools: tools::ToolsState,
     pub(crate) skin: skin::SkinState,
     pub(crate) install: install::InstallState,
@@ -156,7 +151,7 @@ pub(crate) struct Shell {
     pub(crate) pending_delete: Option<(String, String)>,
     pub(crate) settings_tab: SettingsTab,
     pub(crate) open_select: Option<SharedString>,
-    pub(crate) popup: popups::PopupState,
+    pub(crate) popup: shell::popups::PopupState,
     pub(crate) select_closing: Option<SharedString>,
     pub(crate) select_above: HashMap<SharedString, bool>,
     pub(crate) select_highlight: HashMap<SharedString, usize>,
@@ -177,7 +172,7 @@ pub(crate) struct Shell {
     pub(crate) tools_tab: usize,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
-    pub(crate) search_results: Vec<Project>,
+    pub(crate) search_results: Vec<CommunitySearchResult>,
     pub(crate) search_error: Option<String>,
     pub(crate) searching: bool,
     pub(crate) dl_tab: usize,

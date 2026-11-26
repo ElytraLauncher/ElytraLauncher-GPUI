@@ -6,10 +6,10 @@ use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
+use crate::app::model::versions::loader_title;
 use crate::app::{Nav, Shell};
-use crate::core::game::versions::loader_title;
-use crate::core::util::format::fmt_size;
 use crate::ui::components::controls;
+use crate::ui::format::fmt_size;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::{color, font, lerp_color, motion, radius, size, spacing};
 
@@ -195,7 +195,7 @@ impl Shell {
 
     fn instance_settings_nav(
         &self,
-        version: &crate::core::game::versions::VersionEntry,
+        version: &crate::app::model::versions::VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut nav = div()
@@ -299,7 +299,7 @@ impl Shell {
 
     fn instance_settings_body(
         &self,
-        version: &crate::core::game::versions::VersionEntry,
+        version: &crate::app::model::versions::VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let content = if self.detail_tab.dir_name().is_empty() {
@@ -320,7 +320,7 @@ impl Shell {
 
     fn settings_resource_page(
         &self,
-        version: &crate::core::game::versions::VersionEntry,
+        version: &crate::app::model::versions::VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let is_mods = self.detail_tab == DetailTab::Mods;

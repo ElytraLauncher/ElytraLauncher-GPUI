@@ -1,8 +1,7 @@
 use super::*;
-use crate::core::config::settings::AutoTaskAction;
-use crate::core::download::{set_source_mode, set_speed_limit};
-use crate::core::game::versions::scan_worlds;
-use crate::core::jdk::JdkInfo;
+use crate::app::model::versions::{self, scan_worlds};
+use crate::app::settings::AutoTaskAction;
+use elytra_domain::jdk::model::JdkInfo;
 
 /// `Shell` 构造期的核心数据与各领域初始状态。
 pub(super) struct InitData {
@@ -29,7 +28,7 @@ pub(super) struct InitData {
     pub versions: Vec<VersionEntry>,
     pub selected: Option<usize>,
     pub launch: launch::LaunchState,
-    pub accounts: accounts::AccountState,
+    pub accounts: account::AccountState,
     pub tools: tools::ToolsState,
     pub skin: skin::SkinState,
     pub install: install::InstallState,
@@ -41,8 +40,6 @@ impl InitData {
         cx: &mut Context<Shell>,
         mut settings: Settings,
     ) -> Self {
-        set_speed_limit(settings.download.max_speed_kb);
-        set_source_mode(&settings.download.source_mode);
         let default_dir = std::env::var_os("ELY_GAME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_GAME_DIR));
@@ -52,7 +49,9 @@ impl InitData {
             .map(std::path::PathBuf::from)
             .unwrap_or(default_dir);
         settings.ensure_dir(&game_dir.display().to_string());
+        crate::app::account::migrate_external_accounts();
         settings.save();
+        crate::app::settings::download::sync(&game_dir);
         let game_dir_name = settings
             .dir_name_of(&game_dir.display().to_string())
             .map(str::to_string)
@@ -136,7 +135,7 @@ impl InitData {
         settings.save();
         let auto_worlds = scan_worlds(&game_dir);
         let launch = launch::LaunchState::new(window, cx, &settings);
-        let accounts = accounts::AccountState::new(window, cx, &settings);
+        let accounts = account::AccountState::new(window, cx, &settings);
         let tools = tools::ToolsState::new(window, cx);
         let skin = skin::SkinState::new(cx);
         let install = install::InstallState::new(window, cx);

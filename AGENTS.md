@@ -31,15 +31,18 @@ cargo build --release                          # 性能测量必须用 release
 
 | 路径 | 职责 |
 |---|---|
-| `src/main.rs` | 窗口、Shell、导航与页面骨架 |
-| `src/versions.rs` | 版本目录扫描与命名解析 |
-| `src/system.rs` | 单实例互斥与已有窗口激活 |
-| `src/skin.rs` | 皮肤软件光栅器（探针，暂未接入主界面） |
+| `src/main.rs` | 入口、i18n、单实例、窗口与 GPUI 根节点 |
+| `src/app/` | GPUI 应用状态、Settings、安装/启动适配、账号与页面状态 |
+| `src/platform/` | 原生系统集成：单实例、窗口激活、系统文件对话框 |
+| `src/tools/` | 工具箱纯逻辑与静态数据（指令、NBT、MOTD 等，无 domain 对应） |
+| `src/ui/` | 页面、组件、主题、平移/过渡与皮肤软渲染 |
 | `locales/` | rust-i18n 文案（zh-CN / en-US） |
 | `assets/` | 皮肤样本等资源 |
+| `elytra-domain` | Git 依赖的领域层：账号、下载、版本、Loader、任务、持久化 |
 
 ## Migration Notes
 
-- 领域层从旧仓库 `Elytra` 迁移，只保留 `commands/` 之外的模块
-- 旧仓库的 `@i18n:key` 错误协议在迁移领域层时复用
+- 领域逻辑统一走 `elytra-domain`，本地不再保留 `src/core` 副本或转发模块
+- GPUI 专属能力放在 `src/app` / `src/ui` / `src/platform`，不反向污染领域层
+- 旧仓库的 `@i18n:key` 错误协议沿用 `elytra-domain::error::CoreError`
 - 皮肤光栅器对应旧仓库 `src/store/skin/skinRender.ts` 的软件 z-buffer 路径

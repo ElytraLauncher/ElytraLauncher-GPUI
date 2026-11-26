@@ -5,9 +5,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::core::community::search_modrinth;
-use crate::core::util::format::fmt_count;
 use crate::ui::components::controls;
+use crate::ui::format::fmt_count;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::{color, *};
 
@@ -208,7 +207,7 @@ impl Shell {
                                     div()
                                         .text_size(px(font::XS))
                                         .text_color(rgba(self.palette.brand))
-                                        .child(project.project_type.clone()),
+                                        .child(project.category.clone().unwrap_or_default()),
                                 ),
                         )
                         .into_any_element()
@@ -298,7 +297,7 @@ impl Shell {
             .map(|entry| {
                 let id = entry.id.clone();
                 let entry_id = id.clone();
-                let kind = if entry.version_type == "release" {
+                let kind = if entry.r#type == "release" {
                     t!("download.vanilla.release").to_string()
                 } else {
                     t!("download.vanilla.snapshot").to_string()
@@ -554,7 +553,22 @@ impl Shell {
         self.search_error = None;
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let result = search_modrinth(&query, 20);
+            let result = elytra_domain::util::block_on(async {
+                let q = elytra_domain::game::community::SearchQuery {
+                    query,
+                    game_version: None,
+                    loader: None,
+                    category: Some("mod".into()),
+                    tag: None,
+                    sort: None,
+                    offset: 0,
+                    page_size: 20,
+                };
+                elytra_domain::game::community::search_community("modrinth", &q, false)
+                    .await
+                    .map(|page| page.items)
+                    .map_err(|error| error.to_string())
+            });
             let _ = tx.send(result);
         });
         cx.spawn(async move |this, cx| {

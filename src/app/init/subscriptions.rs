@@ -1,5 +1,4 @@
 use super::*;
-use crate::core::download::set_speed_limit;
 
 impl Shell {
     /// 挂载输入框、滑杆和账号状态订阅。构造完成后调用。
@@ -164,7 +163,7 @@ impl Shell {
                 if let SliderEvent::Change(value) = event {
                     this.settings.download.max_speed_kb = (value.end().round() as u32 / 256) * 256;
                     this.settings.save();
-                    set_speed_limit(this.settings.download.max_speed_kb);
+                    crate::app::settings::download::sync(&this.game_dir);
                     cx.notify();
                 }
             },

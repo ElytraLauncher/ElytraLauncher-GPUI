@@ -1,0 +1,398 @@
+use crate::app::model::jdk;
+use crate::app::model::{resources, versions};
+use crate::app::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
+use crate::app::*;
+
+impl Shell {
+    pub(crate) fn set_game_dir(&mut self, path: PathBuf) {
+        self.settings.ensure_dir(&path.display().to_string());
+        self.settings.save();
+        self.game_dir_name = self
+            .settings
+            .dir_name_of(&path.display().to_string())
+            .unwrap_or_default()
+            .to_string();
+        self.game_dir = path;
+        self.versions = versions::scan_versions(&self.game_dir);
+        self.selected = (!self.versions.is_empty()).then_some(0);
+        self.refresh_launch_items();
+    }
+
+    pub(crate) fn add_jvm_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self
+            .launch
+            .jvm_args_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.launch.jvm_args.push(text);
+        self.launch
+            .jvm_args_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.persist_args();
+        cx.notify();
+    }
+
+    pub(crate) fn add_game_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self
+            .launch
+            .game_args_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.launch.game_args.push(text);
+        self.launch
+            .game_args_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.persist_args();
+        cx.notify();
+    }
+
+    pub(crate) fn remove_jvm_arg(&mut self, index: usize) {
+        if index < self.launch.jvm_args.len() {
+            self.launch.jvm_args.remove(index);
+            self.persist_args();
+        }
+    }
+
+    pub(crate) fn remove_game_arg(&mut self, index: usize) {
+        if index < self.launch.game_args.len() {
+            self.launch.game_args.remove(index);
+            self.persist_args();
+        }
+    }
+
+    fn persist_args(&mut self) {
+        self.settings.launch.jvm_args = self.launch.jvm_args.join("\n");
+        self.settings.launch.game_args = self.launch.game_args.join("\n");
+        self.settings.save();
+    }
+
+    pub(crate) fn sync_launch_inputs(&mut self, cx: &mut Context<Self>) {
+        self.settings.launch.window_title = self.launch.title_input.read(cx).value().to_string();
+        if let Ok(value) = self
+            .launch
+            .width_input
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<u32>()
+        {
+            self.settings.launch.win_w = value;
+        }
+        if let Ok(value) = self
+            .launch
+            .height_input
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<u32>()
+        {
+            self.settings.launch.win_h = value;
+        }
+        self.settings.save();
+        cx.notify();
+    }
+
+    pub(crate) fn current_version_dir(&self) -> Option<PathBuf> {
+        let version = self.selected.and_then(|index| self.versions.get(index))?;
+        Some(self.game_dir.join("versions").join(&version.id))
+    }
+
+    pub(crate) fn toggle_resource(&mut self, kind: &str, name: &str) {
+        let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
+            return;
+        };
+        let enabled = dir.join(name);
+        let disabled = dir.join(format!("{name}.disabled"));
+        let result = if enabled.exists() {
+            std::fs::rename(&enabled, &disabled)
+        } else {
+            std::fs::rename(&disabled, &enabled)
+        };
+        if let Err(err) = result {
+            self.push_sys_log(t!("logs.toggleResourceFailed", error = err.to_string()).to_string());
+        }
+        self.refresh_detail_items();
+    }
+
+    pub(crate) fn delete_resource(&mut self, kind: &str, name: &str) {
+        let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
+            return;
+        };
+        let enabled = dir.join(name);
+        let target = if enabled.exists() {
+            enabled
+        } else {
+            dir.join(format!("{name}.disabled"))
+        };
+        let result = if target.is_dir() {
+            std::fs::remove_dir_all(&target)
+        } else {
+            std::fs::remove_file(&target)
+        };
+        if let Err(err) = result {
+            self.push_sys_log(t!("logs.deleteResourceFailed", error = err.to_string()).to_string());
+        }
+        self.refresh_detail_items();
+    }
+
+    pub(crate) fn refresh_launch_items(&mut self) {
+        let Some(dir) = self.current_version_dir() else {
+            self.detail_items.clear();
+            return;
+        };
+        self.detail_items = resources::scan_resources(&dir, self.launch_tab.dir_name());
+    }
+
+    pub(crate) fn refresh_detail_items(&mut self) {
+        let Some(dir) = self.current_version_dir() else {
+            self.detail_items.clear();
+            return;
+        };
+        self.detail_items = resources::scan_resources(&dir, self.detail_tab.dir_name());
+    }
+
+    pub(crate) fn add_auto_step(
+        &mut self,
+        phase: usize,
+        kind: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = self.auto_next_step_id;
+        self.auto_next_step_id += 1;
+        let action = match kind {
+            "backup_saves" => AutoTaskAction::BackupSaves {
+                scope: BackupScope::All,
+                keep: 5,
+            },
+            "record_mods" => AutoTaskAction::RecordMods,
+            "pack_crash_logs" => AutoTaskAction::PackCrashLogs,
+            _ => AutoTaskAction::Command {
+                command: String::new(),
+                timeout_secs: 120,
+            },
+        };
+        if matches!(&action, AutoTaskAction::Command { .. }) {
+            self.auto_cmd_inputs
+                .insert(id, cx.new(|cx| InputState::new(window, cx)));
+            self.auto_timeout_inputs.insert(
+                id,
+                cx.new(|cx| InputState::new(window, cx).default_value("120")),
+            );
+        }
+        self.settings
+            .auto_tasks
+            .phase_mut(phase)
+            .push(AutoTaskStep {
+                id,
+                enabled: true,
+                action,
+            });
+        self.auto_add_menu = None;
+        self.settings.save();
+        cx.notify();
+    }
+
+    pub(crate) fn remove_auto_step(&mut self, phase: usize, index: usize, cx: &mut Context<Self>) {
+        let removed = {
+            let steps = self.settings.auto_tasks.phase_mut(phase);
+            if index >= steps.len() {
+                return;
+            }
+            steps.remove(index)
+        };
+        self.auto_cmd_inputs.remove(&removed.id);
+        self.auto_timeout_inputs.remove(&removed.id);
+        self.settings.save();
+        cx.notify();
+    }
+
+    /// 把各命令输入框的值写回任务配置并落盘。
+    pub(crate) fn save_auto_tasks(&mut self, cx: &mut Context<Self>) {
+        let commands: HashMap<u64, String> = self
+            .auto_cmd_inputs
+            .iter()
+            .map(|(id, input)| (*id, input.read(cx).value().to_string()))
+            .collect();
+        let timeouts: HashMap<u64, u32> = self
+            .auto_timeout_inputs
+            .iter()
+            .map(|(id, input)| (*id, input.read(cx).value().trim().parse().unwrap_or(120)))
+            .collect();
+        for phase in 0..3 {
+            for step in self.settings.auto_tasks.phase_mut(phase).iter_mut() {
+                if let AutoTaskAction::Command {
+                    command,
+                    timeout_secs,
+                } = &mut step.action
+                {
+                    if let Some(value) = commands.get(&step.id) {
+                        *command = value.clone();
+                    }
+                    if let Some(value) = timeouts.get(&step.id) {
+                        *timeout_secs = *value;
+                    }
+                }
+            }
+        }
+        self.settings.save();
+        self.push_sys_log(t!("settings.autoTasks.savedGlobal").to_string());
+        cx.notify();
+    }
+
+    /// 刷新 JDK 列表：后台扫描，空结果保留旧缓存。
+    pub(crate) fn refresh_jdks(&mut self, cx: &mut Context<Self>) {
+        if self.jdk_loading {
+            return;
+        }
+        self.jdk_loading = true;
+        self.jdk_error = None;
+        self.jdk_notice = None;
+        cx.notify();
+        let game_dir = self.game_dir.clone();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let result = jdk::auto_scan(Some(&game_dir.join("runtime")));
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let list = rx.await.unwrap_or_default();
+            this.update(cx, |this, cx| {
+                this.jdk_loading = false;
+                if list.is_empty() {
+                    this.jdk_error = Some(t!("settings.jdk.empty").to_string());
+                } else {
+                    this.jdk_list = list;
+                    this.jdk_error = None;
+                    this.jdk_selected = this.jdk_list.first().map(|info| info.path.clone());
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 选系统文件夹扫描 JDK，结果并入列表。
+    pub(crate) fn scan_custom_jdk_dir(&mut self, cx: &mut Context<Self>) {
+        if self.jdk_loading {
+            return;
+        }
+        self.jdk_loading = true;
+        self.jdk_error = None;
+        self.jdk_notice = None;
+        cx.notify();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let result = jdk::pick_folder().map(|path| {
+                let text = path.to_string_lossy().into_owned();
+                let scanned = jdk::scan_custom_dir(&text);
+                (text, scanned)
+            });
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let selected = rx.await.ok().flatten();
+            this.update(cx, |this, cx| {
+                this.jdk_loading = false;
+                match selected {
+                    None => {}
+                    Some((text, Ok(scanned))) => {
+                        if scanned.is_empty() {
+                            this.jdk_error =
+                                Some(t!("settings.jdk.noneInDir", dir = text).to_string());
+                        } else {
+                            this.jdk_list = scanned;
+                            this.jdk_error = None;
+                            this.jdk_selected = this.jdk_list.first().map(|info| info.path.clone());
+                            this.settings.save();
+                            this.push_sys_log(
+                                t!(
+                                    "settings.jdk.scanDone",
+                                    count = this.jdk_list.len().to_string()
+                                )
+                                .to_string(),
+                            );
+                        }
+                    }
+                    Some((_, Err(error))) => this.jdk_error = Some(error),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(crate) fn select_jdk_auto(&mut self) {
+        self.jdk_auto = true;
+        self.jdk_selected = None;
+        self.settings.jdk.auto = true;
+        self.settings.jdk.path = None;
+        self.settings.save();
+    }
+
+    pub(crate) fn select_jdk(&mut self, info: jdk::JdkInfo) {
+        self.jdk_auto = false;
+        self.jdk_selected = Some(info.path.clone());
+        self.settings.jdk.auto = false;
+        self.settings.jdk.path = Some(info.path);
+        self.settings.save();
+    }
+
+    pub(crate) fn sync_jdk_cache(&mut self) {
+        self.settings.jdk.scanned = self.jdk_list.clone();
+        self.settings.save();
+    }
+
+    /// 按当前可用内存重建内存滑块（SliderState 的上限不可变，只能重建）。
+    pub(crate) fn refresh_mem_slider(&mut self, cx: &mut Context<Self>) {
+        let (_, avail) = memory_info();
+        let auto = self.settings.launch.mem_mode == "Auto";
+        let (min, max) = if auto {
+            auto_memory_range()
+        } else {
+            (
+                self.settings.launch.min_mem.unwrap_or(1024),
+                self.settings.launch.mem_mb.min(avail.max(1024)),
+            )
+        };
+        let capacity = if auto {
+            max.max(1024)
+        } else {
+            avail.max(max).max(1024)
+        };
+        self.launch.mem_slider = cx.new(|_| {
+            SliderState::new()
+                .max(capacity as f32)
+                .min(256.)
+                .step(256.)
+                .default_value((min as f32, max as f32))
+        });
+        self._subs.push(cx.subscribe(
+            &self.launch.mem_slider,
+            |this, _state, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    let (_, avail) = memory_info();
+                    let start = ((value.start().round() as u32) / 256) * 256;
+                    let end = ((value.end().round() as u32) / 256) * 256;
+                    this.settings.launch.min_mem = Some(start.max(256));
+                    this.settings.launch.mem_mb = end.max(start + 256).min(avail.max(start + 256));
+                    this.settings.launch.mem_mode = "Custom".into();
+                    this.settings.save();
+                    cx.notify();
+                }
+            },
+        ));
+    }
+}
