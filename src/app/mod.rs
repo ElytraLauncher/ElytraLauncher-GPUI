@@ -13,7 +13,8 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
 use rust_i18n::t;
-use std::collections::{HashMap, HashSet};
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -140,6 +141,7 @@ pub(crate) struct Shell {
     pub(crate) detail_items: Vec<ResourceItem>,
     pub(crate) community_searches: Vec<crate::app::model::community::CommunityCategoryState>,
     pub(crate) community_icons: HashMap<String, Arc<RenderImage>>,
+    pub(crate) community_icon_lru: RefCell<VecDeque<String>>,
     pub(crate) community_icon_pending: HashSet<String>,
     pub(crate) instance_search: Entity<InputState>,
     pub(crate) detail_search: Entity<InputState>,

@@ -1,10 +1,6 @@
 //! 社区分类搜索：单源或双源聚合，结果按分类状态独立保存。
 
-use std::{
-    collections::hash_map::DefaultHasher,
-    hash::{Hash, Hasher},
-    path::PathBuf,
-};
+use std::time::Duration;
 
 use super::*;
 use crate::app::model::community::CommunityItem;
@@ -223,17 +219,6 @@ impl Shell {
     }
 }
 
-fn icon_cache_path(url: &str) -> Option<PathBuf> {
-    let mut hasher = DefaultHasher::new();
-    url.hash(&mut hasher);
-    Some(
-        elytra_domain::util::config_dir()
-            .join("cache")
-            .join("community_icons")
-            .join(format!("{:016x}.img", hasher.finish())),
-    )
-}
-
 fn decode_icon(bytes: &[u8]) -> Option<Arc<RenderImage>> {
     let image = image::load_from_memory(bytes).ok()?;
     let rgba = image.to_rgba8();
@@ -248,8 +233,43 @@ fn decode_icon(bytes: &[u8]) -> Option<Arc<RenderImage>> {
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
 
+/// 内存图标上限：64×64 RGBA 约 16 KiB/张，256 张约 4 MiB。
+const COMMUNITY_ICON_CACHE_MAX: usize = 256;
+
 impl Shell {
-    /// 加载社区结果图标：先读磁盘缓存，再并发抓取；每完成一张就立即通知重绘。
+    /// 命中缓存时同步刷新 LRU；渲染阶段只读 Shell，因此顺序用 RefCell 维护。
+    pub(crate) fn community_icon(&self, url: &str) -> Option<Arc<RenderImage>> {
+        let image = self.community_icons.get(url)?.clone();
+        self.touch_community_icon(url);
+        Some(image)
+    }
+
+    fn touch_community_icon(&self, url: &str) {
+        let mut order = self.community_icon_lru.borrow_mut();
+        if order.back().is_some_and(|entry| entry == url) {
+            return;
+        }
+        if let Some(index) = order.iter().position(|entry| entry == url) {
+            order.remove(index);
+        }
+        order.push_back(url.to_string());
+    }
+
+    fn cache_community_icon(&mut self, url: String, image: Arc<RenderImage>) {
+        self.community_icons.insert(url.clone(), image);
+        self.touch_community_icon(&url);
+        while self.community_icon_lru.borrow().len() > COMMUNITY_ICON_CACHE_MAX {
+            let evicted = self.community_icon_lru.borrow_mut().pop_front();
+            let Some(evicted) = evicted else {
+                break;
+            };
+            self.community_icons.remove(&evicted);
+        }
+    }
+}
+
+impl Shell {
+    /// 加载社区结果图标：仅进程内缓存，并发抓取；每完成一张就立即通知重绘。
     pub(crate) fn load_community_icons(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
         let mut pending = Vec::new();
         for url in urls {
@@ -272,35 +292,29 @@ impl Shell {
                 let fetches = futures::stream::iter(pending.into_iter().map(|url| {
                     let tx = tx.clone();
                     async move {
-                        let path = icon_cache_path(&url);
-                        if let Some(image) = path
-                            .as_ref()
-                            .and_then(|path| std::fs::read(path).ok())
-                            .as_deref()
-                            .and_then(decode_icon)
-                        {
-                            let _ = tx.unbounded_send((url, Some(image)));
-                            return;
-                        }
-                        let bytes = async {
-                            let response = elytra_domain::downloader::fetcher::http()
-                                .get(&url)
-                                .send()
-                                .await
-                                .ok()?;
-                            if !response.status().is_success() {
-                                return None;
+                        // 与 Tauri IconImage 探针一致：单次 5s，超时或失败再试一次。
+                        let mut bytes = None;
+                        for _ in 0..2 {
+                            let attempt = async {
+                                let response = elytra_domain::downloader::fetcher::http()
+                                    .get(&url)
+                                    .send()
+                                    .await
+                                    .ok()?;
+                                if !response.status().is_success() {
+                                    return None;
+                                }
+                                response.bytes().await.ok()
+                            };
+                            if let Ok(data) =
+                                tokio::time::timeout(Duration::from_secs(5), attempt).await
+                                && let Some(data) = data
+                            {
+                                bytes = Some(data);
+                                break;
                             }
-                            response.bytes().await.ok()
                         }
-                        .await;
                         let image = bytes.as_deref().and_then(decode_icon);
-                        if let (Some(path), Some(bytes)) = (&path, &bytes)
-                            && let Some(parent) = path.parent()
-                        {
-                            let _ = std::fs::create_dir_all(parent);
-                            let _ = std::fs::write(path, bytes);
-                        }
                         let _ = tx.unbounded_send((url, image));
                     }
                 }))
@@ -313,7 +327,7 @@ impl Shell {
                 this.update(cx, |this, cx| {
                     this.community_icon_pending.remove(&url);
                     if let Some(image) = image {
-                        this.community_icons.insert(url, image);
+                        this.cache_community_icon(url, image);
                     }
                     cx.notify();
                 })

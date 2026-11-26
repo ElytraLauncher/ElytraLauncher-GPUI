@@ -58,6 +58,7 @@ impl InitData {
             install,
             community_searches,
             community_icons: HashMap::new(),
+            community_icon_lru: RefCell::new(VecDeque::new()),
             community_icon_pending: HashSet::new(),
             instance_search,
             detail_search,

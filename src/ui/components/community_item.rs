@@ -78,7 +78,7 @@ pub(crate) fn community_item(
         .hover(|style| style.bg(rgba(palette.surface_hover)))
         .on_click(on_click)
         .child(if let Some(url) = &project.icon_url {
-            if let Some(image) = shell.community_icons.get(url) {
+            if let Some(image) = shell.community_icon(url) {
                 img(ImageSource::Render(image.clone()))
                     .size(px(32.))
                     .rounded(px(radius::SM))
