@@ -8,6 +8,9 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::community_item::community_item;
 use crate::ui::components::controls;
+use crate::ui::components::empty::{EmptyState, empty_state};
+use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
+use crate::ui::components::field::{FieldRow, field_row};
 use crate::ui::format::format_error_text;
 
 fn tag_supports(tag: &str, source: &str) -> bool {
@@ -32,6 +35,71 @@ fn tags_for(tab: DownloadTab) -> &'static [TagOption] {
         DownloadTab::Worlds => WORLD_TAGS,
         DownloadTab::Vanilla => &[],
     }
+}
+
+/// 搜索表单里被下拉绑定的筛选项。
+#[derive(Clone, Copy)]
+enum FilterKey {
+    Source,
+    Version,
+    Loader,
+    Tag,
+    Sort,
+}
+
+/// 统一“选中 → 写回状态 → 回到第 1 页 → 重新搜索”的下拉样板。
+fn bound_select(
+    shell: &Shell,
+    id: &'static str,
+    key: FilterKey,
+    current: String,
+    options: Vec<(String, String)>,
+    tab: DownloadTab,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    let values: Vec<String> = options.iter().map(|(value, _)| value.clone()).collect();
+    controls::select_field(
+        shell,
+        id,
+        current,
+        options,
+        std::rc::Rc::new(move |index, this, cx| {
+            let Some(value) = values.get(index).cloned() else {
+                return;
+            };
+            if let Some(state) = this
+                .community_searches
+                .get_mut(tab.community_index().unwrap_or(0))
+            {
+                match key {
+                    FilterKey::Source => state.source = value,
+                    FilterKey::Version => state.game_version = value,
+                    FilterKey::Loader => state.loader = value,
+                    FilterKey::Tag => {
+                        state.tag = value;
+                        if !tag_supports(&state.tag, &state.source) {
+                            state.source = "all".to_string();
+                        }
+                    }
+                    FilterKey::Sort => state.sort = value,
+                }
+                state.page = 1;
+            }
+            this.search_community_category(tab, cx);
+        }),
+        cx,
+    )
+}
+
+/// 搜索表单的一格：标签 + 控件作为一个整体紧贴排列，`grow` 是该整体在行内占的宽度权重
+/// （例如 input 行 6:2:2 传 3.0 / 1.0 / 1.0）。
+fn filter_field(shell: &Shell, label: String, control: AnyElement, grow: f32) -> AnyElement {
+    div()
+        .flex_1()
+        .flex_grow(grow)
+        .min_w(px(0.))
+        .child(field_row(shell, FieldRow::new(label, control).auto_label()))
+        .into_any_element()
 }
 
 pub(crate) fn page(
@@ -62,27 +130,13 @@ pub(crate) fn page(
         "modrinth" => "Modrinth".to_string(),
         _ => t!("download.search.all").to_string(),
     };
-    let source_values: Vec<String> = source_options
-        .iter()
-        .map(|(value, _)| value.clone())
-        .collect();
-    let source_select = controls::select_field(
+    let source_select = bound_select(
         shell,
         "cs-source",
+        FilterKey::Source,
         source_label,
         source_options,
-        std::rc::Rc::new(move |index, this, cx| {
-            if let Some(value) = source_values.get(index) {
-                if let Some(state) = this
-                    .community_searches
-                    .get_mut(tab.community_index().unwrap_or(0))
-                {
-                    state.source = value.clone();
-                    state.page = 1;
-                }
-                this.search_community_category(tab, cx);
-            }
-        }),
+        tab,
         cx,
     );
 
@@ -102,27 +156,13 @@ pub(crate) fn page(
     } else {
         state.game_version.clone()
     };
-    let version_values: Vec<String> = version_options
-        .iter()
-        .map(|(value, _)| value.clone())
-        .collect();
-    let version_select = controls::select_field(
+    let version_select = bound_select(
         shell,
         "cs-version",
+        FilterKey::Version,
         version_label,
         version_options,
-        std::rc::Rc::new(move |index, this, cx| {
-            if let Some(value) = version_values.get(index) {
-                if let Some(state) = this
-                    .community_searches
-                    .get_mut(tab.community_index().unwrap_or(0))
-                {
-                    state.game_version = value.clone();
-                    state.page = 1;
-                }
-                this.search_community_category(tab, cx);
-            }
-        }),
+        tab,
         cx,
     );
 
@@ -142,27 +182,13 @@ pub(crate) fn page(
         } else {
             state.loader.clone()
         };
-        let loader_values: Vec<String> = loader_options
-            .iter()
-            .map(|(value, _)| value.clone())
-            .collect();
-        Some(controls::select_field(
+        Some(bound_select(
             shell,
             "cs-loader",
+            FilterKey::Loader,
             loader_label,
             loader_options,
-            std::rc::Rc::new(move |index, this, cx| {
-                if let Some(value) = loader_values.get(index) {
-                    if let Some(state) = this
-                        .community_searches
-                        .get_mut(tab.community_index().unwrap_or(0))
-                    {
-                        state.loader = value.clone();
-                        state.page = 1;
-                    }
-                    this.search_community_category(tab, cx);
-                }
-            }),
+            tab,
             cx,
         ))
     } else {
@@ -178,27 +204,13 @@ pub(crate) fn page(
         .find(|tag| tag.value == state.tag)
         .map(|tag| t!(tag.label_key).to_string())
         .unwrap_or_else(|| t!("download.search.all").to_string());
-    let tag_values: Vec<String> = tag_options.iter().map(|(value, _)| value.clone()).collect();
-    let tag_select = controls::select_field(
+    let tag_select = bound_select(
         shell,
         "cs-tag",
+        FilterKey::Tag,
         tag_label,
         tag_options,
-        std::rc::Rc::new(move |index, this, cx| {
-            if let Some(value) = tag_values.get(index) {
-                if let Some(state) = this
-                    .community_searches
-                    .get_mut(tab.community_index().unwrap_or(0))
-                {
-                    state.tag = value.clone();
-                    if !tag_supports(&state.tag, &state.source) {
-                        state.source = "all".to_string();
-                    }
-                    state.page = 1;
-                }
-                this.search_community_category(tab, cx);
-            }
-        }),
+        tab,
         cx,
     );
 
@@ -221,27 +233,13 @@ pub(crate) fn page(
         "updated" => t!("download.search.sortUpdated").to_string(),
         _ => t!("download.search.sortRelevance").to_string(),
     };
-    let sort_values: Vec<String> = sort_options
-        .iter()
-        .map(|(value, _)| value.clone())
-        .collect();
-    let sort_select = controls::select_field(
+    let sort_select = bound_select(
         shell,
         "cs-sort",
+        FilterKey::Sort,
         sort_label,
         sort_options,
-        std::rc::Rc::new(move |index, this, cx| {
-            if let Some(value) = sort_values.get(index) {
-                if let Some(state) = this
-                    .community_searches
-                    .get_mut(tab.community_index().unwrap_or(0))
-                {
-                    state.sort = value.clone();
-                    state.page = 1;
-                }
-                this.search_community_category(tab, cx);
-            }
-        }),
+        tab,
         cx,
     );
 
@@ -269,13 +267,6 @@ pub(crate) fn page(
         })
         .child(t!("download.search.reset").to_string());
 
-    let field_label = |label: String| {
-        div()
-            .flex_none()
-            .text_size(px(font::SM))
-            .text_color(rgba(palette.text_secondary))
-            .child(label)
-    };
     let mut source_holder = Some(source_select);
     let mut sort_holder = Some(sort_select);
     let mut name_row = div()
@@ -283,31 +274,29 @@ pub(crate) fn page(
         .items_center()
         .min_w(px(0.))
         .gap(px(spacing::N8))
-        .child(field_label(t!("download.search.name").to_string()))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.))
-                .child(controls::text_field(shell, &state.input)),
-        );
+        .child(filter_field(
+            shell,
+            t!("download.search.name").to_string(),
+            controls::text_field(shell, &state.input),
+            3.0,
+        ));
     if tab == DownloadTab::Mod {
-        name_row = name_row
-            .child(field_label(t!("download.search.source").to_string()))
-            .child(
-                div().w(px(130.)).child(
-                    source_holder
-                        .take()
-                        .unwrap_or_else(|| div().into_any_element()),
-                ),
-            )
-            .child(field_label(t!("download.search.sort").to_string()))
-            .child(
-                div().w(px(100.)).child(
-                    sort_holder
-                        .take()
-                        .unwrap_or_else(|| div().into_any_element()),
-                ),
-            );
+        if let Some(source) = source_holder.take() {
+            name_row = name_row.child(filter_field(
+                shell,
+                t!("download.search.source").to_string(),
+                source,
+                1.0,
+            ));
+        }
+        if let Some(sort) = sort_holder.take() {
+            name_row = name_row.child(filter_field(
+                shell,
+                t!("download.search.sort").to_string(),
+                sort,
+                1.0,
+            ));
+        }
     }
     let mut filter_row = div()
         .flex()
@@ -315,38 +304,46 @@ pub(crate) fn page(
         .w_full()
         .min_w(px(0.))
         .gap(px(spacing::N8));
-    if tab != DownloadTab::Worlds && tab != DownloadTab::Mod {
-        filter_row = filter_row
-            .child(field_label(t!("download.search.source").to_string()))
-            .child(
-                div().flex_1().min_w(px(0.)).child(
-                    source_holder
-                        .take()
-                        .unwrap_or_else(|| div().into_any_element()),
-                ),
-            );
+    if tab != DownloadTab::Worlds
+        && tab != DownloadTab::Mod
+        && let Some(source) = source_holder.take()
+    {
+        filter_row = filter_row.child(filter_field(
+            shell,
+            t!("download.search.source").to_string(),
+            source,
+            1.0,
+        ));
     }
-    filter_row = filter_row
-        .child(field_label(t!("download.search.version").to_string()))
-        .child(div().flex_1().min_w(px(0.)).child(version_select));
+    filter_row = filter_row.child(filter_field(
+        shell,
+        t!("download.search.version").to_string(),
+        version_select,
+        1.0,
+    ));
     if let Some(loader) = loader_select {
-        filter_row = filter_row
-            .child(field_label(t!("download.search.loader").to_string()))
-            .child(div().flex_1().min_w(px(0.)).child(loader));
+        filter_row = filter_row.child(filter_field(
+            shell,
+            t!("download.search.loader").to_string(),
+            loader,
+            1.0,
+        ));
     }
-    filter_row = filter_row
-        .child(field_label(t!("download.search.tag").to_string()))
-        .child(div().flex_1().min_w(px(0.)).child(tag_select));
-    if tab != DownloadTab::Mod {
-        filter_row = filter_row
-            .child(field_label(t!("download.search.sort").to_string()))
-            .child(
-                div().flex_1().min_w(px(0.)).child(
-                    sort_holder
-                        .take()
-                        .unwrap_or_else(|| div().into_any_element()),
-                ),
-            );
+    filter_row = filter_row.child(filter_field(
+        shell,
+        t!("download.search.tag").to_string(),
+        tag_select,
+        1.0,
+    ));
+    if tab != DownloadTab::Mod
+        && let Some(sort) = sort_holder.take()
+    {
+        filter_row = filter_row.child(filter_field(
+            shell,
+            t!("download.search.sort").to_string(),
+            sort,
+            1.0,
+        ));
     }
 
     let search_card = div()
@@ -388,43 +385,26 @@ pub(crate) fn page(
         );
 
     let result_body: AnyElement = if let Some(error) = &state.error {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(spacing::N8))
-            .py(px(spacing::N32))
-            .text_size(px(font::SM))
-            .text_color(rgba(palette.danger))
-            .child(Icon::new(IconName::Info).size(px(32.)))
-            .child(format_error_text(error))
-            .into_any_element()
+        alert(
+            shell,
+            Alert::banner(AlertTone::Danger, format_error_text(error)),
+        )
     } else if state.searching {
-        div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(spacing::N8))
-            .py(px(spacing::N32))
-            .child(gpui_kit::component::spinner::Spinner::new())
-            .child(
-                div()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("download.search.searchingHint", category = tab.label()).to_string()),
-            )
-            .into_any_element()
+        loading_line(
+            shell,
+            t!("download.search.searchingHint", category = tab.label()).to_string(),
+        )
     } else if !state.searched {
         empty_state(
-            tab,
-            t!("download.search.idleHint", category = tab.label()).to_string(),
-            palette,
+            shell,
+            EmptyState::text(t!("download.search.idleHint", category = tab.label()).to_string())
+                .icon(tab.icon()),
         )
     } else if state.results.is_empty() {
         empty_state(
-            tab,
-            t!("download.search.emptyHint", category = tab.label()).to_string(),
-            palette,
+            shell,
+            EmptyState::text(t!("download.search.emptyHint", category = tab.label()).to_string())
+                .icon(tab.icon()),
         )
     } else {
         let source_all = state.source == "all";
@@ -447,55 +427,8 @@ pub(crate) fn page(
             })
             .collect();
         let total_pages = state.total.div_ceil(30).max(1) as u32;
-        let pager = if total_pages > 1 {
-            div()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap(px(spacing::N8))
-                .px(px(spacing::N12))
-                .py(px(spacing::N8))
-                .child(
-                    ui_button(shell, "cs-prev", ButtonTone::Secondary, state.page <= 1, cx)
-                        .h(px(size::BUTTON_H_SM))
-                        .activate(cx, move |this, _, cx| {
-                            if let Some(state) = this
-                                .community_searches
-                                .get_mut(tab.community_index().unwrap_or(0))
-                            {
-                                state.page = state.page.saturating_sub(1).max(1);
-                            }
-                            this.search_community_category(tab, cx);
-                        })
-                        .child(t!("download.search.prev").to_string()),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!("{} / {}", state.page, total_pages)),
-                )
-                .child(
-                    ui_button(
-                        shell,
-                        "cs-next",
-                        ButtonTone::Secondary,
-                        state.page >= total_pages,
-                        cx,
-                    )
-                    .h(px(size::BUTTON_H_SM))
-                    .activate(cx, move |this, _, cx| {
-                        if let Some(state) = this
-                            .community_searches
-                            .get_mut(tab.community_index().unwrap_or(0))
-                        {
-                            state.page = state.page.saturating_add(1);
-                        }
-                        this.search_community_category(tab, cx);
-                    })
-                    .child(t!("download.search.next").to_string()),
-                )
-                .into_any_element()
+        let pager_el = if total_pages > 1 {
+            pager(shell, tab, state.page, total_pages, cx)
         } else {
             div().into_any_element()
         };
@@ -516,7 +449,7 @@ pub(crate) fn page(
             .min_h(px(46.))
             .px(px(spacing::N16))
             .py(px(spacing::N8))
-            .child(pager)
+            .child(pager_el)
             .child(
                 div()
                     .absolute()
@@ -538,16 +471,10 @@ pub(crate) fn page(
     };
 
     let partial_banner = state.partial_error.as_ref().map(|message| {
-        div()
-            .px(px(spacing::N16))
-            .py(px(spacing::N8))
-            .border_b_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.warning_bg))
-            .text_size(px(font::SM))
-            .text_color(rgba(palette.warning))
-            .child(message.clone())
-            .into_any_element()
+        alert(
+            shell,
+            Alert::banner(AlertTone::Warning, message.clone()).bordered(),
+        )
     });
 
     div()
@@ -575,24 +502,60 @@ pub(crate) fn page(
         .into_any_element()
 }
 
-fn empty_state(tab: DownloadTab, hint: String, palette: Palette) -> AnyElement {
+/// 结果分页：上一页 / 页码 / 下一页。
+fn pager(
+    shell: &Shell,
+    tab: DownloadTab,
+    page: u32,
+    total_pages: u32,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
     div()
         .flex()
-        .flex_col()
         .items_center()
-        .justify_center()
-        .gap(px(spacing::N10))
-        .py(px(spacing::N32))
+        .justify_end()
+        .gap(px(spacing::N8))
+        .px(px(spacing::N12))
+        .py(px(spacing::N8))
         .child(
-            Icon::new(tab.icon())
-                .size(px(40.))
-                .text_color(rgba(palette.text_tertiary)),
+            ui_button(shell, "cs-prev", ButtonTone::Secondary, page <= 1, cx)
+                .h(px(size::BUTTON_H_SM))
+                .activate(cx, move |this, _, cx| {
+                    if let Some(state) = this
+                        .community_searches
+                        .get_mut(tab.community_index().unwrap_or(0))
+                    {
+                        state.page = state.page.saturating_sub(1).max(1);
+                    }
+                    this.search_community_category(tab, cx);
+                })
+                .child(t!("download.search.prev").to_string()),
         )
         .child(
             div()
                 .text_size(px(font::SM))
-                .text_color(rgba(palette.text_tertiary))
-                .child(hint),
+                .text_color(rgba(shell.palette.text_tertiary))
+                .child(format!("{} / {}", page, total_pages)),
+        )
+        .child(
+            ui_button(
+                shell,
+                "cs-next",
+                ButtonTone::Secondary,
+                page >= total_pages,
+                cx,
+            )
+            .h(px(size::BUTTON_H_SM))
+            .activate(cx, move |this, _, cx| {
+                if let Some(state) = this
+                    .community_searches
+                    .get_mut(tab.community_index().unwrap_or(0))
+                {
+                    state.page = state.page.saturating_add(1);
+                }
+                this.search_community_category(tab, cx);
+            })
+            .child(t!("download.search.next").to_string()),
         )
         .into_any_element()
 }
