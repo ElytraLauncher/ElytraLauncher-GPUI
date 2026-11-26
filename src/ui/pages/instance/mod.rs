@@ -13,56 +13,11 @@ use crate::ui::theme::*;
 
 mod version;
 
-pub(crate) use version::{DetailTab, loader_icon_path};
+pub(crate) use version::{DetailTab, LaunchTab, loader_icon_path};
 
 impl Shell {
     fn instance_detail_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N12))
-            .flex_1()
-            .min_h_0()
-            .h_full()
-            .bg(rgba(self.palette.surface_page))
-            .p(px(spacing::N20))
-            .child(
-                self.hoverable(
-                    "instance-detail-back",
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, self.palette.surface_hover)
-                        .radius(radius::SM),
-                    cx,
-                )
-                .flex()
-                .items_center()
-                .gap(px(spacing::N6))
-                .px(px(spacing::N8))
-                .py(px(spacing::N4))
-                .w(px(72.))
-                .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(self.palette.text_secondary))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.instance_detail = false;
-                    cx.notify();
-                }))
-                .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_MD)))
-                .child(t!("settings.version.setup.back").to_string()),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.version_detail_card(cx)),
-            )
-            .with_animation(
-                SharedString::from("instance-detail"),
-                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                move |el, delta| el.opacity(delta),
-            )
-            .into_any_element()
+        self.instance_settings_shell(cx)
     }
 
     pub(crate) fn instance_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -95,7 +50,6 @@ impl Shell {
         let rows: Vec<AnyElement> = filtered
             .into_iter()
             .map(|(index, version)| {
-                let active = self.selected == Some(index);
                 let row_id = SharedString::from(format!("instance-row-{index}"));
                 let state = self.hover_states.get(&row_id).copied().unwrap_or_default();
                 let icon_path = loader_icon_path(&version.loader);
@@ -103,16 +57,13 @@ impl Shell {
                 let subtitle = format!("{} {}", loader_title(&version.loader), version.mc_version);
                 self.hoverable(
                     row_id,
-                    HoverConfig::new().bg(
-                        if active {
-                            self.palette.brand_bg
-                        } else {
-                            color::TRANSPARENT
-                        },
-                        self.palette.surface_hover,
-                    ),
+                    HoverConfig::new()
+                        .bg(color::TRANSPARENT, self.palette.surface_hover)
+                        .radius(radius::MD),
                     cx_ref,
                 )
+                .w_full()
+                .rounded(px(radius::MD))
                 .flex()
                 .items_center()
                 .gap(px(spacing::N12))
@@ -122,6 +73,7 @@ impl Shell {
                     this.selected = Some(index);
                     this.refresh_detail_items();
                     this.instance_detail = true;
+                    this.hover_states.clear();
                     cx.notify();
                 }))
                 .child(
@@ -150,17 +102,28 @@ impl Shell {
                                 .child(subtitle),
                         ),
                 )
-                .child(if state.hovered {
+                .child(
                     div()
+                        .w(px(56.))
+                        .flex_none()
                         .flex()
                         .items_center()
+                        .justify_end()
                         .gap(px(spacing::N2))
-                        .child(row_action(IconName::Settings2, false, &self.palette))
-                        .child(row_action(IconName::Trash, true, &self.palette))
-                        .into_any_element()
-                } else {
-                    div().into_any_element()
-                })
+                        .children(if state.hovered {
+                            Some(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(spacing::N2))
+                                    .child(row_action(IconName::Settings2, false, &self.palette))
+                                    .child(row_action(IconName::Trash, true, &self.palette))
+                                    .into_any_element(),
+                            )
+                        } else {
+                            None
+                        }),
+                )
                 .into_any_element()
             })
             .collect();
@@ -447,77 +410,97 @@ impl Shell {
                 self.palette.text_tertiary,
             ))
             .child(
-                self.hoverable(
-                    "dir-current",
-                    HoverConfig::new()
-                        .bg(self.palette.brand_bg, self.palette.brand_bg)
-                        .radius(radius::MD),
-                    cx,
-                )
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .px(px(spacing::N10))
-                .py(px(spacing::N9))
-                .child(
-                    div()
+                div()
+                    .relative()
+                    .w_full()
+                    .child(
+                        self.hoverable(
+                            "dir-current",
+                            HoverConfig::new()
+                                .bg(self.palette.brand_bg, self.palette.brand_bg)
+                                .radius(radius::MD),
+                            cx,
+                        )
                         .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w_0()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .px(px(spacing::N10))
+                        .py(px(spacing::N9))
                         .child(
                             div()
-                                .text_size(px(font::BASE))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(rgba(self.palette.text_primary))
-                                .child(dir_name),
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .text_size(px(font::BASE))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(rgba(self.palette.text_primary))
+                                        .child(dir_name),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(font::XS))
+                                        .text_color(rgba(self.palette.text_tertiary))
+                                        .overflow_hidden()
+                                        .child(dir_path),
+                                ),
                         )
                         .child(
                             div()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .overflow_hidden()
-                                .child(dir_path),
+                                .w(px(size::ICON_BOX_MD))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .children(if dir_state.hovered || self.dir_menu_open {
+                                    Some(
+                                        self.hoverable(
+                                            "dir-more",
+                                            HoverConfig::new()
+                                                .bg(color::TRANSPARENT, self.palette.surface_hover)
+                                                .fg(
+                                                    self.palette.text_tertiary,
+                                                    self.palette.text_primary,
+                                                )
+                                                .radius(radius::SM),
+                                            cx,
+                                        )
+                                        .size(px(size::ICON_BOX_MD))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(radius::SM))
+                                        .cursor_pointer()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(|this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                if this.dir_menu_open {
+                                                    this.close_dir_menu(cx);
+                                                } else if this.open_popup(PopupId::DirMenu, cx) {
+                                                    this.dir_menu_closing = false;
+                                                    this.dir_menu_open = true;
+                                                    cx.notify();
+                                                }
+                                            }),
+                                        )
+                                        .child(
+                                            Icon::new(IconName::Ellipsis).size(px(size::ICON_SM)),
+                                        )
+                                        .into_any_element(),
+                                    )
+                                } else {
+                                    None
+                                }),
                         ),
-                )
-                .child(if dir_state.hovered || self.dir_menu_open {
-                    self.hoverable(
-                        "dir-more",
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, self.palette.surface_hover)
-                            .fg(self.palette.text_tertiary, self.palette.text_primary)
-                            .radius(radius::SM),
-                        cx,
                     )
-                    .size(px(size::ICON_BOX_MD))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            cx.stop_propagation();
-                            if this.dir_menu_open {
-                                this.close_dir_menu(cx);
-                            } else if this.open_popup(PopupId::DirMenu, cx) {
-                                this.dir_menu_closing = false;
-                                this.dir_menu_open = true;
-                                cx.notify();
-                            }
-                        }),
-                    )
-                    .child(Icon::new(IconName::Ellipsis).size(px(size::ICON_SM)))
-                    .into_any_element()
-                } else {
-                    div().into_any_element()
-                })
-                .child(deferred(if self.dir_menu_open || self.dir_menu_closing {
-                    self.dir_menu(cx)
-                } else {
-                    div().into_any_element()
-                })),
+                    .child(deferred(if self.dir_menu_open || self.dir_menu_closing {
+                        self.dir_menu(cx)
+                    } else {
+                        div().into_any_element()
+                    })),
             )
             .child(group_label(
                 t!("settings.version.select.addOrImport").to_string(),

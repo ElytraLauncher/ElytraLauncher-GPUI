@@ -20,6 +20,7 @@ select = "请选择"
 loading = "加载中…"
 
 [launch]
+instanceSettings = "实例设置"
 emptySelect = "选择一个游戏实例"
 account = "账号"
 accountHint = "微软登录 / 离线模式"
@@ -194,11 +195,37 @@ renameLabel = "输入该游戏在左侧列表中显示的名称"
 nameRequired = "名称不能为空"
 
 [settings.version.setup]
+notMigrated = "该面板尚未迁移"
 delete = "删除"
 deleteTitle = "删除文件"
 deleteConfirm = "确定删除「%{name}」吗？此操作不可恢复。"
 
+
+[settings.version.setup.tabs]
+mods = "Mod 管理"
+upgrade = "游戏升级"
+saves = "存档管理"
+resourcepacks = "资源包管理"
+shaderpacks = "光影包管理"
+datapacks = "数据包管理"
+server = "服务器"
+launchOptions = "启动选项"
+autoTasks = "自动任务"
+misc = "图标"
+logs = "游戏日志"
+export = "导出"
+
+
+[settings.version.setup.mods]
+searchPlaceholder = "搜索 Mod…"
+tabAll = "全部（%{count}）"
+tabUpdatable = "可更新（%{count}）"
+checkUpdates = "检查更新"
+disabledBadge = "已禁用"
+noMatch = "没有匹配「%{query}」的 Mod"
+
 [settings.version.setup.common]
+openFolder = "打开文件夹"
 confirm = "确认"
 cancel = "取消"
 

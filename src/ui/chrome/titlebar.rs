@@ -4,10 +4,16 @@ use crate::ui::theme::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::*;
+use rust_i18n::t;
 
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let detail = self.active.is_detail();
+        let detail_title = if self.active == Nav::InstanceManage && self.instance_detail {
+            t!("launch.instanceSettings").to_string()
+        } else {
+            self.active.label()
+        };
         let left: AnyElement = if detail {
             self.hoverable(
                 "titlebar-back",
@@ -25,6 +31,9 @@ impl Shell {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, _, cx| {
                 this.active = Nav::Launch;
+                this.instance_detail = false;
+                this.hover_states.clear();
+                this.refresh_launch_items();
                 cx.notify();
             }))
             .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_XL)))
@@ -32,7 +41,7 @@ impl Shell {
                 div()
                     .text_size(px(font::MD))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(self.active.label()),
+                    .child(detail_title),
             )
             .into_any_element()
         } else {

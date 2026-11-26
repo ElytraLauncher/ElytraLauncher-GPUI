@@ -15,7 +15,7 @@ impl Shell {
         self.game_dir = path;
         self.versions = versions::scan_versions(&self.game_dir);
         self.selected = (!self.versions.is_empty()).then_some(0);
-        self.refresh_detail_items();
+        self.refresh_launch_items();
     }
 
     pub(crate) fn add_jvm_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -143,6 +143,14 @@ impl Shell {
             self.push_sys_log(t!("logs.deleteResourceFailed", error = err.to_string()).to_string());
         }
         self.refresh_detail_items();
+    }
+
+    pub(crate) fn refresh_launch_items(&mut self) {
+        let Some(dir) = self.current_version_dir() else {
+            self.detail_items.clear();
+            return;
+        };
+        self.detail_items = resources::scan_resources(&dir, self.launch_tab.dir_name());
     }
 
     pub(crate) fn refresh_detail_items(&mut self) {

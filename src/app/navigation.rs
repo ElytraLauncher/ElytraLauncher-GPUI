@@ -31,8 +31,17 @@ impl Shell {
             self.close_dialog(id, cx);
             return;
         }
+        if self.active == Nav::InstanceManage && self.instance_detail {
+            self.instance_detail = false;
+            self.active = Nav::Launch;
+            self.hover_states.clear();
+            self.refresh_launch_items();
+            cx.notify();
+            return;
+        }
         if self.active == Nav::Launch && self.instance_detail {
             self.instance_detail = false;
+            self.refresh_launch_items();
             cx.notify();
             return;
         }

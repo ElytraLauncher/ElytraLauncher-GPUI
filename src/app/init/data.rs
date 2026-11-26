@@ -10,6 +10,7 @@ pub(super) struct InitData {
     pub game_dir_name: String,
     pub search_input: Entity<InputState>,
     pub instance_search: Entity<InputState>,
+    pub detail_search: Entity<InputState>,
     pub rename_state: Entity<InputState>,
     pub cf_key_input: Entity<InputState>,
     pub threads_slider: Entity<SliderState>,
@@ -87,6 +88,10 @@ impl InitData {
             InputState::new(window, cx)
                 .placeholder(t!("settings.version.select.searchPlaceholder").to_string())
         });
+        let detail_search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.version.setup.mods.searchPlaceholder").to_string())
+        });
         let search_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("community.searchPlaceholder").to_string())
         });
@@ -140,6 +145,7 @@ impl InitData {
             game_dir_name,
             search_input,
             instance_search,
+            detail_search,
             rename_state,
             cf_key_input,
             threads_slider,

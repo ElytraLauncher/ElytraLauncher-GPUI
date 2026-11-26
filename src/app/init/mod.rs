@@ -15,7 +15,7 @@ impl Shell {
 
     fn after_mount(&mut self, cx: &mut Context<Self>) {
         self.rebuild_flat_image();
-        self.refresh_detail_items();
+        self.refresh_launch_items();
         self.load_vanilla_list(cx);
     }
 }

@@ -89,6 +89,15 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe_in(
+            &self.detail_search,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
             &self.instance_search,
             window,
             |_, _, event: &InputEvent, _, cx| {

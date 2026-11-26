@@ -39,7 +39,7 @@ pub(crate) use tools::AuxColorTarget;
 use crate::ui::pages::settings::SettingsTab;
 
 actions!(elytra, [NavigateBack, Escape]);
-use crate::ui::pages::instance::DetailTab;
+use crate::ui::pages::instance::{DetailTab, LaunchTab};
 use crate::ui::theme::*;
 
 /// 探针默认游戏目录；正式化后改读配置。
@@ -139,10 +139,12 @@ pub(crate) struct Shell {
     pub(crate) install: install::InstallState,
     pub(crate) active: Nav,
     pub(crate) detail_tab: DetailTab,
+    pub(crate) launch_tab: LaunchTab,
     pub(crate) game_dir: PathBuf,
     pub(crate) detail_items: Vec<ResourceItem>,
     pub(crate) search_input: Entity<InputState>,
     pub(crate) instance_search: Entity<InputState>,
+    pub(crate) detail_search: Entity<InputState>,
     pub(crate) instance_expanded: bool,
     pub(crate) instance_closing: bool,
     pub(crate) instance_detail: bool,
