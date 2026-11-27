@@ -1,7 +1,9 @@
 //! 应用主体：状态、导航与页面组合。
 
 use crate::app::install::version::InstallProgress;
-use crate::app::model::community::CommunityCategoryState;
+use crate::app::model::community::{
+    CommunityCategoryState, CommunityDetailState, CommunityDownloadState,
+};
 use crate::app::model::resources::ResourceItem;
 use crate::app::model::versions::{VersionEntry, WorldEntry};
 use crate::app::settings::Settings;
@@ -26,6 +28,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 mod account;
+pub(crate) mod community_detail;
 mod community_search;
 pub(crate) mod init;
 mod install;
@@ -152,6 +155,8 @@ pub(crate) struct Shell {
     pub(crate) detail_items: Vec<ResourceItem>,
     pub(crate) world_entries: Vec<WorldEntry>,
     pub(crate) community_searches: Vec<CommunityCategoryState>,
+    pub(crate) community_detail: Option<CommunityDetailState>,
+    pub(crate) community_download: Option<CommunityDownloadState>,
     pub(crate) community_icons: HashMap<String, Arc<RenderImage>>,
     pub(crate) community_icon_lru: RefCell<VecDeque<String>>,
     pub(crate) community_icon_pending: HashSet<String>,
@@ -566,6 +571,7 @@ impl Render for Shell {
             } else {
                 div().into_any_element()
             })
+            .child(self.community_download_dialog(cx))
             .child(toast_stack(self, cx))
     }
 }

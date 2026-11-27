@@ -1,6 +1,8 @@
 use super::*;
 
+pub(crate) mod community;
 mod loader;
+pub(crate) mod modpack;
 mod tasks;
 pub(crate) mod version;
 use crate::app::install::version::{InstallProgress, fetch_manifest, install_version};

@@ -9,8 +9,12 @@ use rust_i18n::t;
 
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let detail = self.active.is_detail();
-        let detail_title = if self.active == Nav::InstanceManage && self.instance_detail {
+        let community_detail = self.active == Nav::Download && self.community_detail.is_some();
+        let detail = self.active.is_detail() || community_detail;
+        let detail_title = if community_detail {
+            self.community_detail_title()
+                .unwrap_or_else(|| t!("nav.download").to_string())
+        } else if self.active == Nav::InstanceManage && self.instance_detail {
             t!("launch.instanceSettings").to_string()
         } else {
             self.active.label()
@@ -30,16 +34,22 @@ impl Shell {
             .py(px(spacing::N4))
             .text_color(rgba(self.palette.titlebar_fg_dim))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.active = Nav::Launch;
-                this.instance_detail = false;
-                this.hover_states.clear();
-                this.refresh_launch_items();
-                cx.notify();
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if community_detail {
+                    this.community_detail_back(cx);
+                } else {
+                    this.active = Nav::Launch;
+                    this.instance_detail = false;
+                    this.hover_states.clear();
+                    this.refresh_launch_items();
+                    cx.notify();
+                }
             }))
             .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_XL)))
             .child(
                 div()
+                    .max_w(px(420.))
+                    .truncate()
                     .text_size(px(font::MD))
                     .font_weight(FontWeight::MEDIUM)
                     .child(detail_title),

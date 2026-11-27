@@ -19,6 +19,9 @@ pub(crate) use tab::DownloadTab;
 
 impl Shell {
     pub(crate) fn download_page(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.community_detail.is_some() {
+            return community::detail_page(self, window, cx);
+        }
         let nav = div()
             .flex()
             .flex_col()

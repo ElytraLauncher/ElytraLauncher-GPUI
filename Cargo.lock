@@ -1645,6 +1645,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "image",
+ "parking_lot",
  "rust-embed",
  "rust-i18n",
  "serde",

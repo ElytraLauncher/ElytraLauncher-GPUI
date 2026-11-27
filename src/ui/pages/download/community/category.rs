@@ -408,20 +408,31 @@ pub(crate) fn page(
         )
     } else {
         let source_all = state.source == "all";
+        let loader = state.loader.clone();
+        let game_version = state.game_version.clone();
         let rows: Vec<AnyElement> = state
             .results
             .iter()
             .map(|item| {
-                let url = item.project.page_url.clone();
+                let project = item.project.clone();
+                let source = item.source;
+                let loader = loader.clone();
+                let game_version = game_version.clone();
                 community_item(
                     shell,
                     SharedString::from(format!("cs-item-{}-{}", tab.label(), item.project.id)),
                     &item.project,
                     item.source,
                     source_all,
-                    cx.listener(move |_this, _, _, cx| {
-                        cx.open_url(&url);
-                        cx.notify();
+                    cx.listener(move |this, _, _, cx| {
+                        this.open_community_detail(
+                            project.clone(),
+                            source,
+                            tab,
+                            loader.clone(),
+                            game_version.clone(),
+                            cx,
+                        );
                     }),
                 )
             })

@@ -39,16 +39,21 @@ impl SelectOption {
 /// 再次点击按钮或点击按钮外任意位置收起。
 pub(crate) fn drop_select(
     shell: &Shell,
-    id: &'static str,
+    id: impl Into<SharedString>,
     current: String,
     options: Vec<SelectOption>,
     on_pick: PickHandler,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let open = shell.open_select.as_deref() == Some(id);
-    let closing = shell.select_closing.as_deref() == Some(id);
-    let above = shell.select_above.get(id).copied().unwrap_or(false);
-    let right_aligned = shell.select_right_aligned.get(id).copied().unwrap_or(false);
+    let id: SharedString = id.into();
+    let open = shell.open_select.as_deref() == Some(id.as_str());
+    let closing = shell.select_closing.as_deref() == Some(id.as_str());
+    let above = shell.select_above.get(&id).copied().unwrap_or(false);
+    let right_aligned = shell
+        .select_right_aligned
+        .get(&id)
+        .copied()
+        .unwrap_or(false);
     let selected_label = current.clone();
     let option_count = options.len();
     let selected_index = options
@@ -88,52 +93,59 @@ pub(crate) fn drop_select(
         .focus_visible(|style| style.border_color(rgba(shell.palette.brand)))
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                window.focus(&this.focus_handle, cx);
-                this.select_highlight
-                    .insert(SharedString::from(id), selected_index);
-                this.toggle_select(SharedString::from(id), cx);
+            cx.listener({
+                let id = id.clone();
+                move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    window.focus(&this.focus_handle, cx);
+                    this.select_highlight.insert(id.clone(), selected_index);
+                    this.toggle_select(id.clone(), cx);
+                }
             }),
         )
-        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _window, cx| {
-            let key = event.keystroke.key.as_str();
-            let select_id = SharedString::from(id);
-            if key == "enter" || key == "space" {
-                cx.stop_propagation();
-                if this.open_select.as_ref() == Some(&select_id) {
-                    if key == "enter" && option_count > 0 {
-                        let index = this
+        .on_key_down(cx.listener({
+            let id = id.clone();
+            move |this, event: &KeyDownEvent, _window, cx| {
+                let key = event.keystroke.key.as_str();
+                let select_id = id.clone();
+                if key == "enter" || key == "space" {
+                    cx.stop_propagation();
+                    if this.open_select.as_ref() == Some(&select_id) {
+                        if key == "enter" && option_count > 0 {
+                            let index = this
+                                .select_highlight
+                                .get(&select_id)
+                                .copied()
+                                .unwrap_or(selected_index)
+                                .min(option_count - 1);
+                            pick_for_key(index, this, cx);
+                        }
+                        this.close_select(cx);
+                    } else {
+                        this.select_highlight
+                            .insert(select_id.clone(), selected_index);
+                        this.toggle_select(select_id, cx);
+                    }
+                } else if key == "down" || key == "up" {
+                    cx.stop_propagation();
+                    if this.open_select.as_ref() != Some(&select_id) {
+                        this.select_highlight
+                            .insert(select_id.clone(), selected_index);
+                        this.toggle_select(select_id, cx);
+                    } else if option_count > 0 {
+                        let current = this
                             .select_highlight
                             .get(&select_id)
                             .copied()
-                            .unwrap_or(selected_index)
-                            .min(option_count - 1);
-                        pick_for_key(index, this, cx);
+                            .unwrap_or(selected_index);
+                        let next = if key == "down" {
+                            (current + 1) % option_count
+                        } else {
+                            (current + option_count - 1) % option_count
+                        };
+                        this.select_highlight.insert(select_id, next);
+                        cx.notify();
                     }
-                    this.close_select(cx);
-                } else {
-                    this.select_highlight.insert(select_id, selected_index);
-                    this.toggle_select(SharedString::from(id), cx);
-                }
-            } else if key == "down" || key == "up" {
-                cx.stop_propagation();
-                if this.open_select.as_ref() != Some(&select_id) {
-                    this.select_highlight.insert(select_id, selected_index);
-                    this.toggle_select(SharedString::from(id), cx);
-                } else if option_count > 0 {
-                    let current = this
-                        .select_highlight
-                        .get(&select_id)
-                        .copied()
-                        .unwrap_or(selected_index);
-                    let next = if key == "down" {
-                        (current + 1) % option_count
-                    } else {
-                        (current + option_count - 1) % option_count
-                    };
-                    this.select_highlight.insert(select_id, next);
-                    cx.notify();
                 }
             }
         }))
@@ -156,7 +168,7 @@ pub(crate) fn drop_select(
         .map(|(index, option)| {
             let pick = on_pick.clone();
             let selected = option.label == selected_label;
-            let highlighted = shell.select_highlight.get(id).copied() == Some(index);
+            let highlighted = shell.select_highlight.get(&id).copied() == Some(index);
             let active = selected || highlighted;
             let mut row = shell
                 .hoverable(
@@ -276,7 +288,7 @@ pub(crate) fn drop_select(
                 }
             },
         );
-    let key = SharedString::from(id);
+    let key = id;
     div()
         .relative()
         .w_full()

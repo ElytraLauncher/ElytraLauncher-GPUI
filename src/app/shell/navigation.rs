@@ -20,6 +20,10 @@ impl Shell {
             self.close_all_menus(cx);
             return;
         }
+        if self.active == Nav::Download && self.community_detail.is_some() {
+            self.community_detail_back(cx);
+            return;
+        }
         let modal = if self.rename_open {
             Some("rename")
         } else if self.add_open {

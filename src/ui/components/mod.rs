@@ -21,6 +21,7 @@ pub(crate) mod game_dir_row;
 pub(crate) mod input;
 pub(crate) mod link;
 pub(crate) mod list_row;
+pub(crate) mod loader_badge;
 pub(crate) mod menu;
 pub(crate) mod nav;
 pub(crate) mod output;

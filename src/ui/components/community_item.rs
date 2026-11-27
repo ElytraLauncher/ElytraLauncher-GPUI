@@ -9,24 +9,9 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::ui::components::loader_badge::loader_badge;
 use crate::ui::format::fmt_count;
 use crate::ui::theme::*;
-
-fn loader_color(name: &str, dark: bool) -> Option<u32> {
-    match (name, dark) {
-        ("fabric", false) => Some(0xD97706FF),
-        ("fabric", true) => Some(0xFBBF24FF),
-        ("forge", false) => Some(0xDC2626FF),
-        ("forge", true) => Some(0xF87171FF),
-        ("neoforge", false) => Some(0x16A34AFF),
-        ("neoforge", true) => Some(0x34D399FF),
-        ("quilt", false) => Some(0x7C3AEDFF),
-        ("quilt", true) => Some(0xC4B5FDFF),
-        ("optifine", false) => Some(0x0284C7FF),
-        ("optifine", true) => Some(0x38BDF8FF),
-        _ => None,
-    }
-}
 
 pub(crate) fn community_item(
     shell: &Shell,
@@ -46,16 +31,9 @@ pub(crate) fn community_item(
         .translated
         .clone()
         .unwrap_or_else(|| project.description.clone());
-    let dark = shell.effective_theme_mode() == ThemeMode::Dark;
     let mut loaders = div().flex().items_center().gap(px(spacing::N4));
     for loader in &project.loaders {
-        let color = loader_color(loader, dark).unwrap_or(palette.brand);
-        loaders = loaders.child(badge(
-            shell,
-            Badge::new(loader.clone(), BadgeTone::Color(color))
-                .style(BadgeStyle::Tint)
-                .tiny(),
-        ));
+        loaders = loaders.child(loader_badge(shell, loader));
     }
 
     div()
