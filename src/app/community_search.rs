@@ -3,10 +3,135 @@
 use std::time::Duration;
 
 use super::*;
-use crate::app::model::community::{CommunityCategoryState, CommunityItem, merge_community_page};
+use crate::app::model::community::{
+    CommunityAggregateState, CommunityCategoryState, CommunityItem, merge_community_page,
+    sort_community_items,
+};
 use crate::ui::pages::download::DownloadTab;
 use elytra_domain::game::community::{CommunitySearchPage, SearchQuery, search_community};
 use futures::StreamExt;
+
+const AGG_PAGE_SIZE: usize = 40;
+
+#[derive(Clone)]
+struct AggregateParams {
+    query: String,
+    game_version: String,
+    loader: Option<String>,
+    tag: Option<String>,
+    sort: String,
+    category: String,
+}
+
+impl AggregateParams {
+    fn query(&self, offset: u64, page_size: u32) -> SearchQuery {
+        SearchQuery {
+            query: self.query.clone(),
+            game_version: (!self.game_version.is_empty()).then(|| self.game_version.clone()),
+            loader: self.loader.clone(),
+            category: Some(self.category.clone()),
+            tag: self.tag.clone(),
+            sort: Some(self.sort.clone()),
+            offset,
+            page_size,
+        }
+    }
+}
+
+struct SearchOutcome {
+    items: Vec<CommunityItem>,
+    total: u64,
+    partial: bool,
+    aggregate: Option<CommunityAggregateState>,
+    has_more: bool,
+}
+
+async fn aggregate_page(
+    mut state: CommunityAggregateState,
+    params: &AggregateParams,
+    page: usize,
+    translate: bool,
+) -> Result<(CommunityAggregateState, Vec<CommunityItem>, bool), String> {
+    let mut last_error = None;
+    let mut stale = 0u8;
+    while state.needs_more(page, AGG_PAGE_SIZE) {
+        let before = state.items.len();
+        let done = state.done;
+        let offsets = state.offsets;
+        let cf = async {
+            if done[0] {
+                None
+            } else {
+                let query = params.query(offsets[0], AGG_PAGE_SIZE as u32);
+                Some((
+                    0usize,
+                    search_community("curseforge", &query, translate)
+                        .await
+                        .map_err(|error| error.to_string()),
+                ))
+            }
+        };
+        let mr = async {
+            if done[1] {
+                None
+            } else {
+                let query = params.query(offsets[1], AGG_PAGE_SIZE as u32);
+                Some((
+                    1usize,
+                    search_community("modrinth", &query, translate)
+                        .await
+                        .map_err(|error| error.to_string()),
+                ))
+            }
+        };
+        let (cf, mr) = tokio::join!(cf, mr);
+        let mut batch = Vec::new();
+        for (index, result) in [cf, mr].into_iter().flatten() {
+            match result {
+                Ok(page) => {
+                    state.totals[index] = page.total;
+                    state.offsets[index] += page.items.len() as u64;
+                    if page.items.is_empty() || state.offsets[index] >= state.totals[index] {
+                        state.done[index] = true;
+                    }
+                    let source = if index == 0 { "curseforge" } else { "modrinth" };
+                    batch.extend(
+                        page.items
+                            .into_iter()
+                            .map(|project| CommunityItem { project, source }),
+                    );
+                }
+                Err(error) => {
+                    state.done[index] = true;
+                    state.partial = true;
+                    last_error = Some(error);
+                }
+            }
+        }
+        if !batch.is_empty() {
+            state.merge_batch(batch);
+            sort_community_items(&mut state.items, &params.query, &params.sort);
+        }
+        if state.items.len() == before {
+            stale += 1;
+            if stale >= 3 {
+                break;
+            }
+        } else {
+            stale = 0;
+        }
+    }
+    if state.items.is_empty()
+        && state.done[0]
+        && state.done[1]
+        && let Some(error) = last_error
+    {
+        return Err(error);
+    }
+    let items = state.page_items(page as u32, AGG_PAGE_SIZE);
+    let partial = state.partial;
+    Ok((state, items, partial))
+}
 
 impl Shell {
     pub(crate) fn community_state(&self, tab: DownloadTab) -> Option<&CommunityCategoryState> {
@@ -21,9 +146,7 @@ impl Shell {
         let Some(state) = self.community_searches.get(index) else {
             return;
         };
-        if state.searching {
-            return;
-        }
+        // 不因上一次请求未返回而丢弃新筛选：序号会淘汰旧响应；否则连点筛选会一直等旧查询。
         let query = state.input.read(cx).value().trim().to_string();
         let source = if tab == DownloadTab::Worlds {
             "curseforge".to_string()
@@ -41,11 +164,28 @@ impl Shell {
         } else {
             Some(state.tag.clone())
         };
-        let sort = Some(state.sort.clone());
+        let sort = state.sort.clone();
         let page = state.page.max(1);
         let reset_dedup = page == 1 || page <= state.dedup_page;
+        let is_all = source == "all";
+        let aggregate = if is_all {
+            if page == 1 {
+                CommunityAggregateState::default()
+            } else {
+                state.aggregate.clone()
+            }
+        } else {
+            CommunityAggregateState::default()
+        };
+        let params = AggregateParams {
+            query,
+            game_version,
+            loader,
+            tag,
+            sort,
+            category: tab.community_category().to_string(),
+        };
         let seq = state.search_seq.wrapping_add(1);
-        let category = tab.community_category().to_string();
         let translate = self.settings.download.translate_mode == "zh";
         if let Some(state) = self.community_searches.get_mut(index) {
             state.searching = true;
@@ -59,64 +199,22 @@ impl Shell {
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
             let result = elytra_domain::util::block_on(async move {
-                let base = |source_offset: u64, page_size: u32| SearchQuery {
-                    query: query.clone(),
-                    game_version: if game_version.is_empty() {
-                        None
-                    } else {
-                        Some(game_version.clone())
-                    },
-                    loader: loader.clone(),
-                    category: Some(category.clone()),
-                    tag: tag.clone(),
-                    sort: sort.clone(),
-                    offset: source_offset,
-                    page_size,
-                };
-                if source == "all" {
-                    let offset = (page as u64 - 1) * 15;
-                    let q_modrinth = base(offset, 15);
-                    let q_curseforge = base(offset, 15);
-                    let (a, b) = tokio::join!(
-                        search_community("modrinth", &q_modrinth, translate),
-                        search_community("curseforge", &q_curseforge, translate),
-                    );
-                    let mut items = Vec::new();
-                    let mut total = 0;
-                    let mut last_error = None;
-                    match a {
-                        Ok(page) => {
-                            total += page.total;
-                            items.extend(page.items.into_iter().map(|project| CommunityItem {
-                                project,
-                                source: "modrinth",
-                            }));
-                        }
-                        Err(error) => last_error = Some(error.to_string()),
-                    }
-                    match b {
-                        Ok(page) => {
-                            total += page.total;
-                            items.extend(page.items.into_iter().map(|project| CommunityItem {
-                                project,
-                                source: "curseforge",
-                            }));
-                        }
-                        Err(error) => last_error = Some(error.to_string()),
-                    }
-                    if items.is_empty()
-                        && let Some(error) = last_error
-                    {
-                        return Err(error);
-                    }
-                    let partial = (last_error.is_some())
-                        .then(|| t!("download.search.partialSource").to_string());
-                    items.sort_by_key(|item| std::cmp::Reverse(item.project.downloads));
-                    Ok((items, total, partial))
+                if is_all {
+                    let (aggregate, items, partial) =
+                        aggregate_page(aggregate, &params, page as usize, translate).await?;
+                    let total = aggregate.known_total();
+                    let has_more = aggregate.has_more();
+                    Ok(SearchOutcome {
+                        items,
+                        total,
+                        partial,
+                        aggregate: Some(aggregate),
+                        has_more,
+                    })
                 } else {
                     let offset = (page as u64 - 1) * 30;
                     let page: CommunitySearchPage =
-                        search_community(&source, &base(offset, 30), translate)
+                        search_community(&source, &params.query(offset, 30), translate)
                             .await
                             .map_err(|error| error.to_string())?;
                     let source_label = if source == "curseforge" {
@@ -124,17 +222,25 @@ impl Shell {
                     } else {
                         "modrinth"
                     };
-                    Ok((
-                        page.items
+                    let has_more = page
+                        .items
+                        .len()
+                        .checked_add(offset as usize)
+                        .is_some_and(|loaded| loaded < page.total as usize);
+                    Ok(SearchOutcome {
+                        items: page
+                            .items
                             .into_iter()
                             .map(|project| CommunityItem {
                                 project,
                                 source: source_label,
                             })
                             .collect(),
-                        page.total,
-                        None,
-                    ))
+                        total: page.total,
+                        partial: false,
+                        aggregate: None,
+                        has_more,
+                    })
                 }
             });
             let _ = tx.send(result);
@@ -150,26 +256,43 @@ impl Shell {
                 {
                     state.searching = false;
                     match result {
-                        Ok((items, total, partial)) => {
-                            if reset_dedup {
+                        Ok(SearchOutcome {
+                            items,
+                            total,
+                            partial,
+                            aggregate,
+                            has_more,
+                        }) => {
+                            let items = if let Some(aggregate) = aggregate {
+                                state.aggregate = aggregate;
                                 state.dedup_seen.clear();
-                            }
-                            let mut items = merge_community_page(&mut state.dedup_seen, items);
-                            items.sort_by_key(|item| std::cmp::Reverse(item.project.downloads));
-                            state.dedup_page = page;
+                                state.dedup_page = page;
+                                items
+                            } else {
+                                if reset_dedup {
+                                    state.dedup_seen.clear();
+                                }
+                                let items = merge_community_page(&mut state.dedup_seen, items);
+                                state.dedup_page = page;
+                                items
+                            };
                             icon_urls = items
                                 .iter()
                                 .filter_map(|item| item.project.icon_url.clone())
                                 .collect();
                             state.results = items;
                             state.total = total;
+                            state.has_more = has_more;
                             state.error = None;
-                            state.partial_error = partial;
+                            state.partial_error =
+                                partial.then(|| t!("download.search.partialSource").to_string());
                         }
                         Err(error) => {
                             state.results.clear();
                             state.dedup_seen.clear();
                             state.dedup_page = 0;
+                            state.aggregate = CommunityAggregateState::default();
+                            state.has_more = false;
                             state.total = 0;
                             state.error = Some(error);
                             state.partial_error = None;
@@ -217,12 +340,15 @@ impl Shell {
             state.results.clear();
             state.dedup_seen.clear();
             state.dedup_page = 0;
+            state.aggregate = CommunityAggregateState::default();
+            state.has_more = false;
             state.searching = false;
             state.searched = false;
             state.error = None;
             state.partial_error = None;
             state.search_seq = state.search_seq.wrapping_add(1);
         }
+        self.search_community_category(tab, cx);
         cx.notify();
     }
 }

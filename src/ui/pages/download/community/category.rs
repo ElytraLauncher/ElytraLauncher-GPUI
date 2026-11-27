@@ -257,7 +257,11 @@ pub(crate) fn page(
             this.search_community_category(tab, cx);
             cx.notify();
         })
-        .child(t!("download.search.submit").to_string());
+        .child(if state.searching {
+            t!("download.search.searching").to_string()
+        } else {
+            t!("download.search.submit").to_string()
+        });
     let reset_button = ui_button(shell, "cs-reset", ButtonTone::Secondary, false, cx)
         .h(px(size::INPUT_H))
         .px(px(spacing::N16))
@@ -438,8 +442,30 @@ pub(crate) fn page(
             })
             .collect();
         let total_pages = state.total.div_ceil(30).max(1) as u32;
-        let pager_el = if total_pages > 1 {
-            pager(shell, tab, state.page, total_pages, cx)
+        let pager_el = if source_all {
+            if state.page > 1 || state.has_more {
+                pager(
+                    shell,
+                    tab,
+                    state.page,
+                    total_pages,
+                    true,
+                    state.has_more,
+                    cx,
+                )
+            } else {
+                div().into_any_element()
+            }
+        } else if total_pages > 1 {
+            pager(
+                shell,
+                tab,
+                state.page,
+                total_pages,
+                false,
+                state.page < total_pages,
+                cx,
+            )
         } else {
             div().into_any_element()
         };
@@ -513,14 +539,26 @@ pub(crate) fn page(
         .into_any_element()
 }
 
-/// 结果分页：上一页 / 页码 / 下一页。
+/// 结果分页：上一页 / 页码 / 下一页；聚合模式只知道是否还有更多。
 fn pager(
     shell: &Shell,
     tab: DownloadTab,
     page: u32,
     total_pages: u32,
+    aggregate: bool,
+    has_more: bool,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
+    let next_disabled = if aggregate {
+        !has_more
+    } else {
+        page >= total_pages
+    };
+    let page_label = if aggregate {
+        t!("download.search.pageLabel", page = page.to_string()).to_string()
+    } else {
+        format!("{page} / {total_pages}")
+    };
     div()
         .flex()
         .items_center()
@@ -546,27 +584,21 @@ fn pager(
             div()
                 .text_size(px(font::SM))
                 .text_color(rgba(shell.palette.text_tertiary))
-                .child(format!("{} / {}", page, total_pages)),
+                .child(page_label),
         )
         .child(
-            ui_button(
-                shell,
-                "cs-next",
-                ButtonTone::Secondary,
-                page >= total_pages,
-                cx,
-            )
-            .h(px(size::BUTTON_H_SM))
-            .activate(cx, move |this, _, cx| {
-                if let Some(state) = this
-                    .community_searches
-                    .get_mut(tab.community_index().unwrap_or(0))
-                {
-                    state.page = state.page.saturating_add(1);
-                }
-                this.search_community_category(tab, cx);
-            })
-            .child(t!("download.search.next").to_string()),
+            ui_button(shell, "cs-next", ButtonTone::Secondary, next_disabled, cx)
+                .h(px(size::BUTTON_H_SM))
+                .activate(cx, move |this, _, cx| {
+                    if let Some(state) = this
+                        .community_searches
+                        .get_mut(tab.community_index().unwrap_or(0))
+                    {
+                        state.page = state.page.saturating_add(1);
+                    }
+                    this.search_community_category(tab, cx);
+                })
+                .child(t!("download.search.next").to_string()),
         )
         .into_any_element()
 }
