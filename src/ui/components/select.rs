@@ -280,6 +280,7 @@ pub(crate) fn drop_select(
     div()
         .relative()
         .w_full()
+        .on_scroll(|_, _, cx| cx.stop_propagation())
         .on_children_prepainted({
             let weak_shell = weak_shell.clone();
             move |bounds, window, cx| {

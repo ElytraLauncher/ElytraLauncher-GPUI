@@ -409,7 +409,9 @@ pub mod spacing {
     pub const N8: f32 = 8.0;
     pub const N9: f32 = 9.0;
     pub const N10: f32 = 10.0;
+    pub const N11: f32 = 11.0;
     pub const N12: f32 = 12.0;
+    pub const N13: f32 = 13.0;
     pub const N14: f32 = 14.0;
     pub const N16: f32 = 16.0;
     pub const N18: f32 = 18.0;

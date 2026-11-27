@@ -12,6 +12,7 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
 use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 /// 部位标注（对齐 Tauri EDITOR_REGIONS：x/y/w/h 为 64 皮肤像素坐标）。
@@ -102,6 +103,13 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active = self.skin.tool == tool;
+        let tip = match tool {
+            SkinTool::Brush => "tools.skinpainter.brush",
+            SkinTool::Eraser => "tools.skinpainter.eraser",
+            SkinTool::Fill => "tools.skinpainter.fill",
+            SkinTool::Picker => "tools.skinpainter.picker",
+            SkinTool::Hand => "tools.skinpainter.hand",
+        };
         ui_button(
             self,
             SharedString::from(format!("paint-tool-{id}")),
@@ -113,6 +121,7 @@ impl Shell {
             false,
             cx,
         )
+        .tip(t!(tip))
         .size(px(size::PAINT_TOOL))
         .px(px(0.))
         .rounded(px(radius::MD))
@@ -983,6 +992,11 @@ impl Shell {
                       active: bool,
                       on_click: PaintAction,
                       cx: &mut Context<Shell>| {
+            let tip = if id == "paint-grid-toggle" {
+                t!("tools.skinpainter.pixelGrid")
+            } else {
+                t!("tools.skinpainter.partLabels")
+            };
             div()
                 .id(id)
                 .flex()
@@ -990,6 +1004,7 @@ impl Shell {
                 .justify_center()
                 .size(px(size::INPUT_H))
                 .rounded(px(radius::SM))
+                .tip(tip)
                 .cursor_pointer()
                 .bg(rgba(if active {
                     palette.brand
@@ -1025,7 +1040,11 @@ impl Shell {
             }),
             cx,
         );
-        let flat = |id: &'static str, icon: IconName, cx: &Context<Shell>| -> Stateful<Div> {
+        let flat = |id: &'static str,
+                    icon: IconName,
+                    tip: &'static str,
+                    cx: &Context<Shell>|
+         -> Stateful<Div> {
             ui_button(
                 self,
                 SharedString::from(format!("paint-flat-{id}")),
@@ -1033,19 +1052,32 @@ impl Shell {
                 false,
                 cx,
             )
+            .tip(t!(tip))
             .size(px(size::INPUT_H))
             .px(px(0.))
             .child(Icon::new(icon).size(px(size::ICON_SM)))
         };
-        let undo = flat("undo", IconName::Undo, cx).activate(cx, |this, _, cx| {
-            this.undo_skin();
-            cx.notify();
-        });
-        let redo = flat("redo", IconName::Redo, cx).activate(cx, |this, _, cx| {
-            this.redo_skin();
-            cx.notify();
-        });
-        let zoom_out = flat("zoom-out", IconName::ZoomOut, cx).activate(cx, |this, _, cx| {
+        let undo = flat("undo", IconName::Undo, "tools.skinpainter.undo", cx).activate(
+            cx,
+            |this, _, cx| {
+                this.undo_skin();
+                cx.notify();
+            },
+        );
+        let redo = flat("redo", IconName::Redo, "tools.skinpainter.redo", cx).activate(
+            cx,
+            |this, _, cx| {
+                this.redo_skin();
+                cx.notify();
+            },
+        );
+        let zoom_out = flat(
+            "zoom-out",
+            IconName::ZoomOut,
+            "tools.skinpainter.zoomOut",
+            cx,
+        )
+        .activate(cx, |this, _, cx| {
             if this.skin.edit_mode == SkinEditMode::Model {
                 this.skin.paint_zoom = (this.skin.paint_zoom / 1.25).clamp(0.4, 4.0);
             } else {
@@ -1055,30 +1087,37 @@ impl Shell {
             }
             cx.notify();
         });
-        let zoom_in = flat("zoom-in", IconName::ZoomIn, cx).activate(cx, |this, _, cx| {
-            if this.skin.edit_mode == SkinEditMode::Model {
-                this.skin.paint_zoom = (this.skin.paint_zoom * 1.25).clamp(0.4, 4.0);
-            } else {
-                this.skin.auto_fit = false;
-                this.skin.canvas_scale = (this.skin.canvas_scale * 1.25).clamp(2.0, 32.0);
-                this.rebuild_flat_image();
-            }
-            cx.notify();
-        });
-        let fit = flat("fit", IconName::Maximize, cx).activate(cx, |this, _, cx| {
-            if this.skin.edit_mode == SkinEditMode::Model {
-                this.skin.paint_zoom = 1.0;
-                this.skin.paint_pan = (0.0, 0.0);
-            } else {
-                this.skin.auto_fit = true;
-                let size = this.skin.bounds.get().size;
-                this.skin.canvas_scale = (f32::from(size.width).min(f32::from(size.height)) / 64.0)
-                    .floor()
-                    .clamp(2.0, 32.0);
-                this.rebuild_flat_image();
-            }
-            cx.notify();
-        });
+        let zoom_in = flat("zoom-in", IconName::ZoomIn, "tools.skinpainter.zoomIn", cx).activate(
+            cx,
+            |this, _, cx| {
+                if this.skin.edit_mode == SkinEditMode::Model {
+                    this.skin.paint_zoom = (this.skin.paint_zoom * 1.25).clamp(0.4, 4.0);
+                } else {
+                    this.skin.auto_fit = false;
+                    this.skin.canvas_scale = (this.skin.canvas_scale * 1.25).clamp(2.0, 32.0);
+                    this.rebuild_flat_image();
+                }
+                cx.notify();
+            },
+        );
+        let fit = flat("fit", IconName::Maximize, "tools.skinpainter.fit", cx).activate(
+            cx,
+            |this, _, cx| {
+                if this.skin.edit_mode == SkinEditMode::Model {
+                    this.skin.paint_zoom = 1.0;
+                    this.skin.paint_pan = (0.0, 0.0);
+                } else {
+                    this.skin.auto_fit = true;
+                    let size = this.skin.bounds.get().size;
+                    this.skin.canvas_scale = (f32::from(size.width).min(f32::from(size.height))
+                        / 64.0)
+                        .floor()
+                        .clamp(2.0, 32.0);
+                    this.rebuild_flat_image();
+                }
+                cx.notify();
+            },
+        );
         let zoom_label = div()
             .w(px(38.))
             .text_size(px(font::SM))
@@ -1095,7 +1134,13 @@ impl Shell {
                 .h(px(20.))
                 .bg(rgba(palette.border_default))
         };
-        let reset = flat("reset", IconName::RotateCcw, cx).activate(cx, |this, _, cx| {
+        let reset = flat(
+            "reset",
+            IconName::RotateCcw,
+            "tools.skinpainter.resetView",
+            cx,
+        )
+        .activate(cx, |this, _, cx| {
             this.skin.paint_yaw = 0.52;
             this.skin.paint_pitch = 0.26;
             this.skin.paint_pan = (0.0, 0.0);

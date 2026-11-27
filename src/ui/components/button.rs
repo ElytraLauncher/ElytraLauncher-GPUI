@@ -3,8 +3,10 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::*;
+use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -181,7 +183,14 @@ pub(crate) fn icon_action(
             shell.palette.danger,
         ),
     };
-    shell
+    let tip = match icon {
+        IconName::Trash | IconName::Delete => Some(t!("common.action.delete").to_string()),
+        IconName::RefreshCw => Some(t!("common.tooltip.refresh").to_string()),
+        IconName::Plus => Some(t!("common.action.add").to_string()),
+        IconName::ExternalLink => Some(t!("common.action.open").to_string()),
+        _ => None,
+    };
+    let el = shell
         .hoverable(
             id,
             HoverConfig::new()
@@ -197,5 +206,9 @@ pub(crate) fn icon_action(
         .justify_center()
         .rounded(px(radius::SM))
         .cursor_pointer()
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
+        .child(Icon::new(icon).size(px(size::ICON_SM)));
+    match tip {
+        Some(tip) => el.tip(tip),
+        None => el,
+    }
 }

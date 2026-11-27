@@ -1,4 +1,5 @@
 use crate::app::{Nav, Shell};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 use gpui_kit::assets::IconName;
@@ -235,6 +236,11 @@ impl Shell {
         .cursor_pointer()
         .text_size(px(font::BASE))
         .text_color(rgba(self.palette.titlebar_fg_dim))
+        .tip(if close {
+            t!("common.tooltip.close")
+        } else {
+            t!("common.tooltip.minimize")
+        })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, window, cx| {
             if close {
@@ -266,6 +272,11 @@ impl Shell {
         .rounded(px(radius::SM))
         .cursor_pointer()
         .text_color(rgba(self.palette.titlebar_fg_dim))
+        .tip(if window.is_maximized() {
+            t!("common.tooltip.restore")
+        } else {
+            t!("common.tooltip.maximize")
+        })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|_, _, window, cx| {
             window.zoom_window();

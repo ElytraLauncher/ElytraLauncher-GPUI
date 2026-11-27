@@ -32,18 +32,11 @@ pub(crate) enum BadgeSize {
     Small,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum BadgeShape {
-    Rounded,
-    Pill,
-}
-
 pub(crate) struct Badge {
     pub label: String,
     pub tone: BadgeTone,
     pub style: BadgeStyle,
     pub size: BadgeSize,
-    pub shape: BadgeShape,
 }
 
 impl Badge {
@@ -53,7 +46,6 @@ impl Badge {
             tone,
             style: BadgeStyle::Soft,
             size: BadgeSize::Small,
-            shape: BadgeShape::Rounded,
         }
     }
 
@@ -64,11 +56,6 @@ impl Badge {
 
     pub(crate) fn tiny(mut self) -> Self {
         self.size = BadgeSize::Tiny;
-        self
-    }
-
-    pub(crate) fn pill(mut self) -> Self {
-        self.shape = BadgeShape::Pill;
         self
     }
 }
@@ -102,10 +89,7 @@ pub(crate) fn badge(shell: &Shell, spec: Badge) -> AnyElement {
         .justify_center()
         .px(px(pad_x))
         .py(px(pad_y))
-        .rounded(px(match spec.shape {
-            BadgeShape::Rounded => radius::XS,
-            BadgeShape::Pill => radius::FULL,
-        }))
+        .rounded(px(radius::XS))
         .text_size(px(text_size))
         .font_weight(FontWeight::MEDIUM)
         .text_color(rgba(text))

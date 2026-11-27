@@ -274,6 +274,9 @@ pub struct Settings {
     pub game_dirs: Vec<GameDir>,
     #[serde(default)]
     pub active_dir: Option<String>,
+    /// 启动页账号模式：premium / offline / external（默认正版，与 Tauri 一致）。
+    #[serde(default)]
+    pub auth_mode: Option<String>,
     #[serde(default)]
     pub jdk: JdkConfig,
     #[serde(default)]

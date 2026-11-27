@@ -13,6 +13,7 @@ use crate::ui::components::card;
 use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, status_line};
 use crate::ui::components::link::text_link;
+use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -94,6 +95,7 @@ impl Shell {
                 AlertTone::Danger,
                 self.update_error
                     .clone()
+                    .map(|error| format_error_text(&error))
                     .unwrap_or_else(|| t!("settings.about.checkFailed").to_string()),
                 None,
             ),

@@ -11,6 +11,8 @@ use crate::ui::components::badge::{Badge, BadgeTone, badge};
 use crate::ui::components::button::{IconActionTone, icon_action};
 use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::progress::{ProgressBar, progress_bar};
+use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::format::format_error_text;
 use crate::ui::theme::*;
 
 impl Shell {
@@ -22,7 +24,7 @@ impl Shell {
             return (
                 t!("tasks.status.failed").to_string(),
                 BadgeTone::Danger,
-                error.lines().next().unwrap_or("").to_string(),
+                format_error_text(&error),
             );
         }
         if finished {
@@ -206,6 +208,7 @@ impl Shell {
                                         size::ICON_BOX_LG,
                                         cx,
                                     )
+                                    .tip(t!("common.action.cancelTask"))
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {
                                             this.cancel_install(index, cx);

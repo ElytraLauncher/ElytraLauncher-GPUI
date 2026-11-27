@@ -15,6 +15,8 @@ use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, status_line};
 use crate::ui::components::field::{FieldRow, FieldRowStyle, field_row};
 use crate::ui::components::link::text_link;
+use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use elytra_domain::game::community::CurseForgeKeySource;
 
@@ -86,6 +88,7 @@ impl Shell {
             .size(px(size::SMALL_BUTTON))
             .flex_none()
             .rounded(px(radius::SM))
+            .tip(t!("settings.download.adjustDetail"))
             .border_1()
             .border_color(rgba(self.palette.border_default))
             .cursor_pointer()
@@ -526,7 +529,7 @@ impl Shell {
                     div().into_any_element()
                 })
                 .child(if let Some(error) = &self.download_error {
-                    status_line(self, AlertTone::Danger, error.clone(), None)
+                    status_line(self, AlertTone::Danger, format_error_text(error), None)
                 } else {
                     div().into_any_element()
                 })

@@ -8,8 +8,7 @@ use crate::app::settings::Settings;
 use crate::app::settings::online::OnlineNodeCheck;
 use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
 use crate::ui::motion::HoverState;
-use crate::ui::skin::avatar::steve_avatar;
-use crate::ui::skin::skin3d::{render_skin, render_skin_preview_animated};
+use crate::ui::skin::skin3d::render_skin_preview_animated;
 use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
 use elytra_domain::game::version::upgrade::InstanceUpgradeInfo;
 use elytra_domain::jdk::model::JdkInfo;
@@ -34,7 +33,8 @@ pub(crate) mod launch;
 pub(crate) mod model;
 pub(crate) mod settings;
 pub(crate) mod shell;
-mod skin;
+pub(crate) mod skin;
+pub(crate) mod toast;
 mod watch;
 pub(crate) use skin::PaintPickerPart;
 mod tools;
@@ -143,6 +143,7 @@ pub(crate) struct Shell {
     pub(crate) tools: tools::ToolsState,
     pub(crate) skin: skin::SkinState,
     pub(crate) install: install::InstallState,
+    pub(crate) toast: toast::ToastState,
     pub(crate) active: Nav,
     pub(crate) detail_tab: DetailTab,
     pub(crate) launch_tab: LaunchTab,
@@ -317,6 +318,17 @@ fn swap_rb(pixels: &mut [u8]) {
     }
 }
 
+/// RGBA 像素 → GPUI 纹理（自动 BGRA 交换）。
+pub(crate) fn rgba_to_render_image(
+    width: u32,
+    height: u32,
+    mut rgba: Vec<u8>,
+) -> Option<Arc<RenderImage>> {
+    swap_rb(&mut rgba);
+    let buffer = image::RgbaImage::from_raw(width, height, rgba)?;
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+}
+
 /// 64×64 RGBA → 3D 预览图。
 fn render_skin3d(
     pixels: &[u8],
@@ -332,15 +344,6 @@ fn render_skin3d(
     swap_rb(&mut rgba);
     let buffer = image::RgbaImage::from_raw(image.width, image.height, rgba)?;
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
-}
-
-/// 64×64 RGBA → 皮肤卡片缩略图（3D 侧视）。
-fn render_skin_sheet(pixels: &[u8]) -> Arc<RenderImage> {
-    let image = render_skin(pixels, -0.38, 0.06, 4.0, false);
-    let mut rgba = image.pixels;
-    swap_rb(&mut rgba);
-    let buffer = image::RgbaImage::from_raw(image.width, image.height, rgba).unwrap();
-    Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))
 }
 
 /// 64×64 RGBA → 512×512 最近邻放大图像（BGRA 序）。
@@ -552,5 +555,16 @@ impl Render for Shell {
             } else {
                 div().into_any_element()
             })
+            .child(if self.launch.alert.is_some() {
+                self.launch_alert_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.skin.studio.model_dialog_open {
+                self.studio_model_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(crate::ui::components::toast::toast_stack(self, cx))
     }
 }

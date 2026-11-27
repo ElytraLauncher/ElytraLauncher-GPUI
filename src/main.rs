@@ -169,4 +169,93 @@ mod tests {
             hits.join("\n")
         );
     }
+
+    #[test]
+    fn static_i18n_keys_exist_in_both_locales() {
+        use std::collections::HashSet;
+
+        fn flatten(value: &toml::Value, prefix: &str, out: &mut HashSet<String>) {
+            if let Some(table) = value.as_table() {
+                for (key, child) in table {
+                    let full = if prefix.is_empty() {
+                        key.clone()
+                    } else {
+                        format!("{prefix}.{key}")
+                    };
+                    if child.is_table() {
+                        flatten(child, &full, out);
+                    } else {
+                        out.insert(full);
+                    }
+                }
+            }
+        }
+
+        fn scan(dir: &Path, out: &mut HashSet<String>) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    scan(&path, out);
+                    continue;
+                }
+                if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+                    continue;
+                }
+                // 测试代码自身包含 "t!(\"" 字面量，跳过 main.rs 防止自扫描。
+                if path.file_name().and_then(|name| name.to_str()) == Some("main.rs") {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                for line in text.lines() {
+                    let mut rest = line;
+                    while let Some(index) = rest.find("t!(\"") {
+                        let after = &rest[index + 4..];
+                        let key: String = after
+                            .chars()
+                            .take_while(|c| {
+                                c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')
+                            })
+                            .collect();
+                        if key.contains('.') && !key.ends_with('.') {
+                            out.insert(key);
+                        }
+                        rest = after;
+                    }
+                }
+            }
+        }
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let zh: toml::Value =
+            toml::from_str(&std::fs::read_to_string(root.join("locales/zh-CN.toml")).unwrap())
+                .unwrap();
+        let en: toml::Value =
+            toml::from_str(&std::fs::read_to_string(root.join("locales/en-US.toml")).unwrap())
+                .unwrap();
+        let mut zh_keys = HashSet::new();
+        let mut en_keys = HashSet::new();
+        flatten(&zh, "", &mut zh_keys);
+        flatten(&en, "", &mut en_keys);
+        let mut used = HashSet::new();
+        scan(&root.join("src"), &mut used);
+        let mut missing: Vec<&String> = used
+            .iter()
+            .filter(|key| !zh_keys.contains(*key) || !en_keys.contains(*key))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "i18n keys missing from locales: {}",
+            missing
+                .iter()
+                .map(|key| key.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
 }

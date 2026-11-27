@@ -18,6 +18,8 @@ use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::game_dir_row::{GameDirRowSpec, game_dir_row};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, nav_column};
+use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -183,7 +185,7 @@ impl Shell {
                     .py(px(spacing::N6))
                     .text_size(px(font::SM))
                     .text_color(rgba(self.palette.danger))
-                    .child(error)
+                    .child(format_error_text(&error))
                     .into_any_element(),
             );
         }
@@ -349,6 +351,7 @@ impl Shell {
             size::ICON_BOX_MD,
             &*cx,
         )
+        .tip(t!("launch.action.setup"))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, _, cx| {
             this.selected = Some(setup_index);

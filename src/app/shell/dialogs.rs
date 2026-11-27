@@ -681,7 +681,7 @@ impl Shell {
                     .text_size(px(font::XS))
                     .line_height(relative(1.5))
                     .text_color(rgba(self.palette.danger))
-                    .child(error),
+                    .child(format_error_text(&error)),
             );
         }
         let footer = vec![

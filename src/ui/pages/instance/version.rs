@@ -15,6 +15,7 @@ use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::feedback::loading_line;
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, NavItemSpec, nav_column, nav_item_spec};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, fmt_unix};
 use crate::ui::motion::HoverConfig;
 use crate::ui::pages::settings::SettingsTab;
@@ -313,6 +314,23 @@ impl Shell {
         }
     }
 
+    pub(crate) fn open_instance_settings(&mut self, version_id: &str, cx: &mut Context<Self>) {
+        if let Some(index) = self
+            .versions
+            .iter()
+            .position(|entry| entry.id == version_id)
+        {
+            self.selected = Some(index);
+        }
+        self.detail_tab = DetailTab::Mods;
+        self.refresh_detail_items();
+        self.load_instance_file_details(version_id, "mods", false, cx);
+        self.instance_detail = true;
+        self.active = Nav::InstanceManage;
+        self.hover_states.clear();
+        cx.notify();
+    }
+
     pub(crate) fn version_detail_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(version) = self
             .selected
@@ -351,23 +369,14 @@ impl Shell {
             .gap(px(spacing::N2))
             .child(
                 self.detail_icon_button("detail-setup", IconName::Settings2, cx_ref)
+                    .tip(t!("launch.action.setup"))
                     .on_click(cx_ref.listener(move |this, _, _, cx| {
-                        if let Some(index) =
-                            this.versions.iter().position(|entry| entry.id == setup_id)
-                        {
-                            this.selected = Some(index);
-                        }
-                        this.detail_tab = DetailTab::Mods;
-                        this.refresh_detail_items();
-                        this.load_instance_file_details(&setup_id, "mods", false, cx);
-                        this.instance_detail = true;
-                        this.active = Nav::InstanceManage;
-                        this.hover_states.clear();
-                        cx.notify();
+                        this.open_instance_settings(&setup_id, cx);
                     })),
             )
             .child(
                 self.detail_icon_button("detail-icon", IconName::ImagePlus, cx_ref)
+                    .tip(t!("launch.action.addIcon"))
                     .on_click(cx_ref.listener(move |this, _, window, cx| {
                         let version_dir = this.game_dir.join("versions").join(&icon_id);
                         let rx = cx.prompt_for_paths(PathPromptOptions {
@@ -422,6 +431,7 @@ impl Shell {
             )
             .child(
                 self.detail_icon_button("detail-rename", IconName::Pencil, cx_ref)
+                    .tip(t!("launch.action.rename"))
                     .on_click(cx_ref.listener(move |this, _, window, cx| {
                         this.version_rename_target = Some(rename_id.clone());
                         this.version_rename_error = None;
@@ -454,7 +464,12 @@ impl Shell {
                 .tail_width(96.)
                 .trailing(div().into_any_element())
                 .actions(actions),
-                None,
+                {
+                    let row_version_id = version.id.clone();
+                    Some(Box::new(cx_ref.listener(move |this, _, _, cx| {
+                        this.open_instance_settings(&row_version_id, cx);
+                    })))
+                },
                 cx_ref,
             ));
 
@@ -802,7 +817,7 @@ impl Shell {
                     },
                     ButtonTone::Secondary,
                     ButtonSize::Md,
-                    repairing || self.launch.running,
+                    repairing || self.launch.is_running(),
                     cx_ref,
                 )
                 .flex_1()
@@ -1130,6 +1145,7 @@ impl Shell {
                                     size::ICON_BOX_LG,
                                     cx,
                                 )
+                                .tip(t!("common.tooltip.close"))
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.start_online_close(cx);
@@ -1204,11 +1220,12 @@ impl Shell {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         icon_action(self, id, icon, IconActionTone::Brand, size::ICON_BOX_MD, cx)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
 
     pub(crate) fn launch_area(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = self.selected.and_then(|index| self.versions.get(index));
-        let running = self.launch.running;
+        let running = self.launch.is_running();
         let (label, subtitle) = match selected {
             Some(version) if running => (
                 t!("launch.action.launching").to_string(),

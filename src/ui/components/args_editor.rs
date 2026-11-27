@@ -13,6 +13,7 @@ use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -91,6 +92,7 @@ pub(crate) fn args_editor(
                                 .radius(radius::SM),
                             cx,
                         )
+                        .tip(t!("common.action.delete"))
                         .size(px(size::ICON_BOX))
                         .flex()
                         .items_center()

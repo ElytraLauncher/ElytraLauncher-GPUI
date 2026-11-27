@@ -17,6 +17,11 @@ pub struct Pose {
 
 type HitBuffer = Vec<Option<(u32, u32, u8)>>;
 
+/// 动画相位每 33ms 帧增量：待机 0.21（约 1 秒一个周期），行走保持原速。
+pub(crate) fn animation_phase_step(animation: usize) -> f32 {
+    if animation == 1 { 0.21 } else { 0.3 }
+}
+
 /// 3D 直绘拾取参数：屏幕坐标、目标图层与当前姿态。
 #[derive(Clone, Copy, Debug)]
 pub struct PickSpec {
@@ -58,6 +63,10 @@ struct VoxelBox {
     inflate: f32,
     /// 绕 X 轴摆动弧度(四肢动画),枢轴在盒子顶部中心。
     swing: f32,
+    /// 披风面：采样独立 64×32 贴图，不参与皮肤像素拾取。
+    cape: bool,
+    /// 披风的图案面朝 -z，需要交换前后 UV。
+    flip_z: bool,
 }
 
 /// UV 矩形（左上角 + 宽高，皮肤像素）。
@@ -118,8 +127,16 @@ fn faces_of(b: &VoxelBox) -> [FaceDef; 6] {
     let hw = b.w / 2.0 + b.inflate;
     let hh = b.h / 2.0 + b.inflate;
     let hd = b.d / 2.0 + b.inflate;
-    let uv_z_minus: UvRect = (u + uvd + uvw + uvd, v + uvd, uvw, uvh);
-    let uv_z_plus: UvRect = (u + uvd, v + uvd, uvw, uvh);
+    let uv_z_plus: UvRect = if b.flip_z {
+        (u + uvd + uvw + uvd, v + uvd, uvw, uvh)
+    } else {
+        (u + uvd, v + uvd, uvw, uvh)
+    };
+    let uv_z_minus: UvRect = if b.flip_z {
+        (u + uvd, v + uvd, uvw, uvh)
+    } else {
+        (u + uvd + uvw + uvd, v + uvd, uvw, uvh)
+    };
     [
         FaceDef {
             normal: V3::new(0.0, 1.0, 0.0),
@@ -174,6 +191,8 @@ fn build_player(slim: bool, legacy: bool, animation: usize, phase: f32) -> Vec<V
         v: uv.1,
         inflate,
         swing: 0.0,
+        cape: false,
+        flip_z: false,
     };
     let mut boxes = vec![
         mk(0.0, 28.0, 8.0, 8.0, 8.0, UV_HEAD, 0.0),
@@ -246,12 +265,90 @@ fn build_player(slim: bool, legacy: bool, animation: usize, phase: f32) -> Vec<V
     boxes
 }
 
+/// 头像专用模型：只保留头部本体与帽子层（Tauri `buildHead` 等价）。
+fn build_head() -> Vec<VoxelBox> {
+    let mk = |uv: (f32, f32), inflate: f32| VoxelBox {
+        cx: 0.0,
+        cy: 0.0,
+        cz: 0.0,
+        w: 8.0,
+        h: 8.0,
+        d: 8.0,
+        u: uv.0,
+        v: uv.1,
+        inflate,
+        swing: 0.0,
+        cape: false,
+        flip_z: false,
+    };
+    vec![mk(UV_HEAD, 0.0), mk(UV_HAT, INFLATE_HEAD)]
+}
+
+/// 披风模型：10×16×1 板，挂在肩后；图案面朝 -z（flip_z）。
+fn build_cape(swing_deg: f32) -> VoxelBox {
+    VoxelBox {
+        cx: 0.0,
+        cy: 16.0,
+        cz: -2.5,
+        w: 10.0,
+        h: 16.0,
+        d: 1.0,
+        u: 0.0,
+        v: 0.0,
+        inflate: 0.0,
+        swing: swing_deg.to_radians(),
+        cape: true,
+        flip_z: true,
+    }
+}
+
+/// 全身构图参数：衣柜舞台与缩略图共用。
+pub struct CapeRender<'a> {
+    /// 64×32 RGBA 披风贴图。
+    pub pixels: &'a [u8],
+    /// 下垂外张角度（Tauri 基础 12° + 动画摆动）。
+    pub swing_deg: f32,
+}
+
+/// 20×34 体素构图（衣柜舞台/缩略图）；`fill` 为模型占画布比例。
+#[allow(clippy::too_many_arguments)]
+pub fn render_full(
+    pixels: &[u8],
+    slim: bool,
+    animation: usize,
+    phase: f32,
+    yaw: f32,
+    pitch: f32,
+    ppv: f32,
+    fill: f32,
+    cape: Option<&CapeRender<'_>>,
+) -> SkinImage {
+    let mut boxes = build_player(slim, false, animation, phase);
+    if let Some(cape) = cape {
+        boxes.push(build_cape(cape.swing_deg));
+    }
+    render_boxes(
+        pixels,
+        boxes,
+        yaw,
+        pitch,
+        20.0,
+        34.0,
+        (20.0 * ppv) as u32,
+        (34.0 * ppv) as u32,
+        fill,
+        None,
+        cape.map(|cape| cape.pixels),
+    )
+}
+
 struct PaintedFace {
     points: [(f32, f32); 4],
     zs: [f32; 4],
     uv: UvRect,
     shade: f32,
     layer: u8,
+    cape: bool,
 }
 
 /// 正交投影（与 Tauri `project` 一致）。
@@ -286,11 +383,15 @@ fn shade_for(normal: V3) -> f32 {
 }
 
 fn texel(pixels: &[u8], x: i32, y: i32) -> Option<[u8; 4]> {
-    if x < 0 || y < 0 || x >= 64 || y >= 64 {
+    texel_sized(pixels, 64, 64, x, y)
+}
+
+fn texel_sized(pixels: &[u8], width: u32, height: u32, x: i32, y: i32) -> Option<[u8; 4]> {
+    if x < 0 || y < 0 || x >= width as i32 || y >= height as i32 {
         return None;
     }
-    let offset = ((y as u32 * 64 + x as u32) * 4) as usize;
-    let alpha = pixels[offset + 3];
+    let offset = ((y as u32 * width + x as u32) * 4) as usize;
+    let alpha = pixels.get(offset + 3).copied()?;
     if alpha <= 25 {
         return None;
     }
@@ -309,7 +410,8 @@ pub struct PickResult {
     pub layer: u8,
 }
 
-/// 渲染皮肤（`yaw`/`pitch` 为弧度；`unit` 为每体素像素数）。
+/// 渲染皮肤（`yaw`/`pitch` 为弧度；`unit` 为每体素像素数）。仅测试使用。
+#[cfg(test)]
 pub fn render_skin(pixels: &[u8], yaw: f32, pitch: f32, unit: f32, slim: bool) -> SkinImage {
     render_impl(pixels, yaw, pitch, unit, slim, None, Pose::default())
 }
@@ -364,14 +466,60 @@ pub fn pick_skin(
         .map(|(x, y, layer)| PickResult { x, y, layer })
 }
 
+/// 渲染头部头像（正方形画布；默认正脸平视）。模型只含头部与帽子层。
+pub fn render_head(pixels: &[u8], yaw: f32, pitch: f32, size: u32) -> SkinImage {
+    render_boxes(
+        pixels,
+        build_head(),
+        yaw,
+        pitch,
+        9.0,
+        9.0,
+        size,
+        size,
+        0.98,
+        None,
+        None,
+    )
+}
+
 fn render_impl(
     pixels: &[u8],
     yaw: f32,
     pitch: f32,
     unit: f32,
     slim: bool,
-    mut pick: Option<&mut PickBuffer>,
+    pick: Option<&mut PickBuffer>,
     pose: Pose,
+) -> SkinImage {
+    render_boxes(
+        pixels,
+        build_player(slim, false, pose.animation, pose.phase),
+        yaw,
+        pitch,
+        20.0,
+        36.0,
+        (20.0 * unit) as u32,
+        (36.0 * unit) as u32,
+        0.92,
+        pick,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_boxes(
+    pixels: &[u8],
+    boxes: Vec<VoxelBox>,
+    yaw: f32,
+    pitch: f32,
+    design_w: f32,
+    design_h: f32,
+    width: u32,
+    height: u32,
+    fill: f32,
+    mut pick: Option<&mut PickBuffer>,
+    cape: Option<&[u8]>,
 ) -> SkinImage {
     let (sin_y, cos_y) = yaw.sin_cos();
     let (sin_p, cos_p) = pitch.sin_cos();
@@ -381,7 +529,7 @@ fn render_impl(
     let mut max_x = f32::NEG_INFINITY;
     let mut max_y = f32::NEG_INFINITY;
 
-    for voxel in build_player(slim, false, pose.animation, pose.phase) {
+    for voxel in boxes {
         let (swing_sin, swing_cos) = voxel.swing.sin_cos();
         let pivot = voxel.h / 2.0;
         for face in faces_of(&voxel) {
@@ -429,6 +577,7 @@ fn render_impl(
                 uv: face.uv,
                 shade: shade_for(normal),
                 layer: if voxel.inflate > 0.0 { 1 } else { 0 },
+                cape: voxel.cape,
             });
         }
     }
@@ -440,12 +589,9 @@ fn render_impl(
         };
     }
     // 固定构图：模型包围盒中心对齐画布中心。
-    let width = (20.0 * unit) as u32;
-    let height = (36.0 * unit) as u32;
     let center_x = (min_x + max_x) / 2.0;
     let center_y = (min_y + max_y) / 2.0;
-    let fill = 0.92_f32;
-    let scale = (width as f32 / 20.0).min(height as f32 / 36.0) * fill;
+    let scale = (width as f32 / design_w).min(height as f32 / design_h) * fill;
     let off_x = width as f32 / 2.0 - center_x * scale;
     let off_y = height as f32 / 2.0 - center_y * scale;
 
@@ -525,9 +671,18 @@ fn render_impl(
                     if z <= z_buffer[index] {
                         continue;
                     }
-                    let pixel = match texel(pixels, tx, ty) {
+                    let sampled = if face.cape {
+                        cape.and_then(|texture| texel_sized(texture, 64, 32, tx, ty))
+                    } else {
+                        texel(pixels, tx, ty)
+                    };
+                    let pixel = match sampled {
                         Some(pixel) => pixel,
                         None => {
+                            // 披风透明像素直接丢弃，不垫皮肤棋盘。
+                            if face.cape {
+                                continue;
+                            }
                             // 第二层透明处必须透出内层；只有内层空白才垫棋盘。
                             if face.layer > 0 {
                                 continue;
@@ -603,6 +758,17 @@ mod tests {
 mod debug_tests {
     use super::*;
     use crate::ui::skin::skins::default_pixels;
+
+    #[test]
+    fn head_avatar_is_square_and_visible() {
+        let head = render_head(&default_pixels(), 0.0, 0.0, 96);
+        assert_eq!((head.width, head.height), (96, 96));
+        let visible = head.pixels.chunks(4).filter(|pixel| pixel[3] > 0).count();
+        assert!(
+            visible > 4000,
+            "head should cover most of the canvas: {visible}"
+        );
+    }
 
     #[test]
     #[ignore]

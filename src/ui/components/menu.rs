@@ -64,6 +64,7 @@ pub(crate) fn dropdown(
 
     div()
         .relative()
+        .on_scroll(|_, _, cx| cx.stop_propagation())
         .on_children_prepainted({
             let key = id;
             move |bounds, window, cx| {

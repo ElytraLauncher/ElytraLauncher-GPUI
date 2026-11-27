@@ -12,6 +12,7 @@ use crate::ui::components::button::{
 use crate::ui::components::card::{SectionLevel, section_heading};
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::link::text_link;
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
@@ -118,6 +119,7 @@ impl Shell {
                             size::ICON_BOX_LG,
                             cx,
                         )
+                        .tip(t!("common.action.delete"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.settings.online.nodes.remove(index);
                             this.online_checks.clear();

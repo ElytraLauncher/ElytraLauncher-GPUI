@@ -473,7 +473,7 @@ pub(crate) fn page(
     let partial_banner = state.partial_error.as_ref().map(|message| {
         alert(
             shell,
-            Alert::banner(AlertTone::Warning, message.clone()).bordered(),
+            Alert::banner(AlertTone::Warning, format_error_text(message)).bordered(),
         )
     });
 

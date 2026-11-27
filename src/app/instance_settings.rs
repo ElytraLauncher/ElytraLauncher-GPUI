@@ -1767,7 +1767,7 @@ impl Shell {
                     Err(error) => {
                         this.instance_upgrade_loader_versions.clear();
                         this.instance_upgrade_loader_version.clear();
-                        this.instance_upgrade_error = Some(error);
+                        this.instance_upgrade_error = Some(format_error_text(&error));
                     }
                 }
                 cx.notify();
@@ -1844,7 +1844,7 @@ impl Shell {
                     }
                     Err(error) => {
                         this.instance_upgrade_report = None;
-                        this.instance_upgrade_error = Some(error);
+                        this.instance_upgrade_error = Some(format_error_text(&error));
                     }
                 }
                 cx.notify();

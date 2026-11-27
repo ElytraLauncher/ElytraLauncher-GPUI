@@ -72,6 +72,7 @@ impl InitData {
             tools,
             skin,
             install,
+            toast: Default::default(),
             community_searches,
             community_icons: HashMap::new(),
             community_icon_lru: RefCell::new(VecDeque::new()),

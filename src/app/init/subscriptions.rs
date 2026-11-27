@@ -287,6 +287,11 @@ impl Shell {
                         this.accounts.offline_focused = false;
                         this.accounts.offline_focus_key += 1;
                     }
+                    InputEvent::Change => {
+                        this.schedule_offline_avatar(cx);
+                        this.schedule_offline_save(cx);
+                        return;
+                    }
                     _ => return,
                 }
                 cx.notify();

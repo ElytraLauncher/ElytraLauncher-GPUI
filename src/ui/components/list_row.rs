@@ -149,6 +149,9 @@ pub(crate) fn resource_row(
             .border_1()
             .border_color(rgba(shell.palette.brand));
     }
+    if on_click.is_some() {
+        row = row.cursor_pointer();
+    }
     if let Some(on_click) = on_click {
         row = row.on_click(on_click);
     }

@@ -3,6 +3,7 @@ use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
 use gpui_kit::assets::IconName;
@@ -399,6 +400,7 @@ impl Shell {
                 .items_center()
                 .justify_center()
                 .rounded(px(radius::SM))
+                .tip(t!("common.back"))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.install.vd_selected = None;
@@ -512,6 +514,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .tip(t!("download.vanilla.remove"))
                     .rounded(px(radius::SM))
                     .cursor_pointer()
                     .hover(|style| style.bg(rgba(self.palette.danger_bg)))

@@ -15,6 +15,7 @@ use crate::ui::components::button::{
 };
 use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
+use crate::ui::components::tooltip::TooltipExt;
 
 fn site_root(url: &str) -> String {
     let trimmed = url.trim();
@@ -88,6 +89,7 @@ impl Shell {
             .into_any_element()
         };
         let open_site = ui_button(self, "ext-open-site", ButtonTone::Secondary, false, cx)
+            .tip(t!("settings.external.openSite"))
             .gap(px(0.))
             .h(px(size::INPUT_H))
             .px(px(spacing::N8))
@@ -225,16 +227,6 @@ impl Shell {
                     .into_any_element(),
             );
         }
-        if let Some(error) = self.accounts.external_error.clone() {
-            login_body_children.push(
-                div()
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(palette.danger))
-                    .child(error)
-                    .into_any_element(),
-            );
-        }
         let show_form = accounts.is_empty() || self.accounts.external_form_open;
         if !accounts.is_empty() {
             let toggle = div()
@@ -308,6 +300,16 @@ impl Shell {
                     .child(login_btn)
                     .into_any_element(),
             );
+            if let Some(error) = self.accounts.external_error.clone() {
+                login_body_children.push(
+                    div()
+                        .text_size(px(font::SM))
+                        .line_height(relative(font::LH_NORMAL))
+                        .text_color(rgba(palette.danger))
+                        .child(error)
+                        .into_any_element(),
+                );
+            }
         }
         let login_body = div()
             .flex()

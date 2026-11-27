@@ -21,6 +21,7 @@ use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 impl Shell {
@@ -392,6 +393,7 @@ impl Shell {
                                     size::ICON_BOX,
                                     cx,
                                 )
+                                .tip(t!("common.action.delete"))
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         this.tools.entity_trades.remove(index);

@@ -300,6 +300,7 @@ pub(crate) fn results_popup(
     div()
         .relative()
         .w_full()
+        .on_scroll(|_, _, cx| cx.stop_propagation())
         .on_children_prepainted({
             let key = id;
             move |bounds, window, cx| {

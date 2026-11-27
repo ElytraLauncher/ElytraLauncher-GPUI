@@ -29,3 +29,5 @@ pub(crate) mod progress;
 pub(crate) mod select;
 pub(crate) mod setup_card;
 pub(crate) mod tab;
+pub(crate) mod toast;
+pub(crate) mod tooltip;

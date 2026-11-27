@@ -259,6 +259,7 @@ impl Shell {
     /// 启动当前实例（离线账号 + 本地已装配版本）。
     pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
         self.close_all_transient_popups(cx);
+        self.close_account_menus(cx);
     }
 
     pub(crate) fn start_online_close(&mut self, cx: &mut Context<Self>) {

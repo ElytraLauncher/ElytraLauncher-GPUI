@@ -22,6 +22,16 @@ pub(crate) fn format_error_text(raw: &str) -> String {
     }
 }
 
+/// 同 [`format_error_text`]，但保留协议中的技术细节，适合表单内联错误。
+pub(crate) fn format_error_full(raw: &str) -> String {
+    let error = elytra_domain::error::CoreError::from_legacy(raw);
+    let summary = format_error_text(raw);
+    match error.detail().map(str::trim) {
+        Some(detail) if !detail.is_empty() => format!("{summary}\n{detail}"),
+        _ => summary,
+    }
+}
+
 fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -123,7 +133,7 @@ pub(crate) fn fmt_datetime(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_error_text;
+    use super::{format_error_full, format_error_text};
 
     #[test]
     fn keyed_network_error_is_localized() {
@@ -132,5 +142,17 @@ mod tests {
             "@i18n:errors.network\n请求失败\nerror sending request for url (https://example.com)",
         );
         assert_eq!(text, "网络请求失败");
+    }
+
+    #[test]
+    fn keyed_error_full_keeps_detail() {
+        rust_i18n::set_locale("zh-CN");
+        let text = format_error_full(
+            "@i18n:errors.login.failed\n登录失败\n用户名或密码错误。 Incorrect username or password.",
+        );
+        assert_eq!(
+            text,
+            "登录失败\n用户名或密码错误。 Incorrect username or password."
+        );
     }
 }

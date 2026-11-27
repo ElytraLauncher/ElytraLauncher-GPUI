@@ -18,6 +18,13 @@ impl Shell {
     fn after_mount(&mut self, cx: &mut Context<Self>) {
         self.install_game_dir_watch(cx);
         self.rebuild_flat_image();
+        self.refresh_premium_avatar(cx);
+        if self.accounts.auth_mode == AuthMode::External {
+            self.refresh_external_avatar(cx);
+        }
+        if self.active == Nav::Skins {
+            self.open_skins(cx);
+        }
         self.refresh_launch_items();
         if self.instance_detail {
             self.refresh_detail_items();

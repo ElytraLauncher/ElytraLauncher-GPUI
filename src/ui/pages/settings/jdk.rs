@@ -10,6 +10,7 @@ use crate::ui::theme::*;
 use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
 use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, loading_line, status_line};
+use crate::ui::format::format_error_text;
 
 use super::gc_label;
 
@@ -108,7 +109,12 @@ impl Shell {
                 t!("settings.jdk.processing").to_string(),
             ))
         } else if let Some(error) = &self.jdk_error {
-            Some(status_line(self, AlertTone::Danger, error.clone(), None))
+            Some(status_line(
+                self,
+                AlertTone::Danger,
+                format_error_text(error),
+                None,
+            ))
         } else {
             self.jdk_notice
                 .as_ref()

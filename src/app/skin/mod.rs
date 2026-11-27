@@ -2,6 +2,8 @@ use super::*;
 use crate::platform::dialogs;
 use crate::ui::skin::{skin3d, skins};
 
+pub(crate) mod studio;
+
 /// 自绘调色器的拖动区域。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PaintPickerPart {
@@ -29,15 +31,7 @@ pub(crate) struct SkinState {
     pub(crate) last_render: std::time::Instant,
     pub(crate) paint_preview: Option<Arc<RenderImage>>,
     pub(crate) paint_preview_at: std::time::Instant,
-    pub(crate) model_pixels: Vec<u8>,
-    pub(crate) model_image: Option<Arc<RenderImage>>,
-    pub(crate) tab: usize,
     pub(crate) animation: usize,
-    pub(crate) items: Vec<skins::SkinItem>,
-    pub(crate) selected: Option<usize>,
-    pub(crate) thumbnails: Vec<Arc<RenderImage>>,
-    pub(crate) yaw: f32,
-    pub(crate) pitch: f32,
     pub(crate) preview_drag: Option<(f32, f32)>,
     pub(crate) slim: bool,
     pub(crate) layer: usize,
@@ -63,6 +57,8 @@ pub(crate) struct SkinState {
     /// 3D 动画相位（弧度）与任务代号；代号变化时旧循环自动退出。
     pub(crate) animation_phase: f32,
     pub(crate) animation_generation: u64,
+    /// 衣柜（皮肤/披风）页面状态。
+    pub(crate) studio: studio::StudioState,
 }
 
 /// RGB(0..255) → HSV(0..1)。
@@ -133,17 +129,6 @@ impl SkinState {
                 .step(1.)
                 .default_value(255.)
         });
-        let items = skins::load_skins();
-        let thumbnails: Vec<Arc<RenderImage>> = items
-            .iter()
-            .map(|item| render_skin_sheet(&skins::skin_pixels(&item.path)))
-            .collect();
-        let selected = (!items.is_empty()).then_some(0);
-        let model_pixels = selected
-            .and_then(|index| items.get(index))
-            .map(|item| skins::skin_pixels(&item.path))
-            .unwrap_or_else(skins::default_pixels);
-        let model_image = render_skin3d(&model_pixels, 0.52, 0.26, false, 0, 0.0, 8.0);
         Self {
             pixels,
             color,
@@ -161,15 +146,7 @@ impl SkinState {
             last_render: std::time::Instant::now(),
             paint_preview,
             paint_preview_at: std::time::Instant::now(),
-            model_pixels,
-            model_image,
-            tab: 0,
             animation: 0,
-            items,
-            selected,
-            thumbnails,
-            yaw: 0.52,
-            pitch: 0.26,
             preview_drag: None,
             slim: false,
             layer: 0,
@@ -191,6 +168,7 @@ impl SkinState {
             paint_tool_before_space: None,
             animation_phase: 0.0,
             animation_generation: 0,
+            studio: studio::StudioState::new(),
         }
     }
 }
@@ -383,7 +361,6 @@ impl Shell {
                 .redo
                 .push(std::mem::replace(&mut self.skin.pixels, previous));
             self.rebuild_flat_image();
-            self.rerender_skin();
             self.rerender_paint3d();
             self.skin.stroke_started = false;
         }
@@ -395,7 +372,6 @@ impl Shell {
                 .undo
                 .push(std::mem::replace(&mut self.skin.pixels, next));
             self.rebuild_flat_image();
-            self.rerender_skin();
             self.rerender_paint3d();
             self.skin.stroke_started = false;
         }
@@ -410,7 +386,6 @@ impl Shell {
         self.skin.redo.clear();
         self.skin.stroke_started = false;
         self.rebuild_flat_image();
-        self.rerender_skin();
         self.rerender_paint3d();
         self.push_sys_log(t!("tools.skinpainter.imported").to_string());
         cx.notify();
@@ -442,110 +417,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// 打开皮肤衣柜：加载本地皮肤并渲染首帧。
-    pub(crate) fn open_skins(&mut self, cx: &mut Context<Self>) {
-        self.active = Nav::Skins;
-        self.skin.items = skins::load_skins();
-        let mut thumbnails = Vec::new();
-        for item in &self.skin.items {
-            let pixels = skins::skin_pixels(&item.path);
-            thumbnails.push(render_skin_sheet(&pixels));
-        }
-        self.skin.thumbnails = thumbnails;
-        if let Some(index) = self
-            .skin
-            .selected
-            .filter(|index| *index < self.skin.items.len())
-        {
-            let path = self.skin.items[index].path.clone();
-            self.skin.model_pixels = skins::skin_pixels(&path);
-        } else if let Some(first) = self.skin.items.first() {
-            self.skin.selected = Some(0);
-            self.skin.model_pixels = skins::skin_pixels(&first.path);
-        } else {
-            self.skin.selected = None;
-            self.skin.model_pixels = skins::default_pixels();
-        }
-        self.rerender_skin();
-        cx.notify();
-    }
-
-    /// 重新渲染 3D 预览（旋转/换皮肤后调用）。
-    pub(crate) fn rerender_skin(&mut self) {
-        self.skin.model_image = render_skin3d(
-            &self.skin.model_pixels,
-            self.skin.yaw,
-            self.skin.pitch,
-            false,
-            0,
-            0.0,
-            8.0,
-        );
-    }
-
-    pub(crate) fn select_skin(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(item) = self.skin.items.get(index) {
-            self.skin.selected = Some(index);
-            self.skin.model_pixels = skins::skin_pixels(&item.path);
-            self.rerender_skin();
-            cx.notify();
-        }
-    }
-
-    pub(crate) fn import_skin(&mut self, cx: &mut Context<Self>) {
-        let picked = skins::import_skin();
-        let Some(item) = picked else {
-            return;
-        };
-        self.skin.items = skins::load_skins();
-        self.skin.thumbnails = self
-            .skin
-            .items
-            .iter()
-            .map(|item| render_skin_sheet(&skins::skin_pixels(&item.path)))
-            .collect();
-        if let Some(index) = self
-            .skin
-            .items
-            .iter()
-            .position(|entry| entry.path == item.path)
-        {
-            self.skin.selected = Some(index);
-            self.skin.model_pixels = skins::skin_pixels(&item.path);
-            self.rerender_skin();
-        }
-        self.push_sys_log(t!("skin.imported", name = item.name).to_string());
-        cx.notify();
-    }
-
-    pub(crate) fn delete_skin(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(item) = self.skin.items.get(index).cloned() else {
-            return;
-        };
-        skins::delete_skin(&item);
-        self.skin.items = skins::load_skins();
-        self.skin.thumbnails = self
-            .skin
-            .items
-            .iter()
-            .map(|entry| render_skin_sheet(&skins::skin_pixels(&entry.path)))
-            .collect();
-        if self.skin.items.is_empty() {
-            self.skin.selected = None;
-            self.skin.model_pixels = skins::default_pixels();
-        } else {
-            let index = self
-                .skin
-                .selected
-                .unwrap_or(0)
-                .min(self.skin.items.len() - 1);
-            self.skin.selected = Some(index);
-            self.skin.model_pixels = skins::skin_pixels(&self.skin.items[index].path);
-        }
-        self.rerender_skin();
-        cx.notify();
-    }
-
     /// 切换 3D 动画并启动帧循环；animation 0 表示停止。
     pub(crate) fn set_skin_animation(&mut self, animation: usize, cx: &mut Context<Self>) {
         self.skin.animation = animation;
@@ -565,8 +436,9 @@ impl Shell {
                     if this.skin.animation_generation != generation || this.skin.animation == 0 {
                         return false;
                     }
-                    this.skin.animation_phase =
-                        (this.skin.animation_phase + 0.3) % std::f32::consts::TAU;
+                    this.skin.animation_phase = (this.skin.animation_phase
+                        + skin3d::animation_phase_step(this.skin.animation))
+                        % std::f32::consts::TAU;
                     this.rerender_paint3d();
                     cx.notify();
                     true
