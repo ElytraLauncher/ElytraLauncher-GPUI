@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [[bin]]
-name = "ElytrLauncher"
+name = "ElytraLauncher"
 path = "src/main.rs"
 
 [dependencies]
