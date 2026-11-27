@@ -453,12 +453,20 @@ impl Shell {
             .iter()
             .enumerate()
         {
+            if main_loader.is_some_and(|main| index < 4 && index != main) {
+                continue;
+            }
             let name = name.to_string();
             let list = self.install.vd_loaders[index].as_ref();
             let loading = self.install.vd_loader_loading[index];
             let selected = self.install.vd_loader_selected[index]
                 .and_then(|version_index| list.and_then(|list| list.get(version_index)).cloned());
             let has_versions = list.is_some_and(|list| !list.is_empty());
+            let empty = list.is_some_and(|list| list.is_empty());
+            // 已加载且无版本、也未选中的加载器直接隐藏；加载中保留占位，选中项即使列表为空也保留以便移除。
+            if empty && selected.is_none() {
+                continue;
+            }
             let expanded = self.install.vd_loader_expanded[index];
             let closing = self.install.vd_loader_closing == Some(index);
             let subtitle = if let Some(version) = &selected {
@@ -518,10 +526,10 @@ impl Shell {
                     .cursor_pointer()
                     .hover(|style| style.bg(rgba(self.palette.danger_bg)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.install.vd_loader_selected[index] = None;
-                        cx.notify();
+                        this.update_vd_dir_name(window, cx);
                     }))
                     .child(
                         Icon::new(IconName::X)
@@ -559,16 +567,18 @@ impl Shell {
                         .py(px(spacing::N8))
                         .px(px(spacing::N16))
                         .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_click(cx.listener(move |this, _, window, cx| {
                             this.install.vd_loader_selected[index] = Some(version_index);
+                            this.install.vd_loader_expanded[index] = false;
                             if index < 4 {
                                 for other in 0..4 {
                                     if other != index {
                                         this.install.vd_loader_selected[other] = None;
+                                        this.install.vd_loader_expanded[other] = false;
                                     }
                                 }
                             }
-                            cx.notify();
+                            this.update_vd_dir_name(window, cx);
                         }))
                         .child(
                             img(LOADER_ICONS[index])
@@ -627,6 +637,7 @@ impl Shell {
         }
 
         let error = self.install.vd_error.clone();
+        let no_loaders = cards.is_empty();
         let mut content = div()
             .w_full()
             .min_w(px(0.))
@@ -644,37 +655,50 @@ impl Shell {
                     .text_color(rgba(self.palette.danger))
                     .child(format_error_text(&error))
             }))
-            .child(div().flex().flex_col().gap(px(spacing::N8)).children(cards))
-            .child(
-                div().flex().justify_center().pt(px(spacing::N4)).child(
-                    div()
-                        .id("vd-install")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .h(px(40.))
-                        .px(px(40.))
-                        .rounded(px(radius::LG))
-                        .bg(rgba(self.palette.brand))
-                        .opacity(if self.install.vd_install_busy {
-                            0.6
-                        } else {
-                            1.0
-                        })
-                        .cursor_pointer()
-                        .text_size(px(font::MD))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(self.palette.text_inverse))
-                        .hover(|style| style.opacity(0.92))
-                        .on_click(cx.listener(|this, _, _, cx| this.install_vanilla(cx)))
-                        .child(if self.install.vd_install_busy {
-                            t!("settings.loader.installingShort").to_string()
-                        } else {
-                            t!("download.vanilla.startDownload").to_string()
-                        }),
-                ),
-            );
+            .children(no_loaders.then(|| {
+                div()
+                    .px(px(spacing::N12))
+                    .py(px(spacing::N10))
+                    .rounded(px(radius::MD))
+                    .border_1()
+                    .border_color(rgba(self.palette.border_default))
+                    .bg(rgba(self.palette.surface_card))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(self.palette.text_tertiary))
+                    .child(t!("download.vanilla.noLoaderAvailable").to_string())
+            }))
+            .child(div().flex().flex_col().gap(px(spacing::N8)).children(cards));
         let _ = &mut content;
         content.into_any_element()
+    }
+
+    /// 原版下载页底部固定操作区：按钮始终贴在右侧容器底部居中。
+    pub(crate) fn vanilla_start_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("vd-install")
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(px(40.))
+            .px(px(40.))
+            .rounded(px(radius::LG))
+            .bg(rgba(self.palette.brand))
+            .opacity(if self.install.vd_install_busy {
+                0.6
+            } else {
+                1.0
+            })
+            .cursor_pointer()
+            .text_size(px(font::MD))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgba(self.palette.text_inverse))
+            .hover(|style| style.opacity(0.92))
+            .on_click(cx.listener(|this, _, window, cx| this.install_vanilla(window, cx)))
+            .child(if self.install.vd_install_busy {
+                t!("settings.loader.installingShort").to_string()
+            } else {
+                t!("download.vanilla.startDownload").to_string()
+            })
+            .into_any_element()
     }
 }

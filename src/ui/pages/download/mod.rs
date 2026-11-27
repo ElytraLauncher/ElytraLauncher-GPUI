@@ -67,6 +67,8 @@ impl Shell {
                 |el, delta| el.opacity(delta).mt(px(8.0 * (1.0 - delta))),
             )
             .into_any_element();
+        let show_vanilla_footer =
+            self.dl_tab == DownloadTab::Vanilla && self.install.vd_selected.is_some();
         div()
             .flex()
             .flex_1()
@@ -76,17 +78,32 @@ impl Shell {
             .child(
                 div()
                     .id("download-body")
+                    .relative()
                     .flex()
                     .flex_col()
-                    .gap(px(spacing::N16))
                     .flex_1()
                     .h_full()
                     .min_w(px(0.))
                     .min_h_0()
                     .p(px(spacing::N24))
-                    .overflow_y_scrollbar()
-                    .id(SharedString::from("download-body-scroll"))
-                    .child(content),
+                    .child(
+                        div()
+                            .id("download-body-scroll")
+                            .track_scroll(&self.download_scroll)
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scrollbar()
+                            .child(content),
+                    )
+                    .children(show_vanilla_footer.then(|| {
+                        div()
+                            .flex_none()
+                            .flex()
+                            .w_full()
+                            .justify_center()
+                            .pt(px(spacing::N12))
+                            .child(self.vanilla_start_button(cx))
+                    })),
             )
             .into_any_element()
     }
@@ -123,6 +140,7 @@ impl Shell {
         }))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.dl_tab = tab;
+            this.download_scroll.set_offset(point(px(0.), px(0.)));
             if this.install.vanilla_versions.is_empty() && !this.install.vanilla_loading {
                 this.load_vanilla_list(cx);
             }

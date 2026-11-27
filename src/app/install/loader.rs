@@ -1,12 +1,11 @@
 use super::*;
-use crate::app::install::version::InstallProgress;
+use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::scan_versions;
-use crate::app::settings::download::downloader_config;
-use elytra_domain::downloader::progress::ProgressCounters;
+use crate::app::settings::download;
+use crate::ui::format::format_error_text;
 use elytra_domain::game::loader::LoaderKind;
-use elytra_domain::game::loader::install_loader;
 use elytra_domain::game::loader::version_query::{fabric_versions, quilt_versions};
-use elytra_domain::game::loader::{InstallCtx, VersionTarget};
+use elytra_domain::task::{DownloadTask, LoaderChoice, spawn_download};
 
 impl Shell {
     /// 按输入版本与 loader 类型拉取可用版本。
@@ -74,7 +73,6 @@ impl Shell {
 
     /// 安装所选 loader 版本（Fabric/Quilt）。
     pub(crate) fn install_loader_version(&mut self, cx: &mut Context<Self>) {
-        use std::sync::atomic::Ordering;
         if self.install.loader_busy {
             return;
         }
@@ -99,91 +97,131 @@ impl Shell {
             return;
         }
         let kind = if self.install.loader_kind == 1 {
-            "quilt"
+            "quilt".to_string()
         } else {
-            "fabric"
+            "fabric".to_string()
         };
-        let kind_label = if kind == "quilt" { "Quilt" } else { "Fabric" };
-        let title = format!("{kind_label} {loader}");
-        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
-        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let error = Arc::new(std::sync::Mutex::new(None));
-        self.install.tasks.push(InstallTaskState {
-            title: title.clone(),
-            progress: progress.clone(),
-            cancel: cancel.clone(),
-            done: done.clone(),
-            error: error.clone(),
-        });
+        self.start_loader_install(mc, kind, loader, cx);
+    }
+
+    /// 启动 loader 安装；完整安装（原版父版本 + loader）交给 domain runner。
+    pub(crate) fn start_loader_install(
+        &mut self,
+        mc: String,
+        kind: String,
+        loader: String,
+        cx: &mut Context<Self>,
+    ) {
+        if self.install.loader_busy {
+            return;
+        }
+        let Some(version_url) = self
+            .install
+            .vanilla_versions
+            .iter()
+            .find(|version| version.id == mc)
+            .map(|version| version.url.clone())
+        else {
+            let message = t!("errors.versionInstall.notFound", version = mc).to_string();
+            self.install.loader_error = Some(message.clone());
+            self.show_toast(message, cx);
+            cx.notify();
+            return;
+        };
+        let kind_label = match kind.as_str() {
+            "quilt" => "Quilt",
+            "forge" => "Forge",
+            "neoforge" => "NeoForge",
+            _ => "Fabric",
+        };
+        let loader_label = format!("{kind_label} {loader}");
+        let title = t!(
+            "download.vanilla.taskNameWithLoader",
+            mc = mc.clone(),
+            loader = loader_label
+        )
+        .to_string();
+        let dir_name = format!("{mc}-{kind}-{loader}");
+        let loader_kind = match kind.as_str() {
+            "quilt" => LoaderKind::Quilt,
+            "forge" => LoaderKind::Forge,
+            "neoforge" => LoaderKind::NeoForge,
+            _ => LoaderKind::Fabric,
+        };
+        let task = DownloadTask {
+            version_id: mc.clone(),
+            version_url,
+            mc_version: mc,
+            loader: Some(LoaderChoice {
+                kind: loader_kind,
+                version: loader,
+            }),
+            optifine_patch: None,
+            version_dir_name: Some(dir_name.clone()),
+            fabric_api: None,
+            display_name: Some(title.clone()),
+        };
+        download::sync(&self.game_dir);
         self.install.loader_busy = true;
         self.install.loader_error = None;
-        self.push_sys_log(t!("settings.loader.installing", loader = title.clone()).to_string());
-        cx.notify();
-
-        let game_dir = self.game_dir.clone();
-        let done_thread = done.clone();
-        let error_slot = error.clone();
-        std::thread::spawn(move || {
-            let kind_enum = match kind {
-                "quilt" => LoaderKind::Quilt,
-                "forge" => LoaderKind::Forge,
-                "neoforge" => LoaderKind::NeoForge,
-                _ => LoaderKind::Fabric,
-            };
-            let dir_name = format!("{mc}-{kind}-{loader}");
-            let version_dir = game_dir.join("versions").join(&dir_name);
-            let config = downloader_config();
-            let pc = ProgressCounters::default();
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build();
-            let result = match runtime {
-                Ok(runtime) => runtime
-                    .block_on(install_loader(
-                        kind_enum,
-                        &mc,
-                        &loader,
-                        VersionTarget {
-                            dir_name: &dir_name,
-                            vdir: &version_dir,
-                        },
-                        "",
-                        InstallCtx {
-                            config: &config,
-                            pc: &pc,
-                            cancel: &cancel,
-                            hook: None,
-                            client_jar: None,
-                        },
-                    ))
-                    .map_err(|error| error.to_string()),
-                Err(error) => Err(error.to_string()),
-            };
-            if let Ok(mut slot) = error_slot.lock() {
-                *slot = result.err();
+        let ui = DomainTaskUi::new(0, title.clone());
+        match spawn_download(sink(&ui), task) {
+            Ok(id) => {
+                self.register_domain_task(id, title, &ui, cx);
+                self.monitor_loader_install(ui, dir_name, cx);
+                self.show_toast(t!("download.vanilla.queued").to_string(), cx);
             }
-            done_thread.store(true, Ordering::Relaxed);
-        });
+            Err(error) => {
+                self.install.loader_busy = false;
+                let message = format_error_text(&error.to_string());
+                self.install.loader_error = Some(message.clone());
+                self.show_toast(message, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn monitor_loader_install(&mut self, ui: DomainTaskUi, target: String, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(200))
                     .await;
-                let finished = done.load(Ordering::Relaxed);
+                let error = ui.error.lock().ok().and_then(|error| error.clone());
+                let done = ui.done.load(std::sync::atomic::Ordering::Relaxed);
+                let paused = ui.paused.load(std::sync::atomic::Ordering::Relaxed);
+                let cancel = ui.cancel.load(std::sync::atomic::Ordering::Relaxed);
+                let finished = done || paused || cancel || error.is_some();
                 let keep_going = this
                     .update(cx, |this, cx| {
-                        cx.notify();
                         if finished {
                             this.install.loader_busy = false;
-                            this.versions = scan_versions(&this.game_dir);
-                            this.push_sys_log(
-                                t!("settings.loader.installed", loader = title.clone()).to_string(),
-                            );
-                            false
-                        } else {
-                            true
+                            if done && !paused && !cancel && error.is_none() {
+                                this.versions = scan_versions(&this.game_dir);
+                                this.selected = this
+                                    .versions
+                                    .iter()
+                                    .position(|version| version.id == target);
+                                this.ensure_launch_tab_for_selection();
+                                this.refresh_launch_items();
+                                this.push_sys_log(
+                                    t!("settings.loader.installed", loader = target).to_string(),
+                                );
+                                this.show_toast(
+                                    t!("tasks.finished", name = ui.title.clone()).to_string(),
+                                    cx,
+                                );
+                                this.notify_if_unfocused(
+                                    t!("common.notify.taskDone").to_string(),
+                                    ui.title.clone(),
+                                    cx,
+                                );
+                            } else if let Some(error) = error.as_deref() {
+                                this.install.loader_error = Some(format_error_text(error));
+                            }
                         }
+                        cx.notify();
+                        !finished
                     })
                     .unwrap_or(false);
                 if !keep_going {

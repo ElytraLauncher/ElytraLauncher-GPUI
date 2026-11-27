@@ -26,6 +26,9 @@ impl Shell {
             self.open_skins(cx);
         }
         self.refresh_launch_items();
+        self.watch_task_failures(cx);
+        self.watch_tray_requests(cx);
+        self.load_interrupted_tasks(cx);
         if self.instance_detail {
             self.refresh_detail_items();
             if let Some(version_id) = self.current_version_id() {
@@ -33,5 +36,8 @@ impl Shell {
             }
         }
         self.load_vanilla_list(cx);
+        if self.settings.update_notifications {
+            self.check_launcher_update(cx);
+        }
     }
 }

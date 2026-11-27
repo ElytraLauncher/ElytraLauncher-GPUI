@@ -40,6 +40,7 @@ pub(crate) mod shell;
 pub(crate) mod skin;
 pub(crate) mod toast;
 mod watch;
+pub(crate) use install::version::InstallStep;
 pub(crate) use skin::PaintPickerPart;
 mod tools;
 pub(crate) use shell::popups::PopupId;
@@ -132,6 +133,13 @@ impl Nav {
     }
 }
 
+/// 下载失败挂起：等待跳过/重试/取消的文件信息。
+#[derive(Clone)]
+pub(crate) struct WaitingTask {
+    pub file_name: String,
+    pub error: String,
+}
+
 /// 版本下载任务（后台线程写入进度；UI 轮询刷新）。
 pub(crate) struct InstallTaskState {
     pub title: String,
@@ -139,6 +147,15 @@ pub(crate) struct InstallTaskState {
     pub cancel: Arc<std::sync::atomic::AtomicBool>,
     pub done: Arc<std::sync::atomic::AtomicBool>,
     pub error: Arc<std::sync::Mutex<Option<String>>>,
+    /// 用户暂停：线程终止但卡片保留，继续时按快照/参数重跑。
+    pub paused: Arc<std::sync::atomic::AtomicBool>,
+    /// 失败 toast 只发一次（按任务而非列表下标）。
+    pub error_notified: Arc<std::sync::atomic::AtomicBool>,
+    /// 升级等复合任务不允许暂停（继续会丢失 commit 阶段）。
+    pub pausable: bool,
+    /// 领域 TaskManager 任务 id；领域任务才能暂停/恢复/写快照。
+    pub task_id: Option<String>,
+    pub waiting: Arc<std::sync::Mutex<Option<WaitingTask>>>,
 }
 
 pub(crate) struct Shell {
@@ -147,6 +164,8 @@ pub(crate) struct Shell {
     pub(crate) tools: tools::ToolsState,
     pub(crate) skin: skin::SkinState,
     pub(crate) install: install::InstallState,
+    pub(crate) interrupted_tasks: Vec<elytra_domain::task::store::InterruptedJob>,
+    pub(crate) interrupted_loading: bool,
     pub(crate) toast: toast::ToastState,
     pub(crate) active: Nav,
     pub(crate) detail_tab: DetailTab,
@@ -279,6 +298,7 @@ pub(crate) struct Shell {
     pub(crate) dl_expanded: [bool; 4],
     pub(crate) dl_closing: Option<usize>,
     pub(crate) dl_visible: [usize; 4],
+    pub(crate) download_scroll: ScrollHandle,
     pub(crate) focus_handle: FocusHandle,
     pub(crate) palette: Palette,
     pub(crate) theme_kind: ThemeKind,

@@ -1,12 +1,16 @@
 use super::*;
-use crate::app::install::version::InstallProgress;
+use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::jdk::auto_scan;
 use crate::app::settings::download;
+use crate::ui::format::format_error_text;
+use elytra_domain::task::files;
+use elytra_domain::task::store::{self, JobSpec};
+use elytra_domain::task::{WaitingDecision, global, spawn_install_jdk};
+use std::sync::atomic::Ordering;
 
 impl Shell {
     /// 下载 Mojang managed runtime，完成后扫描注册。
     pub(crate) fn start_jdk_install(&mut self, major: u32, cx: &mut Context<Self>) {
-        use std::sync::atomic::Ordering;
         let title = t!("tasks.install.javaTitle", major = major.to_string()).to_string();
         if self
             .install
@@ -16,102 +20,71 @@ impl Shell {
         {
             return;
         }
-        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
-        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let error = Arc::new(std::sync::Mutex::new(None));
-        let home: Arc<std::sync::Mutex<Option<std::path::PathBuf>>> =
-            Arc::new(std::sync::Mutex::new(None));
-        self.install.tasks.push(InstallTaskState {
-            title: title.clone(),
-            progress: progress.clone(),
-            cancel: cancel.clone(),
-            done: done.clone(),
-            error: error.clone(),
-        });
-        self.push_sys_log(t!("logs.jdkDownloadStart", major = major.to_string()).to_string());
-        cx.notify();
-
-        let game_dir = self.game_dir.clone();
-        let config = download::downloader_config_for(&game_dir);
-        let done_thread = done.clone();
-        let home_thread = home.clone();
-        let error_slot = error.clone();
-        std::thread::spawn(move || {
-            let report = |done_count: u64, total: u64| {
-                if let Ok(mut slot) = progress.lock() {
-                    *slot = InstallProgress {
-                        done: done_count,
-                        total,
-                        current: String::new(),
-                    };
-                }
-            };
-            let hook = elytra_domain::jdk::download::InstallProgress {
-                cancel: Some(&cancel),
-                on_attempt: None,
-                on_total: None,
-                on_bytes: Some(&report),
-                on_file_done: None,
-            };
-            let result = elytra_domain::util::block_on(elytra_domain::jdk::download::auto_install(
-                major, &config, &hook,
-            ))
-            .map(|info| std::path::PathBuf::from(info.path))
-            .map_err(|error| error.to_string());
-            match result {
-                Ok(path) => {
-                    if let Ok(mut slot) = home_thread.lock() {
-                        *slot = Some(path);
-                    }
-                }
-                Err(message) => {
-                    if let Ok(mut slot) = error_slot.lock() {
-                        *slot = Some(message);
-                    }
-                }
+        let ui = DomainTaskUi::new(0, title.clone());
+        match spawn_install_jdk(sink(&ui), major) {
+            Ok(id) => {
+                self.register_domain_task(id, title, &ui, cx);
+                self.monitor_jdk_task(ui, major, cx);
+                self.show_toast(
+                    t!("settings.jdk.submitted", major = major.to_string()).to_string(),
+                    cx,
+                );
             }
-            done_thread.store(true, Ordering::Relaxed);
-        });
+            Err(error) => {
+                self.show_toast(format_error_text(&error.to_string()), cx);
+            }
+        }
+    }
 
+    fn monitor_jdk_task(&mut self, ui: DomainTaskUi, major: u32, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(200))
                     .await;
-                let finished = done.load(Ordering::Relaxed);
+                let error = ui.error.lock().ok().and_then(|error| error.clone());
+                let done = ui.done.load(Ordering::Relaxed);
+                let paused = ui.paused.load(Ordering::Relaxed);
+                let cancel = ui.cancel.load(Ordering::Relaxed);
+                let finished = done || paused || cancel || error.is_some();
                 let keep_going = this
                     .update(cx, |this, cx| {
-                        cx.notify();
-                        if finished {
-                            let downloaded = home.lock().ok().and_then(|value| value.clone());
-                            if let Some(path) = downloaded {
-                                this.jdk_list = auto_scan(Some(&this.game_dir.join("runtime")));
-                                this.sync_jdk_cache();
-                                if let Some(info) = this
-                                    .jdk_list
-                                    .iter()
-                                    .find(|jdk| jdk.path == path.display().to_string())
-                                    .cloned()
-                                {
-                                    this.select_jdk(info);
-                                    this.jdk_notice = Some(
-                                        t!(
-                                            "settings.jdk.installedSelected",
-                                            major = major.to_string()
-                                        )
-                                        .to_string(),
-                                    );
-                                }
-                                this.push_sys_log(
-                                    t!("logs.jdkDownloadDone", major = major.to_string())
-                                        .to_string(),
+                        if finished && done && !paused && !cancel && error.is_none() {
+                            this.jdk_list = auto_scan(Some(&this.game_dir.join("runtime")));
+                            this.sync_jdk_cache();
+                            let installed = this
+                                .jdk_list
+                                .iter()
+                                .find(|jdk| {
+                                    jdk.version == major.to_string()
+                                        || jdk.version.starts_with(&format!("{major}."))
+                                })
+                                .cloned();
+                            if let Some(info) = installed {
+                                this.select_jdk(info);
+                                let message =
+                                    t!("settings.jdk.installedSelected", major = major.to_string())
+                                        .to_string();
+                                this.jdk_notice = Some(message.clone());
+                                this.show_toast(message.clone(), cx);
+                                this.notify_if_unfocused(
+                                    t!("common.notify.taskDone").to_string(),
+                                    message,
+                                    cx,
+                                );
+                            } else {
+                                let message = t!("logs.jdkDownloadDone", major = major.to_string())
+                                    .to_string();
+                                this.show_toast(message.clone(), cx);
+                                this.notify_if_unfocused(
+                                    t!("common.notify.taskDone").to_string(),
+                                    message,
+                                    cx,
                                 );
                             }
-                            false
-                        } else {
-                            true
                         }
+                        cx.notify();
+                        !finished
                     })
                     .unwrap_or(false);
                 if !keep_going {
@@ -122,164 +95,381 @@ impl Shell {
         .detach();
     }
 
+    pub(crate) fn watch_task_failures(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(400))
+                    .await;
+                let alive = this
+                    .update(cx, |this, cx| {
+                        let mut failures = Vec::new();
+                        for task in &this.install.tasks {
+                            if task.error_notified.load(Ordering::Relaxed)
+                                || task.paused.load(Ordering::Relaxed)
+                            {
+                                continue;
+                            }
+                            if let Some(error) =
+                                task.error.lock().ok().and_then(|error| error.clone())
+                            {
+                                task.error_notified.store(true, Ordering::Relaxed);
+                                failures.push((task.title.clone(), error));
+                            }
+                        }
+                        for (name, error) in failures {
+                            let summary = format_error_text(&error);
+                            this.show_toast(summary.clone(), cx);
+                            this.notify_if_unfocused(
+                                t!("common.notify.downloadFailed").to_string(),
+                                summary.clone(),
+                                cx,
+                            );
+                            if this.launch.alert.is_none() {
+                                this.launch.alert = Some(crate::app::launch::LaunchAlert {
+                                    title: t!("tasks.failureTitle").to_string(),
+                                    summary: format!("{name}: {summary}"),
+                                    detail: error.clone(),
+                                    copy: format!("{name}\n{error}"),
+                                    actions: vec![crate::app::launch::LaunchAlertActionSpec {
+                                        label: t!("tasks.openTaskCenter").to_string(),
+                                        primary: true,
+                                        action:
+                                            crate::app::launch::LaunchAlertAction::OpenTaskCenter,
+                                    }],
+                                });
+                            }
+                        }
+                        this.install.tasks.retain(|task| {
+                            let done = task.done.load(Ordering::Relaxed);
+                            let paused = task.paused.load(Ordering::Relaxed);
+                            let canceled = task.cancel.load(Ordering::Relaxed);
+                            let failed =
+                                task.error.lock().ok().is_some_and(|error| error.is_some());
+                            !(done && !paused && !canceled && !failed)
+                        });
+                    })
+                    .is_ok();
+                if !alive {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn pause_install(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.install.tasks.get(index) else {
+            return;
+        };
+        let Some(task_id) = task.task_id.clone() else {
+            return;
+        };
+        if !task.pausable {
+            return;
+        }
+        let title = task.title.clone();
+        task.paused
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        if global().pause(&task_id) {
+            self.show_toast(t!("tasks.paused", name = title).to_string(), cx);
+        } else {
+            task.paused
+                .store(false, std::sync::atomic::Ordering::Relaxed);
+            self.show_toast(t!("tasks.pauseFailed").to_string(), cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn resume_install(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.install.tasks.get(index) else {
+            return;
+        };
+        let title = task.title.clone();
+        let Some(task_id) = task.task_id.clone() else {
+            return;
+        };
+        let Some((name, spec)) = store::load_spec(&task_id) else {
+            self.show_toast(t!("tasks.resumeFailedSnapshot").to_string(), cx);
+            return;
+        };
+        match spec {
+            JobSpec::Download(task) => {
+                store::remove_snapshot(&task_id);
+                self.install.tasks.remove(index);
+                self.start_download_task(task, name, cx);
+            }
+            JobSpec::InstallJdk { major } => {
+                store::remove_snapshot(&task_id);
+                self.install.tasks.remove(index);
+                self.start_jdk_install(major, cx);
+            }
+            JobSpec::Files(task) => {
+                store::remove_snapshot(&task_id);
+                files::cleanup_file_parts(&task);
+                self.install.tasks.remove(index);
+                self.start_community_file_task(task.version_dir_name, task.files, name, cx);
+            }
+            JobSpec::ModpackInstall(spec) => {
+                store::remove_snapshot(&task_id);
+                self.install.tasks.remove(index);
+                self.start_modpack_install(spec.request, name, cx);
+            }
+            JobSpec::Repair { version_dir_name } => {
+                store::remove_snapshot(&task_id);
+                self.install.tasks.remove(index);
+                self.repair_version(&version_dir_name, cx);
+            }
+            JobSpec::ExportModpack {
+                version_name,
+                save_path,
+                format,
+            } => {
+                store::remove_snapshot(&task_id);
+                self.install.tasks.remove(index);
+                self.start_modpack_export_task(version_name, save_path, format, name, cx);
+            }
+        }
+        self.show_toast(t!("tasks.resumed", name = title).to_string(), cx);
+    }
+
+    pub(crate) fn dismiss_task(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index < self.install.tasks.len() {
+            self.install.tasks.remove(index);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn dismiss_paused_install(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index >= self.install.tasks.len() {
+            return;
+        }
+        let task = self.install.tasks.remove(index);
+        if let Some(task_id) = task.task_id.as_deref() {
+            store::remove_snapshot(task_id);
+        }
+        self.show_toast(t!("tasks.dismissed", name = task.title).to_string(), cx);
+        cx.notify();
+    }
+
     pub(crate) fn cancel_install(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(task) = self.install.tasks.get(index) {
-            task.cancel
-                .store(true, std::sync::atomic::Ordering::Relaxed);
+        if index >= self.install.tasks.len() {
+            return;
+        }
+        let task = self.install.tasks.remove(index);
+        task.cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(task_id) = task.task_id.as_deref() {
+            if task.paused.load(std::sync::atomic::Ordering::Relaxed) {
+                store::remove_snapshot(task_id);
+            } else {
+                global().cancel(task_id);
+            }
+        }
+        self.show_toast(t!("tasks.cancelled", name = task.title).to_string(), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn decide_waiting_task(
+        &mut self,
+        index: usize,
+        action: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(task) = self.install.tasks.get(index) else {
+            return;
+        };
+        let Some(task_id) = task.task_id.clone() else {
+            return;
+        };
+        let decision = match action {
+            "retry" => WaitingDecision::Retry,
+            "skip" => WaitingDecision::Skip,
+            "cancel" => WaitingDecision::Cancel,
+            _ => return,
+        };
+        let _ = global().decide(&task_id, decision);
+        if action == "cancel" {
+            if let Ok(mut waiting) = task.waiting.lock() {
+                *waiting = None;
+            }
+            self.cancel_install(index, cx);
+            return;
+        }
+        if let Ok(mut waiting) = task.waiting.lock() {
+            *waiting = None;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn load_interrupted_tasks(&mut self, cx: &mut Context<Self>) {
+        if self.interrupted_loading {
+            return;
+        }
+        self.interrupted_loading = true;
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let jobs = elytra_domain::util::block_on(store::list_interrupted_async());
+            let _ = tx.send(jobs);
+        });
+        cx.spawn(async move |this, cx| {
+            let jobs = rx.await.unwrap_or_default();
+            this.update(cx, |this, cx| {
+                this.interrupted_loading = false;
+                this.interrupted_tasks = jobs;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(crate) fn resume_interrupted_tasks(&mut self, cx: &mut Context<Self>) {
+        let jobs = std::mem::take(&mut self.interrupted_tasks);
+        let mut restored = 0usize;
+        for job in jobs {
+            let Some((name, spec)) = store::load_spec(&job.id) else {
+                continue;
+            };
+            match spec {
+                JobSpec::Download(task) => {
+                    store::remove_snapshot(&job.id);
+                    self.start_download_task(task, name, cx);
+                    restored += 1;
+                }
+                JobSpec::Files(task) => {
+                    store::remove_snapshot(&job.id);
+                    files::cleanup_file_parts(&task);
+                    self.start_community_file_task(task.version_dir_name, task.files, name, cx);
+                    restored += 1;
+                }
+                JobSpec::InstallJdk { major } => {
+                    store::remove_snapshot(&job.id);
+                    self.start_jdk_install(major, cx);
+                    restored += 1;
+                }
+                JobSpec::Repair { version_dir_name } => {
+                    store::remove_snapshot(&job.id);
+                    self.repair_version(&version_dir_name, cx);
+                    restored += 1;
+                }
+                JobSpec::ExportModpack {
+                    version_name,
+                    save_path,
+                    format,
+                } => {
+                    store::remove_snapshot(&job.id);
+                    self.start_modpack_export_task(version_name, save_path, format, name, cx);
+                    restored += 1;
+                }
+                JobSpec::ModpackInstall(spec) => {
+                    store::remove_snapshot(&job.id);
+                    self.start_modpack_install(spec.request, name, cx);
+                    restored += 1;
+                }
+            }
+        }
+        if restored > 0 {
+            self.show_toast(
+                t!("tasks.recovery.restored", count = restored.to_string()).to_string(),
+                cx,
+            );
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn dismiss_interrupted_tasks(&mut self, cx: &mut Context<Self>) {
+        for job in std::mem::take(&mut self.interrupted_tasks) {
+            store::remove_snapshot(&job.id);
         }
         cx.notify();
     }
 }
 
-/// 修复任务不需要向宿主派发事件，进度由监视线程写入任务中心。
-struct RepairSink;
-
-impl elytra_domain::task::EventSink for RepairSink {
-    fn send(&self, _event: &'static str, _payload: serde_json::Value) {}
-}
-
+/// 修复任务通过 domain TaskManager 注册，扫描缺失后再提交。
 impl Shell {
-    /// 扫描缺失文件并提交修复任务（durable 目录由领域层按当前 minecraft_dir 解析）。
     pub(crate) fn repair_version(&mut self, version_id: &str, cx: &mut Context<Self>) {
-        use std::sync::atomic::{AtomicBool, Ordering};
-
-        if self.install.tasks.iter().any(|task| {
-            task.title == t!("launch.version.repairTaskName", version = version_id)
-                && !task.done.load(Ordering::Relaxed)
-        }) {
+        let title = t!("launch.version.repairTaskName", version = version_id).to_string();
+        if self
+            .install
+            .tasks
+            .iter()
+            .any(|task| task.title == title && !task.done.load(Ordering::Relaxed))
+        {
             return;
         }
-        let title = t!("launch.version.repairTaskName", version = version_id).to_string();
-        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
-        let cancel = Arc::new(AtomicBool::new(false));
-        let done = Arc::new(AtomicBool::new(false));
-        let error = Arc::new(std::sync::Mutex::new(None));
-        self.install.tasks.push(InstallTaskState {
-            title: title.clone(),
-            progress: progress.clone(),
-            cancel: cancel.clone(),
-            done: done.clone(),
-            error: error.clone(),
-        });
-        download::sync(&self.game_dir);
-        self.push_sys_log(t!("logs.versionRepairStart", version = version_id).to_string());
-        cx.notify();
-
         let version = version_id.to_string();
-        let progress_thread = progress.clone();
-        let cancel_thread = cancel.clone();
-        let done_thread = done.clone();
-        let error_thread = error.clone();
-        let monitor_done = Arc::new(AtomicBool::new(false));
+        download::sync(&self.game_dir);
+        self.show_toast(title.clone(), cx);
+        let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build();
-            let result = match runtime {
-                Ok(runtime) => runtime.block_on(async {
-                    let report = elytra_domain::task::repair::scan_missing(&version)
-                        .await
-                        .map_err(|error| error.to_string())?;
+            let result =
+                elytra_domain::util::block_on(elytra_domain::task::repair::scan_missing(&version))
+                    .map_err(|error| error.to_string());
+            let _ = tx.send((version, result));
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok((version, result)) = rx.await else {
+                return;
+            };
+            this.update(cx, |this, cx| match result {
+                Ok(report) => {
                     let total = if report.client_jar { 1 } else { 0 }
                         + report.libraries
                         + report.assets
                         + report.natives;
                     if total == 0 {
-                        if let Ok(mut slot) = progress_thread.lock() {
-                            slot.total = 0;
-                        }
-                        return Ok(());
+                        this.show_toast(t!("launch.version.repairComplete").to_string(), cx);
+                        cx.notify();
+                        return;
                     }
                     let steps = elytra_domain::task::repair::repair_step_specs(&report);
+                    let title = t!("launch.version.repairTaskName", version = version).to_string();
                     let text = elytra_domain::task::TaskText::new(
                         "task.backend.name.repair",
                         &[("version", version.clone())],
                     );
-                    let (task_id, _manager_cancel, task_progress) =
-                        elytra_domain::task::global().create(&title, &text, &steps);
-                    let task_progress_monitor = task_progress.clone();
-                    let progress_monitor = progress_thread.clone();
-                    let monitor_done_clone = monitor_done.clone();
-                    std::thread::spawn(move || {
-                        while !monitor_done_clone.load(Ordering::Relaxed) {
-                            let snapshot = task_progress_monitor.lock().clone();
-                            if let Ok(mut progress) = progress_monitor.lock() {
-                                progress.done = u64::from(snapshot.completed_files);
-                                progress.total = u64::from(snapshot.total_files);
-                                progress.current = snapshot.current_phase.clone();
-                            }
-                            std::thread::sleep(std::time::Duration::from_millis(120));
+                    let spec = JobSpec::Repair {
+                        version_dir_name: version.clone(),
+                    };
+                    let ui = DomainTaskUi::new(steps.len() as u64, title.clone());
+                    let version_for_task = version.clone();
+                    let result = elytra_domain::task::spawn_task_with_sink(
+                        sink(&ui),
+                        title.clone(),
+                        text,
+                        steps,
+                        spec,
+                        move |sink, cancel, progress| {
+                            elytra_domain::util::spawn(async move {
+                                elytra_domain::task::repair::run_repair_task(
+                                    sink,
+                                    &cancel,
+                                    &progress,
+                                    &version_for_task,
+                                    report,
+                                )
+                                .await;
+                            });
+                        },
+                    );
+                    match result {
+                        Ok(id) => {
+                            this.register_domain_task(id, title, &ui, cx);
+                            this.monitor_domain_task(ui, cx);
                         }
-                    });
-                    let sink = Arc::new(RepairSink);
-                    elytra_domain::task::repair::run_repair_task(
-                        sink,
-                        &cancel_thread,
-                        &task_progress,
-                        &version,
-                        report,
-                    )
-                    .await;
-                    monitor_done.store(true, Ordering::Relaxed);
-                    let snapshot = Some(task_progress.lock().clone());
-                    elytra_domain::task::global().remove(&task_id);
-                    match snapshot {
-                        Some(snapshot)
-                            if matches!(
-                                snapshot.status,
-                                elytra_domain::task::TaskStatus::Error
-                            ) =>
-                        {
-                            Err(snapshot
-                                .error
-                                .unwrap_or_else(|| t!("errors.unknown").to_string()))
+                        Err(error) => {
+                            this.show_toast(format_error_text(&error.to_string()), cx);
                         }
-                        _ => Ok(()),
                     }
-                }),
-                Err(error) => Err(error.to_string()),
-            };
-            if let Ok(mut slot) = progress_thread.lock() {
-                slot.current = t!("tasks.status.done").to_string();
-            }
-            match result {
-                Ok(()) => {
-                    if let Ok(mut slot) = progress_thread.lock()
-                        && slot.total == 0
-                    {
-                        slot.current = t!("launch.version.repairComplete").to_string();
-                    }
+                    cx.notify();
                 }
-                Err(message) => {
-                    if let Ok(mut slot) = error_thread.lock() {
-                        *slot = Some(message);
-                    }
+                Err(error) => {
+                    this.show_toast(format_error_text(&error), cx);
+                    cx.notify();
                 }
-            }
-            done_thread.store(true, Ordering::Relaxed);
-        });
-
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(200))
-                    .await;
-                let finished = done.load(Ordering::Relaxed);
-                let keep_going = this
-                    .update(cx, |this, cx| {
-                        cx.notify();
-                        if finished {
-                            this.push_sys_log(t!("logs.versionRepairDone").to_string());
-                            false
-                        } else {
-                            true
-                        }
-                    })
-                    .unwrap_or(false);
-                if !keep_going {
-                    break;
-                }
-            }
+            })
+            .ok();
         })
         .detach();
     }
