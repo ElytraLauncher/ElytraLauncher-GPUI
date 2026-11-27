@@ -74,6 +74,12 @@ impl Shell {
                 .into_any_element()
         };
 
+        let dark = self.effective_theme_mode() == ThemeMode::Dark;
+        let (titlebar_from, titlebar_to) = if dark {
+            (self.palette.brand_dark, self.palette.brand)
+        } else {
+            (self.palette.brand, self.palette.brand_light)
+        };
         div()
             .flex()
             .items_center()
@@ -83,11 +89,11 @@ impl Shell {
             .bg(linear_gradient(
                 135.0,
                 LinearColorStop {
-                    color: rgba(self.palette.brand).into(),
+                    color: rgba(titlebar_from).into(),
                     percentage: 0.0,
                 },
                 LinearColorStop {
-                    color: rgba(self.palette.brand_light).into(),
+                    color: rgba(titlebar_to).into(),
                     percentage: 1.0,
                 },
             ))
