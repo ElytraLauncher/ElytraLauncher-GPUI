@@ -2,6 +2,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::platform::tray;
 use crate::ui::components::controls;
 use crate::ui::components::dialog;
 use crate::ui::theme::*;
@@ -15,7 +16,7 @@ impl Shell {
             return;
         }
         match self.settings.launch.close_action.as_str() {
-            "tray" => crate::platform::tray::hide_main_window(),
+            "tray" => tray::hide_main_window(),
             "exit" => {
                 self.allow_quit = true;
                 cx.quit();
@@ -30,7 +31,7 @@ impl Shell {
 
     /// 系统关闭请求：返回 false 阻止窗口关闭。
     pub(crate) fn should_window_close(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.allow_quit || crate::platform::tray::take_quit_requested() {
+        if self.allow_quit || tray::take_quit_requested() {
             self.allow_quit = true;
             return true;
         }
@@ -40,7 +41,7 @@ impl Shell {
         }
         match self.settings.launch.close_action.as_str() {
             "tray" => {
-                crate::platform::tray::hide_main_window();
+                tray::hide_main_window();
                 false
             }
             "exit" => {
@@ -78,7 +79,7 @@ impl Shell {
                         this.settings.save();
                     }
                     this.close_confirm_open = false;
-                    crate::platform::tray::hide_main_window();
+                    tray::hide_main_window();
                     cx.notify();
                 }),
             ));

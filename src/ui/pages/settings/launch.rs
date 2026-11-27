@@ -1,16 +1,14 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{Shell, auto_memory_range, memory_info};
+use crate::tools::minecraft_languages_data;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
 use crate::ui::components::progress::{ProgressSegment, stacked_progress_bar};
-use crate::ui::motion::HoverConfig;
 
 impl Shell {
     pub(crate) fn settings_launch_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -99,18 +97,16 @@ impl Shell {
             div().into_any_element()
         };
         let game_lang = self.settings.launch.game_lang.clone();
-        let lang_options: Vec<(String, String)> =
-            crate::tools::minecraft_languages_data::MINECRAFT_LANGUAGES
-                .iter()
-                .map(|lang| {
-                    (
-                        lang.code.to_string(),
-                        crate::tools::minecraft_languages_data::minecraft_language_label(lang.code),
-                    )
-                })
-                .collect();
-        let lang_label =
-            crate::tools::minecraft_languages_data::minecraft_language_label(&game_lang);
+        let lang_options: Vec<(String, String)> = minecraft_languages_data::MINECRAFT_LANGUAGES
+            .iter()
+            .map(|lang| {
+                (
+                    lang.code.to_string(),
+                    minecraft_languages_data::minecraft_language_label(lang.code),
+                )
+            })
+            .collect();
+        let lang_label = minecraft_languages_data::minecraft_language_label(&game_lang);
         let lang_codes: Vec<String> = lang_options.iter().map(|(code, _)| code.clone()).collect();
         let lang_select = controls::select_field(
             self,
@@ -409,95 +405,6 @@ impl Shell {
             .child(memory)
             .child(self.settings_jdk_panel(cx))
             .child(self.settings_auto_tasks_panel(cx))
-            .into_any_element()
-    }
-
-    pub(crate) fn arg_list(&self, is_jvm: bool, cx: &mut Context<Self>) -> AnyElement {
-        let items = if is_jvm {
-            &self.launch.jvm_args
-        } else {
-            &self.launch.game_args
-        };
-        if items.is_empty() {
-            return div().into_any_element();
-        }
-        let rows: Vec<AnyElement> = items
-            .iter()
-            .enumerate()
-            .map(|(index, arg)| {
-                let id = SharedString::from(format!(
-                    "arg-del-{}-{index}",
-                    if is_jvm { "jvm" } else { "game" }
-                ));
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .h(px(size::ROW_H))
-                    .px(px(spacing::N8))
-                    .rounded(px(radius::SM))
-                    .bg(rgba(self.palette.surface_hover))
-                    .child(
-                        div()
-                            .flex_1()
-                            .overflow_hidden()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(arg.clone()),
-                    )
-                    .child(
-                        self.hoverable(
-                            id,
-                            HoverConfig::new()
-                                .bg(color::TRANSPARENT, self.palette.danger_bg)
-                                .fg(self.palette.text_tertiary, self.palette.danger)
-                                .radius(radius::SM),
-                            cx,
-                        )
-                        .size(px(size::ICON_BOX))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::SM))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if is_jvm {
-                                this.remove_jvm_arg(index);
-                            } else {
-                                this.remove_game_arg(index);
-                            }
-                            cx.notify();
-                        }))
-                        .child(Icon::new(IconName::X).size(px(size::ICON_XS)))
-                        .into_any_element(),
-                    )
-                    .into_any_element()
-            })
-            .collect();
-        // 28px 行高 + 4px 间距，最多显示 4 条，超出滚动
-        div()
-            .id(SharedString::from(format!(
-                "arg-list-{}",
-                if is_jvm { "jvm" } else { "game" }
-            )))
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N4))
-            .ml(px(size::FORM_LABEL_W + spacing::N12))
-            .max_h(px(size::ROW_H * 4.0 + spacing::N4 * 3.0))
-            .track_scroll(if is_jvm {
-                &self.launch.jvm_args_scroll
-            } else {
-                &self.launch.game_args_scroll
-            })
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .overflow_y_scroll()
-            .id(if is_jvm {
-                "arg-scroll-jvm"
-            } else {
-                "arg-scroll-game"
-            })
-            .children(rows)
             .into_any_element()
     }
 }

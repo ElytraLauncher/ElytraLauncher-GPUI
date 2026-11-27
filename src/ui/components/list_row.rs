@@ -16,7 +16,7 @@ pub(crate) struct ResourceRow {
     pub trailing: Option<AnyElement>,
     pub actions: Option<AnyElement>,
     pub tail_width: f32,
-    pub bordered: bool,
+    pub selected: bool,
 }
 
 impl ResourceRow {
@@ -33,7 +33,7 @@ impl ResourceRow {
             trailing: None,
             actions: None,
             tail_width: 72.0,
-            bordered: false,
+            selected: false,
         }
     }
 
@@ -57,8 +57,8 @@ impl ResourceRow {
         self
     }
 
-    pub(crate) fn bordered(mut self) -> Self {
-        self.bordered = true;
+    pub(crate) fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
         self
     }
 }
@@ -86,27 +86,42 @@ pub(crate) fn resource_row(
         .flex()
         .items_center()
         .gap(px(spacing::N12))
+        .w_full()
+        .min_w(px(0.))
+        .overflow_hidden()
         .p(px(spacing::N12))
         .rounded(px(radius::MD))
         .child(spec.leading)
         .child(
             div()
                 .flex_1()
+                .flex_basis(px(0.))
+                .w_full()
+                .max_w(relative(1.0))
                 .min_w(px(0.))
+                .overflow_hidden()
                 .flex()
                 .flex_col()
                 .gap(px(2.))
                 .child(
                     div()
+                        .w_full()
+                        .max_w(relative(1.0))
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .truncate()
                         .text_size(px(font::BASE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgba(shell.palette.text_primary))
-                        .overflow_hidden()
-                        .text_ellipsis()
                         .child(spec.title),
                 )
                 .children(spec.subtitle.map(|subtitle| {
                     div()
+                        .w_full()
+                        .max_w(relative(1.0))
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .truncate()
                         .text_size(px(font::SM))
                         .text_color(rgba(shell.palette.text_tertiary))
                         .child(subtitle)
@@ -128,10 +143,11 @@ pub(crate) fn resource_row(
                 .child(tail),
         );
     }
-    if spec.bordered {
+    if spec.selected {
         row = row
+            .bg(rgba(shell.palette.brand_bg))
             .border_1()
-            .border_color(rgba(shell.palette.border_default));
+            .border_color(rgba(shell.palette.brand));
     }
     if let Some(on_click) = on_click {
         row = row.on_click(on_click);

@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::shell::popups::place_popup;
 use crate::tools::give::{enchant_name, hex_to_section_x, localized};
-use crate::tools::{command, give_data, nbt};
+use crate::tools::{command, give_data, nbt, nbt_data};
 use crate::ui::components::color_picker::AuxColorPicker;
 
 /// 占位文案没有布局宽度信息，按字符显示宽度做保守换行/截断。
@@ -199,11 +199,11 @@ impl ToolsState {
                 }
             }
         }
-        let entity_default_id = crate::tools::nbt_data::SUMMON_ENTITIES
+        let entity_default_id = nbt_data::SUMMON_ENTITIES
             .iter()
             .position(|entry| entry.id == "zombie")
             .unwrap_or(0);
-        let entity_default_label = crate::tools::nbt_data::SUMMON_ENTITIES
+        let entity_default_label = nbt_data::SUMMON_ENTITIES
             .get(entity_default_id)
             .map(|entry| localized(entry.name, entry.name_en).to_string())
             .unwrap_or_default();

@@ -1,16 +1,33 @@
 use super::*;
+use crate::app::account;
+use crate::app::model::community::CommunityCategoryState;
 use crate::app::model::versions::{self, scan_worlds};
 use crate::app::settings::AutoTaskAction;
+use crate::app::settings::download;
+use crate::platform::tray;
+use crate::ui::pages::download::DownloadTab;
 use elytra_domain::jdk::model::JdkInfo;
 
 /// `Shell` 构造期的核心数据与各领域初始状态。
 pub(super) struct InitData {
     pub game_dir: PathBuf,
     pub game_dir_name: String,
-    pub community_searches: Vec<crate::app::model::community::CommunityCategoryState>,
+    pub community_searches: Vec<CommunityCategoryState>,
     pub instance_search: Entity<InputState>,
     pub detail_search: Entity<InputState>,
     pub rename_state: Entity<InputState>,
+    pub add_state: Entity<InputState>,
+    pub version_rename_state: Entity<InputState>,
+    pub instance_server_input: Entity<InputState>,
+    pub instance_port_input: Entity<InputState>,
+    pub instance_launch_title_input: Entity<InputState>,
+    pub instance_launch_width_input: Entity<InputState>,
+    pub instance_launch_height_input: Entity<InputState>,
+    pub instance_jvm_arg_input: Entity<InputState>,
+    pub instance_game_arg_input: Entity<InputState>,
+    pub instance_jvm_args_scroll: ScrollHandle,
+    pub instance_game_args_scroll: ScrollHandle,
+    pub instance_launch_mem_slider: Entity<SliderState>,
     pub cf_key_input: Entity<InputState>,
     pub threads_slider: Entity<SliderState>,
     pub speed_slider: Entity<SliderState>,
@@ -45,15 +62,21 @@ impl InitData {
         let default_dir = std::env::var_os("ELY_GAME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_GAME_DIR));
-        let game_dir = settings
+        // 与旧版 loadDirs 一致：优先恢复持久化的激活目录，失效时退回列表首项。
+        let active = settings
             .active_dir
             .as_deref()
+            .filter(|path| settings.game_dirs.iter().any(|dir| dir.path == *path));
+        let game_dir = active
+            .or_else(|| settings.game_dirs.first().map(|dir| dir.path.as_str()))
             .map(std::path::PathBuf::from)
             .unwrap_or(default_dir);
-        settings.ensure_dir(&game_dir.display().to_string());
-        crate::app::account::migrate_external_accounts();
+        let game_dir_text = game_dir.display().to_string();
+        settings.ensure_dir(&game_dir_text);
+        settings.activate_dir(&game_dir_text);
+        account::migrate_external_accounts();
         settings.save();
-        crate::app::settings::download::sync(&game_dir);
+        download::sync(&game_dir);
         let game_dir_name = settings
             .dir_name_of(&game_dir.display().to_string())
             .map(str::to_string)
@@ -67,6 +90,37 @@ impl InitData {
             InputState::new(window, cx)
                 .placeholder(t!("settings.version.select.renameLabel").to_string())
         });
+        let add_state = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.version.select.renameLabel").to_string())
+        });
+        let version_rename_state = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("launch.version.renameTitle").to_string())
+        });
+        let instance_server_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.version.setup.server.addressPlaceholder").to_string())
+        });
+        let instance_port_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("25565".to_string()));
+        let instance_launch_title_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.launch.windowTitlePlaceholder").to_string())
+        });
+        let instance_launch_width_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("1280".to_string()));
+        let instance_launch_height_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("720".to_string()));
+        let instance_jvm_arg_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.jdk.jvmArgsPlaceholder").to_string())
+        });
+        let instance_game_arg_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("settings.jdk.gameArgsPlaceholder").to_string())
+        });
+        let instance_jvm_args_scroll = ScrollHandle::new();
+        let instance_game_args_scroll = ScrollHandle::new();
         let cf_key_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("settings.download.curseforgeKey.placeholderNone").to_string())
@@ -93,12 +147,12 @@ impl InitData {
             InputState::new(window, cx)
                 .placeholder(t!("settings.version.setup.mods.searchPlaceholder").to_string())
         });
-        let community_searches = crate::ui::pages::download::DownloadTab::community()
+        let community_searches = DownloadTab::community()
             .into_iter()
-            .map(|tab| crate::app::model::community::CommunityCategoryState::new(window, cx, tab))
+            .map(|tab| CommunityCategoryState::new(window, cx, tab))
             .collect();
         let theme_kind = settings.theme_kind();
-        let tray_available = crate::platform::tray::available();
+        let tray_available = tray::available();
         let mut settings = settings;
         if !tray_available && settings.launch.close_action == "tray" {
             settings.launch.close_action = "ask".into();
@@ -157,6 +211,14 @@ impl InitData {
         settings.auto_tasks = auto_tasks;
         settings.save();
         let auto_worlds = scan_worlds(&game_dir);
+        let (auto_min, auto_max) = auto_memory_range();
+        let instance_launch_mem_slider = cx.new(|_| {
+            SliderState::new()
+                .max(auto_max.max(1024) as f32)
+                .min(0.)
+                .step(256.)
+                .default_value((auto_min as f32, auto_max as f32))
+        });
         let launch = launch::LaunchState::new(window, cx, &settings);
         let accounts = account::AccountState::new(window, cx, &settings);
         let tools = tools::ToolsState::new(window, cx);
@@ -169,6 +231,18 @@ impl InitData {
             instance_search,
             detail_search,
             rename_state,
+            add_state,
+            version_rename_state,
+            instance_server_input,
+            instance_port_input,
+            instance_launch_title_input,
+            instance_launch_width_input,
+            instance_launch_height_input,
+            instance_jvm_arg_input,
+            instance_game_arg_input,
+            instance_jvm_args_scroll,
+            instance_game_args_scroll,
+            instance_launch_mem_slider,
             cf_key_input,
             threads_slider,
             speed_slider,

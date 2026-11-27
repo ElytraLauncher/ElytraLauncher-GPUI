@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::settings::download;
 
 impl Shell {
     /// 挂载输入框、滑杆和账号状态订阅。构造完成后调用。
@@ -105,6 +106,32 @@ impl Shell {
                 }
             },
         ));
+        subs.push(cx.subscribe_in(
+            &self.instance_server_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change)
+                    && this.active == Nav::InstanceManage
+                    && this.detail_tab == DetailTab::Server
+                    && let Some(version_id) = this.current_version_id()
+                {
+                    this.schedule_instance_server_save(&version_id, cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.instance_port_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change)
+                    && this.active == Nav::InstanceManage
+                    && this.detail_tab == DetailTab::Server
+                    && let Some(version_id) = this.current_version_id()
+                {
+                    this.schedule_instance_server_save(&version_id, cx);
+                }
+            },
+        ));
         {
             let (input, _) = (&self.launch.title_input, ());
             subs.push(
@@ -115,6 +142,47 @@ impl Shell {
                 }),
             );
         }
+        for input in [
+            &self.instance_launch_title_input,
+            &self.instance_launch_width_input,
+            &self.instance_launch_height_input,
+        ] {
+            subs.push(
+                cx.subscribe_in(input, window, |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change)
+                        && this.active == Nav::InstanceManage
+                        && this.detail_tab == DetailTab::LaunchOptions
+                        && this.instance_launch_draft.is_some()
+                    {
+                        this.schedule_instance_launch_save(cx);
+                    }
+                }),
+            );
+        }
+        subs.push(cx.subscribe_in(
+            &self.instance_jvm_arg_input,
+            window,
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. })
+                    && this.active == Nav::InstanceManage
+                    && this.detail_tab == DetailTab::LaunchOptions
+                {
+                    this.add_instance_jvm_arg(window, cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.instance_game_arg_input,
+            window,
+            |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. })
+                    && this.active == Nav::InstanceManage
+                    && this.detail_tab == DetailTab::LaunchOptions
+                {
+                    this.add_instance_game_arg(window, cx);
+                }
+            },
+        ));
         subs.push(cx.subscribe_in(
             &self.launch.jvm_args_input,
             window,
@@ -144,7 +212,7 @@ impl Shell {
                 if let SliderEvent::Change(value) = event {
                     this.settings.download.concurrency = value.end().round() as u32;
                     this.settings.save();
-                    crate::app::settings::download::sync(&this.game_dir);
+                    download::sync(&this.game_dir);
                     cx.notify();
                 }
             },
@@ -164,7 +232,7 @@ impl Shell {
                 if let SliderEvent::Change(value) = event {
                     this.settings.download.max_speed_kb = (value.end().round() as u32 / 256) * 256;
                     this.settings.save();
-                    crate::app::settings::download::sync(&this.game_dir);
+                    download::sync(&this.game_dir);
                     cx.notify();
                 }
             },

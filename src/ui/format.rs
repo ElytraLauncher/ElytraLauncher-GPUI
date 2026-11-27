@@ -99,6 +99,17 @@ pub(crate) fn fmt_count(value: u64) -> String {
     }
 }
 
+/// Unix 秒 → 本地时间 `YYYY-MM-DD HH:MM`（旧版 lastPlayed 的展示格式）。
+pub(crate) fn fmt_unix(seconds: u64) -> String {
+    chrono::DateTime::from_timestamp(seconds as i64, 0)
+        .map(|time| {
+            time.with_timezone(&chrono::Local)
+                .format("%Y-%m-%d %H:%M")
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
 /// ISO 8601 → `YYYY-MM-DD HH:MM:SS`（仅展示用，缺失时原样返回）。
 pub(crate) fn fmt_datetime(value: &str) -> String {
     if value.len() >= 19 && value.as_bytes().get(10) == Some(&b'T') {

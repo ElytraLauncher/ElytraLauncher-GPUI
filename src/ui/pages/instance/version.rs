@@ -1,23 +1,26 @@
-use std::path::Path;
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
-use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::model::versions::loader_title;
+use crate::app::model::versions::{VersionEntry, version_icon};
 use crate::app::{Nav, Shell};
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
+use crate::ui::components::community_file_row::{CommunityFileRowSpec, community_file_row};
 use crate::ui::components::controls;
 use crate::ui::components::empty::{EmptyState, empty_state};
+use crate::ui::components::feedback::loading_line;
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, NavItemSpec, nav_column, nav_item_spec};
-use crate::ui::format::fmt_size;
+use crate::ui::format::{fmt_size, fmt_unix};
 use crate::ui::motion::HoverConfig;
+use crate::ui::pages::settings::SettingsTab;
 use crate::ui::theme::{color, font, lerp_color, motion, radius, size, spacing};
+
+mod settings_tabs;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DetailTab {
@@ -46,14 +49,20 @@ pub(crate) enum LaunchTab {
 }
 
 impl LaunchTab {
-    pub(crate) fn all() -> [LaunchTab; 5] {
-        [
+    /// 可见 tab（顺序对齐旧版：存档 → 光影 → 资源包 → 数据包 → Mod）。
+    pub(crate) fn available(version: &VersionEntry) -> Vec<LaunchTab> {
+        let mut tabs = vec![
             LaunchTab::Saves,
-            LaunchTab::Mods,
-            LaunchTab::Resourcepacks,
-            LaunchTab::Datapacks,
             LaunchTab::Shaderpacks,
-        ]
+            LaunchTab::Resourcepacks,
+        ];
+        if version.supports_datapacks() {
+            tabs.push(LaunchTab::Datapacks);
+        }
+        if version.is_mod_loader() {
+            tabs.push(LaunchTab::Mods);
+        }
+        tabs
     }
 
     pub(crate) fn icon(self) -> IconName {
@@ -150,17 +159,6 @@ impl DetailTab {
             _ => "",
         }
     }
-
-    fn empty(self) -> String {
-        match self {
-            DetailTab::Saves => t!("launch.version.emptyWorlds").to_string(),
-            DetailTab::Mods => t!("launch.version.emptyMods").to_string(),
-            DetailTab::Resourcepacks => t!("launch.version.emptyResourcepacks").to_string(),
-            DetailTab::Datapacks => t!("launch.version.emptyDatapacks").to_string(),
-            DetailTab::Shaderpacks => t!("launch.version.emptyShaderpacks").to_string(),
-            _ => t!("launch.version.emptyMods").to_string(),
-        }
-    }
 }
 
 pub(crate) fn loader_icon_path(loader: &str) -> &'static str {
@@ -202,11 +200,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn instance_settings_nav(
-        &self,
-        version: &crate::app::model::versions::VersionEntry,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn instance_settings_nav(&self, version: &VersionEntry, cx: &mut Context<Self>) -> AnyElement {
         let mut children: Vec<AnyElement> = Vec::new();
         for tab in DetailTab::all() {
             let active = self.detail_tab == tab;
@@ -217,7 +211,14 @@ impl Shell {
                 .get(&id)
                 .map(|state| state.hovered)
                 .unwrap_or(false);
-            let refreshable = !tab.dir_name().is_empty() && tab != DetailTab::Export;
+            let refreshable = matches!(
+                tab,
+                DetailTab::Mods
+                    | DetailTab::Saves
+                    | DetailTab::Resourcepacks
+                    | DetailTab::Shaderpacks
+                    | DetailTab::Datapacks
+            );
             let mut spec = NavItemSpec::new(id, tab.icon(), tab.label(), active);
             if refreshable {
                 let refresh = icon_action(
@@ -230,10 +231,8 @@ impl Shell {
                 )
                 .opacity(if hovered { 1.0 } else { 0.0 })
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.detail_tab = tab;
-                    this.refresh_detail_items();
-                    cx.notify();
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.activate_detail_tab(tab, true, window, cx);
                 }));
                 spec = spec.trailing(
                     div()
@@ -249,11 +248,8 @@ impl Shell {
                 nav_item_spec(self, spec, cx)
                     .h(px(36.))
                     .text_size(px(font::BASE))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.detail_tab = tab;
-                        this.refresh_detail_items();
-                        this.hover_states.clear();
-                        cx.notify();
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.activate_detail_tab(tab, false, window, cx);
                     }))
                     .into_any_element(),
             );
@@ -272,15 +268,20 @@ impl Shell {
         )
     }
 
-    fn instance_settings_body(
-        &self,
-        version: &crate::app::model::versions::VersionEntry,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let content = if self.detail_tab.dir_name().is_empty() {
-            self.settings_placeholder(cx)
-        } else {
-            self.settings_resource_page(version, cx)
+    fn instance_settings_body(&self, version: &VersionEntry, cx: &mut Context<Self>) -> AnyElement {
+        let content = match self.detail_tab {
+            DetailTab::Mods => self.settings_mods_page(version, cx),
+            DetailTab::Saves => self.settings_saves_page(version, cx),
+            DetailTab::Resourcepacks | DetailTab::Shaderpacks | DetailTab::Datapacks => {
+                self.settings_resource_page(version, cx)
+            }
+            DetailTab::Misc => self.settings_misc_page(version, cx),
+            DetailTab::Server => self.settings_server_page(version, cx),
+            DetailTab::Logs => self.settings_logs_page(version, cx),
+            DetailTab::Export => self.settings_export_page(version, cx),
+            DetailTab::LaunchOptions => self.settings_launch_options_page(version, cx),
+            DetailTab::AutoTasks => self.settings_auto_tasks_page(version, cx),
+            DetailTab::Upgrade => self.settings_upgrade_page(version, cx),
         };
         div()
             .flex_1()
@@ -293,313 +294,31 @@ impl Shell {
             .into_any_element()
     }
 
-    fn settings_resource_page(
-        &self,
-        version: &crate::app::model::versions::VersionEntry,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let is_mods = self.detail_tab == DetailTab::Mods;
-        let query = if is_mods {
-            self.detail_search.read(cx).value().trim().to_lowercase()
-        } else {
-            String::new()
-        };
-        let items: Vec<(String, bool, bool, u64)> = self
-            .detail_items
-            .iter()
-            .filter(|item| query.is_empty() || item.name.to_lowercase().contains(&query))
-            .map(|item| (item.name.clone(), item.enabled, item.is_dir, item.size))
-            .collect();
-        let total = items.len();
-        let mut page = div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N12))
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .p(px(spacing::N20));
-        if is_mods {
-            page = page.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .h(px(36.))
-                    .px(px(spacing::N10))
-                    .rounded(px(radius::MD))
-                    .bg(rgba(self.palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .child(
-                        Icon::new(IconName::Search)
-                            .size(px(16.))
-                            .text_color(rgba(self.palette.text_tertiary)),
-                    )
-                    .child(div().flex_1().child(Input::new(&self.detail_search))),
-            );
+    /// 启动页刷新资源列表：同时加载当前 tab 的 Modrinth 元数据。
+    pub(crate) fn refresh_launch_items_with_details(&mut self, cx: &mut Context<Self>) {
+        self.refresh_launch_items();
+        self.load_launch_tab_details(cx);
+    }
+
+    pub(crate) fn load_launch_tab_details(&mut self, cx: &mut Context<Self>) {
+        if self.launch_tab == LaunchTab::Saves {
+            return;
         }
-        if !query.is_empty() && total == 0 {
-            page = page.child(empty_state(
-                self,
-                EmptyState::text(
-                    t!(
-                        "settings.version.setup.mods.noMatch",
-                        query = query.as_str()
-                    )
-                    .to_string(),
-                )
-                .grow(),
-            ));
-            return page.into_any_element();
+        let kind = self.launch_tab.dir_name();
+        if kind.is_empty() {
+            return;
         }
-        let mut panel = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .rounded(px(radius::LG))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .overflow_hidden()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(spacing::N12))
-                    .px(px(spacing::N16))
-                    .py(px(spacing::N10))
-                    .border_b_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N16))
-                            .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(self.palette.brand))
-                                    .border_b_2()
-                                    .border_color(rgba(self.palette.brand))
-                                    .pb(px(spacing::N8))
-                                    .child(
-                                        t!("settings.version.setup.mods.tabAll", count = total)
-                                            .to_string(),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_tertiary))
-                                    .pb(px(spacing::N8))
-                                    .child(
-                                        t!("settings.version.setup.mods.tabUpdatable", count = 0)
-                                            .to_string(),
-                                    ),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N8))
-                            .child(self.settings_action_button(
-                                "settings-check-updates",
-                                IconName::RefreshCw,
-                                t!("settings.version.setup.mods.checkUpdates").to_string(),
-                                cx,
-                            ))
-                            .child(self.settings_action_button(
-                                "settings-open-folder",
-                                IconName::FolderOpen,
-                                t!("settings.version.setup.common.openFolder").to_string(),
-                                cx,
-                            )),
-                    ),
-            );
-        if items.is_empty() {
-            panel = panel.child(empty_state(
-                self,
-                EmptyState::text(if is_mods {
-                    t!("launch.version.emptyMods").to_string()
-                } else {
-                    self.detail_tab.empty()
-                })
-                .grow(),
-            ));
-        } else {
-            let mut list = div()
-                .id("settings-resource-list")
-                .flex()
-                .flex_col()
-                .gap(px(spacing::N8))
-                .p(px(spacing::N12))
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll();
-            for (name, enabled, is_dir, size) in items {
-                list = list.child(self.settings_resource_row(name, enabled, is_dir, size, cx));
-            }
-            panel = panel.child(list);
+        if let Some(version_id) = self.current_version_id() {
+            self.load_instance_file_details(&version_id, kind, false, cx);
         }
-        page = page.child(panel);
-        let _ = version;
-        page.into_any_element()
     }
 
-    fn settings_action_button(
-        &self,
-        id: &'static str,
-        icon: IconName,
-        label: String,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        action_button(
-            self,
-            id,
-            Some(icon),
-            label,
-            ButtonTone::Secondary,
-            ButtonSize::Sm,
-            false,
-            cx,
-        )
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if id == "settings-open-folder" {
-                if let Some(dir) = this.current_version_dir() {
-                    let target = if this.detail_tab.dir_name().is_empty() {
-                        dir
-                    } else {
-                        dir.join(this.detail_tab.dir_name())
-                    };
-                    let _ = std::fs::create_dir_all(&target);
-                    let _ = std::process::Command::new("explorer").arg(target).spawn();
-                }
-            } else {
-                this.refresh_detail_items();
-            }
-            cx.notify();
-        }))
-        .into_any_element()
-    }
-
-    fn settings_resource_row(
-        &self,
-        name: String,
-        enabled: bool,
-        is_dir: bool,
-        size: u64,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let id = SharedString::from(format!("settings-resource-{name}"));
-        let kind = self.detail_tab.dir_name().to_string();
-        let toggle_kind = kind.clone();
-        let toggle_name = name.clone();
-        let delete_kind = kind;
-        let delete_name = name.clone();
-        let leading = div()
-            .w(px(40.))
-            .h(px(40.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::SM))
-            .bg(rgba(self.palette.brand_bg))
-            .child(
-                Icon::new(if is_dir {
-                    IconName::Folder
-                } else if self.detail_tab == DetailTab::Mods {
-                    IconName::Puzzle
-                } else {
-                    IconName::File
-                })
-                .size(px(20.))
-                .text_color(rgba(self.palette.brand)),
-            )
-            .into_any_element();
-        let subtitle = format!(
-            "{}{}{}",
-            fmt_size(size),
-            if enabled { "" } else { " · " },
-            if enabled {
-                String::new()
-            } else {
-                t!("settings.version.setup.mods.disabledBadge").to_string()
-            }
-        );
-        let trailing = div()
-            .text_size(px(font::SM))
-            .text_color(rgba(self.palette.text_tertiary))
-            .child(fmt_size(size))
-            .into_any_element();
-        let actions = div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .child(
-                icon_action(
-                    self,
-                    SharedString::from(format!("settings-toggle-{toggle_name}")),
-                    if enabled {
-                        IconName::Eye
-                    } else {
-                        IconName::EyeOff
-                    },
-                    IconActionTone::Neutral,
-                    28.,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.toggle_resource(&toggle_kind, &toggle_name);
-                    cx.notify();
-                })),
-            )
-            .child(
-                icon_action(
-                    self,
-                    SharedString::from(format!("settings-delete-{delete_name}")),
-                    IconName::Trash,
-                    IconActionTone::Neutral,
-                    28.,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.delete_resource(&delete_kind, &delete_name);
-                    cx.notify();
-                })),
-            )
-            .into_any_element();
-        resource_row(
-            self,
-            ResourceRow::new(id, leading, name)
-                .subtitle(subtitle)
-                .tail_width(72.)
-                .trailing(trailing)
-                .actions(actions)
-                .bordered(),
-            None,
-            cx,
-        )
-    }
-
-    fn settings_placeholder(&self, _cx: &mut Context<Self>) -> AnyElement {
-        empty_state(
-            self,
-            EmptyState::page(self.detail_tab.label())
-                .icon(self.detail_tab.icon())
-                .hint(t!("settings.version.setup.notMigrated").to_string())
-                .grow(),
-        )
-    }
-
-    #[allow(dead_code)]
     pub(crate) fn version_detail_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(version) = self.selected.and_then(|index| self.versions.get(index)) else {
+        let Some(version) = self
+            .selected
+            .and_then(|index| self.versions.get(index))
+            .cloned()
+        else {
             return div()
                 .flex()
                 .flex_1()
@@ -615,404 +334,515 @@ impl Shell {
         };
 
         let tab = self.launch_tab;
-        let subtitle = format!(
-            "{} {}",
-            loader_title(&version.loader),
-            version.loader_version
-        );
-        let online = self.online_panel(cx);
+        let elevated = lerp_color(self.palette.surface_card, self.palette.text_primary, 0.03);
+        let version_dir = self.game_dir.join("versions").join(&version.id);
+        let icon_path = version_icon(&version_dir)
+            .unwrap_or_else(|| std::path::PathBuf::from(loader_icon_path(&version.loader)));
+        let subtitle = super::version_subtitle(&version);
+        let available = LaunchTab::available(&version);
         let cx_ref = &*cx;
+
+        let setup_id = version.id.clone();
+        let icon_id = version.id.clone();
+        let rename_id = version.id.clone();
+        let actions = div()
+            .flex()
+            .items_center()
+            .gap(px(spacing::N2))
+            .child(
+                self.detail_icon_button("detail-setup", IconName::Settings2, cx_ref)
+                    .on_click(cx_ref.listener(move |this, _, _, cx| {
+                        if let Some(index) =
+                            this.versions.iter().position(|entry| entry.id == setup_id)
+                        {
+                            this.selected = Some(index);
+                        }
+                        this.detail_tab = DetailTab::Mods;
+                        this.refresh_detail_items();
+                        this.load_instance_file_details(&setup_id, "mods", false, cx);
+                        this.instance_detail = true;
+                        this.active = Nav::InstanceManage;
+                        this.hover_states.clear();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                self.detail_icon_button("detail-icon", IconName::ImagePlus, cx_ref)
+                    .on_click(cx_ref.listener(move |this, _, window, cx| {
+                        let version_dir = this.game_dir.join("versions").join(&icon_id);
+                        let rx = cx.prompt_for_paths(PathPromptOptions {
+                            files: true,
+                            directories: false,
+                            multiple: false,
+                            prompt: None,
+                        });
+                        cx.spawn_in(window, async move |this, cx| {
+                            let result = rx.await;
+                            this.update_in(cx, |this, _window, cx| {
+                                let Ok(Ok(Some(paths))) = result else {
+                                    return;
+                                };
+                                let Some(path) = paths.into_iter().next() else {
+                                    return;
+                                };
+                                match std::fs::read(&path) {
+                                    Ok(bytes)
+                                        if bytes.len() <= 1024 * 1024
+                                            && elytra_domain::util::is_supported_image(&bytes) =>
+                                    {
+                                        let target = version_dir.join(
+                                            elytra_domain::game::version::icon::CUSTOM_ICON_NAME,
+                                        );
+                                        match std::fs::write(target, bytes) {
+                                            Ok(()) => this.push_sys_log(
+                                                t!("launch.version.iconUpdated").to_string(),
+                                            ),
+                                            Err(error) => this.push_sys_log(
+                                                t!(
+                                                    "errors.version.iconWrite",
+                                                    error = error.to_string()
+                                                )
+                                                .to_string(),
+                                            ),
+                                        }
+                                    }
+                                    Ok(_) => this
+                                        .push_sys_log(t!("errors.version.iconFormat").to_string()),
+                                    Err(error) => this.push_sys_log(
+                                        t!("errors.version.iconRead", error = error.to_string())
+                                            .to_string(),
+                                    ),
+                                }
+                                cx.notify();
+                            })
+                            .ok();
+                        })
+                        .detach();
+                    })),
+            )
+            .child(
+                self.detail_icon_button("detail-rename", IconName::Pencil, cx_ref)
+                    .on_click(cx_ref.listener(move |this, _, window, cx| {
+                        this.version_rename_target = Some(rename_id.clone());
+                        this.version_rename_error = None;
+                        this.close_all_transient_popups(cx);
+                        this.version_rename_open = true;
+                        this.version_rename_state.update(cx, |state, cx| {
+                            state.set_value(rename_id.clone(), window, cx);
+                        });
+                        cx.notify();
+                    })),
+            )
+            .into_any_element();
+
+        let header = div()
+            .flex_none()
+            .border_b_1()
+            .border_color(rgba(self.palette.border_default))
+            .child(resource_row(
+                self,
+                ResourceRow::new(
+                    SharedString::from(format!("detail-head-{}", version.id)),
+                    img(icon_path)
+                        .size(px(size::ICON_LG))
+                        .rounded(px(radius::XXS))
+                        .object_fit(ObjectFit::Contain)
+                        .into_any_element(),
+                    version.id.clone(),
+                )
+                .subtitle(subtitle)
+                .tail_width(96.)
+                .trailing(div().into_any_element())
+                .actions(actions),
+                None,
+                cx_ref,
+            ));
+
+        let open_dir = version_dir.clone();
+        let open_kind = tab.dir_name().to_string();
+        let rail = div()
+            .w(px(size::DETAIL_RAIL_W))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .items_center()
+            .py(px(spacing::N8))
+            .gap(px(spacing::N6))
+            .border_r_1()
+            .border_color(rgba(self.palette.border_default))
+            .bg(rgba(elevated))
+            .children(available.iter().copied().map(|item| {
+                let active = item == tab;
+                let id = SharedString::from(format!("detail-tab-{}", item as u8));
+                let state = self.hover_states.get(&id).copied().unwrap_or_default();
+                let base = if active {
+                    self.palette.brand
+                } else {
+                    self.palette.text_tertiary
+                };
+                let hover = self.palette.text_primary;
+                let key = state.key;
+                let hovered = state.hovered;
+                let icon = Icon::new(item.icon())
+                    .size(px(size::ICON_MD))
+                    .cursor_pointer()
+                    .with_animation(
+                        SharedString::from(format!("tab-fg-{key}")),
+                        Animation::new(motion::FAST).with_easing(motion::ease),
+                        move |icon, delta| {
+                            let color = if key == 0 {
+                                base
+                            } else {
+                                lerp_color(base, hover, if hovered { delta } else { 1.0 - delta })
+                            };
+                            icon.text_color(rgba(color))
+                        },
+                    );
+                self.hoverable(
+                    id,
+                    HoverConfig::new()
+                        .bg(color::TRANSPARENT, self.palette.brand_bg)
+                        .radius(radius::MD),
+                    cx_ref,
+                )
+                .size(px(size::ICON_BOX_XL))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .rounded(px(radius::MD))
+                        .cursor_pointer()
+                        .bg(rgba(self.palette.brand_bg))
+                        .with_animation(
+                            SharedString::from(format!("tab-active-{}-{active}", item as u8)),
+                            Animation::new(motion::NORMAL).with_easing(motion::ease),
+                            move |el, delta| el.opacity(if active { delta } else { 0.0 }),
+                        ),
+                )
+                .on_click(cx_ref.listener(move |this, _, _, cx| {
+                    this.launch_tab = item;
+                    this.refresh_launch_items_with_details(cx);
+                    cx.notify();
+                }))
+                .child(icon)
+            }))
+            .child(div().flex_1())
+            .child(
+                self.hoverable(
+                    "detail-open-folder",
+                    HoverConfig::new()
+                        .border(self.palette.border_default, self.palette.brand)
+                        .radius(radius::MD),
+                    cx_ref,
+                )
+                .size(px(size::ICON_BOX_XL))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .text_color(rgba(self.palette.text_secondary))
+                .on_click(cx_ref.listener(move |_this, _, _, cx| {
+                    let target = if open_kind.is_empty() {
+                        open_dir.clone()
+                    } else {
+                        open_dir.join(&open_kind)
+                    };
+                    let _ = std::fs::create_dir_all(&target);
+                    cx.open_with_system(&target);
+                    cx.notify();
+                }))
+                .child(Icon::new(IconName::FolderOpen).size(px(size::ICON_SM))),
+            );
+
+        let content = if tab == LaunchTab::Saves {
+            let worlds: Vec<AnyElement> = self
+                .world_entries
+                .iter()
+                .map(|world| {
+                    let leading: AnyElement = match &world.icon {
+                        Some(icon) => img(icon.clone())
+                            .size(px(36.))
+                            .rounded(px(radius::MD))
+                            .object_fit(ObjectFit::Cover)
+                            .into_any_element(),
+                        None => div()
+                            .size(px(36.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(radius::MD))
+                            .bg(rgba(self.palette.brand_bg))
+                            .child(
+                                Icon::new(IconName::Map)
+                                    .size(px(size::ICON_MD))
+                                    .text_color(rgba(self.palette.brand)),
+                            )
+                            .into_any_element(),
+                    };
+                    let row_id = SharedString::from(format!("detail-world-{}", world.name));
+                    resource_row(
+                        self,
+                        ResourceRow::new(row_id, leading, world.name.clone())
+                            .subtitle(
+                                t!(
+                                    "launch.version.lastPlayed",
+                                    date = fmt_unix(world.last_modified)
+                                )
+                                .to_string(),
+                            )
+                            .tail_width(32.),
+                        None,
+                        cx_ref,
+                    )
+                })
+                .collect();
+            if worlds.is_empty() {
+                empty_state(
+                    self,
+                    EmptyState::page(t!("launch.version.emptyWorlds").to_string())
+                        .icon(LaunchTab::Saves.icon())
+                        .icon_size(size::ICON_2XL)
+                        .grow(),
+                )
+            } else {
+                div()
+                    .id("detail-world-list")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .p(px(spacing::N6))
+                    .gap(px(spacing::N2))
+                    .overflow_y_scrollbar()
+                    .children(worlds)
+                    .into_any_element()
+            }
+        } else {
+            let kind = tab.dir_name().to_string();
+            let details_key = format!("{}/{}", version.id, kind);
+            let details_fresh =
+                self.instance_file_details_for.as_deref() == Some(details_key.as_str());
+            let translated = self.settings.download.translate_mode == "zh";
+            let items: Vec<AnyElement> = self
+                .detail_items
+                .iter()
+                .map(|item| {
+                    let name = item.name.clone();
+                    let detail = details_fresh
+                        .then(|| self.instance_file_details.get(&name))
+                        .flatten();
+                    let title = detail
+                        .and_then(|detail| {
+                            if translated {
+                                detail.title_zh.clone().or_else(|| detail.title.clone())
+                            } else {
+                                detail.title.clone()
+                            }
+                        })
+                        .unwrap_or_else(|| name.clone());
+                    let description = detail.and_then(|detail| {
+                        if translated {
+                            detail
+                                .description_zh
+                                .clone()
+                                .or_else(|| detail.description.clone())
+                        } else {
+                            detail.description.clone()
+                        }
+                    });
+                    let mut meta = vec![fmt_size(item.size)];
+                    if !item.enabled {
+                        meta.push(t!("settings.version.setup.mods.disabledBadge").to_string());
+                    }
+                    let pending =
+                        details_fresh && self.instance_file_identify_pending.contains(&name);
+                    let failed =
+                        details_fresh && self.instance_file_identify_failed.contains(&name);
+                    community_file_row(
+                        self,
+                        CommunityFileRowSpec {
+                            id: SharedString::from(format!("launch-{kind}-{name}")),
+                            title,
+                            local_name: name,
+                            description,
+                            meta: meta.join(" · "),
+                            icon_url: detail.and_then(|detail| detail.icon_url.clone()),
+                            fallback_icon: if item.is_dir {
+                                IconName::Folder
+                            } else {
+                                tab.icon()
+                            },
+                            selected: false,
+                            disabled: !item.enabled,
+                            pending,
+                            failed,
+                        },
+                        |_, _, _| {},
+                        cx_ref,
+                    )
+                })
+                .collect();
+            if self.detail_items.is_empty() {
+                if details_fresh && self.instance_file_details_loading {
+                    loading_line(
+                        self,
+                        t!(if tab == LaunchTab::Mods {
+                            "launch.version.loadingMods"
+                        } else {
+                            "launch.version.loading"
+                        })
+                        .to_string(),
+                    )
+                } else {
+                    let empty_text = if tab == LaunchTab::Mods && version.is_mod_loader() {
+                        t!("launch.version.emptyModsLoader").to_string()
+                    } else {
+                        tab.empty()
+                    };
+                    empty_state(
+                        self,
+                        EmptyState::page(empty_text)
+                            .icon(tab.icon())
+                            .icon_size(size::ICON_2XL)
+                            .grow(),
+                    )
+                }
+            } else {
+                let mut children: Vec<AnyElement> = Vec::new();
+                if details_fresh && self.instance_file_details_network_error {
+                    children.push(
+                        div()
+                            .px(px(spacing::N8))
+                            .pb(px(spacing::N6))
+                            .text_size(px(font::XS))
+                            .text_color(rgba(self.palette.danger))
+                            .child(
+                                t!(if tab == LaunchTab::Mods {
+                                    "launch.version.modInfoPartial"
+                                } else {
+                                    "launch.version.resourceInfoPartial"
+                                })
+                                .to_string(),
+                            )
+                            .into_any_element(),
+                    );
+                }
+                children.extend(items);
+                div()
+                    .id("detail-resource-list")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .p(px(spacing::N6))
+                    .gap(px(spacing::N2))
+                    .overflow_y_scrollbar()
+                    .children(children)
+                    .into_any_element()
+            }
+        };
+
+        let folder_dir = version_dir.clone();
+        let repair_id = version.id.clone();
+        let repair_title = t!(
+            "launch.version.repairTaskName",
+            version = version.id.clone()
+        )
+        .to_string();
+        let repairing = self.install.tasks.iter().any(|task| {
+            task.title == repair_title && !task.done.load(std::sync::atomic::Ordering::Relaxed)
+        });
+        let footer = div()
+            .flex()
+            .flex_none()
+            .gap(px(spacing::N8))
+            .p(px(spacing::N12))
+            .border_t_1()
+            .border_color(rgba(self.palette.border_default))
+            .bg(rgba(elevated))
+            .child(
+                action_button(
+                    self,
+                    "detail-folder",
+                    Some(IconName::FolderOpen),
+                    t!("launch.action.gameFolder").to_string(),
+                    ButtonTone::Secondary,
+                    ButtonSize::Md,
+                    false,
+                    cx_ref,
+                )
+                .flex_1()
+                .rounded(px(radius::MD))
+                .on_click(cx_ref.listener(move |_this, _, _, cx| {
+                    let _ = std::fs::create_dir_all(&folder_dir);
+                    cx.open_with_system(&folder_dir);
+                    cx.notify();
+                })),
+            )
+            .child(
+                action_button(
+                    self,
+                    "detail-repair",
+                    Some(if repairing {
+                        IconName::RefreshCw
+                    } else {
+                        IconName::CloudDownload
+                    }),
+                    if repairing {
+                        t!("launch.action.checking").to_string()
+                    } else {
+                        t!("launch.action.repair").to_string()
+                    },
+                    ButtonTone::Secondary,
+                    ButtonSize::Md,
+                    repairing || self.launch.running,
+                    cx_ref,
+                )
+                .flex_1()
+                .rounded(px(radius::MD))
+                .on_click(cx_ref.listener(move |this, _, _, cx| {
+                    this.repair_version(&repair_id, cx);
+                    cx.notify();
+                })),
+            );
 
         div()
             .flex()
             .flex_col()
             .size_full()
+            .min_h_0()
             .bg(rgba(self.palette.surface_card))
             .border_1()
             .border_color(rgba(self.palette.border_default))
-            .rounded(px(radius::LG))
+            .rounded(px(radius::XL))
+            .shadow_md()
             .overflow_hidden()
+            .child(header)
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px(px(spacing::N16))
-                    .py(px(spacing::N12))
-                    .border_b_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N12))
-                            .child(
-                                img(Path::new(loader_icon_path(&version.loader)))
-                                    .size(px(size::ICON_LG))
-                                    .object_fit(ObjectFit::Contain),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .child(
-                                        div()
-                                            .text_size(px(font::XL))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(rgba(self.palette.text_primary))
-                                            .child(version.id.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(font::BASE))
-                                            .text_color(rgba(self.palette.text_tertiary))
-                                            .child(subtitle),
-                                    ),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(spacing::N4))
-                            .child(
-                                self.detail_icon_button(
-                                    "detail-setup",
-                                    IconName::Settings2,
-                                    cx_ref,
-                                )
-                                .on_click(cx_ref.listener(
-                                    |this, _, _, cx| {
-                                        this.detail_tab = DetailTab::Mods;
-                                        this.refresh_detail_items();
-                                        this.instance_detail = true;
-                                        this.active = crate::app::Nav::InstanceManage;
-                                        cx.notify();
-                                    },
-                                )),
-                            )
-                            .child(self.detail_icon_button(
-                                "detail-icon",
-                                IconName::ImagePlus,
-                                cx_ref,
-                            ))
-                            .child(self.detail_icon_button(
-                                "detail-rename",
-                                IconName::Pencil,
-                                cx_ref,
-                            )),
-                    ),
+                div().flex().flex_1().min_h_0().child(rail).child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .min_h_0()
+                        .child(content)
+                        .with_animation(
+                            SharedString::from(format!("detail-{}", tab as u8)),
+                            Animation::new(motion::NORMAL).with_easing(motion::ease),
+                            |el, delta| el.opacity(delta),
+                        ),
+                ),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .w(px(size::DETAIL_RAIL_W))
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .py(px(spacing::N8))
-                            .gap(px(spacing::N6))
-                            .border_r_1()
-                            .border_color(rgba(self.palette.border_default))
-                            .children(LaunchTab::all().map(|item| {
-                                let active = item == tab;
-                                let id = SharedString::from(format!("detail-tab-{}", item as u8));
-                                let state = self.hover_states.get(&id).copied().unwrap_or_default();
-                                let base = if active {
-                                    self.palette.brand
-                                } else {
-                                    self.palette.text_tertiary
-                                };
-                                let hover = self.palette.text_primary;
-                                let key = state.key;
-                                let hovered = state.hovered;
-                                let icon = Icon::new(item.icon())
-                                    .size(px(size::ICON_MD))
-                                    .cursor_pointer()
-                                    .with_animation(
-                                        SharedString::from(format!("tab-fg-{key}")),
-                                        Animation::new(motion::FAST).with_easing(motion::ease),
-                                        move |icon, delta| {
-                                            let color = if key == 0 {
-                                                base
-                                            } else {
-                                                lerp_color(
-                                                    base,
-                                                    hover,
-                                                    if hovered { delta } else { 1.0 - delta },
-                                                )
-                                            };
-                                            icon.text_color(rgba(color))
-                                        },
-                                    );
-                                self.hoverable(
-                                    id,
-                                    HoverConfig::new()
-                                        .bg(color::TRANSPARENT, self.palette.brand_bg)
-                                        .radius(radius::MD),
-                                    cx_ref,
-                                )
-                                .size(px(size::ICON_BOX_XL))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left_0()
-                                        .right_0()
-                                        .bottom_0()
-                                        .rounded(px(radius::MD))
-                                        .cursor_pointer()
-                                        .bg(rgba(self.palette.brand_bg))
-                                        .with_animation(
-                                            SharedString::from(format!(
-                                                "tab-active-{}-{active}",
-                                                item as u8
-                                            )),
-                                            Animation::new(motion::NORMAL)
-                                                .with_easing(motion::ease),
-                                            move |el, delta| {
-                                                el.opacity(if active { delta } else { 0.0 })
-                                            },
-                                        ),
-                                )
-                                .on_click(cx_ref.listener(move |this, _, _, cx| {
-                                    this.launch_tab = item;
-                                    this.refresh_launch_items();
-                                    cx.notify();
-                                }))
-                                .child(icon)
-                            }))
-                            .child(div().flex_1())
-                            .child(
-                                self.hoverable(
-                                    "detail-open-folder",
-                                    HoverConfig::new()
-                                        .border(self.palette.border_default, self.palette.brand)
-                                        .radius(radius::MD),
-                                    cx_ref,
-                                )
-                                .size(px(size::ICON_BOX_XL))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .text_color(rgba(self.palette.text_secondary))
-                                .child(Icon::new(IconName::FolderOpen).size(px(size::ICON_SM))),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .min_h_0()
-                            .child(if self.detail_items.is_empty() {
-                                empty_state(
-                                    self,
-                                    EmptyState::page(tab.empty())
-                                        .icon(tab.icon())
-                                        .icon_size(size::ICON_2XL)
-                                        .grow(),
-                                )
-                            } else {
-                                div()
-                                    .flex_1()
-                                    .flex()
-                                    .flex_col()
-                                    .overflow_hidden()
-                                    .children(self.detail_items.iter().take(50).map(|item| {
-                                        let item_name = item.name.clone();
-                                        let kind = tab.dir_name().to_string();
-                                        let row_id =
-                                            SharedString::from(format!("res-{kind}-{}", item.name));
-                                        let state = self
-                                            .hover_states
-                                            .get(&row_id)
-                                            .copied()
-                                            .unwrap_or_default();
-                                        let enabled = item.enabled;
-                                        let is_dir = item.is_dir;
-                                        let size = item.size;
-                                        let toggle_kind = kind.clone();
-                                        let toggle_name = item_name.clone();
-                                        let delete_kind = kind.clone();
-                                        let delete_name = item_name.clone();
-                                        let name_color = if enabled {
-                                            self.palette.text_primary
-                                        } else {
-                                            self.palette.text_tertiary
-                                        };
-                                        self.hoverable(
-                                            row_id,
-                                            HoverConfig::new()
-                                                .bg(color::TRANSPARENT, self.palette.surface_hover),
-                                            cx_ref,
-                                        )
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(spacing::N8))
-                                        .px(px(spacing::N12))
-                                        .py(px(spacing::N8))
-                                        .child(
-                                            Icon::new(if is_dir {
-                                                IconName::Folder
-                                            } else {
-                                                IconName::File
-                                            })
-                                            .size(px(size::ICON_SM))
-                                            .text_color(rgba(self.palette.text_tertiary)),
-                                        )
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .text_size(px(font::SM))
-                                                .text_color(rgba(name_color))
-                                                .child(item_name.clone()),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_size(px(font::XS))
-                                                .text_color(rgba(self.palette.text_tertiary))
-                                                .child(fmt_size(size)),
-                                        )
-                                        .child(
-                                            if state.hovered {
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap(px(spacing::N2))
-                                                    .child(
-                                                        self.hoverable(
-                                                            SharedString::from(format!(
-                                                                "res-toggle-{kind}-{item_name}"
-                                                            )),
-                                                            HoverConfig::new()
-                                                                .bg(
-                                                                    color::TRANSPARENT,
-                                                                    self.palette.surface_hover,
-                                                                )
-                                                                .fg(
-                                                                    self.palette.text_secondary,
-                                                                    self.palette.brand,
-                                                                )
-                                                                .radius(radius::SM),
-                                                            cx_ref,
-                                                        )
-                                                        .size(px(size::ICON_ACTION))
-                                                        .flex()
-                                                        .items_center()
-                                                        .justify_center()
-                                                        .rounded(px(radius::SM))
-                                                        .cursor_pointer()
-                                                        .on_click(cx_ref.listener(
-                                                            move |this, _, _, cx| {
-                                                                this.toggle_resource(
-                                                                    &toggle_kind,
-                                                                    &toggle_name,
-                                                                );
-                                                                cx.notify();
-                                                            },
-                                                        ))
-                                                        .child(
-                                                            Icon::new(if enabled {
-                                                                IconName::EyeOff
-                                                            } else {
-                                                                IconName::Eye
-                                                            })
-                                                            .size(px(size::ICON_SM)),
-                                                        ),
-                                                    )
-                                                    .child(
-                                                        self.hoverable(
-                                                            SharedString::from(format!(
-                                                                "res-delete-{kind}-{item_name}"
-                                                            )),
-                                                            HoverConfig::new()
-                                                                .bg(
-                                                                    color::TRANSPARENT,
-                                                                    self.palette.danger_bg,
-                                                                )
-                                                                .fg(
-                                                                    self.palette.text_secondary,
-                                                                    self.palette.danger,
-                                                                )
-                                                                .radius(radius::SM),
-                                                            cx_ref,
-                                                        )
-                                                        .size(px(size::ICON_ACTION))
-                                                        .flex()
-                                                        .items_center()
-                                                        .justify_center()
-                                                        .rounded(px(radius::SM))
-                                                        .cursor_pointer()
-                                                        .on_click(cx_ref.listener(
-                                                            move |this, _, _, cx| {
-                                                                this.close_all_transient_popups(cx);
-                                                                this.pending_delete = Some((
-                                                                    delete_kind.clone(),
-                                                                    delete_name.clone(),
-                                                                ));
-                                                                cx.notify();
-                                                            },
-                                                        ))
-                                                        .child(
-                                                            Icon::new(IconName::Trash)
-                                                                .size(px(size::ICON_SM)),
-                                                        ),
-                                                    )
-                                                    .into_any_element()
-                                            } else {
-                                                div().into_any_element()
-                                            },
-                                        )
-                                    }))
-                                    .child(if self.detail_items.len() > 50 {
-                                        div()
-                                            .px(px(spacing::N12))
-                                            .py(px(spacing::N8))
-                                            .text_size(px(font::XS))
-                                            .text_color(rgba(self.palette.text_tertiary))
-                                            .child(format!("+{}", self.detail_items.len() - 50))
-                                            .into_any_element()
-                                    } else {
-                                        div().into_any_element()
-                                    })
-                                    .into_any_element()
-                            })
-                            .with_animation(
-                                SharedString::from(format!("detail-{}", tab as u8)),
-                                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                                |el, delta| el.opacity(delta),
-                            ),
-                    ),
-            )
-            .child(online)
-            .child(
-                div()
-                    .flex()
-                    .gap(px(spacing::N8))
-                    .p(px(spacing::N12))
-                    .border_t_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .child(self.detail_foot_button(
-                        "detail-folder",
-                        IconName::FolderOpen,
-                        t!("launch.action.gameFolder").to_string(),
-                        cx_ref,
-                    ))
-                    .child(self.detail_foot_button(
-                        "detail-repair",
-                        IconName::Wrench,
-                        t!("launch.action.repair").to_string(),
-                        cx_ref,
-                    )),
-            )
+            .child(self.online_panel(cx))
+            .child(footer)
             .into_any_element()
     }
 
@@ -1137,7 +967,7 @@ impl Shell {
                 .text_color(rgba(self.palette.brand))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.active = Nav::Settings;
-                    this.settings_tab = crate::ui::pages::settings::SettingsTab::Online;
+                    this.settings_tab = SettingsTab::Online;
                     this.accounts.online_expanded = false;
                     cx.notify();
                 }))
@@ -1374,27 +1204,6 @@ impl Shell {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         icon_action(self, id, icon, IconActionTone::Brand, size::ICON_BOX_MD, cx)
-    }
-
-    fn detail_foot_button(
-        &self,
-        id: &'static str,
-        icon: IconName,
-        label: String,
-        cx: &Context<Self>,
-    ) -> Stateful<Div> {
-        action_button(
-            self,
-            id,
-            Some(icon),
-            label,
-            ButtonTone::Secondary,
-            ButtonSize::Md,
-            false,
-            cx,
-        )
-        .flex_1()
-        .rounded(px(radius::MD))
     }
 
     pub(crate) fn launch_area(&self, cx: &mut Context<Self>) -> impl IntoElement {

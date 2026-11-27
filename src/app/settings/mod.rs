@@ -11,8 +11,12 @@ use std::path::PathBuf;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
+use crate::tools::minecraft_languages_data;
 use crate::ui::theme::{ThemeKind, ThemeMode};
 use elytra_domain::jdk::model::JdkInfo;
+
+/// 旧版持久化的默认目录哨兵名（展示层按语言映射）。
+pub const DEFAULT_DIR_SENTINEL: &str = "\u{5f53}\u{524d}\u{6587}\u{4ef6}\u{5939}";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GameDir {
@@ -55,7 +59,7 @@ impl Default for LaunchConfig {
             win_mode: "Default".into(),
             win_w: 1280,
             win_h: 720,
-            game_lang: crate::tools::minecraft_languages_data::detect_system_language(),
+            game_lang: minecraft_languages_data::detect_system_language(),
             verify_ssl: true,
             mem_mode: "Auto".into(),
             mem_mb: 4096,
@@ -304,9 +308,8 @@ impl Settings {
             settings.settings_version = 1;
             settings.save();
         }
-        let normalized = crate::tools::minecraft_languages_data::normalize_game_language(
-            &settings.launch.game_lang,
-        );
+        let normalized =
+            minecraft_languages_data::normalize_game_language(&settings.launch.game_lang);
         if normalized != settings.launch.game_lang {
             settings.launch.game_lang = normalized;
             settings.save();
@@ -416,6 +419,24 @@ impl Settings {
         use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};
         use elytra_domain::launcher::model::{GcType, MemoryMode, ProcessPriority, WindowSize};
 
+        // 旧版把目录列表写在领域层配置里，首次迁移时带过来，避免只留下默认目录。
+        if self.game_dirs.is_empty() {
+            let dirs = elytra_domain::config::game_dirs::read_dirs();
+            if !dirs.is_empty() {
+                let active = elytra_domain::config::game_dirs::active_dir();
+                self.game_dirs = dirs
+                    .into_iter()
+                    .map(|dir| GameDir {
+                        name: dir.name,
+                        path: dir.path,
+                    })
+                    .collect();
+                if !active.path.is_empty() {
+                    self.active_dir = Some(active.path);
+                }
+            }
+        }
+
         let launch = elytra_domain::persist::launch_options();
         self.launch.window_title = launch.window_title;
         self.launch.priority = match launch.process_priority {
@@ -434,7 +455,7 @@ impl Settings {
             }
         }
         self.launch.game_lang =
-            crate::tools::minecraft_languages_data::normalize_game_language(&launch.game_language);
+            minecraft_languages_data::normalize_game_language(&launch.game_language);
         self.launch.verify_ssl = launch.verify_ssl;
         match launch.memory {
             MemoryMode::Auto => self.launch.mem_mode = "Auto".into(),
@@ -579,6 +600,30 @@ impl Settings {
         }
     }
 
+    /// 追加游戏目录（不替换现有列表）；名称与路径都必须唯一。
+    pub fn add_dir(&mut self, name: &str, path: &str) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(t!("errors.input.nameEmpty").to_string());
+        }
+        if self.game_dirs.iter().any(|d| d.name == name) {
+            return Err(t!("errors.gamedirs.nameExists", name = name).to_string());
+        }
+        if self.game_dirs.iter().any(|d| d.path == path) {
+            return Err(t!("errors.gamedirs.pathDuplicated").to_string());
+        }
+        self.game_dirs.push(GameDir {
+            name: name.to_string(),
+            path: path.to_string(),
+        });
+        Ok(())
+    }
+
+    /// 记录当前激活目录（重启后恢复）；调用方负责保存。
+    pub fn activate_dir(&mut self, path: &str) {
+        self.active_dir = Some(path.to_string());
+    }
+
     pub fn dir_name_of(&self, path: &str) -> Option<&str> {
         self.game_dirs
             .iter()
@@ -590,20 +635,20 @@ impl Settings {
     pub fn rename_dir(&mut self, path: &str, name: &str) -> Result<(), String> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(t!("errors.version.nameEmpty").to_string());
+            return Err(t!("errors.input.nameEmpty").to_string());
         }
         let idx = self
             .game_dirs
             .iter()
             .position(|d| d.path == path)
-            .ok_or_else(|| t!("errors.version.folderMissing").to_string())?;
+            .ok_or_else(|| t!("errors.gamedirs.dirMissing").to_string())?;
         if self
             .game_dirs
             .iter()
             .enumerate()
             .any(|(i, d)| i != idx && d.name == name)
         {
-            return Err(t!("errors.version.nameExists", name = name.to_string()).to_string());
+            return Err(t!("errors.gamedirs.nameExists", name = name).to_string());
         }
         self.game_dirs[idx].name = name.to_string();
         Ok(())
@@ -615,5 +660,38 @@ impl Settings {
         if self.active_dir.as_deref() == Some(path) {
             self.active_dir = self.game_dirs.first().map(|d| d.path.clone());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Settings;
+
+    #[test]
+    fn add_dir_appends_instead_of_replacing() {
+        let mut settings = Settings::default();
+        settings.add_dir("first", "C:/one").unwrap();
+        settings.add_dir("second", "C:/two").unwrap();
+        assert_eq!(settings.game_dirs.len(), 2);
+        assert_eq!(settings.game_dirs[0].name, "first");
+        assert_eq!(settings.game_dirs[1].name, "second");
+    }
+
+    #[test]
+    fn add_dir_rejects_duplicate_name_or_path() {
+        let mut settings = Settings::default();
+        settings.add_dir("first", "C:/one").unwrap();
+        assert!(settings.add_dir("first", "C:/two").is_err());
+        assert!(settings.add_dir("second", "C:/one").is_err());
+        assert_eq!(settings.game_dirs.len(), 1);
+    }
+
+    #[test]
+    fn activate_dir_points_at_selected_folder() {
+        let mut settings = Settings::default();
+        settings.add_dir("first", "C:/one").unwrap();
+        settings.add_dir("second", "C:/two").unwrap();
+        settings.activate_dir("C:/two");
+        assert_eq!(settings.active_dir.as_deref(), Some("C:/two"));
     }
 }

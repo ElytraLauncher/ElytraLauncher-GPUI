@@ -71,6 +71,10 @@ impl Shell {
 
     fn popup_modal_active(&self) -> bool {
         self.rename_open
+            || self.add_open
+            || self.version_rename_open
+            || self.version_delete_target.is_some()
+            || self.instance_batch_delete.is_some()
             || self.pending_delete.is_some()
             || self.accounts.relay_confirm_open
             || self.install.loader_open

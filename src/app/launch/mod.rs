@@ -1,4 +1,6 @@
 use super::*;
+use crate::app::settings::download;
+use crate::tools::minecraft_languages_data;
 use elytra_domain::constants;
 use elytra_domain::jdk::model::{JdkOptions, JdkScanCache, JdkSelection};
 use elytra_domain::launcher::args::{LaunchRequest as DomainLaunchRequest, build_launch_command};
@@ -161,9 +163,8 @@ impl Shell {
         };
         let mut jvm_args = self.launch.jvm_args.clone();
         jvm_args.extend(extra_gc_args);
-        let game_language = crate::tools::minecraft_languages_data::normalize_game_language(
-            &self.settings.launch.game_lang,
-        );
+        let game_language =
+            minecraft_languages_data::normalize_game_language(&self.settings.launch.game_lang);
         let options = LaunchOptions {
             memory: if self.settings.launch.mem_mode == "Auto" {
                 MemoryMode::Auto
@@ -209,7 +210,7 @@ impl Shell {
                 jdks: self.jdk_list.clone(),
             },
         );
-        crate::app::settings::download::sync(&self.game_dir);
+        download::sync(&self.game_dir);
 
         let prep =
             match elytra_domain::util::block_on(elytra_domain::launcher::process::prepare_launch(

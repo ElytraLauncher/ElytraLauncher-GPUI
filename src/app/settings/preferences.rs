@@ -1,21 +1,48 @@
 use crate::app::model::jdk;
 use crate::app::model::{resources, versions};
+use crate::app::settings::download;
 use crate::app::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
 use crate::app::*;
+use crate::ui::pages::instance::{DetailTab, LaunchTab};
+use elytra_domain::game::version::watch;
 
 impl Shell {
     pub(crate) fn set_game_dir(&mut self, path: PathBuf) {
-        self.settings.ensure_dir(&path.display().to_string());
+        let path_text = path.display().to_string();
+        let previous = self
+            .selected
+            .and_then(|index| self.versions.get(index))
+            .map(|version| version.id.clone());
+        self.settings.ensure_dir(&path_text);
+        self.settings.activate_dir(&path_text);
         self.settings.save();
         self.game_dir_name = self
             .settings
-            .dir_name_of(&path.display().to_string())
+            .dir_name_of(&path_text)
             .unwrap_or_default()
             .to_string();
         self.game_dir = path;
+        // 领域层的 minecraft_dir 必须跟随，否则 rename/delete/repair 会作用到旧目录。
+        download::sync(&self.game_dir);
+        watch::retarget();
         self.versions = versions::scan_versions(&self.game_dir);
-        self.selected = (!self.versions.is_empty()).then_some(0);
+        self.selected = previous
+            .and_then(|id| self.versions.iter().position(|version| version.id == id))
+            .or((!self.versions.is_empty()).then_some(0));
+        self.ensure_launch_tab_for_selection();
         self.refresh_launch_items();
+    }
+
+    /// 当前版本不支持所选资源 tab（如原版没有 Mod）时退回存档。
+    pub(crate) fn ensure_launch_tab_for_selection(&mut self) {
+        let available = self
+            .selected
+            .and_then(|index| self.versions.get(index))
+            .map(LaunchTab::available)
+            .unwrap_or_else(|| vec![LaunchTab::Saves]);
+        if !available.contains(&self.launch_tab) {
+            self.launch_tab = LaunchTab::Saves;
+        }
     }
 
     pub(crate) fn add_jvm_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -107,23 +134,6 @@ impl Shell {
         Some(self.game_dir.join("versions").join(&version.id))
     }
 
-    pub(crate) fn toggle_resource(&mut self, kind: &str, name: &str) {
-        let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
-            return;
-        };
-        let enabled = dir.join(name);
-        let disabled = dir.join(format!("{name}.disabled"));
-        let result = if enabled.exists() {
-            std::fs::rename(&enabled, &disabled)
-        } else {
-            std::fs::rename(&disabled, &enabled)
-        };
-        if let Err(err) = result {
-            self.push_sys_log(t!("logs.toggleResourceFailed", error = err.to_string()).to_string());
-        }
-        self.refresh_detail_items();
-    }
-
     pub(crate) fn delete_resource(&mut self, kind: &str, name: &str) {
         let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
             return;
@@ -146,19 +156,45 @@ impl Shell {
     }
 
     pub(crate) fn refresh_launch_items(&mut self) {
+        watch::set_focus(
+            self.selected
+                .and_then(|index| self.versions.get(index))
+                .map(|version| version.id.clone()),
+        );
+        self.ensure_launch_tab_for_selection();
         let Some(dir) = self.current_version_dir() else {
             self.detail_items.clear();
+            self.world_entries.clear();
             return;
         };
-        self.detail_items = resources::scan_resources(&dir, self.launch_tab.dir_name());
+        if self.launch_tab == LaunchTab::Saves {
+            self.detail_items.clear();
+            self.world_entries = versions::scan_world_entries(&dir);
+        } else {
+            self.world_entries.clear();
+            self.detail_items = resources::scan_resources(&dir, self.launch_tab.dir_name());
+        }
     }
 
     pub(crate) fn refresh_detail_items(&mut self) {
+        watch::set_focus(
+            self.selected
+                .and_then(|index| self.versions.get(index))
+                .map(|version| version.id.clone()),
+        );
+        self.instance_selected.clear();
         let Some(dir) = self.current_version_dir() else {
             self.detail_items.clear();
+            self.world_entries.clear();
             return;
         };
-        self.detail_items = resources::scan_resources(&dir, self.detail_tab.dir_name());
+        if self.detail_tab == DetailTab::Saves {
+            self.detail_items.clear();
+            self.world_entries = versions::scan_world_entries(&dir);
+        } else {
+            self.world_entries.clear();
+            self.detail_items = resources::scan_resources(&dir, self.detail_tab.dir_name());
+        }
     }
 
     pub(crate) fn add_auto_step(

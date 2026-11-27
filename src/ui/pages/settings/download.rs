@@ -6,6 +6,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::app::settings::download as download_settings;
 use crate::ui::theme::*;
 
 use crate::ui::components::activation::ActivateExt;
@@ -63,7 +64,7 @@ impl Shell {
                 this.settings.download.community_mode = value.into();
                 this.settings.download.jdk_mode = value.into();
                 this.settings.save();
-                crate::app::settings::download::sync(&this.game_dir);
+                download_settings::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -120,7 +121,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.source_mode = values[index].into();
                 this.settings.save();
-                crate::app::settings::download::sync(&this.game_dir);
+                download_settings::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -153,7 +154,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.community_mode = values[index].into();
                 this.settings.save();
-                crate::app::settings::download::sync(&this.game_dir);
+                download_settings::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -184,7 +185,7 @@ impl Shell {
                 let values = ["auto", "official_only", "mirror_only"];
                 this.settings.download.jdk_mode = values[index].into();
                 this.settings.save();
-                crate::app::settings::download::sync(&this.game_dir);
+                download_settings::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -215,7 +216,7 @@ impl Shell {
                 let values = ["auto", "system", "direct"];
                 this.settings.download.network_mode = values[index].into();
                 this.settings.save();
-                crate::app::settings::download::sync(&this.game_dir);
+                download_settings::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -240,7 +241,7 @@ impl Shell {
             std::rc::Rc::new(|index, this, cx| {
                 this.settings.download.translate_mode = if index == 1 { "en" } else { "zh" }.into();
                 this.settings.save();
-                crate::app::settings::download::sync(&this.game_dir);
+                download_settings::sync(&this.game_dir);
                 cx.notify();
             }),
             cx,
@@ -255,7 +256,7 @@ impl Shell {
         .on_click(cx.listener(|this, _, _, cx| {
             this.settings.download.show_release_only = !this.settings.download.show_release_only;
             this.settings.save();
-            crate::app::settings::download::sync(&this.game_dir);
+            download_settings::sync(&this.game_dir);
             cx.notify();
         }));
         let threads_slider = controls::slider(self, &self.threads_slider, false);

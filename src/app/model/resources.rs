@@ -14,6 +14,8 @@ pub fn scan_resources(version_dir: &Path, kind: &str) -> Vec<ResourceItem> {
     let Ok(entries) = std::fs::read_dir(version_dir.join(kind)) else {
         return Vec::new();
     };
+    let mods_tab = kind == "mods";
+    let worlds_tab = kind == "saves";
     let mut items: Vec<ResourceItem> = entries
         .flatten()
         .filter_map(|entry| {
@@ -26,6 +28,13 @@ pub fn scan_resources(version_dir: &Path, kind: &str) -> Vec<ResourceItem> {
                 None => (raw, true),
             };
             let meta = entry.metadata().ok()?;
+            // 与旧版一致：Mod 列表只收 jar，存档列表只收目录。
+            if mods_tab && !name.to_lowercase().ends_with(".jar") {
+                return None;
+            }
+            if worlds_tab && !meta.is_dir() {
+                return None;
+            }
             Some(ResourceItem {
                 name,
                 is_dir: meta.is_dir(),

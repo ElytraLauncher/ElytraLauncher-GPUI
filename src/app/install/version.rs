@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::app::settings::download;
 use elytra_domain::config::downloader::DownloaderConfig;
 use elytra_domain::game::resource::extract::matches_rules;
 use elytra_domain::game::version::manifest::fetch_version_list;
@@ -18,7 +19,7 @@ pub struct InstallProgress {
 }
 
 pub fn fetch_manifest() -> Result<VersionManifest, String> {
-    let config = crate::app::settings::download::downloader_config();
+    let config = download::downloader_config();
     elytra_domain::util::block_on(fetch_version_list(&config)).map_err(|error| error.to_string())
 }
 
@@ -36,7 +37,7 @@ pub fn install_version(
     progress: &mut dyn FnMut(InstallProgress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let config = crate::app::settings::download::downloader_config_for(game_dir);
+    let config = download::downloader_config_for(game_dir);
     let entries = elytra_domain::util::block_on(fetch_version_list(&config))
         .map_err(|error| error.to_string())?;
     let entry = entries

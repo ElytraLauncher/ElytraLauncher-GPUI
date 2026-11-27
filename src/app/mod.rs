@@ -1,13 +1,20 @@
 //! 应用主体：状态、导航与页面组合。
 
 use crate::app::install::version::InstallProgress;
+use crate::app::model::community::CommunityCategoryState;
 use crate::app::model::resources::ResourceItem;
-use crate::app::model::versions::VersionEntry;
+use crate::app::model::versions::{VersionEntry, WorldEntry};
 use crate::app::settings::Settings;
+use crate::app::settings::online::OnlineNodeCheck;
+use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
 use crate::ui::motion::HoverState;
 use crate::ui::skin::avatar::steve_avatar;
 use crate::ui::skin::skin3d::{render_skin, render_skin_preview_animated};
+use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
+use elytra_domain::game::version::upgrade::InstanceUpgradeInfo;
 use elytra_domain::jdk::model::JdkInfo;
+use elytra_domain::launcher::auto_tasks::model::AutoTasks;
+use elytra_domain::launcher::model::InstanceLaunchOptions;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
@@ -22,11 +29,13 @@ mod account;
 mod community_search;
 pub(crate) mod init;
 mod install;
+mod instance_settings;
 pub(crate) mod launch;
 pub(crate) mod model;
 pub(crate) mod settings;
 pub(crate) mod shell;
 mod skin;
+mod watch;
 pub(crate) use skin::PaintPickerPart;
 mod tools;
 pub(crate) use shell::popups::PopupId;
@@ -139,20 +148,96 @@ pub(crate) struct Shell {
     pub(crate) launch_tab: LaunchTab,
     pub(crate) game_dir: PathBuf,
     pub(crate) detail_items: Vec<ResourceItem>,
-    pub(crate) community_searches: Vec<crate::app::model::community::CommunityCategoryState>,
+    pub(crate) world_entries: Vec<WorldEntry>,
+    pub(crate) community_searches: Vec<CommunityCategoryState>,
     pub(crate) community_icons: HashMap<String, Arc<RenderImage>>,
     pub(crate) community_icon_lru: RefCell<VecDeque<String>>,
     pub(crate) community_icon_pending: HashSet<String>,
     pub(crate) instance_search: Entity<InputState>,
     pub(crate) detail_search: Entity<InputState>,
+    pub(crate) instance_selected: HashSet<String>,
+    pub(crate) instance_batch_delete: Option<(String, Vec<String>)>,
+    pub(crate) instance_updates: Vec<ModUpdate>,
+    pub(crate) instance_updates_checking: bool,
+    pub(crate) instance_updates_checked: bool,
+    pub(crate) instance_updates_for: Option<String>,
+    pub(crate) instance_mod_tab: usize,
+    pub(crate) instance_updating: HashSet<String>,
+    pub(crate) instance_file_details: HashMap<String, elytra_domain::game::updates::ModFileDetail>,
+    pub(crate) instance_file_details_loading: bool,
+    pub(crate) instance_file_details_network_error: bool,
+    pub(crate) instance_file_details_for: Option<String>,
+    pub(crate) instance_file_identify_pending: HashSet<String>,
+    pub(crate) instance_file_identify_failed: HashSet<String>,
+    pub(crate) instance_file_detail_cache:
+        HashMap<String, HashMap<String, elytra_domain::game::updates::ModFileDetail>>,
+    pub(crate) instance_file_detail_complete: HashSet<String>,
+    pub(crate) instance_file_detail_gen: u64,
+    pub(crate) instance_server_input: Entity<InputState>,
+    pub(crate) instance_port_input: Entity<InputState>,
+    pub(crate) instance_server_loaded_for: Option<String>,
+    pub(crate) instance_server_saved: bool,
+    pub(crate) instance_server_save_gen: u64,
+    pub(crate) instance_log: Option<String>,
+    pub(crate) instance_log_loading: bool,
+    pub(crate) instance_launch_loaded_for: Option<String>,
+    pub(crate) instance_launch_global: Option<InstanceLaunchOptions>,
+    pub(crate) instance_launch_draft: Option<InstanceLaunchOptions>,
+    pub(crate) instance_launch_title_input: Entity<InputState>,
+    pub(crate) instance_launch_width_input: Entity<InputState>,
+    pub(crate) instance_launch_height_input: Entity<InputState>,
+    pub(crate) instance_jvm_arg_input: Entity<InputState>,
+    pub(crate) instance_game_arg_input: Entity<InputState>,
+    pub(crate) instance_jvm_args_scroll: ScrollHandle,
+    pub(crate) instance_game_args_scroll: ScrollHandle,
+    pub(crate) instance_launch_mem_slider: Entity<SliderState>,
+    pub(crate) instance_launch_saved: bool,
+    pub(crate) instance_launch_saving: bool,
+    pub(crate) instance_launch_syncing: bool,
+    pub(crate) instance_launch_save_rev: u64,
+    pub(crate) instance_auto_loaded_for: Option<String>,
+    pub(crate) instance_auto_global: AutoTasks,
+    pub(crate) instance_auto_draft: AutoTasks,
+    pub(crate) instance_auto_custom: bool,
+    pub(crate) instance_auto_cmd_inputs: HashMap<(usize, usize), Entity<InputState>>,
+    pub(crate) instance_auto_timeout_inputs: HashMap<(usize, usize), Entity<InputState>>,
+    pub(crate) instance_auto_keep_inputs: HashMap<(usize, usize), Entity<InputState>>,
+    pub(crate) instance_auto_worlds: Vec<String>,
+    pub(crate) instance_auto_running: Option<usize>,
+    pub(crate) instance_auto_progress: Option<(u32, u32, String, String)>,
+    pub(crate) instance_auto_saved: bool,
+    pub(crate) instance_upgrade_info: Option<InstanceUpgradeInfo>,
+    pub(crate) instance_upgrade_loading: bool,
+    pub(crate) instance_upgrade_error: Option<String>,
+    pub(crate) instance_upgrade_target_mc: String,
+    pub(crate) instance_upgrade_target_loader: String,
+    pub(crate) instance_upgrade_loader_version: String,
+    pub(crate) instance_upgrade_loader_versions: Vec<String>,
+    pub(crate) instance_upgrade_loader_loading: bool,
+    pub(crate) instance_upgrade_report: Option<UpgradeReport>,
+    pub(crate) instance_upgrade_checking: bool,
+    pub(crate) instance_upgrade_disable_incompatible: bool,
+    pub(crate) instance_upgrade_disable_unknown: bool,
+    pub(crate) instance_upgrade_running: bool,
     pub(crate) instance_expanded: bool,
     pub(crate) instance_closing: bool,
     pub(crate) instance_detail: bool,
     pub(crate) dir_menu_open: bool,
     pub(crate) dir_menu_closing: bool,
+    pub(crate) dir_menu_target: Option<String>,
+    pub(crate) add_open: bool,
+    pub(crate) add_state: Entity<InputState>,
+    pub(crate) add_path: String,
+    pub(crate) add_error: Option<String>,
+    pub(crate) dir_error: Option<String>,
     pub(crate) rename_open: bool,
     pub(crate) game_dir_name: String,
     pub(crate) rename_target: Option<String>,
+    pub(crate) version_rename_open: bool,
+    pub(crate) version_rename_state: Entity<InputState>,
+    pub(crate) version_rename_target: Option<String>,
+    pub(crate) version_rename_error: Option<String>,
+    pub(crate) version_delete_target: Option<String>,
     pub(crate) pending_delete: Option<(String, String)>,
     pub(crate) settings_tab: SettingsTab,
     pub(crate) open_select: Option<SharedString>,
@@ -203,10 +288,10 @@ pub(crate) struct Shell {
     pub(crate) jdk_auto: bool,
     pub(crate) jdk_selected: Option<String>,
     pub(crate) jdk_download_major: u32,
-    pub(crate) online_checks: Vec<crate::app::settings::online::OnlineNodeCheck>,
+    pub(crate) online_checks: Vec<OnlineNodeCheck>,
     pub(crate) online_checking: bool,
-    pub(crate) update_state: crate::app::settings::update::UpdateState,
-    pub(crate) update_info: Option<crate::app::settings::update::LauncherUpdateInfo>,
+    pub(crate) update_state: UpdateState,
+    pub(crate) update_info: Option<LauncherUpdateInfo>,
     pub(crate) update_error: Option<String>,
     pub(crate) versions: Vec<VersionEntry>,
     pub(crate) sys_log: Vec<String>,
@@ -424,6 +509,26 @@ impl Render for Shell {
             }))
             .child(if self.rename_open {
                 self.rename_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.add_open {
+                self.add_dir_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.version_rename_open {
+                self.version_rename_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.version_delete_target.is_some() {
+                self.version_delete_dialog(window, cx)
+            } else {
+                div().into_any_element()
+            })
+            .child(if self.instance_batch_delete.is_some() {
+                self.instance_delete_dialog(window, cx)
             } else {
                 div().into_any_element()
             })

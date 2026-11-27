@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use crate::platform::dialogs;
 pub use elytra_domain::jdk::model::JdkInfo;
 
 /// 自动扫描本机 JDK；`runtime_root` 为当前激活游戏目录下的自管理运行时。
@@ -25,5 +26,5 @@ pub fn scan_custom_dir(path: &str) -> Result<Vec<JdkInfo>, String> {
 
 /// 打开系统文件夹选择框；取消或平台不支持时返回 None。
 pub fn pick_folder() -> Option<PathBuf> {
-    crate::platform::dialogs::pick_folder()
+    dialogs::pick_folder()
 }

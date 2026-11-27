@@ -7,8 +7,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::theme::*;
 
-use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
 use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, loading_line, status_line};
 
@@ -243,84 +242,56 @@ impl Shell {
                         .w_full()
                         .bg(rgba(self.palette.border_default)),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(spacing::N8))
-                        .child(
-                            self.settings_field_row(
-                                t!("settings.jdk.jvmArgs").to_string(),
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N8))
-                                    .child(div().flex_1().child(controls::text_field_clear(
-                                        self,
-                                        &self.launch.jvm_args_input,
-                                    )))
-                                    .child(
-                                        action_button(
-                                            self,
-                                            "jvm-add",
-                                            Some(IconName::Plus),
-                                            t!("settings.jdk.addArg").to_string(),
-                                            ButtonTone::Secondary,
-                                            ButtonSize::Md,
-                                            false,
-                                            cx,
-                                        )
-                                        .activate(
-                                            cx,
-                                            |this, window, cx| {
-                                                this.add_jvm_arg(window, cx);
-                                            },
-                                        ),
-                                    )
-                                    .into_any_element(),
+                .child(self.settings_field_row(
+                    t!("settings.jdk.jvmArgs").to_string(),
+                    args_editor(
+                        self,
+                        ArgsEditorSpec {
+                            input: &self.launch.jvm_args_input,
+                            items: &self.launch.jvm_args,
+                            scroll: &self.launch.jvm_args_scroll,
+                            add_id: "jvm-add",
+                            list_id: "jvm-arg-list",
+                            remove_prefix: "jvm-arg-remove",
+                            on_add: std::rc::Rc::new(
+                                |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+                                    this.add_jvm_arg(window, cx);
+                                },
                             ),
-                        )
-                        .child(self.arg_list(true, cx)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(spacing::N8))
-                        .child(
-                            self.settings_field_row(
-                                t!("settings.jdk.gameArgs").to_string(),
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N8))
-                                    .child(div().flex_1().child(controls::text_field_clear(
-                                        self,
-                                        &self.launch.game_args_input,
-                                    )))
-                                    .child(
-                                        action_button(
-                                            self,
-                                            "game-add",
-                                            Some(IconName::Plus),
-                                            t!("settings.jdk.addArg").to_string(),
-                                            ButtonTone::Secondary,
-                                            ButtonSize::Md,
-                                            false,
-                                            cx,
-                                        )
-                                        .activate(
-                                            cx,
-                                            |this, window, cx| {
-                                                this.add_game_arg(window, cx);
-                                            },
-                                        ),
-                                    )
-                                    .into_any_element(),
+                            on_remove: std::rc::Rc::new(
+                                |this: &mut Shell, index: usize, _cx: &mut Context<Shell>| {
+                                    this.remove_jvm_arg(index);
+                                },
                             ),
-                        )
-                        .child(self.arg_list(false, cx)),
-                )
+                        },
+                        cx,
+                    ),
+                ))
+                .child(self.settings_field_row(
+                    t!("settings.jdk.gameArgs").to_string(),
+                    args_editor(
+                        self,
+                        ArgsEditorSpec {
+                            input: &self.launch.game_args_input,
+                            items: &self.launch.game_args,
+                            scroll: &self.launch.game_args_scroll,
+                            add_id: "game-add",
+                            list_id: "game-arg-list",
+                            remove_prefix: "game-arg-remove",
+                            on_add: std::rc::Rc::new(
+                                |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+                                    this.add_game_arg(window, cx);
+                                },
+                            ),
+                            on_remove: std::rc::Rc::new(
+                                |this: &mut Shell, index: usize, _cx: &mut Context<Shell>| {
+                                    this.remove_game_arg(index);
+                                },
+                            ),
+                        },
+                        cx,
+                    ),
+                ))
                 .child(self.settings_field_row(
                     t!("settings.jdk.memoryManagement").to_string(),
                     div().w(px(240.)).child(gc_select).into_any_element(),

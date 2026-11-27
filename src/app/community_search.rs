@@ -3,16 +3,13 @@
 use std::time::Duration;
 
 use super::*;
-use crate::app::model::community::CommunityItem;
+use crate::app::model::community::{CommunityCategoryState, CommunityItem};
 use crate::ui::pages::download::DownloadTab;
 use elytra_domain::game::community::{CommunitySearchPage, SearchQuery, search_community};
 use futures::StreamExt;
 
 impl Shell {
-    pub(crate) fn community_state(
-        &self,
-        tab: DownloadTab,
-    ) -> Option<&crate::app::model::community::CommunityCategoryState> {
+    pub(crate) fn community_state(&self, tab: DownloadTab) -> Option<&CommunityCategoryState> {
         tab.community_index()
             .and_then(|index| self.community_searches.get(index))
     }

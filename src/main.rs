@@ -19,11 +19,15 @@ use ui::theme::*;
 
 rust_i18n::i18n!("locales", fallback = "zh-CN");
 
+/// 构建期从 `.env` 注入；缺失时回退到用户 key。
+const CURSEFORGE_API_KEY: Option<&str> = option_env!("ELYTRA_CURSEFORGE_API_KEY");
+
 fn main() {
     // core 是进程级单例；在读取配置、调用下载/认证前完成身份与运行时注入。
     let _ = elytra_domain::host::init(elytra_domain::host::Config {
         identity: elytra_domain::host::Identity {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
+            curseforge_key: CURSEFORGE_API_KEY.map(str::to_string),
             ..Default::default()
         },
         ..Default::default()

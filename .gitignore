@@ -1,6 +1,9 @@
 target/
 *.pdb
 *.log
+.env
+.env.local
+.env.*.local
 shot.png
 crop.png
 *.err

@@ -6,6 +6,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::app::settings::update::UpdateState;
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card;
@@ -29,13 +30,13 @@ impl Shell {
 
         let copy_info = format!("Elytra Launcher {version}");
         let update_status: AnyElement = match self.update_state {
-            crate::app::settings::update::UpdateState::Checking => status_line(
+            UpdateState::Checking => status_line(
                 self,
                 AlertTone::Info,
                 t!("settings.about.checkingUpdate").to_string(),
                 None,
             ),
-            crate::app::settings::update::UpdateState::Available => {
+            UpdateState::Available => {
                 if let Some(info) = &self.update_info {
                     let download = div()
                         .id("ab-update-download")
@@ -70,7 +71,7 @@ impl Shell {
                     div().into_any_element()
                 }
             }
-            crate::app::settings::update::UpdateState::Latest => div()
+            UpdateState::Latest => div()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N4))
@@ -82,13 +83,13 @@ impl Shell {
                     None,
                 ))
                 .into_any_element(),
-            crate::app::settings::update::UpdateState::None => status_line(
+            UpdateState::None => status_line(
                 self,
                 AlertTone::Info,
                 t!("settings.about.noRelease").to_string(),
                 None,
             ),
-            crate::app::settings::update::UpdateState::Error => status_line(
+            UpdateState::Error => status_line(
                 self,
                 AlertTone::Danger,
                 self.update_error
@@ -96,7 +97,7 @@ impl Shell {
                     .unwrap_or_else(|| t!("settings.about.checkFailed").to_string()),
                 None,
             ),
-            crate::app::settings::update::UpdateState::Idle => div().into_any_element(),
+            UpdateState::Idle => div().into_any_element(),
         };
         let update_notify = controls::check_toggle(
             self,
@@ -252,9 +253,7 @@ impl Shell {
                                     self,
                                     "ab-quick-update",
                                     Some(IconName::RefreshCw),
-                                    if self.update_state
-                                        == crate::app::settings::update::UpdateState::Checking
-                                    {
+                                    if self.update_state == UpdateState::Checking {
                                         t!("settings.about.checkingUpdate").to_string()
                                     } else {
                                         t!("settings.about.checkUpdate").to_string()

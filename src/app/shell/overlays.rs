@@ -8,6 +8,10 @@ impl Shell {
         }
         let open = match id {
             "rename" => self.rename_open,
+            "add" => self.add_open,
+            "version-rename" => self.version_rename_open,
+            "version-delete" => self.version_delete_target.is_some(),
+            "instance-delete" => self.instance_batch_delete.is_some(),
             "delete" => self.pending_delete.is_some(),
             "relay" => self.accounts.relay_confirm_open,
             "quit" => self.close_confirm_open,
@@ -26,6 +30,10 @@ impl Shell {
                 if this.dialog_closing == Some(id) {
                     match id {
                         "rename" => this.rename_open = false,
+                        "add" => this.add_open = false,
+                        "version-rename" => this.version_rename_open = false,
+                        "version-delete" => this.version_delete_target = None,
+                        "instance-delete" => this.instance_batch_delete = None,
                         "delete" => this.pending_delete = None,
                         "relay" => this.accounts.relay_confirm_open = false,
                         "quit" => this.close_confirm_open = false,
@@ -98,6 +106,9 @@ impl Shell {
                 .await;
             this.update(cx, |this, cx| {
                 this.dir_menu_closing = false;
+                if !this.dir_menu_open {
+                    this.dir_menu_target = None;
+                }
                 cx.notify();
             })
             .ok();

@@ -20,14 +20,24 @@ impl Shell {
             self.close_all_menus(cx);
             return;
         }
-        if self.rename_open || self.pending_delete.is_some() || self.accounts.relay_confirm_open {
-            let id = if self.rename_open {
-                "rename"
-            } else if self.pending_delete.is_some() {
-                "delete"
-            } else {
-                "relay"
-            };
+        let modal = if self.rename_open {
+            Some("rename")
+        } else if self.add_open {
+            Some("add")
+        } else if self.version_rename_open {
+            Some("version-rename")
+        } else if self.version_delete_target.is_some() {
+            Some("version-delete")
+        } else if self.instance_batch_delete.is_some() {
+            Some("instance-delete")
+        } else if self.pending_delete.is_some() {
+            Some("delete")
+        } else if self.accounts.relay_confirm_open {
+            Some("relay")
+        } else {
+            None
+        };
+        if let Some(id) = modal {
             self.close_dialog(id, cx);
             return;
         }
@@ -35,13 +45,13 @@ impl Shell {
             self.instance_detail = false;
             self.active = Nav::Launch;
             self.hover_states.clear();
-            self.refresh_launch_items();
+            self.refresh_launch_items_with_details(cx);
             cx.notify();
             return;
         }
         if self.active == Nav::Launch && self.instance_detail {
             self.instance_detail = false;
-            self.refresh_launch_items();
+            self.refresh_launch_items_with_details(cx);
             cx.notify();
             return;
         }

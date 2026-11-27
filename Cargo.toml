@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3.34"
 elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.1" }
 tokio = { version = "1", features = ["full"] }

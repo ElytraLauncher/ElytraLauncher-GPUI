@@ -122,6 +122,7 @@ pub(crate) fn empty_state(shell: &Shell, spec: EmptyState) -> AnyElement {
             div()
                 .text_size(px(font::MD))
                 .text_color(rgba(shell.palette.text_secondary))
+                .text_align(TextAlign::Center)
                 .child(title),
         );
     }
@@ -131,6 +132,7 @@ pub(crate) fn empty_state(shell: &Shell, spec: EmptyState) -> AnyElement {
                 .text_size(px(font::SM))
                 .line_height(relative(font::LH_NORMAL))
                 .text_color(rgba(shell.palette.text_tertiary))
+                .text_align(TextAlign::Center)
                 .child(hint),
         );
     }

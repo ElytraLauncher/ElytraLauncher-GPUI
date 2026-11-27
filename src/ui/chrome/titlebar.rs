@@ -171,6 +171,11 @@ impl Shell {
         .on_click(cx.listener(move |this, _, _, cx| {
             this.close_all_transient_popups(cx);
             this.active = nav;
+            // 顶部导航永远进入页面本身；实例设置只能从版本详情进入。
+            if nav == Nav::InstanceManage || nav == Nav::Launch {
+                this.instance_detail = false;
+                this.hover_states.clear();
+            }
             if nav == Nav::Download
                 && this.install.vanilla_versions.is_empty()
                 && !this.install.vanilla_loading

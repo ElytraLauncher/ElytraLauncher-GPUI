@@ -6,8 +6,32 @@ use std::path::Path;
 pub struct VersionEntry {
     pub id: String,
     pub mc_version: String,
+    /// 最终 loader：优先版本 json 推断，失败回退目录名分类。
     pub loader: String,
+    /// 目录名解析出的 loader；与 `loader` 不一致时说明版本号不可信。
+    pub dir_loader: String,
     pub loader_version: String,
+}
+
+impl VersionEntry {
+    /// 数据包从 1.13 开始支持；兼容 `26.x` 这类新命名。
+    pub fn supports_datapacks(&self) -> bool {
+        let mut parts = self.mc_version.split('.').map(|part| {
+            part.parse::<u32>()
+                .unwrap_or_else(|_| part.chars().take_while(char::is_ascii_digit).count() as u32)
+        });
+        let major = parts.next().unwrap_or(0);
+        let minor = parts.next().unwrap_or(0);
+        (major, minor) >= (1, 13)
+    }
+
+    /// 仅真正的 ModLoader 版本展示 Mod 页（OptiFine 不算）。
+    pub fn is_mod_loader(&self) -> bool {
+        matches!(
+            self.loader.as_str(),
+            "fabric" | "forge" | "neoforge" | "quilt"
+        )
+    }
 }
 
 pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
@@ -22,11 +46,16 @@ pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
             continue;
         }
         let id = entry.file_name().to_string_lossy().to_string();
-        let (mc_version, loader, loader_version) = classify(&id);
+        let (mc_version, dir_loader, loader_version) = classify(&id);
+        let json_loader = elytra_domain::game::version::dir::find_version_json(&entry.path(), &id)
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .map(|text| elytra_domain::util::infer_loader_from_json(&text))
+            .filter(|loader| !loader.is_empty());
         out.push(VersionEntry {
             id,
             mc_version,
-            loader,
+            loader: json_loader.unwrap_or_else(|| dir_loader.clone()),
+            dir_loader,
             loader_version,
         });
     }
@@ -39,7 +68,7 @@ pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
     out
 }
 
-/// 扫描存档目录名（`saves/*`）。
+/// 扫描存档目录名（`saves/*`），供自动任务备份范围使用。
 pub fn scan_worlds(game_dir: &Path) -> Vec<String> {
     let dir = game_dir.join("saves");
     let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -52,6 +81,48 @@ pub fn scan_worlds(game_dir: &Path) -> Vec<String> {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     worlds.sort();
+    worlds
+}
+
+/// 存档条目：名称、最后修改时间与可选缩略图，列表按最近游玩排序。
+#[derive(Clone, Debug)]
+pub struct WorldEntry {
+    pub name: String,
+    pub last_modified: u64,
+    pub icon: Option<std::path::PathBuf>,
+}
+
+/// 版本图标（自定义 > 整合包），限制 1MB 防止异常大图拖慢首帧。
+pub fn version_icon(version_dir: &Path) -> Option<std::path::PathBuf> {
+    let path = elytra_domain::game::version::icon::version_icon_path(version_dir)?;
+    let meta = std::fs::metadata(&path).ok()?;
+    (meta.is_file() && meta.len() <= 1024 * 1024).then_some(path)
+}
+
+pub fn scan_world_entries(version_dir: &Path) -> Vec<WorldEntry> {
+    let dir = version_dir.join("saves");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut worlds: Vec<WorldEntry> = entries
+        .flatten()
+        .filter(|entry| entry.file_type().map(|t| t.is_dir()).unwrap_or(false))
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok()?;
+            let last_modified = elytra_domain::util::modified_secs(&meta);
+            let icon = entry.path().join("icon.png");
+            let icon = std::fs::metadata(&icon)
+                .ok()
+                .filter(|meta| meta.is_file() && meta.len() <= 512 * 1024)
+                .map(|_| icon);
+            Some(WorldEntry {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                last_modified,
+                icon,
+            })
+        })
+        .collect();
+    worlds.sort_by_key(|world| std::cmp::Reverse(world.last_modified));
     worlds
 }
 
