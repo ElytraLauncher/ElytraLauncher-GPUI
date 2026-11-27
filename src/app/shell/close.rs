@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -9,14 +11,14 @@ use crate::ui::theme::*;
 
 impl Shell {
     /// 标题栏关闭：按旧版策略——托盘可用时询问/隐藏/退出；无托盘时直接退出。
-    pub(crate) fn request_close(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.allow_quit || !self.tray_available {
             self.allow_quit = true;
             cx.quit();
             return;
         }
         match self.settings.launch.close_action.as_str() {
-            "tray" => tray::hide_main_window(),
+            "tray" => tray::hide_main_window(window),
             "exit" => {
                 self.allow_quit = true;
                 cx.quit();
@@ -30,7 +32,11 @@ impl Shell {
     }
 
     /// 系统关闭请求：返回 false 阻止窗口关闭。
-    pub(crate) fn should_window_close(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn should_window_close(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if self.allow_quit || tray::take_quit_requested() {
             self.allow_quit = true;
             return true;
@@ -41,7 +47,7 @@ impl Shell {
         }
         match self.settings.launch.close_action.as_str() {
             "tray" => {
-                tray::hide_main_window();
+                tray::hide_main_window(window);
                 false
             }
             "exit" => {
@@ -55,6 +61,37 @@ impl Shell {
                 false
             }
         }
+    }
+
+    /// 托盘菜单事件来自平台线程，统一轮询回主线程执行，避免跨线程持有 GPUI 窗口。
+    pub(crate) fn watch_tray_requests(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(200))
+                    .await;
+                let Ok((show, quit)) = this.update(cx, |_, _| {
+                    (tray::take_show_requested(), tray::take_quit_requested())
+                }) else {
+                    break;
+                };
+                if show {
+                    let _ = this.update(cx, |_, cx| {
+                        if let Some(window) = cx.active_window() {
+                            let _ = window.update(cx, |_, window, _| window.activate_window());
+                        }
+                    });
+                }
+                if quit {
+                    let _ = this.update(cx, |this, cx| {
+                        this.allow_quit = true;
+                        cx.quit();
+                    });
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     pub(crate) fn quit_confirm_dialog(
@@ -73,13 +110,13 @@ impl Shell {
             footer.push(dialog::cancel_button(
                 t!("common.closePrompt.tray").to_string(),
                 &self.palette,
-                cx.listener(|this, _, _, cx| {
+                cx.listener(|this, _, window, cx| {
                     if this.close_remember {
                         this.settings.launch.close_action = "tray".into();
                         this.settings.save();
                     }
                     this.close_confirm_open = false;
-                    tray::hide_main_window();
+                    tray::hide_main_window(window);
                     cx.notify();
                 }),
             ));

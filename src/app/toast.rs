@@ -2,6 +2,7 @@
 //! 定时器由 GPUI 后台执行器驱动；每次 arm 递增 token，旧计时器到点时自然失效。
 
 use std::collections::VecDeque;
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -11,6 +12,9 @@ const MAX_VISIBLE: usize = 5;
 const MIN_RESUME_MS: u64 = 600;
 /// 收起动画时长；与 UI 侧的动画保持一致。
 pub(crate) const LEAVE_MS: u64 = 280;
+const NOTIFY_INTERVAL: Duration = Duration::from_secs(2);
+
+static LAST_NOTIFY: LazyLock<Mutex<Option<Instant>>> = LazyLock::new(|| Mutex::new(None));
 
 pub(crate) struct ToastItem {
     pub(crate) id: u64,
@@ -33,6 +37,43 @@ impl Shell {
     /// 弹出一条提示；同屏已满则排队。`message` 由调用方负责本地化。
     pub(crate) fn show_toast(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         self.show_toast_ms(message, DEFAULT_MS, cx);
+    }
+
+    /// 窗口失焦时才发系统通知；2 秒节流，避免批量任务连续弹窗。
+    pub(crate) fn notify_if_unfocused(
+        &self,
+        title: impl Into<String>,
+        body: impl Into<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let body = body.into();
+        if body.trim().is_empty() {
+            return;
+        }
+        let focused = cx
+            .active_window()
+            .and_then(|window| {
+                window
+                    .update(cx, |_, window, _| window.is_window_active())
+                    .ok()
+            })
+            .unwrap_or(false);
+        if focused {
+            return;
+        }
+        let last = &*LAST_NOTIFY;
+        if let Ok(mut last) = last.lock() {
+            if last.is_some_and(|at| at.elapsed() < NOTIFY_INTERVAL) {
+                return;
+            }
+            *last = Some(Instant::now());
+        }
+        cx.show_system_notification(SystemNotification {
+            tag: "elytra-task".into(),
+            title: title.into().into(),
+            body: body.into(),
+            actions: Vec::new(),
+        });
     }
 
     pub(crate) fn show_toast_ms(

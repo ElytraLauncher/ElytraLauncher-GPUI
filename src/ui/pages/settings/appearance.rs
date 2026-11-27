@@ -301,6 +301,7 @@ impl Shell {
                         rust_i18n::set_locale("zh-CN");
                     }
                 }
+                crate::platform::tray::refresh_labels();
                 this.settings.save();
                 cx.notify();
             }),

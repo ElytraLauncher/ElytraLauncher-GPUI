@@ -1,4 +1,4 @@
-//! 系统对话框（Windows IFileOpenDialog）。
+//! 系统文件对话框：Windows 使用 IFileOpenDialog，macOS/Linux 使用 rfd 的桌面后端。
 
 use std::path::PathBuf;
 
@@ -40,8 +40,12 @@ fn open_dialog(pick_folders: bool) -> Option<PathBuf> {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = pick_folders;
-        None
+        let dialog = rfd::FileDialog::new();
+        if pick_folders {
+            dialog.pick_folder()
+        } else {
+            dialog.pick_file()
+        }
     }
 }
 
@@ -94,7 +98,9 @@ pub fn save_file(default_name: &str) -> Option<PathBuf> {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = default_name;
-        None
+        rfd::FileDialog::new()
+            .set_file_name(default_name)
+            .add_filter("PNG", &["png"])
+            .save_file()
     }
 }

@@ -1,4 +1,4 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 //! Elytra 的 GPUI 重写：入口、i18n、单实例与窗口。
 
@@ -10,12 +10,14 @@ mod ui;
 
 use std::sync::Arc;
 
+use futures::StreamExt;
 use gpui_kit::component::Root;
 use gpui_kit::*;
 
 use app::settings::Settings;
 use app::{Escape, NavigateBack, Shell};
 use platform::system;
+use platform::window_state;
 use ui::theme::*;
 
 rust_i18n::i18n!("locales", fallback = "zh-CN");
@@ -24,6 +26,7 @@ rust_i18n::i18n!("locales", fallback = "zh-CN");
 const CURSEFORGE_API_KEY: Option<&str> = option_env!("ELYTRA_CURSEFORGE_API_KEY");
 
 fn main() {
+    elytra_domain::logging::init();
     // core 是进程级单例；在读取配置、调用下载/认证前完成身份与运行时注入。
     let _ = elytra_domain::host::init(elytra_domain::host::Config {
         identity: elytra_domain::host::Identity {
@@ -47,6 +50,7 @@ fn main() {
         system::focus_existing_window(system::WINDOW_TITLE);
         std::process::exit(0);
     }
+    let activation_rx = system::start_activation_listener();
 
     application().with_assets(app_assets::AppAssets).run(|cx| {
         init(cx);
@@ -60,41 +64,64 @@ fn main() {
 
         // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关
         cx.set_reduce_motion(false);
-        cx.set_app_identity("xyz.bridgefish.elytra.probe", "Elytra Probe");
+        cx.set_app_identity("xyz.bridgefish.elytra", "Elytra");
+        let saved_window = window_state::load();
+        let default_bounds = cx
+            .primary_display()
+            .map(|display| {
+                let screen = display.bounds();
+                let visible = display.visible_bounds();
+                let center = point(
+                    screen.center().x - visible.origin.x,
+                    screen.center().y - visible.origin.y,
+                );
+                Bounds::centered_at(center, size(px(size::WINDOW_W), px(size::WINDOW_H)))
+            })
+            .unwrap_or_else(|| {
+                Bounds::centered(None, size(px(size::WINDOW_W), px(size::WINDOW_H)), cx)
+            });
+        let window_bounds = saved_window
+            .map(|state| state.bounds())
+            .filter(|candidate| {
+                cx.displays().iter().any(|display| {
+                    let visible = display.visible_bounds();
+                    let overlap = candidate.intersect(&visible);
+                    f32::from(overlap.size.width) > 1.0 && f32::from(overlap.size.height) > 1.0
+                })
+            })
+            .unwrap_or(default_bounds);
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions {
                 title: Some(system::WINDOW_TITLE.into()),
                 appears_transparent: true,
                 ..Default::default()
             }),
-            window_bounds: Some(WindowBounds::Windowed(
-                cx.primary_display()
-                    .map(|display| {
-                        let screen = display.bounds();
-                        let visible = display.visible_bounds();
-                        let center = point(
-                            screen.center().x - visible.origin.x,
-                            screen.center().y - visible.origin.y,
-                        );
-                        Bounds::centered_at(center, size(px(size::WINDOW_W), px(size::WINDOW_H)))
-                    })
-                    .unwrap_or_else(|| {
-                        Bounds::centered(None, size(px(size::WINDOW_W), px(size::WINDOW_H)), cx)
-                    }),
-            )),
+            window_bounds: Some(WindowBounds::Windowed(window_bounds)),
             icon: app_assets::embedded("assets/icon.png")
                 .and_then(|bytes| image::load_from_memory(&bytes).ok())
                 .map(|image| Arc::new(image.to_rgba8())),
             window_background: WindowBackgroundAppearance::Transparent,
             is_resizable: true,
-            window_min_size: Some(size(px(size::WINDOW_W), px(size::WINDOW_H))),
+            window_min_size: Some(size(px(900.0), px(560.0))),
             is_movable: true,
             is_minimizable: true,
             app_owns_titlebar_drag: true,
             ..Default::default()
         };
-        open_window(options, cx, |window, cx| {
+        open_window(options, cx, move |window, cx| {
             let shell = cx.new(|cx| Shell::new(window, cx, settings));
+            if let Some(mut activation_rx) = activation_rx {
+                cx.spawn(async move |cx| {
+                    while activation_rx.next().await.is_some() {
+                        cx.update(|cx| {
+                            if let Some(window) = cx.active_window() {
+                                let _ = window.update(cx, |_, window, _| window.activate_window());
+                            }
+                        });
+                    }
+                })
+                .detach();
+            }
             let back_target = shell.downgrade();
             cx.on_action(move |_: &NavigateBack, cx| {
                 let _ = back_target.update(cx, |shell, cx| shell.navigate_back(cx));
@@ -106,11 +133,15 @@ fn main() {
                 }
             });
             let close_target = shell.downgrade();
-            window.on_window_should_close(cx, move |_window, cx| {
+            window.on_window_should_close(cx, move |window, cx| {
+                window_state::save(window.window_bounds());
                 close_target
-                    .update(cx, |shell, cx| shell.should_window_close(cx))
+                    .update(cx, |shell, cx| shell.should_window_close(window, cx))
                     .unwrap_or(true)
             });
+            if saved_window.is_some_and(|state| state.maximized) {
+                window.zoom_window();
+            }
             cx.new(|cx| Root::new(shell, window, cx))
         })
         .expect("Failed to open window");

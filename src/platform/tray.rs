@@ -14,10 +14,10 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
-    GetCursorPos, GetMessageW, HICON, HMENU, IDI_APPLICATION, LoadIconW, MF_STRING, PostMessageW,
-    RegisterClassW, SW_HIDE, SW_SHOW, SetForegroundWindow, ShowWindow, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY,
-    WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW, WS_OVERLAPPED,
+    GetCursorPos, GetMessageW, HICON, HMENU, IDI_APPLICATION, IsIconic, LoadIconW, MF_STRING,
+    PostMessageW, RegisterClassW, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND,
+    WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW, WS_OVERLAPPED,
 };
 use windows::core::{PCWSTR, w};
 
@@ -37,6 +37,14 @@ pub(crate) fn take_quit_requested() -> bool {
     QUIT_REQUESTED.swap(false, Ordering::AcqRel)
 }
 
+/// Windows 托盘直接恢复 HWND；Shell 不消费显示请求。
+pub(crate) fn take_show_requested() -> bool {
+    false
+}
+
+/// Windows 菜单在右键时动态读取当前语言。
+pub(crate) fn refresh_labels() {}
+
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
@@ -47,7 +55,7 @@ fn main_window() -> Option<HWND> {
     unsafe { FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok() }
 }
 
-pub(crate) fn hide_main_window() {
+pub(crate) fn hide_main_window(_window: &gpui_kit::Window) {
     if let Some(hwnd) = main_window() {
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
@@ -58,7 +66,11 @@ pub(crate) fn hide_main_window() {
 fn show_main_window() {
     if let Some(hwnd) = main_window() {
         unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOW);
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            } else {
+                let _ = ShowWindow(hwnd, SW_SHOW);
+            }
             let _ = SetForegroundWindow(hwnd);
         }
     }

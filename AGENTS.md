@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-elytra-gpui — Elytra 启动器的 GPUI 重写。当前处于探针/骨架阶段：验证 GPUI Kit 在 Windows 下的渲染、IME、系统集成与性能，逐步承接旧仓库 `Elytra` 的 Rust 领域层。
+elytra-gpui — Elytra 启动器的 GPUI 重写。目标平台为 Windows、macOS、Linux；当前在 Windows 上验证渲染、IME、系统集成与性能，逐步承接旧仓库 `Elytra` 的 Rust 领域层。
 
-技术栈：Rust 2024 + GPUI Kit 0.9.0（gpui-pre 0.3.11）+ image。
+技术栈：Rust 2024 + GPUI Kit（gpui-pre）+ image。
 
 ## Commands
 
@@ -24,7 +24,7 @@ cargo build --release                          # 性能测量必须用 release
 - **UI 字符串**：统一 `t!("key")`（rust-i18n），禁止裸中文；文案在 `locales/`
 - **视觉 token**：颜色/间距对齐旧仓库 `src/App.vue` 的 Grass 主题
 - **探针代码**：标注“临时”，正式化前删除；`scripts/` 为临时辅助脚本
-- **系统集成**：子进程无窗口（沿用旧仓库约定）；单实例互斥名固定
+- **系统集成**：子进程无窗口（沿用旧仓库约定）；单实例互斥名固定；Win32 只能出现在 `cfg(windows)` 分支，macOS/Linux 不得依赖假实现冒充可用能力
 - **提交**：中文 Conventional Commits，内容多时补 body
 
 ## Layout

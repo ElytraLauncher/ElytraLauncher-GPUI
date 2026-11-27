@@ -260,7 +260,7 @@ impl Shell {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, window, cx| {
             if close {
-                this.request_close(cx);
+                this.request_close(window, cx);
             } else {
                 window.minimize_window();
             }

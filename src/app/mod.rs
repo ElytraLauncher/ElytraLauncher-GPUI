@@ -387,6 +387,17 @@ pub(crate) fn memory_info() -> (u32, u32) {
             }
         }
     }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut system = sysinfo::System::new();
+        system.refresh_memory();
+        let mb = |bytes: u64| (bytes / 1024 / 1024).min(u32::MAX as u64) as u32;
+        let total = mb(system.total_memory());
+        let available = mb(system.available_memory());
+        if total > 0 {
+            return (total, available);
+        }
+    }
     (16384, 8192)
 }
 
