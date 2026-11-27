@@ -35,7 +35,7 @@ impl Shell {
             })
             .into_any_element()
         };
-        let log_dir = self.game_dir.join("logs");
+        let log_dir = elytra_domain::util::config_dir();
         let open_dir = small_btn(
             "open-dir",
             IconName::FolderOpen,

@@ -1,6 +1,8 @@
 use super::*;
 
 use crate::ui::format::format_error_full;
+use crate::ui::skin::avatar::{head_from_base64, head_from_bytes, offline_head};
+use crate::ui::skin::skins::STEVE_SKIN;
 use elytra_domain::task::EventSink;
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
@@ -217,7 +219,7 @@ impl AccountState {
         };
         let offline_last = offline.last().cloned();
         let offline_avatar_name = offline_last.clone().unwrap_or_default();
-        let offline_avatar = crate::ui::skin::avatar::offline_head(&offline_avatar_name);
+        let offline_avatar = offline_head(&offline_avatar_name);
         let offline_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("launch.auth.usernamePlaceholder").to_string())
@@ -521,14 +523,12 @@ impl Shell {
                     return;
                 }
                 this.accounts.premium_avatar = match result {
-                    Ok(encoded) => crate::ui::skin::avatar::head_from_base64(&encoded),
+                    Ok(encoded) => head_from_base64(&encoded),
                     Err(_) => None,
                 };
                 if this.accounts.premium_avatar.is_none() {
                     // 装饰性资源：失败回退默认 Steve，并允许下次挂载/切页/登录时重试。
-                    this.accounts.premium_avatar = crate::ui::skin::avatar::head_from_bytes(
-                        crate::ui::skin::skins::STEVE_SKIN,
-                    );
+                    this.accounts.premium_avatar = head_from_bytes(STEVE_SKIN);
                     this.accounts.premium_avatar_for = None;
                 }
                 cx.notify();
@@ -576,7 +576,7 @@ impl Shell {
                         .iter()
                         .any(|account| account.uuid == uuid)
                         && let Ok(encoded) = result
-                        && let Some(head) = crate::ui::skin::avatar::head_from_base64(&encoded)
+                        && let Some(head) = head_from_base64(&encoded)
                     {
                         this.accounts.account_heads.insert(uuid.clone(), head);
                     }
@@ -621,12 +621,11 @@ impl Shell {
                 if this.accounts.external_avatar_for.as_deref() != Some(key.as_str()) {
                     return;
                 }
-                let fallback =
-                    || crate::ui::skin::avatar::head_from_bytes(crate::ui::skin::skins::STEVE_SKIN);
+                let fallback = || head_from_bytes(STEVE_SKIN);
                 match result {
                     Ok(encoded) => {
                         this.accounts.external_avatar =
-                            crate::ui::skin::avatar::head_from_base64(&encoded).or_else(fallback);
+                            head_from_base64(&encoded).or_else(fallback);
                     }
                     Err(_) => {
                         this.accounts.external_avatar = fallback();
@@ -695,7 +694,7 @@ impl Shell {
                             });
                     if still_present
                         && let Ok(encoded) = result
-                        && let Some(head) = crate::ui::skin::avatar::head_from_base64(&encoded)
+                        && let Some(head) = head_from_base64(&encoded)
                     {
                         this.accounts.external_role_heads.insert(key.clone(), head);
                     }
@@ -730,7 +729,7 @@ impl Shell {
                     return;
                 }
                 this.accounts.offline_avatar_name = name.clone();
-                let head = crate::ui::skin::avatar::offline_head(&name);
+                let head = offline_head(&name);
                 this.accounts.offline_avatar = head.clone();
                 if let Some(head) = head {
                     this.accounts.offline_heads.insert(name, head);
@@ -767,7 +766,7 @@ impl Shell {
                 let _ = elytra_domain::auth::offline::save(&name);
                 this.accounts.offline.retain(|item| item != &name);
                 this.accounts.offline.push(name.clone());
-                if let Some(head) = crate::ui::skin::avatar::offline_head(&name) {
+                if let Some(head) = offline_head(&name) {
                     this.accounts.offline_heads.insert(name, head);
                 }
                 cx.notify();
@@ -792,7 +791,7 @@ impl Shell {
             if self.accounts.offline_heads.contains_key(&name) {
                 continue;
             }
-            if let Some(head) = crate::ui::skin::avatar::offline_head(&name) {
+            if let Some(head) = offline_head(&name) {
                 self.accounts.offline_heads.insert(name, head);
                 changed = true;
             }

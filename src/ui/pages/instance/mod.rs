@@ -6,7 +6,7 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::model::versions::{VersionEntry, loader_title, version_icon};
+use crate::app::model::versions::{VersionEntry, loader_title};
 use crate::app::settings::{DEFAULT_DIR_SENTINEL, GameDir};
 use crate::app::{Nav, PopupId, Shell};
 use crate::ui::components::button::{
@@ -25,7 +25,7 @@ use crate::ui::theme::*;
 
 mod version;
 
-pub(crate) use version::{DetailTab, LaunchTab, loader_icon_path};
+pub(crate) use version::{DetailTab, LaunchTab, loader_icon_path, version_icon_source};
 
 impl Shell {
     fn instance_detail_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -337,8 +337,7 @@ impl Shell {
     ) -> AnyElement {
         let row_id = SharedString::from(format!("instance-row-{index}"));
         let version_dir = self.game_dir.join("versions").join(&version.id);
-        let icon_path = version_icon(&version_dir)
-            .unwrap_or_else(|| std::path::PathBuf::from(loader_icon_path(&version.loader)));
+        let icon_source = version_icon_source(&version_dir, &version.loader);
         let subtitle = version_subtitle(version);
         let setup_index = index;
         let setup_version_id = version.id.clone();
@@ -387,7 +386,7 @@ impl Shell {
             self,
             ResourceRow::new(
                 row_id,
-                img(icon_path)
+                img(icon_source)
                     .size(px(size::CREDIT_ICON_BOX))
                     .rounded(px(radius::XXS))
                     .object_fit(ObjectFit::Contain)

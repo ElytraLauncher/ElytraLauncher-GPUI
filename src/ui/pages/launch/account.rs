@@ -15,6 +15,7 @@ use crate::ui::components::tab::tab_with_icon;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::pages::settings::SettingsTab;
+use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
 
 impl Shell {
@@ -1001,7 +1002,7 @@ impl Shell {
                             .offline_heads
                             .get(&upsert_name)
                             .cloned()
-                            .or_else(|| crate::ui::skin::avatar::offline_head(&upsert_name));
+                            .or_else(|| offline_head(&upsert_name));
                         this.accounts.offline_avatar_name = upsert_name.clone();
                         this.close_offline(cx);
                         cx.notify();

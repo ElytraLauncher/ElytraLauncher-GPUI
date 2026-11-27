@@ -1,5 +1,5 @@
 use super::*;
-use crate::app::settings::download;
+use crate::app::settings::{download, to_domain_auto_tasks};
 use crate::tools::minecraft_languages_data;
 use crate::ui::format::format_error_text;
 use elytra_domain::error::CoreError;
@@ -260,6 +260,7 @@ impl Shell {
             jvm_args,
             game_args: self.launch.game_args.clone(),
             gc_type,
+            auto_tasks: to_domain_auto_tasks(&self.settings.auto_tasks),
             ..Default::default()
         }
     }

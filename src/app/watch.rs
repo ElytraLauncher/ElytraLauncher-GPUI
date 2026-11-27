@@ -8,6 +8,7 @@ use elytra_domain::game::version::watch;
 use elytra_domain::task::EventSink;
 
 use super::*;
+use crate::app::model::versions::scan_versions;
 use crate::ui::pages::instance::DetailTab;
 
 enum WatchEvent {
@@ -80,7 +81,7 @@ impl Shell {
                     .selected
                     .and_then(|index| self.versions.get(index))
                     .map(|version| version.id.clone());
-                self.versions = crate::app::model::versions::scan_versions(&self.game_dir);
+                self.versions = scan_versions(&self.game_dir);
                 self.selected = previous
                     .and_then(|id| self.versions.iter().position(|version| version.id == id))
                     .or((!self.versions.is_empty()).then_some(0));

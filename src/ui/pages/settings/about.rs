@@ -124,7 +124,7 @@ impl Shell {
             .border_color(rgba(palette.border_default))
             .rounded(px(radius::LG))
             .child(
-                img(std::path::Path::new("assets/icon.png"))
+                img("assets/icon.png")
                     .size(px(size::HERO_ICON))
                     .rounded(px(radius::XL)),
             )
@@ -344,7 +344,7 @@ impl Shell {
                                 .p(px(spacing::N4))
                                 .rounded(px(radius::LG))
                                 .bg(rgba(palette.surface_card))
-                                .child(img(std::path::Path::new(icon)).size(px(icon_size - 8.))),
+                                .child(img(icon).size(px(icon_size - 8.))),
                         )
                         .child(
                             div()
@@ -433,9 +433,7 @@ impl Shell {
                         .rounded(px(radius::MD))
                         .bg(rgba(palette.surface_card))
                         .child(match icon {
-                            Some(path) => img(std::path::Path::new(path))
-                                .size(px(size::ICON_BOX_MD))
-                                .into_any_element(),
+                            Some(path) => img(path).size(px(size::ICON_BOX_MD)).into_any_element(),
                             None => Icon::new(IconName::Waypoints)
                                 .size(px(size::ICON_BOX))
                                 .text_color(rgba(palette.text_secondary))

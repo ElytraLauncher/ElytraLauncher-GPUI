@@ -173,6 +173,14 @@ pub(crate) fn loader_icon_path(loader: &str) -> &'static str {
     }
 }
 
+/// 自定义图标走文件；没有自定义图标时使用嵌入的 loader 图标，
+/// 避免 release 从任意工作目录启动时默认实例图标失效。
+pub(crate) fn version_icon_source(version_dir: &std::path::Path, loader: &str) -> ImageSource {
+    version_icon(version_dir)
+        .map(ImageSource::from)
+        .unwrap_or_else(|| ImageSource::from(loader_icon_path(loader)))
+}
+
 impl Shell {
     /// 实例设置外壳：左侧 240 导航 + 右侧内容，对齐 Tauri 版 VersionSetup 布局。
     pub(crate) fn instance_settings_shell(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -354,8 +362,7 @@ impl Shell {
         let tab = self.launch_tab;
         let elevated = lerp_color(self.palette.surface_card, self.palette.text_primary, 0.03);
         let version_dir = self.game_dir.join("versions").join(&version.id);
-        let icon_path = version_icon(&version_dir)
-            .unwrap_or_else(|| std::path::PathBuf::from(loader_icon_path(&version.loader)));
+        let icon_source = version_icon_source(&version_dir, &version.loader);
         let subtitle = super::version_subtitle(&version);
         let available = LaunchTab::available(&version);
         let cx_ref = &*cx;
@@ -453,7 +460,7 @@ impl Shell {
                 self,
                 ResourceRow::new(
                     SharedString::from(format!("detail-head-{}", version.id)),
-                    img(icon_path)
+                    img(icon_source)
                         .size(px(size::ICON_LG))
                         .rounded(px(radius::XXS))
                         .object_fit(ObjectFit::Contain)

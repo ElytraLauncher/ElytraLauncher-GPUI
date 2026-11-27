@@ -1,7 +1,5 @@
 //! 游戏升级：目标 MC / Loader 选择、Mod 兼容性检查与备份/回滚/提交。
 
-use std::path::Path;
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement;
@@ -9,11 +7,11 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::model::versions::version_icon;
+use crate::app::model::versions::{VersionEntry, loader_title};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
-use crate::ui::pages::instance::loader_icon_path;
+use crate::ui::pages::instance::{loader_icon_path, version_icon_source};
 use crate::ui::theme::*;
 
 use elytra_domain::game::updates::{UpgradeModReport, UpgradeModStatus};
@@ -21,7 +19,7 @@ use elytra_domain::game::updates::{UpgradeModReport, UpgradeModStatus};
 impl Shell {
     pub(crate) fn settings_upgrade_page(
         &self,
-        version: &crate::app::model::versions::VersionEntry,
+        version: &VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut page = super::page_container();
@@ -53,7 +51,7 @@ impl Shell {
         } else {
             format!(
                 "{} {}",
-                crate::app::model::versions::loader_title(&info.loader),
+                loader_title(&info.loader),
                 info.loader_version.clone().unwrap_or_default()
             )
         };
@@ -269,7 +267,7 @@ impl Shell {
                     this.load_instance_upgrade_loader_versions(value, &mc, cx);
                     cx.notify();
                 }))
-                .child(img(Path::new(loader_icon_path(value))).size(px(size::ICON_SM)))
+                .child(img(loader_icon_path(value)).size(px(size::ICON_SM)))
                 .child(
                     div()
                         .text_size(px(font::SM))
@@ -398,11 +396,7 @@ impl Shell {
         let loader_summary = if target_loader == "vanilla" {
             t!("settings.version.setup.upgrade.noLoader").to_string()
         } else {
-            format!(
-                "{} {}",
-                crate::app::model::versions::loader_title(&target_loader),
-                loader_version
-            )
+            format!("{} {}", loader_title(&target_loader), loader_version)
         };
         let summary = if target_mc.is_empty() {
             t!("settings.version.setup.upgrade.chooseMc").to_string()
@@ -463,8 +457,10 @@ impl Shell {
                 )
                 .child(start),
         );
-        let icon_path = version_icon(&self.game_dir.join("versions").join(&version.id))
-            .unwrap_or_else(|| std::path::PathBuf::from(loader_icon_path(&version.loader)));
+        let icon_source = version_icon_source(
+            &self.game_dir.join("versions").join(&version.id),
+            &version.loader,
+        );
         let header = div()
             .flex()
             .items_center()
@@ -493,7 +489,7 @@ impl Shell {
                     ),
             )
             .child(
-                img(icon_path)
+                img(icon_source)
                     .size(px(52.))
                     .flex_none()
                     .rounded(px(radius::MD))

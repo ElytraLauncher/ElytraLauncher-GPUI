@@ -7,6 +7,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::app::model::versions::VersionEntry;
 use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
@@ -22,7 +23,7 @@ use elytra_domain::launcher::auto_tasks::model::{
 impl Shell {
     pub(crate) fn settings_auto_tasks_page(
         &self,
-        version: &crate::app::model::versions::VersionEntry,
+        version: &VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let version_id = version.id.clone();

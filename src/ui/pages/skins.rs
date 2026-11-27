@@ -8,14 +8,15 @@ use gpui_kit::*;
 use rust_i18n::t;
 use std::sync::Arc;
 
-use crate::app::Shell;
-use crate::app::skin::studio::{StudioPhase, StudioSelection};
+use crate::app::skin::studio::{StudioCape, StudioPhase, StudioSelection};
+use crate::app::{AuthMode, Shell};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::dialog::{self, DialogSpec};
 use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::feedback::loading_line;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
+use crate::ui::skin::avatar::head_from_base64;
 use crate::ui::theme::*;
 
 const STUDIO_CARD_H: f32 = 186.0;
@@ -35,8 +36,7 @@ impl Shell {
     }
 
     fn studio_premium(&self) -> bool {
-        self.accounts.auth_mode == crate::app::AuthMode::Premium
-            && self.accounts.ms_account.is_some()
+        self.accounts.auth_mode == AuthMode::Premium && self.accounts.ms_account.is_some()
     }
 
     fn studio_stage(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -600,7 +600,7 @@ impl Shell {
                     }))
                     .into_any_element()
             } else if premium {
-                let cape_label = |cape: &crate::app::skin::studio::StudioCape| {
+                let cape_label = |cape: &StudioCape| {
                     if cape.alias.is_empty() {
                         cape.id.chars().take(8).collect::<String>()
                     } else {
@@ -764,9 +764,7 @@ impl Shell {
             .is_some_and(|state| state.hovered);
         let thumb_key = self.skin.studio.thumb_key(skin, slim);
         let thumb = self.skin.studio.thumbnails.get(&thumb_key).cloned();
-        let fallback = (!skin.is_empty())
-            .then(|| crate::ui::skin::avatar::head_from_base64(skin))
-            .flatten();
+        let fallback = (!skin.is_empty()).then(|| head_from_base64(skin)).flatten();
         let mut card = self
             .hoverable(hover_id, HoverConfig::new(), cx)
             .w_full()

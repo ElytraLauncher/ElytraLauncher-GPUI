@@ -7,7 +7,6 @@ use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
 use gpui_kit::assets::IconName;
-use std::path::Path;
 
 fn is_april_fools(version: &VersionMeta) -> bool {
     version.release_time.get(5..10) == Some("04-01")
@@ -326,7 +325,7 @@ impl Shell {
             this.open_vanilla_detail(click_id.clone(), window, cx);
         }))
         .child(
-            img(Path::new(icon))
+            img(icon)
                 .size(px(36.))
                 .rounded(px(radius::XS))
                 .object_fit(ObjectFit::Contain),
@@ -414,7 +413,7 @@ impl Shell {
                 ),
             )
             .child(
-                img(Path::new(header_icon))
+                img(header_icon)
                     .size(px(28.))
                     .rounded(px(radius::XS))
                     .object_fit(ObjectFit::Contain),
@@ -502,7 +501,7 @@ impl Shell {
                     None
                 })
                 .into_any_element();
-            let leading = img(Path::new(LOADER_ICONS[index]))
+            let leading = img(LOADER_ICONS[index])
                 .size(px(32.))
                 .rounded(px(radius::XS))
                 .object_fit(ObjectFit::Contain)
@@ -572,7 +571,7 @@ impl Shell {
                             cx.notify();
                         }))
                         .child(
-                            img(Path::new(LOADER_ICONS[index]))
+                            img(LOADER_ICONS[index])
                                 .size(px(24.))
                                 .rounded(px(radius::XS))
                                 .object_fit(ObjectFit::Contain),

@@ -5,7 +5,9 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
+use crate::app::model::versions::VersionEntry;
 use crate::app::{Shell, auto_memory_range, memory_info};
+use crate::tools::minecraft_languages_data::{MINECRAFT_LANGUAGES, minecraft_language_label};
 use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
@@ -19,7 +21,7 @@ use elytra_domain::launcher::model::{GcType, MemoryMode, ProcessPriority, Window
 impl Shell {
     pub(crate) fn settings_launch_options_page(
         &self,
-        version: &crate::app::model::versions::VersionEntry,
+        version: &VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let follow = self.instance_launch_draft.is_none();
@@ -228,16 +230,10 @@ impl Shell {
         );
 
         let language = draft.game_language.clone();
-        let mut language_options: Vec<(String, String)> =
-            crate::tools::minecraft_languages_data::MINECRAFT_LANGUAGES
-                .iter()
-                .map(|lang| {
-                    (
-                        lang.code.to_string(),
-                        crate::tools::minecraft_languages_data::minecraft_language_label(lang.code),
-                    )
-                })
-                .collect();
+        let mut language_options: Vec<(String, String)> = MINECRAFT_LANGUAGES
+            .iter()
+            .map(|lang| (lang.code.to_string(), minecraft_language_label(lang.code)))
+            .collect();
         if !language_options.iter().any(|(code, _)| code == &language) {
             language_options.insert(0, (language.clone(), language.clone()));
         }
@@ -248,7 +244,7 @@ impl Shell {
         let language_select = controls::select_field(
             self,
             "instance-launch-lang",
-            crate::tools::minecraft_languages_data::minecraft_language_label(&language),
+            minecraft_language_label(&language),
             language_options,
             std::rc::Rc::new(move |index, this, cx| {
                 if let Some(draft) = this.instance_launch_draft.as_mut() {

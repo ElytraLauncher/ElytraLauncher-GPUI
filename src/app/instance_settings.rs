@@ -5,7 +5,7 @@ use elytra_domain::game::version::dir::VersionServer;
 use futures::StreamExt;
 
 use crate::app::install::version::InstallProgress;
-use crate::app::model::versions::VersionEntry;
+use crate::app::model::versions::{VersionEntry, scan_versions, scan_worlds};
 use crate::app::settings::download;
 use crate::tools::minecraft_languages_data::normalize_game_language;
 use crate::ui::format::format_error_text;
@@ -1295,9 +1295,7 @@ impl Shell {
         self.instance_auto_custom = instance.is_some();
         self.instance_auto_draft = instance.unwrap_or(global);
         self.instance_auto_loaded_for = Some(version_id.to_string());
-        self.instance_auto_worlds = crate::app::model::versions::scan_worlds(
-            &self.game_dir.join("versions").join(version_id),
-        );
+        self.instance_auto_worlds = scan_worlds(&self.game_dir.join("versions").join(version_id));
         self.instance_auto_running = None;
         self.instance_auto_progress = None;
         self.instance_auto_saved = false;
@@ -2176,7 +2174,7 @@ impl Shell {
     }
 
     fn refresh_after_upgrade(&mut self, version_id: &str, cx: &mut Context<Self>) {
-        self.versions = crate::app::model::versions::scan_versions(&self.game_dir);
+        self.versions = scan_versions(&self.game_dir);
         self.selected = self
             .versions
             .iter()

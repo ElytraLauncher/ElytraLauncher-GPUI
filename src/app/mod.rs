@@ -7,6 +7,7 @@ use crate::app::model::versions::{VersionEntry, WorldEntry};
 use crate::app::settings::Settings;
 use crate::app::settings::online::OnlineNodeCheck;
 use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
+use crate::ui::components::toast::toast_stack;
 use crate::ui::motion::HoverState;
 use crate::ui::skin::skin3d::render_skin_preview_animated;
 use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
@@ -565,6 +566,6 @@ impl Render for Shell {
             } else {
                 div().into_any_element()
             })
-            .child(crate::ui::components::toast::toast_stack(self, cx))
+            .child(toast_stack(self, cx))
     }
 }

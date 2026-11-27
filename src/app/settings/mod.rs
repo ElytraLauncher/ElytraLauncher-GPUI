@@ -1,4 +1,4 @@
-//! 最小设置持久化：探针阶段落 exe 旁，正式化后改走配置目录。
+//! 设置持久化：写入统一配置目录 `Settings.toml` 的 `[gpui]` section。
 
 pub(crate) mod download;
 pub(crate) mod online;
@@ -6,14 +6,29 @@ mod preferences;
 pub(crate) mod update;
 
 use std::path::Path;
-use std::path::PathBuf;
 
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
 use crate::tools::minecraft_languages_data;
 use crate::ui::theme::{ThemeKind, ThemeMode};
-use elytra_domain::jdk::model::JdkInfo;
+use elytra_domain::auth::external::{ExternalConfig as DomainExternalConfig, ExternalServer};
+use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};
+use elytra_domain::config::game_dirs as game_dirs_config;
+use elytra_domain::config::online::OnlineConfig as DomainOnlineConfig;
+use elytra_domain::constants::SECT_EXTERNAL;
+use elytra_domain::downloader::fetcher;
+use elytra_domain::game::community;
+use elytra_domain::jdk::config as jdk_config;
+use elytra_domain::jdk::model::{JdkInfo, JdkOptions, JdkScanCache, JdkSelection};
+use elytra_domain::launcher::auto_tasks::model::{
+    AutoTaskAction as DomainAutoTaskAction, AutoTaskFailure, AutoTaskStep as DomainAutoTaskStep,
+    AutoTasks as DomainAutoTasks, BackupScope as DomainBackupScope,
+};
+use elytra_domain::launcher::model::{
+    GcType, LaunchOptions, MemoryMode, ProcessPriority, WindowSize,
+};
+use elytra_domain::persist;
 
 /// 旧版持久化的默认目录哨兵名（展示层按语言映射）。
 pub const DEFAULT_DIR_SENTINEL: &str = "\u{5f53}\u{524d}\u{6587}\u{4ef6}\u{5939}";
@@ -260,6 +275,104 @@ impl AutoTasks {
     }
 }
 
+fn split_args(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn to_domain_steps(steps: &[AutoTaskStep]) -> Vec<DomainAutoTaskStep> {
+    steps
+        .iter()
+        .map(|step| DomainAutoTaskStep {
+            enabled: step.enabled,
+            action: match &step.action {
+                AutoTaskAction::BackupSaves { scope, keep } => DomainAutoTaskAction::BackupSaves {
+                    scope: match scope {
+                        BackupScope::All => DomainBackupScope::All,
+                        BackupScope::Selected { worlds } => DomainBackupScope::Selected {
+                            worlds: worlds.clone(),
+                        },
+                    },
+                    keep: *keep,
+                },
+                AutoTaskAction::RecordMods => DomainAutoTaskAction::RecordMods,
+                AutoTaskAction::PackCrashLogs => DomainAutoTaskAction::PackCrashLogs,
+                AutoTaskAction::Command {
+                    command,
+                    timeout_secs,
+                } => DomainAutoTaskAction::Command {
+                    command: command.clone(),
+                    timeout_secs: *timeout_secs,
+                },
+            },
+        })
+        .collect()
+}
+
+fn from_domain_steps(steps: &[DomainAutoTaskStep], next_id: &mut u64) -> Vec<AutoTaskStep> {
+    steps
+        .iter()
+        .map(|step| {
+            *next_id += 1;
+            AutoTaskStep {
+                id: *next_id,
+                enabled: step.enabled,
+                action: match &step.action {
+                    DomainAutoTaskAction::BackupSaves { scope, keep } => {
+                        AutoTaskAction::BackupSaves {
+                            scope: match scope {
+                                DomainBackupScope::All => BackupScope::All,
+                                DomainBackupScope::Selected { worlds } => BackupScope::Selected {
+                                    worlds: worlds.clone(),
+                                },
+                            },
+                            keep: *keep,
+                        }
+                    }
+                    DomainAutoTaskAction::RecordMods => AutoTaskAction::RecordMods,
+                    DomainAutoTaskAction::PackCrashLogs => AutoTaskAction::PackCrashLogs,
+                    DomainAutoTaskAction::Command {
+                        command,
+                        timeout_secs,
+                    } => AutoTaskAction::Command {
+                        command: command.clone(),
+                        timeout_secs: *timeout_secs,
+                    },
+                },
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn to_domain_auto_tasks(tasks: &AutoTasks) -> DomainAutoTasks {
+    DomainAutoTasks {
+        pre_launch: to_domain_steps(&tasks.pre_launch),
+        on_crash: to_domain_steps(&tasks.on_crash),
+        post_exit: to_domain_steps(&tasks.post_exit),
+        pre_on_failure: if tasks.pre_on_failure == "continue" {
+            AutoTaskFailure::Continue
+        } else {
+            AutoTaskFailure::Abort
+        },
+    }
+}
+
+fn from_domain_auto_tasks(tasks: &DomainAutoTasks) -> AutoTasks {
+    let mut next_id = 0;
+    AutoTasks {
+        pre_launch: from_domain_steps(&tasks.pre_launch, &mut next_id),
+        on_crash: from_domain_steps(&tasks.on_crash, &mut next_id),
+        post_exit: from_domain_steps(&tasks.post_exit, &mut next_id),
+        pre_on_failure: match tasks.pre_on_failure {
+            AutoTaskFailure::Continue => "continue".into(),
+            AutoTaskFailure::Abort => "abort".into(),
+        },
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -291,25 +404,27 @@ pub struct Settings {
     pub online: OnlineConfig,
 }
 
-fn settings_path() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_default()
-        .join("gpui-settings.toml")
-}
-
 impl Settings {
+    fn load_ui(&mut self) {
+        self.settings_version = persist::read::<u32>("settings_version").unwrap_or(1);
+        self.update_notifications = persist::read::<bool>("update_notifications").unwrap_or(true);
+        self.locale = persist::read::<String>("locale").ok();
+        self.theme = persist::read::<String>("theme").ok();
+        self.theme_mode = persist::read::<String>("theme_mode").ok();
+        self.auth_mode = persist::read::<String>("auth_mode").ok();
+        self.launch.close_action =
+            persist::read::<String>("close_action").unwrap_or_else(|_| default_close_action());
+    }
+
     pub fn load() -> Self {
-        let path = settings_path();
-        let mut settings: Self = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default();
-        if settings.settings_version == 0 {
-            settings.import_domain();
-            settings.settings_version = 1;
-            settings.save();
+        let mut settings = Self::default();
+        settings.load_ui();
+        settings.import_domain();
+        settings.settings_version = 1;
+        if let Ok(server) = persist::read::<String>("external_server")
+            && !server.is_empty()
+        {
+            settings.external.server = server;
         }
         let normalized =
             minecraft_languages_data::normalize_game_language(&settings.launch.game_lang);
@@ -388,7 +503,7 @@ impl Settings {
             settings.save();
         }
         if settings.external.presets.is_empty() {
-            let external = elytra_domain::auth::external::ExternalConfig::load();
+            let external = DomainExternalConfig::load();
             settings.external.presets = external
                 .servers
                 .into_iter()
@@ -409,7 +524,7 @@ impl Settings {
         }
         if !settings.download.curseforge_key.is_empty() {
             let key = settings.download.curseforge_key.clone();
-            if elytra_domain::game::community::set_curseforge_key(&key).is_ok() {
+            if community::set_curseforge_key(&key).is_ok() {
                 settings.download.curseforge_key.clear();
                 settings.save();
             }
@@ -417,16 +532,13 @@ impl Settings {
         settings
     }
 
-    /// 首次启动时从领域层已有配置恢复，避免 GPUI 重写覆盖旧版设置。
+    /// 从领域层共享配置读取启动器设置，写入统一 `Settings.toml` 的原生 section。
     fn import_domain(&mut self) {
-        use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};
-        use elytra_domain::launcher::model::{GcType, MemoryMode, ProcessPriority, WindowSize};
-
         // 旧版把目录列表写在领域层配置里，首次迁移时带过来，避免只留下默认目录。
         if self.game_dirs.is_empty() {
-            let dirs = elytra_domain::config::game_dirs::read_dirs();
+            let dirs = game_dirs_config::read_dirs();
             if !dirs.is_empty() {
-                let active = elytra_domain::config::game_dirs::active_dir();
+                let active = game_dirs_config::active_dir();
                 self.game_dirs = dirs
                     .into_iter()
                     .map(|dir| GameDir {
@@ -440,7 +552,7 @@ impl Settings {
             }
         }
 
-        let launch = elytra_domain::persist::launch_options();
+        let launch = persist::launch_options();
         self.launch.window_title = launch.window_title;
         self.launch.priority = match launch.process_priority {
             ProcessPriority::Low => "low",
@@ -482,8 +594,9 @@ impl Settings {
         self.launch.disable_wrapper = launch.disable_launch_wrapper;
         self.launch.disable_agent = launch.disable_lwjgl_unsafe_agent;
         self.launch.high_gpu = launch.use_high_performance_gpu;
+        self.auto_tasks = from_domain_auto_tasks(&launch.auto_tasks);
 
-        let download = elytra_domain::persist::downloader_config();
+        let download = persist::downloader_config();
         self.download.source_mode = match download.game_source_mode {
             DownloadSourceMode::OfficialOnly => "official_only",
             DownloadSourceMode::MirrorOnly => "mirror_only",
@@ -513,13 +626,13 @@ impl Settings {
         self.download.concurrency = download.concurrency;
         self.download.max_speed_kb = (download.max_speed / 1024) as u32;
 
-        let online = elytra_domain::persist::online_config();
+        let online = persist::online_config();
         self.online.nodes = online.public_nodes;
         self.online.broadcast = online.advertise_motd.unwrap_or_default();
         self.online.nickname = online.nickname.unwrap_or_default();
         self.online.allow_relay = online.allow_relay;
 
-        let external = elytra_domain::auth::external::ExternalConfig::load();
+        let external = DomainExternalConfig::load();
         self.external.presets = external
             .servers
             .into_iter()
@@ -535,24 +648,160 @@ impl Settings {
             .map(|server| server.value.clone())
             .unwrap_or_default();
 
-        let jdk = elytra_domain::jdk::config::read();
+        let jdk = jdk_config::read();
         match jdk.selection {
-            elytra_domain::jdk::model::JdkSelection::Auto => {
+            JdkSelection::Auto => {
                 self.jdk.auto = true;
                 self.jdk.path = None;
             }
-            elytra_domain::jdk::model::JdkSelection::Manual { path } => {
+            JdkSelection::Manual { path } => {
                 self.jdk.auto = false;
                 self.jdk.path = Some(path);
             }
         }
-        self.jdk.scanned = elytra_domain::jdk::config::read_cache().jdks;
+        self.jdk.scanned = jdk_config::read_cache().jdks;
+    }
+
+    fn save_ui(&self) {
+        let _ = persist::save("settings_version", &1u32);
+        let _ = persist::save("update_notifications", &self.update_notifications);
+        for (key, value) in [
+            ("locale", &self.locale),
+            ("theme", &self.theme),
+            ("theme_mode", &self.theme_mode),
+            ("auth_mode", &self.auth_mode),
+        ] {
+            if let Some(value) = value {
+                let _ = persist::save(key, value);
+            } else {
+                let _ = persist::remove(key);
+            }
+        }
+        let _ = persist::save("external_server", &self.external.server);
+        let _ = persist::save("close_action", &self.launch.close_action);
+    }
+
+    fn to_launch_options(&self) -> LaunchOptions {
+        let mut options = persist::launch_options();
+        options.memory = if self.launch.mem_mode == "Auto" {
+            MemoryMode::Auto
+        } else {
+            MemoryMode::Custom(self.launch.mem_mb)
+        };
+        options.min_memory = self.launch.min_mem;
+        options.window_title = self.launch.window_title.clone();
+        options.process_priority = match self.launch.priority.as_str() {
+            "low" => ProcessPriority::Low,
+            "high" => ProcessPriority::High,
+            "realtime" => ProcessPriority::RealTime,
+            _ => ProcessPriority::Normal,
+        };
+        options.window_size = if self.launch.win_mode == "Default" {
+            WindowSize::Default
+        } else {
+            WindowSize::Custom(self.launch.win_w, self.launch.win_h)
+        };
+        options.disable_launch_wrapper = self.launch.disable_wrapper;
+        options.disable_lwjgl_unsafe_agent = self.launch.disable_agent;
+        options.pre_launch_memory_optimize = self.launch.mem_optimize;
+        options.use_high_performance_gpu = self.launch.high_gpu;
+        options.game_language =
+            minecraft_languages_data::normalize_game_language(&self.launch.game_lang);
+        options.verify_ssl = self.launch.verify_ssl;
+        options.jvm_args = split_args(&self.launch.jvm_args);
+        options.game_args = split_args(&self.launch.game_args);
+        options.gc_type = match self.launch.gc.as_str() {
+            "PreferZgc" => GcType::PreferZgc,
+            "PreferGenerationalZgc" => GcType::PreferGenerationalZgc,
+            "StandardG1Gc" => GcType::StandardG1Gc,
+            "Custom" => GcType::Custom,
+            _ => GcType::TunedG1Gc,
+        };
+        options.auto_tasks = to_domain_auto_tasks(&self.auto_tasks);
+        options
+    }
+
+    fn save_domain(&self) {
+        let dirs = self
+            .game_dirs
+            .iter()
+            .map(|dir| game_dirs_config::GameDir {
+                name: dir.name.clone(),
+                path: dir.path.clone(),
+            })
+            .collect();
+        let _ = game_dirs_config::save_dirs(dirs);
+
+        let mut download = persist::downloader_config();
+        download.concurrency = self.download.concurrency;
+        download.max_speed = u64::from(self.download.max_speed_kb) * 1024;
+        download.game_source_mode = match self.download.source_mode.as_str() {
+            "official_only" => DownloadSourceMode::OfficialOnly,
+            "mirror_only" => DownloadSourceMode::MirrorOnly,
+            _ => DownloadSourceMode::Auto,
+        };
+        download.community_source_mode = match self.download.community_mode.as_str() {
+            "official_only" => DownloadSourceMode::OfficialOnly,
+            "mirror_only" => DownloadSourceMode::MirrorOnly,
+            _ => DownloadSourceMode::Auto,
+        };
+        download.jdk_source_mode = match self.download.jdk_mode.as_str() {
+            "official_only" => JdkSourceMode::OfficialOnly,
+            "mirror_only" => JdkSourceMode::MirrorOnly,
+            _ => JdkSourceMode::Auto,
+        };
+        download.network_mode = match self.download.network_mode.as_str() {
+            "system" => NetworkMode::System,
+            "direct" => NetworkMode::Direct,
+            _ => NetworkMode::Auto,
+        };
+        download.translate_display = self.download.translate_mode.clone();
+        download.show_release_only = self.download.show_release_only;
+        if let Some(active) = self.active_dir.as_ref().filter(|path| !path.is_empty()) {
+            download.minecraft_dir = active.clone();
+        }
+        let _ = persist::save_downloader_config(&download);
+        fetcher::set_speed_limit(download.max_speed);
+
+        let _ = persist::save_online_config(&DomainOnlineConfig {
+            public_nodes: self.online.nodes.clone(),
+            advertise_motd: Some(self.online.broadcast.trim().to_string())
+                .filter(|text| !text.is_empty()),
+            nickname: Some(self.online.nickname.trim().to_string()).filter(|text| !text.is_empty()),
+            allow_relay: self.online.allow_relay,
+        });
+
+        let selection = if self.jdk.auto {
+            JdkSelection::Auto
+        } else {
+            JdkSelection::Manual {
+                path: self.jdk.path.clone().unwrap_or_default(),
+            }
+        };
+        let _ = jdk_config::save(&JdkOptions { selection });
+        let _ = jdk_config::save_cache(&JdkScanCache {
+            jdks: self.jdk.scanned.clone(),
+        });
+
+        let external = DomainExternalConfig {
+            servers: self
+                .external
+                .presets
+                .iter()
+                .map(|server| ExternalServer {
+                    label: server.label.clone(),
+                    value: server.value.clone(),
+                })
+                .collect(),
+        };
+        let _ = persist::save(SECT_EXTERNAL, &external);
+
+        let _ = persist::save_launch_options(&self.to_launch_options());
     }
 
     pub fn save(&self) {
-        if let Ok(text) = toml::to_string_pretty(self) {
-            let _ = std::fs::write(settings_path(), text);
-        }
+        self.save_ui();
+        self.save_domain();
     }
 
     pub fn locale(&self) -> &str {

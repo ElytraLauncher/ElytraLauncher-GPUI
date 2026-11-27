@@ -3,6 +3,7 @@
 //! Elytra 的 GPUI 重写：入口、i18n、单实例与窗口。
 
 mod app;
+mod app_assets;
 mod platform;
 mod tools;
 mod ui;
@@ -47,7 +48,7 @@ fn main() {
         std::process::exit(0);
     }
 
-    application().with_assets(assets::AllAssets).run(|cx| {
+    application().with_assets(app_assets::AppAssets).run(|cx| {
         init(cx);
         cx.bind_keys([
             KeyBinding::new("alt-left", NavigateBack, None),
@@ -81,8 +82,8 @@ fn main() {
                         Bounds::centered(None, size(px(size::WINDOW_W), px(size::WINDOW_H)), cx)
                     }),
             )),
-            icon: image::open("assets/icon.png")
-                .ok()
+            icon: app_assets::embedded("assets/icon.png")
+                .and_then(|bytes| image::load_from_memory(&bytes).ok())
                 .map(|image| Arc::new(image.to_rgba8())),
             window_background: WindowBackgroundAppearance::Transparent,
             is_resizable: true,
