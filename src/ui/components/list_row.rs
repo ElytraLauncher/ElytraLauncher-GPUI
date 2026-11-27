@@ -79,7 +79,6 @@ pub(crate) fn resource_row(
             spec.id,
             HoverConfig::new()
                 .bg(color::TRANSPARENT, shell.palette.surface_hover)
-                .border(shell.palette.border_default, shell.palette.border_strong)
                 .radius(radius::MD),
             cx,
         )
@@ -91,6 +90,8 @@ pub(crate) fn resource_row(
         .overflow_hidden()
         .p(px(spacing::N12))
         .rounded(px(radius::MD))
+        .border_1()
+        .border_color(rgba(color::TRANSPARENT))
         .child(spec.leading)
         .child(
             div()
@@ -146,7 +147,6 @@ pub(crate) fn resource_row(
     if spec.selected {
         row = row
             .bg(rgba(shell.palette.brand_bg))
-            .border_1()
             .border_color(rgba(shell.palette.brand));
     }
     if on_click.is_some() {

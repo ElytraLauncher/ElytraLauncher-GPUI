@@ -73,10 +73,19 @@ impl Shell {
         }
         let active_path = self.game_dir.display().to_string();
         let dirs: Vec<GameDir> = self.settings.game_dirs.clone();
+        let active_index = dirs
+            .iter()
+            .position(|dir| dir.path == active_path)
+            .or_else(|| {
+                self.settings
+                    .active_dir
+                    .as_ref()
+                    .and_then(|active| dirs.iter().position(|dir| &dir.path == active))
+            });
         for (index, dir) in dirs.into_iter().enumerate() {
             let path = dir.path.clone();
             let name = dir_display_name(&dir);
-            let active = path == active_path;
+            let active = active_index == Some(index);
             let menu_open =
                 self.dir_menu_open && self.dir_menu_target.as_deref() == Some(path.as_str());
             let menu = ((self.dir_menu_open || self.dir_menu_closing)
@@ -428,6 +437,10 @@ impl Shell {
         }
         self.close_dir_menu(cx);
         self.dir_error = None;
+        self.show_toast(
+            t!("settings.version.select.deleted", name = path).to_string(),
+            cx,
+        );
         cx.notify();
     }
 

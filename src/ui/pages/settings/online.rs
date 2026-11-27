@@ -157,6 +157,7 @@ impl Shell {
                     }
                     if this.settings.online.nodes.iter().any(|node| node == &value) {
                         this.push_sys_log(t!("settings.online.nodeExists").to_string());
+                        this.show_toast(t!("settings.online.nodeExists").to_string(), cx);
                         return;
                     }
                     this.settings.online.nodes.push(value);
@@ -190,10 +191,11 @@ impl Shell {
             Some(IconName::Save),
             t!("common.action.save").to_string(),
             std::rc::Rc::new(
-                |this: &mut Shell, _window: &mut Window, _cx: &mut Context<Shell>| {
+                |this: &mut Shell, _window: &mut Window, cx: &mut Context<Shell>| {
                     this.settings.save();
                     this.persist_online_config();
                     this.push_sys_log(t!("settings.online.savedConfig").to_string());
+                    this.show_toast(t!("settings.online.savedConfig").to_string(), cx);
                 },
             ),
             cx,
@@ -319,6 +321,7 @@ impl Shell {
                     this.settings.save();
                     this.persist_online_config();
                     this.push_sys_log(t!("settings.online.savedMotd").to_string());
+                    this.show_toast(t!("settings.online.savedMotd").to_string(), cx);
                 },
             ),
             cx,
@@ -370,6 +373,7 @@ impl Shell {
                     this.settings.save();
                     this.persist_online_config();
                     this.push_sys_log(t!("settings.online.savedNickname").to_string());
+                    this.show_toast(t!("settings.online.savedNickname").to_string(), cx);
                 },
             ),
             cx,

@@ -6,6 +6,7 @@ use rust_i18n::t;
 
 use crate::app::model::versions::{VersionEntry, version_icon};
 use crate::app::{Nav, Shell};
+use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
@@ -410,24 +411,40 @@ impl Shell {
                                             elytra_domain::game::version::icon::CUSTOM_ICON_NAME,
                                         );
                                         match std::fs::write(target, bytes) {
-                                            Ok(()) => this.push_sys_log(
-                                                t!("launch.version.iconUpdated").to_string(),
-                                            ),
-                                            Err(error) => this.push_sys_log(
-                                                t!(
+                                            Ok(()) => {
+                                                this.push_sys_log(
+                                                    t!("launch.version.iconUpdated").to_string(),
+                                                );
+                                                this.show_toast(
+                                                    t!("launch.version.iconUpdated").to_string(),
+                                                    cx,
+                                                );
+                                            }
+                                            Err(error) => {
+                                                let message = t!(
                                                     "errors.version.iconWrite",
                                                     error = error.to_string()
                                                 )
-                                                .to_string(),
-                                            ),
+                                                .to_string();
+                                                this.push_sys_log(message.clone());
+                                                this.show_toast(message, cx);
+                                            }
                                         }
                                     }
-                                    Ok(_) => this
-                                        .push_sys_log(t!("errors.version.iconFormat").to_string()),
-                                    Err(error) => this.push_sys_log(
-                                        t!("errors.version.iconRead", error = error.to_string())
-                                            .to_string(),
-                                    ),
+                                    Ok(_) => {
+                                        let message = t!("errors.version.iconFormat").to_string();
+                                        this.push_sys_log(message.clone());
+                                        this.show_toast(message, cx);
+                                    }
+                                    Err(error) => {
+                                        let message = t!(
+                                            "errors.version.iconRead",
+                                            error = error.to_string()
+                                        )
+                                        .to_string();
+                                        this.push_sys_log(message.clone());
+                                        this.show_toast(message, cx);
+                                    }
                                 }
                                 cx.notify();
                             })
@@ -1273,10 +1290,15 @@ impl Shell {
                     .text_color(rgba(self.palette.text_inverse))
                     .shadow_lg()
                     .cursor_pointer()
+                    .opacity(if running { 0.6 } else { 1.0 })
+                    .focusable()
+                    .tab_stop(!running)
                     .hover(|style| style.opacity(0.96))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.start_game(cx);
-                    }))
+                    .activate(cx, move |this, _, cx| {
+                        if !running {
+                            this.start_game(cx);
+                        }
+                    })
                     .child(
                         div()
                             .flex()

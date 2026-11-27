@@ -283,6 +283,7 @@ impl Shell {
         }
         self.settings.save();
         self.push_sys_log(t!("settings.autoTasks.savedGlobal").to_string());
+        self.show_toast(t!("settings.autoTasks.savedGlobal").to_string(), cx);
         cx.notify();
     }
 

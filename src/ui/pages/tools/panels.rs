@@ -71,6 +71,7 @@ impl Shell {
         id: &'static str,
         icon: IconName,
         label: String,
+        disabled: bool,
         action: controls::ActionHandler,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -78,7 +79,7 @@ impl Shell {
             self,
             SharedString::from(format!("tool-btn-{id}")),
             ButtonTone::Secondary,
-            false,
+            disabled,
             cx,
         )
         .gap(px(spacing::N6))
@@ -321,11 +322,13 @@ impl Shell {
             "motd-copy-raw",
             IconName::Copy,
             t!("tools.motd.copyRaw").to_string(),
+            false,
             std::rc::Rc::new(|this, cx| {
                 cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
                     this.tools.motd_text.clone(),
                 ));
                 this.push_sys_log(t!("tools.motd.copiedRaw").to_string());
+                this.show_toast(t!("tools.motd.copiedRaw").to_string(), cx);
                 cx.notify();
             }),
             cx,
@@ -334,11 +337,13 @@ impl Shell {
             "motd-copy-escaped",
             IconName::Copy,
             t!("tools.motd.copyEscaped").to_string(),
+            false,
             std::rc::Rc::new(|this, cx| {
                 cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
                     escape_server_properties(&this.tools.motd_text),
                 ));
                 this.push_sys_log(t!("tools.motd.copiedEscaped").to_string());
+                this.show_toast(t!("tools.motd.copiedEscaped").to_string(), cx);
                 cx.notify();
             }),
             cx,
@@ -423,6 +428,7 @@ impl Shell {
             this.settings.online.broadcast = this.tools.motd_text.clone();
             this.settings.save();
             this.push_sys_log(t!("tools.motd.advertiseSet").to_string());
+            this.show_toast(t!("tools.motd.advertiseSet").to_string(), cx);
             cx.notify();
         })
         .child(Icon::new(IconName::Save).size(px(size::ICON_SM)))

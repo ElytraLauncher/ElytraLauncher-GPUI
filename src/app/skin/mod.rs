@@ -388,6 +388,7 @@ impl Shell {
         self.rebuild_flat_image();
         self.rerender_paint3d();
         self.push_sys_log(t!("tools.skinpainter.imported").to_string());
+        self.show_toast(t!("tools.skinpainter.imported").to_string(), cx);
         cx.notify();
     }
 
@@ -400,18 +401,19 @@ impl Shell {
         };
         match buffer.save(&path) {
             Ok(()) => {
-                self.push_sys_log(
-                    t!(
-                        "tools.skinpainter.exported",
-                        path = path.display().to_string()
-                    )
-                    .to_string(),
-                );
+                let message = t!(
+                    "tools.skinpainter.exported",
+                    path = path.display().to_string()
+                )
+                .to_string();
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
             }
             Err(error) => {
-                self.push_sys_log(
-                    t!("tools.skinpainter.exportFailed", error = error.to_string()).to_string(),
-                );
+                let message =
+                    t!("tools.skinpainter.exportFailed", error = error.to_string()).to_string();
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
             }
         }
         cx.notify();

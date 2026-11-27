@@ -4,7 +4,7 @@ use super::*;
 use elytra_domain::game::version::dir::VersionServer;
 use futures::StreamExt;
 
-use crate::app::install::version::InstallProgress;
+use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::{VersionEntry, scan_versions, scan_worlds};
 use crate::app::settings::download;
 use crate::tools::minecraft_languages_data::normalize_game_language;
@@ -294,7 +294,9 @@ impl Shell {
                         .map_err(|error| elytra_domain::error::CoreError::new(error.to_string()))
                     });
                 if let Err(error) = saved {
-                    this.push_sys_log(format_error_text(&error.to_string()));
+                    let message = format_error_text(&error.to_string());
+                    this.push_sys_log(message.clone());
+                    this.show_toast(message, cx);
                 } else {
                     this.instance_server_saved = true;
                     this.instance_server_save_gen = this.instance_server_save_gen.wrapping_add(1);
@@ -390,6 +392,18 @@ impl Shell {
             this.update(cx, |this, cx| {
                 this.instance_updates_checking = false;
                 this.instance_updates_checked = true;
+                if updates.is_empty() {
+                    this.show_toast(t!("settings.version.setup.mods.noUpdate").to_string(), cx);
+                } else {
+                    this.show_toast(
+                        t!(
+                            "settings.version.setup.mods.updateFound",
+                            count = updates.len().to_string()
+                        )
+                        .to_string(),
+                        cx,
+                    );
+                }
                 this.instance_updates = updates;
                 this.instance_updates_for = Some(version_id.clone());
                 cx.notify();
@@ -467,9 +481,13 @@ impl Shell {
                 this.instance_updates
                     .retain(|update| !names.contains(&update.file_name));
                 if let Some(error) = error {
-                    this.push_sys_log(format_error_text(&error));
+                    let message = format_error_text(&error);
+                    this.push_sys_log(message.clone());
+                    this.show_toast(message, cx);
                 } else {
-                    this.push_sys_log(t!("settings.version.setup.mods.updated").to_string());
+                    let message = t!("settings.version.setup.mods.updated").to_string();
+                    this.push_sys_log(message.clone());
+                    this.show_toast(message, cx);
                 }
                 this.refresh_detail_items();
                 if let Some(id) = this.current_version_id() {
@@ -496,6 +514,8 @@ impl Shell {
             return;
         }
         let enabling = targets.iter().all(|(_, enabled)| !enabled);
+        let mut changed = 0u32;
+        let mut failed = 0u32;
         for (name, enabled) in &targets {
             let normal = mods_dir.join(name);
             let disabled = mods_dir.join(format!("{name}.disabled"));
@@ -506,11 +526,33 @@ impl Shell {
             } else {
                 continue;
             };
-            if let Err(error) = result {
-                self.push_sys_log(
-                    t!("logs.toggleResourceFailed", error = error.to_string()).to_string(),
-                );
+            match result {
+                Ok(()) => changed += 1,
+                Err(error) => {
+                    failed += 1;
+                    self.push_sys_log(
+                        t!("logs.toggleResourceFailed", error = error.to_string()).to_string(),
+                    );
+                }
             }
+        }
+        if changed > 0 {
+            let key = if enabling {
+                "settings.version.setup.mods.toggledEnabled"
+            } else {
+                "settings.version.setup.mods.toggledDisabled"
+            };
+            self.show_toast(t!(key, count = changed.to_string()).to_string(), cx);
+        }
+        if failed > 0 {
+            self.show_toast(
+                t!(
+                    "settings.version.setup.mods.toggleFailed",
+                    count = failed.to_string()
+                )
+                .to_string(),
+                cx,
+            );
         }
         self.instance_selected.clear();
         self.refresh_detail_items();
@@ -540,46 +582,95 @@ impl Shell {
         let Some(version_dir) = self.current_version_dir() else {
             return;
         };
-        for name in &names {
-            if !elytra_domain::util::is_simple_name(name) {
-                continue;
-            }
-            let result = if kind == "saves" {
-                let target = version_dir.join("saves").join(name);
-                if target.is_dir() {
-                    std::fs::remove_dir_all(&target)
-                } else {
-                    continue;
-                }
-            } else {
-                let dir = version_dir.join(&kind);
-                let normal = dir.join(name);
-                let disabled = dir.join(format!("{name}.disabled"));
-                let target = if normal.exists() { normal } else { disabled };
-                if !target.exists() {
-                    continue;
-                }
-                if target.is_dir() {
-                    std::fs::remove_dir_all(&target)
-                } else {
-                    std::fs::remove_file(&target)
-                }
-            };
-            if let Err(error) = result {
-                self.push_sys_log(
-                    t!("logs.deleteResourceFailed", error = error.to_string()).to_string(),
-                );
-            }
-        }
         self.instance_selected.clear();
         self.refresh_detail_items();
-        if let Some(id) = self.current_version_id() {
-            if kind == "mods" {
-                self.load_instance_file_details(&id, "mods", true, cx);
-            } else if kind != "saves" {
-                self.load_instance_file_details(&id, &kind, true, cx);
+        let reload_version = self.current_version_id();
+        let version_dir = version_dir.to_path_buf();
+        let kind_thread = kind.clone();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let mut removed = 0u32;
+            let mut failed = 0u32;
+            let mut errors = Vec::new();
+            for name in &names {
+                if !elytra_domain::util::is_simple_name(name) {
+                    failed += 1;
+                    continue;
+                }
+                let result = if kind_thread == "saves" {
+                    let target = version_dir.join("saves").join(name);
+                    if target.is_dir() {
+                        std::fs::remove_dir_all(&target)
+                    } else {
+                        failed += 1;
+                        continue;
+                    }
+                } else {
+                    let dir = version_dir.join(&kind_thread);
+                    let normal = dir.join(name);
+                    let disabled = dir.join(format!("{name}.disabled"));
+                    let target = if normal.exists() { normal } else { disabled };
+                    if !target.exists() {
+                        failed += 1;
+                        continue;
+                    }
+                    if target.is_dir() {
+                        std::fs::remove_dir_all(&target)
+                    } else {
+                        std::fs::remove_file(&target)
+                    }
+                };
+                match result {
+                    Ok(()) => removed += 1,
+                    Err(error) => {
+                        failed += 1;
+                        errors.push(error.to_string());
+                    }
+                }
             }
-        }
+            let _ = tx.send((removed, failed, errors));
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok((removed, failed, errors)) = rx.await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                for error in errors {
+                    this.push_sys_log(t!("logs.deleteResourceFailed", error = error).to_string());
+                }
+                if removed > 0 {
+                    this.show_toast(
+                        t!(
+                            "settings.version.setup.common.deletedCount",
+                            count = removed
+                        )
+                        .to_string(),
+                        cx,
+                    );
+                }
+                if failed > 0 {
+                    this.show_toast(
+                        t!(
+                            "settings.version.setup.common.deleteFailedCount",
+                            count = failed
+                        )
+                        .to_string(),
+                        cx,
+                    );
+                }
+                this.refresh_detail_items();
+                if let Some(id) = reload_version {
+                    if kind == "mods" {
+                        this.load_instance_file_details(&id, "mods", true, cx);
+                    } else if kind != "saves" {
+                        this.load_instance_file_details(&id, &kind, true, cx);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
         cx.notify();
     }
 
@@ -613,19 +704,32 @@ impl Shell {
                         let target =
                             version_dir.join(elytra_domain::game::version::icon::CUSTOM_ICON_NAME);
                         match std::fs::write(target, bytes) {
-                            Ok(()) => this.push_sys_log(
-                                t!("settings.version.setup.misc.updated").to_string(),
-                            ),
-                            Err(error) => this.push_sys_log(
-                                t!("errors.version.iconWrite", error = error.to_string())
-                                    .to_string(),
-                            ),
+                            Ok(()) => {
+                                this.push_sys_log(
+                                    t!("settings.version.setup.misc.updated").to_string(),
+                                );
+                                this.show_toast(t!("launch.version.iconUpdated").to_string(), cx);
+                            }
+                            Err(error) => {
+                                let message =
+                                    t!("errors.version.iconWrite", error = error.to_string())
+                                        .to_string();
+                                this.push_sys_log(message.clone());
+                                this.show_toast(message, cx);
+                            }
                         }
                     }
-                    Ok(_) => this.push_sys_log(t!("errors.version.iconFormat").to_string()),
-                    Err(error) => this.push_sys_log(
-                        t!("errors.version.iconRead", error = error.to_string()).to_string(),
-                    ),
+                    Ok(_) => {
+                        let message = t!("errors.version.iconFormat").to_string();
+                        this.push_sys_log(message.clone());
+                        this.show_toast(message, cx);
+                    }
+                    Err(error) => {
+                        let message =
+                            t!("errors.version.iconRead", error = error.to_string()).to_string();
+                        this.push_sys_log(message.clone());
+                        this.show_toast(message, cx);
+                    }
                 }
                 cx.notify();
             })
@@ -641,11 +745,16 @@ impl Shell {
             .join(version_id)
             .join(elytra_domain::game::version::icon::CUSTOM_ICON_NAME);
         match std::fs::remove_file(&target) {
-            Ok(()) => self.push_sys_log(t!("settings.version.setup.misc.resetDone").to_string()),
+            Ok(()) => {
+                self.push_sys_log(t!("settings.version.setup.misc.resetDone").to_string());
+                self.show_toast(t!("settings.version.setup.misc.resetDone").to_string(), cx);
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => self.push_sys_log(
-                t!("errors.version.iconWrite", error = error.to_string()).to_string(),
-            ),
+            Err(error) => {
+                let message = t!("errors.version.iconWrite", error = error.to_string()).to_string();
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
+            }
         }
         cx.notify();
     }
@@ -667,7 +776,7 @@ impl Shell {
     }
 
     pub(crate) fn open_instance_folder(
-        &self,
+        &mut self,
         version_id: &str,
         kind: &str,
         cx: &mut Context<Self>,
@@ -676,7 +785,10 @@ impl Shell {
         if !kind.is_empty() {
             target = target.join(kind);
         }
-        let _ = std::fs::create_dir_all(&target);
+        if let Err(error) = std::fs::create_dir_all(&target) {
+            self.show_toast(format_error_text(&error.to_string()), cx);
+            return;
+        }
         cx.open_with_system(&target);
     }
 
@@ -685,12 +797,6 @@ impl Shell {
             .and_then(|index| self.versions.get(index))
             .map(|version| version.id.clone())
     }
-}
-
-struct ExportSink;
-
-impl elytra_domain::task::EventSink for ExportSink {
-    fn send(&self, _event: &'static str, _payload: serde_json::Value) {}
 }
 
 type AutoProgressFrame = (u32, u32, String, String);
@@ -812,10 +918,17 @@ impl Shell {
                 .unwrap_or_else(|_| Err(t!("errors.unknown").to_string()));
             this.update(cx, |this, cx| {
                 match result {
-                    Ok(()) => this.push_sys_log(
-                        t!("settings.version.setup.export.scriptExported").to_string(),
-                    ),
-                    Err(error) => this.push_sys_log(format_error_text(&error)),
+                    Ok(()) => {
+                        let message =
+                            t!("settings.version.setup.export.scriptExported").to_string();
+                        this.push_sys_log(message.clone());
+                        this.show_toast(message, cx);
+                    }
+                    Err(error) => {
+                        let message = format_error_text(&error);
+                        this.push_sys_log(message.clone());
+                        this.show_toast(message, cx);
+                    }
                 }
                 cx.notify();
             })
@@ -848,21 +961,13 @@ impl Shell {
                 return;
             };
             this.update(cx, |this, cx| {
-                let sink: Arc<dyn elytra_domain::task::EventSink> = Arc::new(ExportSink);
-                match elytra_domain::task::export::spawn_modpack_export(
-                    sink,
+                this.start_modpack_export_task(
                     version_id.clone(),
                     path.display().to_string(),
                     format,
-                ) {
-                    Ok(task_id) => {
-                        this.track_export_task(task_id, title, cx);
-                        this.push_sys_log(
-                            t!("settings.version.setup.export.modpackSubmitted").to_string(),
-                        );
-                    }
-                    Err(error) => this.push_sys_log(format_error_text(&error.to_string())),
-                }
+                    title.clone(),
+                    cx,
+                );
                 cx.notify();
             })
             .ok();
@@ -870,55 +975,36 @@ impl Shell {
         .detach();
     }
 
-    fn track_export_task(&mut self, task_id: String, title: String, cx: &mut Context<Self>) {
-        use std::sync::atomic::Ordering;
-        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
-        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let error = Arc::new(std::sync::Mutex::new(None));
-        self.install.tasks.push(InstallTaskState {
-            title: title.clone(),
-            progress: progress.clone(),
-            cancel: cancel.clone(),
-            done: done.clone(),
-            error: error.clone(),
-        });
-        let task_id_monitor = task_id.clone();
-        cx.spawn(async move |this, cx| {
-            let mut last_error: Option<String> = None;
-            loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(250))
-                    .await;
-                let cancelled = cancel.load(Ordering::Relaxed);
-                if cancelled {
-                    let _ = elytra_domain::task::global().cancel(&task_id_monitor);
-                }
-                let snapshot = elytra_domain::task::global()
-                    .list()
-                    .into_iter()
-                    .find(|snapshot| snapshot.task_id == task_id_monitor);
-                if let Some(snapshot) = snapshot {
-                    if let Some(message) = &snapshot.error {
-                        last_error = Some(message.clone());
-                    }
-                    if let Ok(mut slot) = progress.lock() {
-                        slot.done = u64::from(snapshot.completed_files);
-                        slot.total = u64::from(snapshot.total_files);
-                        slot.current = snapshot.current_phase.clone();
-                    }
-                    this.update(cx, |_, cx| cx.notify()).ok();
-                } else {
-                    if let Ok(mut slot) = error.lock() {
-                        *slot = last_error;
-                    }
-                    done.store(true, Ordering::Relaxed);
-                    this.update(cx, |_, cx| cx.notify()).ok();
-                    break;
-                }
+    pub(crate) fn start_modpack_export_task(
+        &mut self,
+        version_id: String,
+        save_path: String,
+        format: elytra_domain::task::ModpackExportFormat,
+        title: String,
+        cx: &mut Context<Self>,
+    ) {
+        download::sync(&self.game_dir);
+        let ui = DomainTaskUi::new(0, title.clone());
+        match elytra_domain::task::export::spawn_modpack_export(
+            sink(&ui),
+            version_id,
+            save_path,
+            format,
+        ) {
+            Ok(task_id) => {
+                self.register_domain_task(task_id, title, &ui, cx);
+                self.monitor_domain_task(ui, cx);
+                let message = t!("settings.version.setup.export.modpackSubmitted").to_string();
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
             }
-        })
-        .detach();
+            Err(error) => {
+                let message = format_error_text(&error.to_string());
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
+            }
+        }
+        cx.notify();
     }
 }
 
@@ -1205,7 +1291,11 @@ impl Shell {
                     self.set_instance_launch_inputs(&global, window, cx);
                 }
             }
-            Err(error) => self.push_sys_log(format_error_text(&error.to_string())),
+            Err(error) => {
+                let message = format_error_text(&error.to_string());
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
+            }
         }
         cx.notify();
     }
@@ -1276,7 +1366,9 @@ impl Shell {
             Err(error) => {
                 self.instance_launch_saved = false;
                 self.instance_launch_saving = false;
-                self.push_sys_log(format_error_text(&error.to_string()));
+                let message = format_error_text(&error.to_string());
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
             }
         }
         cx.notify();
@@ -1605,10 +1697,17 @@ impl Shell {
                 this.instance_auto_running = None;
                 this.instance_auto_progress = None;
                 match result {
-                    Ok(()) => this.push_sys_log(t!("settings.autoTasks.runDone").to_string()),
-                    Err(detail) => this.push_sys_log(
-                        t!("settings.autoTasks.runFailed", detail = detail).to_string(),
-                    ),
+                    Ok(()) => {
+                        let message = t!("settings.autoTasks.runDone").to_string();
+                        this.push_sys_log(message.clone());
+                        this.show_toast(message, cx);
+                    }
+                    Err(detail) => {
+                        let message =
+                            t!("settings.autoTasks.runFailed", detail = detail).to_string();
+                        this.push_sys_log(message.clone());
+                        this.show_toast(message, cx);
+                    }
                 }
                 cx.notify();
             })
@@ -1624,8 +1723,15 @@ impl Shell {
             .then_some(&self.instance_auto_draft);
         match elytra_domain::persist::instance::write_auto_tasks(&self.game_dir, version_id, tasks)
         {
-            Ok(()) => self.instance_auto_saved = true,
-            Err(error) => self.push_sys_log(format_error_text(&error.to_string())),
+            Ok(()) => {
+                self.instance_auto_saved = true;
+                self.show_toast(t!("settings.autoTasks.savedInstance").to_string(), cx);
+            }
+            Err(error) => {
+                let message = format_error_text(&error.to_string());
+                self.push_sys_log(message.clone());
+                self.show_toast(message, cx);
+            }
         }
         cx.notify();
     }
@@ -1957,6 +2063,11 @@ impl Shell {
                             version: target_loader_version.clone(),
                         })
                     };
+                    let title = t!(
+                        "settings.version.setup.upgrade.taskName",
+                        version = version_id
+                    )
+                    .to_string();
                     let task = DownloadTask {
                         version_id: version_id.clone(),
                         version_url,
@@ -1965,31 +2076,38 @@ impl Shell {
                         optifine_patch: None,
                         version_dir_name: Some(version_id.clone()),
                         fabric_api: None,
-                        display_name: None,
+                        display_name: Some(title.clone()),
                     };
-                    let sink: Arc<dyn elytra_domain::task::EventSink> = Arc::new(ExportSink);
-                    match spawn_download(sink, task) {
+                    let ui = DomainTaskUi::new(0, title.clone());
+                    match spawn_download(sink(&ui), task) {
                         Ok(task_id) => {
-                            this.track_upgrade_task(task_id, version_id.clone(), cx);
-                            this.push_sys_log(
-                                t!(
-                                    "settings.version.setup.upgrade.started",
-                                    version = version_id
-                                )
-                                .to_string(),
-                            );
+                            this.register_domain_task(task_id, title, &ui, cx);
+                            if let Some(task) = this.install.tasks.last_mut() {
+                                task.pausable = false;
+                            }
+                            this.monitor_upgrade_task(ui, version_id.clone(), cx);
+                            let message = t!(
+                                "settings.version.setup.upgrade.started",
+                                version = version_id
+                            )
+                            .to_string();
+                            this.push_sys_log(message.clone());
+                            this.show_toast(message, cx);
                         }
                         Err(error) => {
                             this.instance_upgrade_running = false;
-                            this.instance_upgrade_error =
-                                Some(format_error_text(&error.to_string()));
+                            let message = format_error_text(&error.to_string());
+                            this.instance_upgrade_error = Some(message.clone());
+                            this.show_toast(message, cx);
                             let _ = elytra_domain::game::version::upgrade::rollback(&version_id);
                         }
                     }
                 }
                 Err(error) => {
                     this.instance_upgrade_running = false;
-                    this.instance_upgrade_error = Some(format_error_text(&error));
+                    let message = format_error_text(&error);
+                    this.instance_upgrade_error = Some(message.clone());
+                    this.show_toast(message, cx);
                 }
             })
             .ok();
@@ -1998,101 +2116,83 @@ impl Shell {
         let _ = version_id;
     }
 
-    fn track_upgrade_task(&mut self, task_id: String, version_id: String, cx: &mut Context<Self>) {
-        use std::sync::atomic::Ordering;
-        let title = t!(
-            "settings.version.setup.upgrade.taskName",
-            version = version_id
-        )
-        .to_string();
-        let progress = Arc::new(std::sync::Mutex::new(InstallProgress::default()));
-        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let error = Arc::new(std::sync::Mutex::new(None));
-        self.install.tasks.push(InstallTaskState {
-            title,
-            progress: progress.clone(),
-            cancel: cancel.clone(),
-            done: done.clone(),
-            error: error.clone(),
-        });
-        let task_id_monitor = task_id.clone();
+    fn monitor_upgrade_task(
+        &mut self,
+        ui: DomainTaskUi,
+        version_id: String,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
-            let mut last_status = None;
-            let mut last_error = None;
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(250))
                     .await;
-                if cancel.load(Ordering::Relaxed) {
-                    let _ = elytra_domain::task::global().cancel(&task_id_monitor);
-                }
-                let snapshot = elytra_domain::task::global()
-                    .list()
-                    .into_iter()
-                    .find(|snapshot| snapshot.task_id == task_id_monitor);
-                if let Some(snapshot) = snapshot {
-                    last_status = Some(snapshot.status);
-                    if let Some(message) = &snapshot.error {
-                        last_error = Some(message.clone());
-                    }
-                    if let Ok(mut slot) = progress.lock() {
-                        slot.done = u64::from(snapshot.completed_files);
-                        slot.total = u64::from(snapshot.total_files);
-                        slot.current = snapshot.current_phase.clone();
-                    }
-                    this.update(cx, |_, cx| cx.notify()).ok();
-                } else {
+                let error = ui.error.lock().ok().and_then(|error| error.clone());
+                let done = ui.done.load(std::sync::atomic::Ordering::Relaxed);
+                let paused = ui.paused.load(std::sync::atomic::Ordering::Relaxed);
+                let cancel = ui.cancel.load(std::sync::atomic::Ordering::Relaxed);
+                let finished = done || paused || cancel || error.is_some();
+                let keep_going = this
+                    .update(cx, |this, cx| {
+                        if finished {
+                            this.instance_upgrade_running = false;
+                            if paused {
+                                cx.notify();
+                                return false;
+                            }
+                            if done && !cancel && error.is_none() {
+                                match elytra_domain::game::version::upgrade::mark_ready(&version_id)
+                                    .and_then(|_| {
+                                        elytra_domain::game::version::upgrade::commit(&version_id)
+                                    }) {
+                                    Ok(result) => {
+                                        let message = t!(
+                                            "settings.version.setup.upgrade.done",
+                                            version = result.new_version
+                                        )
+                                        .to_string();
+                                        this.push_sys_log(message.clone());
+                                        this.show_toast(message.clone(), cx);
+                                        this.notify_if_unfocused(
+                                            t!("common.notify.taskDone").to_string(),
+                                            message,
+                                            cx,
+                                        );
+                                        this.refresh_after_upgrade(&result.new_version, cx);
+                                    }
+                                    Err(error) => {
+                                        if this.instance_detail
+                                            && let Some(current) = this.current_version_id()
+                                        {
+                                            this.load_instance_upgrade(&current, cx);
+                                        }
+                                        let message = format_error_text(&error.to_string());
+                                        this.instance_upgrade_error = Some(message.clone());
+                                        this.show_toast(message, cx);
+                                    }
+                                }
+                            } else {
+                                let _ =
+                                    elytra_domain::game::version::upgrade::rollback(&version_id);
+                                if let Some(error) = error.as_deref() {
+                                    this.instance_upgrade_error = Some(format_error_text(error));
+                                }
+                                let message =
+                                    t!("settings.version.setup.upgrade.rolledBack").to_string();
+                                this.push_sys_log(message.clone());
+                                this.show_toast(message, cx);
+                                this.refresh_after_upgrade(&version_id, cx);
+                            }
+                            cx.notify();
+                        }
+                        cx.notify();
+                        !finished
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
                     break;
                 }
             }
-            this.update(cx, |this, cx| {
-                match last_status {
-                    Some(elytra_domain::task::TaskStatus::Done) => {
-                        match elytra_domain::game::version::upgrade::mark_ready(&version_id)
-                            .and_then(|_| {
-                                elytra_domain::game::version::upgrade::commit(&version_id)
-                            }) {
-                            Ok(result) => {
-                                this.push_sys_log(
-                                    t!(
-                                        "settings.version.setup.upgrade.done",
-                                        version = result.new_version
-                                    )
-                                    .to_string(),
-                                );
-                                this.refresh_after_upgrade(&result.new_version, cx);
-                            }
-                            Err(error) => {
-                                if this.instance_detail
-                                    && let Some(current) = this.current_version_id()
-                                {
-                                    this.load_instance_upgrade(&current, cx);
-                                }
-                                this.instance_upgrade_error =
-                                    Some(format_error_text(&error.to_string()));
-                            }
-                        }
-                    }
-                    _ => {
-                        let _ = elytra_domain::game::version::upgrade::rollback(&version_id);
-                        if let Some(error) = last_error.clone() {
-                            this.instance_upgrade_error = Some(format_error_text(&error));
-                        }
-                        this.push_sys_log(
-                            t!("settings.version.setup.upgrade.rolledBack").to_string(),
-                        );
-                        this.refresh_after_upgrade(&version_id, cx);
-                    }
-                }
-                if let Ok(mut slot) = error.lock() {
-                    *slot = last_error;
-                }
-                done.store(true, Ordering::Relaxed);
-                this.instance_upgrade_running = false;
-                cx.notify();
-            })
-            .ok();
         })
         .detach();
     }
@@ -2114,13 +2214,13 @@ impl Shell {
                 .unwrap_or_else(|_| Err(t!("errors.unknown").to_string()));
             this.update(cx, |this, cx| match result {
                 Ok(result) => {
-                    this.push_sys_log(
-                        t!(
-                            "settings.version.setup.upgrade.done",
-                            version = result.new_version
-                        )
-                        .to_string(),
-                    );
+                    let message = t!(
+                        "settings.version.setup.upgrade.done",
+                        version = result.new_version
+                    )
+                    .to_string();
+                    this.push_sys_log(message.clone());
+                    this.show_toast(message, cx);
                     this.refresh_after_upgrade(&result.new_version, cx);
                 }
                 Err(error) => {
@@ -2129,7 +2229,9 @@ impl Shell {
                     {
                         this.load_instance_upgrade(&current, cx);
                     }
-                    this.instance_upgrade_error = Some(format_error_text(&error));
+                    let message = format_error_text(&error);
+                    this.instance_upgrade_error = Some(message.clone());
+                    this.show_toast(message, cx);
                     cx.notify();
                 }
             })
@@ -2155,7 +2257,9 @@ impl Shell {
                 .unwrap_or_else(|_| Err(t!("errors.unknown").to_string()));
             this.update(cx, |this, cx| match result {
                 Ok(result) => {
-                    this.push_sys_log(t!("settings.version.setup.upgrade.rolledBack").to_string());
+                    let message = t!("settings.version.setup.upgrade.rolledBack").to_string();
+                    this.push_sys_log(message.clone());
+                    this.show_toast(message, cx);
                     this.refresh_after_upgrade(&result.restored_version, cx);
                 }
                 Err(error) => {
@@ -2164,7 +2268,9 @@ impl Shell {
                     {
                         this.load_instance_upgrade(&current, cx);
                     }
-                    this.instance_upgrade_error = Some(format_error_text(&error));
+                    let message = format_error_text(&error);
+                    this.instance_upgrade_error = Some(message.clone());
+                    this.show_toast(message, cx);
                     cx.notify();
                 }
             })

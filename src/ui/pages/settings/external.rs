@@ -79,7 +79,7 @@ impl Shell {
                     ButtonTone::Secondary
                 },
                 ButtonSize::Md,
-                false,
+                self.accounts.external_busy,
                 cx,
             )
             .activate(cx, move |this, window, cx| {
@@ -453,6 +453,7 @@ impl Shell {
                 .to_string();
             if label.is_empty() || value.is_empty() {
                 this.push_sys_log(t!("settings.external.nameAndUrlRequired").to_string());
+                this.show_toast(t!("settings.external.nameAndUrlRequired").to_string(), cx);
                 cx.notify();
                 return;
             }
@@ -464,6 +465,7 @@ impl Shell {
                 .any(|preset| preset.value == value)
             {
                 this.push_sys_log(t!("settings.external.urlExists").to_string());
+                this.show_toast(t!("settings.external.urlExists").to_string(), cx);
                 cx.notify();
                 return;
             }

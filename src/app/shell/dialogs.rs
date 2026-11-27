@@ -456,6 +456,10 @@ impl Shell {
                             this.push_sys_log(
                                 t!("logs.versionRenamed", name = new_name).to_string(),
                             );
+                            this.show_toast(
+                                t!("logs.versionRenamed", name = new_name).to_string(),
+                                cx,
+                            );
                             cx.notify();
                         }
                         Err(err) => {
@@ -518,9 +522,9 @@ impl Shell {
                         .and_then(|index| this.versions.get(index))
                         .map(|version| version.id.clone());
                     this.close_dialog("version-delete", cx);
-                    this.push_sys_log(
-                        t!("settings.version.select.deleting", name = name).to_string(),
-                    );
+                    let message = t!("settings.version.select.deleting", name = name).to_string();
+                    this.push_sys_log(message.clone());
+                    this.show_toast(message, cx);
                     let (tx, rx) = futures::channel::oneshot::channel();
                     std::thread::spawn(move || {
                         let result = {
@@ -537,10 +541,11 @@ impl Shell {
                         this.update(cx, |this, cx| {
                             match result {
                                 Ok(()) => {
-                                    this.push_sys_log(
+                                    let message =
                                         t!("settings.version.select.deleted", name = name)
-                                            .to_string(),
-                                    );
+                                            .to_string();
+                                    this.push_sys_log(message.clone());
+                                    this.show_toast(message, cx);
                                     this.versions = scan_versions(&this.game_dir);
                                     this.selected = previous
                                         .and_then(|id| {
@@ -552,7 +557,11 @@ impl Shell {
                                     this.ensure_launch_tab_for_selection();
                                     this.refresh_launch_items();
                                 }
-                                Err(error) => this.push_sys_log(format_error_text(&error)),
+                                Err(error) => {
+                                    let message = format_error_text(&error);
+                                    this.push_sys_log(message.clone());
+                                    this.show_toast(message, cx);
+                                }
                             }
                             cx.notify();
                         })

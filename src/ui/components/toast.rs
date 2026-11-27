@@ -65,6 +65,7 @@ pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement 
                 .border_1()
                 .border_color(rgba(shell.palette.border_default))
                 .bg(rgba(shell.palette.surface_card))
+                .overflow_hidden()
                 .shadow_lg()
                 .text_size(px(font::BASE))
                 .line_height(relative(1.45))
@@ -100,11 +101,11 @@ pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement 
                 .child(
                     div()
                         .absolute()
-                        .top_0()
-                        .bottom_0()
-                        .left_0()
+                        .top(px(radius::MD - 2.0))
+                        .bottom(px(radius::MD - 2.0))
+                        .left(px(1.0))
                         .w(px(3.0))
-                        .rounded_l(px(radius::MD))
+                        .rounded(px(radius::XS))
                         .bg(rgba(shell.palette.brand)),
                 )
                 .child(div().flex_1().min_w(px(0.0)).child(message))

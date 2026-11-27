@@ -301,8 +301,16 @@ impl Shell {
                         this.cf_key_input
                             .update(cx, |state, cx| state.set_value("", window, cx));
                         this.push_sys_log(t!("settings.download.curseforgeKey.saved").to_string());
+                        this.show_toast(
+                            t!("settings.download.curseforgeKey.saved").to_string(),
+                            cx,
+                        );
                     }
-                    Err(error) => this.download_error = Some(error.to_string()),
+                    Err(error) => {
+                        let message = format_error_text(&error.to_string());
+                        this.download_error = Some(error.to_string());
+                        this.show_toast(message, cx);
+                    }
                 }
                 cx.notify();
             })
@@ -320,8 +328,16 @@ impl Shell {
                                 this.push_sys_log(
                                     t!("settings.download.curseforgeKey.cleared").to_string(),
                                 );
+                                this.show_toast(
+                                    t!("settings.download.curseforgeKey.cleared").to_string(),
+                                    cx,
+                                );
                             }
-                            Err(error) => this.download_error = Some(error.to_string()),
+                            Err(error) => {
+                                let message = format_error_text(&error.to_string());
+                                this.download_error = Some(error.to_string());
+                                this.show_toast(message, cx);
+                            }
                         }
                         cx.notify();
                     })

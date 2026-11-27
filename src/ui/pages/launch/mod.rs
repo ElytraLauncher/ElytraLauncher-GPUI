@@ -415,6 +415,8 @@ impl Shell {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(copy.clone()));
                     this.push_sys_log(t!("common.action.copied").to_string());
+                    this.show_toast(t!("common.action.copied").to_string(), cx);
+                    this.close_launch_alert(cx);
                     cx.notify();
                 }))
                 .into_any_element(),

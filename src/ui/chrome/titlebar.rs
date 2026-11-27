@@ -1,3 +1,4 @@
+use crate::app::settings::update::UpdateState;
 use crate::app::{Nav, Shell};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
@@ -108,23 +109,27 @@ impl Shell {
                 },
             ))
             .shadow_sm()
+            .opacity(if window.is_window_active() { 1.0 } else { 0.82 })
             .window_control_area(WindowControlArea::Drag)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
-            .child(div().child(left).with_animation(
-                SharedString::from(if detail {
-                    "titlebar-detail"
-                } else {
-                    "titlebar-main"
-                }),
-                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                |el, delta| el.opacity(delta),
+            // 两侧等权占位，导航的视觉中心才是窗口中心，而不是“除去 logo 和按钮后的剩余空间”中心。
+            .child(div().flex().flex_1().min_w(px(0.)).items_center().child(
+                div().child(left).with_animation(
+                    SharedString::from(if detail {
+                        "titlebar-detail"
+                    } else {
+                        "titlebar-main"
+                    }),
+                    Animation::new(motion::NORMAL).with_easing(motion::ease),
+                    |el, delta| el.opacity(delta),
+                ),
             ))
             .child(if detail {
-                div().flex_1().into_any_element()
+                div().flex_none().into_any_element()
             } else {
                 div()
                     .flex()
-                    .flex_1()
+                    .flex_none()
                     .items_center()
                     .justify_center()
                     .gap(px(spacing::N4))
@@ -134,7 +139,10 @@ impl Shell {
             .child(
                 div()
                     .flex()
+                    .flex_1()
+                    .min_w(px(0.))
                     .items_center()
+                    .justify_end()
                     .gap(px(spacing::N4))
                     .child(self.window_button(IconName::Minus, false, cx))
                     .child(self.maximize_button(window, cx))
@@ -147,7 +155,13 @@ impl Shell {
             self.install
                 .tasks
                 .iter()
-                .filter(|task| !task.done.load(std::sync::atomic::Ordering::Relaxed))
+                .filter(|task| {
+                    let done = task.done.load(std::sync::atomic::Ordering::Relaxed);
+                    let paused = task.paused.load(std::sync::atomic::Ordering::Relaxed);
+                    let canceled = task.cancel.load(std::sync::atomic::Ordering::Relaxed);
+                    let failed = task.error.lock().ok().is_some_and(|error| error.is_some());
+                    !done && !paused && !canceled && !failed
+                })
                 .count()
         } else {
             0
@@ -213,7 +227,7 @@ impl Shell {
                 .h(px(16.))
                 .px(px(spacing::N4))
                 .rounded(px(radius::MD))
-                .bg(rgba(self.palette.logo_bg))
+                .bg(rgba((self.palette.titlebar_fg & 0xFFFFFF00) | 0xE6))
                 .text_size(px(font::XS))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgba(self.palette.brand_dark))
@@ -222,6 +236,15 @@ impl Shell {
         } else {
             div().into_any_element()
         })
+        .children(
+            (nav == Nav::Settings && self.update_state == UpdateState::Available).then(|| {
+                div()
+                    .size(px(6.))
+                    .rounded(px(radius::FULL))
+                    .bg(rgba(self.palette.danger))
+                    .into_any_element()
+            }),
+        )
     }
 
     pub(crate) fn window_button(

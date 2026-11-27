@@ -3,6 +3,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::*;
+use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::theme::*;
@@ -86,6 +87,7 @@ pub(crate) fn copy_button(
             if let Some(log) = &log {
                 this.push_sys_log(log.clone());
             }
+            this.show_toast(t!("common.action.copied").to_string(), cx);
             cx.notify();
         }))
         .child(Icon::new(IconName::Copy).size(px(size::ICON_SM)))

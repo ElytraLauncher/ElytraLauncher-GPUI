@@ -12,6 +12,25 @@ impl Shell {
             return;
         }
         self.last_back = Some(now);
+        if self.install.loader_open {
+            self.install.loader_open = false;
+            self.install.loader_error = None;
+            cx.notify();
+            return;
+        }
+        if self.launch.alert.is_some() {
+            self.close_launch_alert(cx);
+            return;
+        }
+        if self.community_download.is_some() {
+            self.close_community_download(cx);
+            return;
+        }
+        if self.skin.studio.model_dialog_open {
+            self.skin.studio.model_dialog_open = false;
+            cx.notify();
+            return;
+        }
         if self.open_select.is_some()
             || self.auto_add_menu.is_some()
             || self.dir_menu_open

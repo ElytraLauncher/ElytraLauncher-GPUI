@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::ui::format::format_error_full;
+use crate::ui::format::{format_error_full, format_error_text};
 use crate::ui::skin::avatar::{head_from_base64, head_from_bytes, offline_head};
 use crate::ui::skin::skins::STEVE_SKIN;
 use elytra_domain::task::EventSink;
@@ -293,7 +293,11 @@ impl Shell {
             .find(|account| account.uuid == uuid)
             .map(|account| account.name.clone())
             .unwrap_or_default();
-        let _ = elytra_domain::auth::model::remove(&uuid);
+        if let Err(error) = elytra_domain::auth::model::remove(&uuid) {
+            self.show_toast(format_error_text(&error.to_string()), cx);
+            cx.notify();
+            return;
+        }
         self.accounts.account_heads.remove(&uuid);
         self.accounts.account_head_loading.remove(&uuid);
         self.accounts.ms_accounts = elytra_domain::auth::model::read_all();

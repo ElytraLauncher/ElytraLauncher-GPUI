@@ -49,6 +49,7 @@ pub(crate) enum LaunchAlertAction {
     DownloadJava(u32),
     UseJdk(String),
     StartMsLogin,
+    OpenTaskCenter,
 }
 
 #[derive(Clone)]
@@ -426,12 +427,21 @@ impl Shell {
             }
             LaunchAlertAction::UseJdk(path) => {
                 if let Some(info) = self.jdk_list.iter().find(|jdk| jdk.path == path).cloned() {
+                    let version = info.version.clone();
                     self.select_jdk(info);
+                    self.show_toast(
+                        t!("launch.alert.javaSelected", version = version).to_string(),
+                        cx,
+                    );
                     self.start_game(cx);
                 }
             }
             LaunchAlertAction::StartMsLogin => {
                 self.start_ms_login(cx);
+            }
+            LaunchAlertAction::OpenTaskCenter => {
+                self.active = Nav::Tasks;
+                self.instance_detail = false;
             }
         }
         cx.notify();
@@ -546,6 +556,16 @@ impl Shell {
                     }
                 } else if !cancelled && code != Some(0) {
                     self.launch.alert = Some(self.crash_alert(version_id, code, report, cause));
+                }
+                if !cancelled
+                    && code != Some(0)
+                    && let Some(alert) = &self.launch.alert
+                {
+                    self.notify_if_unfocused(
+                        t!("common.notify.gameCrashed").to_string(),
+                        alert.summary.clone(),
+                        cx,
+                    );
                 }
             }
             LaunchEvent::Failed(error) => {

@@ -5,6 +5,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::app::settings::update::UpdateState;
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::card::settings_card as card_component;
 use crate::ui::components::field::{FieldRow, field_row};
@@ -145,6 +146,16 @@ impl Shell {
                     tab.label(),
                     active,
                     cx,
+                );
+                let element = element.children(
+                    (tab == SettingsTab::About && self.update_state == UpdateState::Available)
+                        .then(|| {
+                            div()
+                                .size(px(6.))
+                                .rounded(px(radius::FULL))
+                                .bg(rgba(self.palette.danger))
+                                .into_any_element()
+                        }),
                 );
                 on_activate(element, cx, move |this, _, cx| {
                     this.settings_tab = tab;

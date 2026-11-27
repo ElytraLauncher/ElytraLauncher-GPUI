@@ -62,6 +62,7 @@ impl Shell {
             "jdk-refresh",
             IconName::RefreshCw,
             t!("settings.jdk.refresh").to_string(),
+            self.jdk_loading,
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| this.refresh_jdks(cx)),
             cx,
         );
@@ -69,6 +70,7 @@ impl Shell {
             "jdk-custom",
             IconName::FolderPlus,
             t!("settings.jdk.customDir").to_string(),
+            self.jdk_loading,
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
                 this.scan_custom_jdk_dir(cx)
             }),
@@ -98,6 +100,7 @@ impl Shell {
             "jdk-download",
             IconName::Download,
             download_label,
+            self.jdk_loading,
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
                 this.start_jdk_install(this.jdk_download_major, cx);
             }),

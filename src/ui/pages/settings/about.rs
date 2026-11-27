@@ -156,7 +156,8 @@ impl Shell {
                                         t!("settings.about.version", version = version).to_string(),
                                     ),
                             )
-                            .child(update_status),
+                            .child(update_status)
+                            .child(update_notify),
                     )
                     .child(
                         div()
@@ -242,10 +243,14 @@ impl Shell {
                                 )
                                 .activate(
                                     cx,
-                                    move |_this, _, cx| {
+                                    move |this, _, cx| {
                                         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
                                             copy_info.clone(),
                                         ));
+                                        this.show_toast(
+                                            t!("settings.about.copied").to_string(),
+                                            cx,
+                                        );
                                         cx.notify();
                                     },
                                 ),
@@ -270,7 +275,6 @@ impl Shell {
                                 }),
                             ),
                     )
-                    .child(div().mt(px(spacing::N8)).child(update_notify))
                     .child(
                         div()
                             .flex()
