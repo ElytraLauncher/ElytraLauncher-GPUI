@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::*;
-use crate::app::model::community::{CommunityCategoryState, CommunityItem};
+use crate::app::model::community::{CommunityCategoryState, CommunityItem, merge_community_page};
 use crate::ui::pages::download::DownloadTab;
 use elytra_domain::game::community::{CommunitySearchPage, SearchQuery, search_community};
 use futures::StreamExt;
@@ -43,6 +43,7 @@ impl Shell {
         };
         let sort = Some(state.sort.clone());
         let page = state.page.max(1);
+        let reset_dedup = page == 1 || page <= state.dedup_page;
         let seq = state.search_seq.wrapping_add(1);
         let category = tab.community_category().to_string();
         let translate = self.settings.download.translate_mode == "zh";
@@ -150,6 +151,12 @@ impl Shell {
                     state.searching = false;
                     match result {
                         Ok((items, total, partial)) => {
+                            if reset_dedup {
+                                state.dedup_seen.clear();
+                            }
+                            let mut items = merge_community_page(&mut state.dedup_seen, items);
+                            items.sort_by_key(|item| std::cmp::Reverse(item.project.downloads));
+                            state.dedup_page = page;
                             icon_urls = items
                                 .iter()
                                 .filter_map(|item| item.project.icon_url.clone())
@@ -161,6 +168,8 @@ impl Shell {
                         }
                         Err(error) => {
                             state.results.clear();
+                            state.dedup_seen.clear();
+                            state.dedup_page = 0;
                             state.total = 0;
                             state.error = Some(error);
                             state.partial_error = None;
@@ -206,6 +215,8 @@ impl Shell {
             state.page = 1;
             state.total = 0;
             state.results.clear();
+            state.dedup_seen.clear();
+            state.dedup_page = 0;
             state.searching = false;
             state.searched = false;
             state.error = None;

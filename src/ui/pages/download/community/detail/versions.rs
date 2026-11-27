@@ -21,6 +21,7 @@ use crate::ui::components::button::{
 use crate::ui::components::controls;
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::components::loader_badge::{loader_badge, loader_label};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_datetime, fmt_size};
 use crate::ui::theme::*;
 
@@ -38,7 +39,7 @@ pub(super) fn card(
         "cd-refresh-versions",
         IconName::RefreshCw,
         IconActionTone::Neutral,
-        size::ICON_BOX_LG,
+        size::ICON_BOX_XL,
         cx,
     );
     if detail.versions_loading {
@@ -54,12 +55,16 @@ pub(super) fn card(
         .unwrap_or(false);
     let download_disabled =
         detail.selected_version.is_none() || !has_download || detail.download_busy;
-    let download_label = if detail.tab == crate::ui::pages::download::DownloadTab::Modpack {
-        t!("download.detail.install").to_string()
+    let download_tooltip = if detail.selected_version.is_none() {
+        t!("download.detail.selectVersionTooltip").to_string()
+    } else if !has_download {
+        t!("download.detail.noDirectDownload").to_string()
+    } else if detail.tab == crate::ui::pages::download::DownloadTab::Modpack {
+        t!("download.detail.installTooltip").to_string()
     } else {
-        t!("download.detail.download").to_string()
+        t!("download.detail.downloadTooltip").to_string()
     };
-    let download = button_sized(
+    let mut download = button_sized(
         shell,
         "cd-download-selected",
         ButtonTone::Primary,
@@ -67,12 +72,23 @@ pub(super) fn card(
         download_disabled,
         cx,
     )
-    .h(px(30.))
-    .px(px(spacing::N16))
-    .on_click(cx.listener(|this, _, _, cx| {
-        this.submit_community_download(cx);
-    }))
-    .child(download_label);
+    .flex_none()
+    .w(px(size::ICON_BOX_XL))
+    .h(px(size::ICON_BOX_XL))
+    .px(px(0.))
+    .tip(download_tooltip);
+    if download_disabled {
+        download = download.cursor_not_allowed();
+    } else {
+        download = download.on_click(cx.listener(|this, _, _, cx| {
+            this.submit_community_download(cx);
+        }));
+    }
+    let download = download.child(
+        Icon::new(IconName::Download)
+            .size(px(size::ICON_MD))
+            .text_color(rgba(palette.text_inverse)),
+    );
 
     let mut loader_select: Option<AnyElement> = None;
     if detail.tab == crate::ui::pages::download::DownloadTab::Mod {
@@ -289,11 +305,11 @@ pub(super) fn card(
                         .text_color(rgba(palette.text_tertiary))
                         .child(format!("| {count_label}")),
                 )
+                .children(loader_select)
+                .child(game_select)
                 .child(div().flex_1())
                 .child(refresh)
-                .child(download)
-                .children(loader_select)
-                .child(game_select),
+                .child(download),
         )
         .children(warning)
         .child(body)

@@ -13,6 +13,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::pages::download::DownloadTab;
 
+#[derive(Clone)]
 pub(crate) struct CommunityItem {
     pub project: CommunitySearchResult,
     pub source: &'static str,
@@ -28,6 +29,9 @@ pub(crate) struct CommunityCategoryState {
     pub page: u32,
     pub total: u64,
     pub results: Vec<CommunityItem>,
+    /// 本查询已见过的跨源合并结果；翻页时用来避免同一项目跨页重复。
+    pub dedup_seen: Vec<CommunityItem>,
+    pub dedup_page: u32,
     pub searching: bool,
     pub searched: bool,
     pub error: Option<String>,
@@ -58,6 +62,8 @@ impl CommunityCategoryState {
             page: 1,
             total: 0,
             results: Vec::new(),
+            dedup_seen: Vec::new(),
+            dedup_page: 0,
             searching: false,
             searched: false,
             error: None,
@@ -65,6 +71,79 @@ impl CommunityCategoryState {
             search_seq: 0,
         }
     }
+}
+
+/// 合并当前页结果到查询级已见列表；返回本页应展示的条目。
+/// 与 Tauri 聚合器一致：mcmod_id 精确优先，缺失时用归一化标题兜底；下载量更高的一侧作为主体。
+pub(crate) fn merge_community_page(
+    seen: &mut Vec<CommunityItem>,
+    items: Vec<CommunityItem>,
+) -> Vec<CommunityItem> {
+    let mut page = Vec::new();
+    for incoming in items {
+        let existing_index = seen
+            .iter()
+            .position(|existing| same_community_project(existing, &incoming));
+        if let Some(index) = existing_index {
+            let page_index = page
+                .iter()
+                .position(|existing| same_community_project(existing, &incoming));
+            merge_community_item(&mut seen[index], incoming);
+            if let Some(page_index) = page_index {
+                page[page_index] = seen[index].clone();
+            }
+        } else {
+            seen.push(incoming.clone());
+            page.push(incoming);
+        }
+    }
+    page
+}
+
+fn same_community_project(left: &CommunityItem, right: &CommunityItem) -> bool {
+    if let (Some(left_id), Some(right_id)) = (left.project.mcmod_id, right.project.mcmod_id) {
+        return left_id == right_id;
+    }
+    let left_title = normalize_community_title(&left.project.title);
+    if left_title.is_empty() {
+        return false;
+    }
+    left_title == normalize_community_title(&right.project.title)
+}
+
+fn merge_community_item(existing: &mut CommunityItem, incoming: CommunityItem) {
+    let incoming_wins = incoming.project.downloads > existing.project.downloads
+        || (incoming.project.downloads == existing.project.downloads
+            && incoming.source == "curseforge"
+            && existing.source == "modrinth");
+    if incoming_wins {
+        let mut merged = incoming;
+        fill_missing_metadata(&existing.project, &mut merged.project);
+        *existing = merged;
+    } else {
+        fill_missing_metadata(&incoming.project, &mut existing.project);
+    }
+}
+
+fn fill_missing_metadata(from: &CommunitySearchResult, to: &mut CommunitySearchResult) {
+    if to.mcmod_id.is_none() {
+        to.mcmod_id = from.mcmod_id;
+    }
+    if to.title_zh.is_none() {
+        to.title_zh = from.title_zh.clone();
+    }
+    if to.translated.is_none() {
+        to.translated = from.translated.clone();
+    }
+}
+
+/// 归一化：小写并去掉所有非字母数字字符；中文等 Unicode 字母保留。
+fn normalize_community_title(value: &str) -> String {
+    value
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// 详情历史快照：依赖链跳转时压栈，返回直接恢复已加载数据，避免重复请求。
@@ -608,5 +687,124 @@ mod detail_tests {
             .map(|version| version.version_id.as_str())
             .collect();
         assert_eq!(filtered, vec!["newer", "new-release", "new-beta"]);
+    }
+}
+
+#[cfg(test)]
+mod search_dedup_tests {
+    use super::{CommunityItem, merge_community_page};
+    use elytra_domain::game::community::CommunitySearchResult;
+
+    fn project(
+        id: &str,
+        title: &str,
+        mcmod_id: Option<u32>,
+        downloads: u64,
+    ) -> CommunitySearchResult {
+        CommunitySearchResult {
+            id: id.into(),
+            title: title.into(),
+            title_zh: None,
+            mcmod_id,
+            description: String::new(),
+            translated: None,
+            loaders: Vec::new(),
+            game_version_range: None,
+            author: String::new(),
+            downloads,
+            updated_at: None,
+            icon_url: None,
+            page_url: String::new(),
+            category: None,
+        }
+    }
+
+    #[test]
+    fn merges_by_mcmod_id_and_keeps_richer_metadata() {
+        let mut cf = project("cf", "Fresh Animations", Some(42), 100);
+        cf.title_zh = Some("新鲜动画".into());
+        let mut mr = project("mr", "Fresh Animations", Some(42), 200);
+        mr.translated = Some("translated".into());
+        let mut seen = Vec::new();
+        let page = merge_community_page(
+            &mut seen,
+            vec![
+                CommunityItem {
+                    project: cf,
+                    source: "curseforge",
+                },
+                CommunityItem {
+                    project: mr,
+                    source: "modrinth",
+                },
+            ],
+        );
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].source, "modrinth");
+        assert_eq!(page[0].project.downloads, 200);
+        assert_eq!(page[0].project.title_zh.as_deref(), Some("新鲜动画"));
+        assert_eq!(page[0].project.translated.as_deref(), Some("translated"));
+    }
+
+    #[test]
+    fn merges_normalized_title_without_ids() {
+        let mut seen = Vec::new();
+        let page = merge_community_page(
+            &mut seen,
+            vec![
+                CommunityItem {
+                    project: project("a", "Fresh Animations", None, 10),
+                    source: "curseforge",
+                },
+                CommunityItem {
+                    project: project("b", "fresh-animations!", None, 20),
+                    source: "modrinth",
+                },
+            ],
+        );
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].source, "modrinth");
+    }
+
+    #[test]
+    fn different_mcmod_ids_are_not_merged_by_title() {
+        let mut seen = Vec::new();
+        let page = merge_community_page(
+            &mut seen,
+            vec![
+                CommunityItem {
+                    project: project("a", "Same Name", Some(1), 10),
+                    source: "curseforge",
+                },
+                CommunityItem {
+                    project: project("b", "Same Name", Some(2), 20),
+                    source: "modrinth",
+                },
+            ],
+        );
+        assert_eq!(page.len(), 2);
+    }
+
+    #[test]
+    fn duplicate_already_seen_on_previous_page_is_not_repeated() {
+        let mut seen = Vec::new();
+        let first = merge_community_page(
+            &mut seen,
+            vec![CommunityItem {
+                project: project("a", "Fresh Animations", None, 10),
+                source: "curseforge",
+            }],
+        );
+        assert_eq!(first.len(), 1);
+        let second = merge_community_page(
+            &mut seen,
+            vec![CommunityItem {
+                project: project("b", "fresh animations", None, 20),
+                source: "modrinth",
+            }],
+        );
+        assert!(second.is_empty());
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].source, "modrinth");
     }
 }
