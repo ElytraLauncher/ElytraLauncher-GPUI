@@ -11,6 +11,7 @@ use crate::app::Shell;
 use crate::app::community_detail::format_community_error;
 use crate::app::model::community::{CommunityDetailState, required_project_ids};
 use crate::ui::components::button::{IconActionTone, icon_action};
+use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar};
 use crate::ui::components::feedback::loading_line;
 use crate::ui::theme::*;
 
@@ -283,25 +284,18 @@ fn dependency_row(
     } else {
         dependency.description.clone()
     };
-    let icon = dependency
-        .icon_url
-        .as_ref()
-        .and_then(|url| shell.community_icon(url))
-        .map(|image| {
-            img(ImageSource::Render(image))
-                .size(px(28.))
-                .rounded(px(radius::XS))
-                .object_fit(ObjectFit::Contain)
-                .into_any_element()
-        })
-        .unwrap_or_else(|| {
-            div()
-                .flex_none()
-                .size(px(28.))
-                .rounded(px(radius::XS))
-                .bg(rgba(palette.surface_hover))
-                .into_any_element()
-        });
+    let icon = project_avatar(
+        shell,
+        ProjectAvatarSpec {
+            url: dependency.icon_url.clone(),
+            size: 28.,
+            radius: radius::XS,
+            fallback_icon: None,
+            icon_size: 0.,
+            fallback_bg: palette.surface_hover,
+            fallback_fg: palette.text_tertiary,
+        },
+    );
     let click_dependency = dependency.clone();
     let title = dependency.title.clone();
     div()

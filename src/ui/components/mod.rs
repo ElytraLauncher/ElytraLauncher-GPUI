@@ -11,6 +11,7 @@ pub(crate) mod color_picker;
 pub(crate) mod combobox;
 pub(crate) mod community_file_row;
 pub(crate) mod community_item;
+pub(crate) mod community_parts;
 pub(crate) mod controls;
 pub(crate) mod dialog;
 pub(crate) mod empty;

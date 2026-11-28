@@ -1,14 +1,13 @@
 //! 详情页项目信息卡：图标、名称、来源、简介与外部操作。
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::model::community::CommunityDetailState;
-use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::app::model::community::{CommunityDetailState, community_project_text};
 use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
+use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
 use crate::ui::format::fmt_count;
 use crate::ui::pages::download::DownloadTab;
 use crate::ui::theme::*;
@@ -21,32 +20,20 @@ pub(super) fn card(
     let palette = shell.palette;
     let project = &detail.project;
     let show_zh = shell.settings.download.translate_mode == "zh";
-    let title = if show_zh {
-        project
-            .title_zh
-            .clone()
-            .unwrap_or_else(|| project.title.clone())
-    } else {
-        project.title.clone()
-    };
-    let english = (show_zh && project.title_zh.is_some()).then(|| project.title.clone());
-    let description = if show_zh {
-        project
-            .translated
-            .clone()
-            .unwrap_or_else(|| project.description.clone())
-    } else {
-        project.description.clone()
-    };
+    let text = community_project_text(
+        &project.title,
+        project.title_zh.as_deref(),
+        &project.description,
+        project.translated.as_deref(),
+        show_zh,
+    );
+    let title = text.title;
+    let english = text.english;
+    let description = text.description;
     let source_label = if detail.source == "modrinth" {
         "Modrinth"
     } else {
         "CurseForge"
-    };
-    let source_color = if detail.source == "modrinth" {
-        palette.brand
-    } else {
-        palette.warning
     };
     let downloads = t!(
         "download.detail.downloads",
@@ -54,19 +41,18 @@ pub(super) fn card(
     )
     .to_string();
 
-    let icon = if let Some(url) = &project.icon_url {
-        if let Some(image) = shell.community_icon(url) {
-            img(ImageSource::Render(image.clone()))
-                .size(px(44.))
-                .rounded(px(radius::SM))
-                .object_fit(ObjectFit::Contain)
-                .into_any_element()
-        } else {
-            placeholder_icon()
-        }
-    } else {
-        placeholder_icon()
-    };
+    let icon = project_avatar(
+        shell,
+        ProjectAvatarSpec {
+            url: project.icon_url.clone(),
+            size: 44.,
+            radius: radius::SM,
+            fallback_icon: Some(IconName::Box),
+            icon_size: 24.,
+            fallback_bg: 0x9CA3AF33,
+            fallback_fg: 0x9CA3AFFF,
+        },
+    );
 
     let source_url = project.page_url.clone();
     let source_button = (!source_url.is_empty()).then(|| {
@@ -150,12 +136,7 @@ pub(super) fn card(
                                 .text_color(rgba(palette.text_tertiary))
                                 .child(format!("| {english}"))
                         }))
-                        .child(badge(
-                            shell,
-                            Badge::new(source_label, BadgeTone::Color(source_color))
-                                .style(BadgeStyle::Solid)
-                                .tiny(),
-                        ))
+                        .child(source_badge(shell, detail.source))
                         .child(div().flex_1())
                         .child(
                             div()
@@ -201,27 +182,11 @@ fn detail_action_button(shell: &Shell, id: &'static str, cx: &Context<Shell>) ->
         .text_size(px(font::BASE))
 }
 
-fn placeholder_icon() -> AnyElement {
-    div()
-        .flex_none()
-        .size(px(44.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(radius::SM))
-        .bg(rgba(0x9CA3AF33))
-        .child(
-            Icon::new(IconName::Box)
-                .size(px(24.))
-                .text_color(rgba(0x9CA3AFFF)),
-        )
-        .into_any_element()
-}
-
 fn mcmod_url(id: Option<u32>, title: &str) -> Option<String> {
     if let Some(id) = id {
         return Some(format!("https://www.mcmod.cn/class/{id}.html"));
     }
+    let title = title.trim();
     if title.is_empty() {
         return None;
     }
@@ -242,4 +207,32 @@ fn percent_encode(value: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::{mcmod_url, percent_encode};
+
+    #[test]
+    fn mcmod_id_uses_class_page() {
+        assert_eq!(
+            mcmod_url(Some(1234), "ignored").as_deref(),
+            Some("https://www.mcmod.cn/class/1234.html")
+        );
+    }
+
+    #[test]
+    fn missing_id_falls_back_to_search() {
+        assert_eq!(
+            mcmod_url(None, "Just Enough Items").as_deref(),
+            Some("https://search.mcmod.cn/s?key=Just%20Enough%20Items&mold=0")
+        );
+        assert_eq!(mcmod_url(None, "  "), None);
+    }
+
+    #[test]
+    fn percent_encoding_keeps_unreserved_and_escapes_utf8() {
+        assert_eq!(percent_encode("A-z_0.9~"), "A-z_0.9~");
+        assert_eq!(percent_encode("中 文"), "%E4%B8%AD%20%E6%96%87");
+    }
 }

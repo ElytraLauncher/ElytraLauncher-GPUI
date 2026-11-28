@@ -613,6 +613,83 @@ pub(crate) fn version_matches_tab(tab: DownloadTab, loaders: &[String]) -> bool 
     families.iter().all(Option::is_none)
 }
 
+/// 社区项目标题/简介的本地化口径：列表与详情共用，受翻译开关控制。
+pub(crate) struct CommunityProjectText {
+    pub title: String,
+    pub english: Option<String>,
+    pub description: String,
+}
+
+pub(crate) fn community_project_text(
+    title: &str,
+    title_zh: Option<&str>,
+    description: &str,
+    translated: Option<&str>,
+    show_zh: bool,
+) -> CommunityProjectText {
+    if !show_zh {
+        return CommunityProjectText {
+            title: title.to_string(),
+            english: None,
+            description: description.to_string(),
+        };
+    }
+    CommunityProjectText {
+        title: title_zh
+            .filter(|value| !value.is_empty())
+            .unwrap_or(title)
+            .to_string(),
+        english: title_zh
+            .filter(|value| !value.is_empty())
+            .map(|_| title.to_string()),
+        description: translated
+            .filter(|value| !value.is_empty())
+            .unwrap_or(description)
+            .to_string(),
+    }
+}
+
+#[cfg(test)]
+mod project_text_tests {
+    use super::community_project_text;
+
+    #[test]
+    fn translation_off_uses_original_text() {
+        let text = community_project_text(
+            "Just Enough Items",
+            Some("JEI物品管理器"),
+            "Items",
+            Some("物品"),
+            false,
+        );
+        assert_eq!(text.title, "Just Enough Items");
+        assert_eq!(text.english, None);
+        assert_eq!(text.description, "Items");
+    }
+
+    #[test]
+    fn translation_on_prefers_chinese_with_english_suffix() {
+        let text = community_project_text(
+            "Just Enough Items",
+            Some("JEI物品管理器"),
+            "Items",
+            Some("物品"),
+            true,
+        );
+        assert_eq!(text.title, "JEI物品管理器");
+        assert_eq!(text.english.as_deref(), Some("Just Enough Items"));
+        assert_eq!(text.description, "物品");
+    }
+
+    #[test]
+    fn missing_translation_falls_back_to_original() {
+        let text = community_project_text("Sodium", None, "Rendering", None, true);
+        assert_eq!(text.title, "Sodium");
+        assert_eq!(text.english, None);
+        assert_eq!(text.description, "Rendering");
+    }
+}
+
 /// 详情行展示的 loader：Mod 只显示 mod 族，光影只显示 shader 族。
 pub(crate) fn display_loaders(tab: DownloadTab, loaders: &[String]) -> Vec<String> {
     match tab {

@@ -1,11 +1,11 @@
 //! 社区资源文件行：已识别显示 Modrinth 标题/简介/图标，未识别回退本地文件。
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::theme::*;
 
@@ -30,31 +30,18 @@ pub(crate) fn community_file_row(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &Context<Shell>,
 ) -> AnyElement {
-    let leading: AnyElement = match spec
-        .icon_url
-        .as_deref()
-        .and_then(|url| shell.community_icon(url))
-    {
-        Some(image) => img(ImageSource::Render(image))
-            .size(px(36.))
-            .rounded(px(radius::MD))
-            .object_fit(ObjectFit::Contain)
-            .into_any_element(),
-        None => div()
-            .size(px(36.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::MD))
-            .bg(rgba(shell.palette.brand_bg))
-            .child(
-                Icon::new(spec.fallback_icon)
-                    .size(px(size::ICON_MD))
-                    .text_color(rgba(shell.palette.brand)),
-            )
-            .into_any_element(),
-    };
+    let leading: AnyElement = project_avatar(
+        shell,
+        ProjectAvatarSpec {
+            url: spec.icon_url.clone(),
+            size: 36.,
+            radius: radius::MD,
+            fallback_icon: Some(spec.fallback_icon),
+            icon_size: size::ICON_MD,
+            fallback_bg: shell.palette.brand_bg,
+            fallback_fg: shell.palette.brand,
+        },
+    );
     let mut parts: Vec<String> = Vec::new();
     if spec.pending {
         parts.push(t!("settings.version.setup.mods.identifyingRow").to_string());

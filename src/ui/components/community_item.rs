@@ -3,12 +3,13 @@
 
 use elytra_domain::game::community::CommunitySearchResult;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::app::model::community::community_project_text;
+use crate::ui::components::badge::{Badge, BadgeTone, badge};
+use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
 use crate::ui::components::loader_badge::loader_badge;
 use crate::ui::format::fmt_count;
 use crate::ui::theme::*;
@@ -22,15 +23,17 @@ pub(crate) fn community_item(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let palette = shell.palette;
-    let title = project
-        .title_zh
-        .clone()
-        .unwrap_or_else(|| project.title.clone());
-    let english = project.title_zh.as_ref().map(|_| project.title.clone());
-    let description = project
-        .translated
-        .clone()
-        .unwrap_or_else(|| project.description.clone());
+    let show_zh = shell.settings.download.translate_mode == "zh";
+    let text = community_project_text(
+        &project.title,
+        project.title_zh.as_deref(),
+        &project.description,
+        project.translated.as_deref(),
+        show_zh,
+    );
+    let title = text.title;
+    let english = text.english;
+    let description = text.description;
     let mut loaders = div().flex().items_center().gap(px(spacing::N4));
     for loader in &project.loaders {
         loaders = loaders.child(loader_badge(shell, loader));
@@ -51,35 +54,18 @@ pub(crate) fn community_item(
         .cursor_pointer()
         .hover(|style| style.bg(rgba(palette.surface_hover)))
         .on_click(on_click)
-        .child(if let Some(url) = &project.icon_url {
-            if let Some(image) = shell.community_icon(url) {
-                img(ImageSource::Render(image.clone()))
-                    .size(px(32.))
-                    .rounded(px(radius::SM))
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element()
-            } else {
-                div()
-                    .size(px(32.))
-                    .rounded(px(radius::SM))
-                    .bg(rgba(palette.border_default))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        Icon::new(IconName::Box)
-                            .size(px(20.))
-                            .text_color(rgba(palette.text_tertiary)),
-                    )
-                    .into_any_element()
-            }
-        } else {
-            div()
-                .size(px(32.))
-                .rounded(px(radius::SM))
-                .bg(rgba(palette.border_default))
-                .into_any_element()
-        })
+        .child(project_avatar(
+            shell,
+            ProjectAvatarSpec {
+                url: project.icon_url.clone(),
+                size: 32.,
+                radius: radius::SM,
+                fallback_icon: Some(IconName::Box),
+                icon_size: 20.,
+                fallback_bg: palette.border_default,
+                fallback_fg: palette.text_tertiary,
+            },
+        ))
         .child(
             div()
                 .flex()
@@ -117,24 +103,7 @@ pub(crate) fn community_item(
                                 .child(format!(" | {english}"))
                         }))
                         .child(div().flex_1())
-                        .children(if show_source {
-                            let curseforge = source != "modrinth";
-                            Some(badge(
-                                shell,
-                                Badge::new(
-                                    if curseforge { "CurseForge" } else { "Modrinth" },
-                                    BadgeTone::Color(if curseforge {
-                                        palette.warning
-                                    } else {
-                                        palette.brand
-                                    }),
-                                )
-                                .style(BadgeStyle::Solid)
-                                .tiny(),
-                            ))
-                        } else {
-                            None
-                        })
+                        .children(show_source.then(|| source_badge(shell, source)))
                         .child(
                             div()
                                 .flex_none()
