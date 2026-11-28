@@ -9,7 +9,6 @@ use crate::ui::theme::*;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AlertTone {
     Info,
-    Success,
     Warning,
     Danger,
 }
@@ -17,7 +16,6 @@ pub(crate) enum AlertTone {
 fn tone_color(shell: &Shell, tone: AlertTone) -> u32 {
     match tone {
         AlertTone::Info => shell.palette.text_secondary,
-        AlertTone::Success => shell.palette.success,
         AlertTone::Warning => shell.palette.warning,
         AlertTone::Danger => shell.palette.danger,
     }
@@ -26,7 +24,6 @@ fn tone_color(shell: &Shell, tone: AlertTone) -> u32 {
 fn tone_bg(shell: &Shell, tone: AlertTone) -> u32 {
     match tone {
         AlertTone::Info => shell.palette.surface_hover,
-        AlertTone::Success => shell.palette.success & 0xFFFFFF1F,
         AlertTone::Warning => shell.palette.warning_bg,
         AlertTone::Danger => shell.palette.danger_bg,
     }

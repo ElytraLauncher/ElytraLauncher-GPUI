@@ -293,15 +293,18 @@ impl Shell {
             DetailTab::AutoTasks => self.settings_auto_tasks_page(version, cx),
             DetailTab::Upgrade => self.settings_upgrade_page(version, cx),
         };
-        div()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(rgba(self.palette.surface_page))
-            .child(content)
-            .into_any_element()
+        self.switch_in(
+            SharedString::from(format!("instance-settings-{}", self.detail_tab as u8)),
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .flex()
+                .flex_col()
+                .bg(rgba(self.palette.surface_page))
+                .child(content),
+        )
+        .into_any_element()
     }
 
     /// 启动页刷新资源列表：同时加载当前 tab 的 Modrinth 元数据。
@@ -866,18 +869,16 @@ impl Shell {
             .child(header)
             .child(
                 div().flex().flex_1().min_h_0().child(rail).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .min_h_0()
-                        .child(content)
-                        .with_animation(
-                            SharedString::from(format!("detail-{}", tab as u8)),
-                            Animation::new(motion::NORMAL).with_easing(motion::ease),
-                            |el, delta| el.opacity(delta),
-                        ),
+                    self.switch_in(
+                        SharedString::from(format!("detail-{}", tab as u8)),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .min_h_0()
+                            .child(content),
+                    ),
                 ),
             )
             .child(self.online_panel(cx))
@@ -1217,11 +1218,15 @@ impl Shell {
                             .child(tab(true, t!("tools.online.hostSection").to_string(), cx))
                             .child(tab(false, t!("tools.online.joinSection").to_string(), cx)),
                     )
-                    .child(if host_tab {
-                        host_section.into_any_element()
-                    } else {
-                        join_section.into_any_element()
-                    }),
+                    .child(self.switch_in_horizontal(
+                        SharedString::from(format!("online-tab-{host_tab}")),
+                        div().w_full().child(if host_tab {
+                            host_section.into_any_element()
+                        } else {
+                            join_section.into_any_element()
+                        }),
+                        host_tab,
+                    )),
             )
             .into_any_element()
         } else {

@@ -215,6 +215,45 @@ impl Shell {
             )
     }
 
+    /// 页面/标签切换：淡入并上移 6px，避免内容硬切。
+    /// 动画直接作用在被传入元素上，不额外插入布局节点。
+    pub(crate) fn switch_in(
+        &self,
+        id: impl Into<SharedString>,
+        element: impl Styled + IntoElement + 'static,
+    ) -> impl IntoElement {
+        self.switch_in_axis(id, element, 0.0, 6.0)
+    }
+
+    /// 左右切换：from_left=true 时新内容从左侧滑入，否则从右侧滑入。
+    pub(crate) fn switch_in_horizontal(
+        &self,
+        id: impl Into<SharedString>,
+        element: impl Styled + IntoElement + 'static,
+        from_left: bool,
+    ) -> impl IntoElement {
+        self.switch_in_axis(id, element, if from_left { -12.0 } else { 12.0 }, 0.0)
+    }
+
+    fn switch_in_axis(
+        &self,
+        id: impl Into<SharedString>,
+        element: impl Styled + IntoElement + 'static,
+        dx: f32,
+        dy: f32,
+    ) -> impl IntoElement {
+        element.with_animation(
+            id.into(),
+            Animation::new(motion::NORMAL).with_easing(motion::ease),
+            move |el, delta| {
+                el.opacity(delta)
+                    .relative()
+                    .left(px(dx * (1.0 - delta)))
+                    .top(px(dy * (1.0 - delta)))
+            },
+        )
+    }
+
     /// 通用淡入过渡（首次挂载播放 0→1）。
     pub(crate) fn transition(
         &self,

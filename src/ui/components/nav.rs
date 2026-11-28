@@ -9,12 +9,25 @@ use crate::app::Shell;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
+/// 导航项右上角更新红点；绝对定位，不参与内容排版。
+pub(crate) fn nav_alert_dot(shell: &Shell) -> AnyElement {
+    div()
+        .absolute()
+        .top(px(-4.))
+        .right(px(-7.))
+        .size(px(8.))
+        .rounded_full()
+        .bg(rgba(shell.palette.danger))
+        .into_any_element()
+}
+
 pub(crate) struct NavItemSpec {
     pub id: SharedString,
     pub icon: IconName,
     pub label: String,
     pub desc: Option<String>,
     pub trailing: Option<AnyElement>,
+    pub dot: bool,
     pub active: bool,
 }
 
@@ -31,6 +44,7 @@ impl NavItemSpec {
             label,
             desc: None,
             trailing: None,
+            dot: false,
             active,
         }
     }
@@ -42,6 +56,11 @@ impl NavItemSpec {
 
     pub(crate) fn trailing(mut self, trailing: AnyElement) -> Self {
         self.trailing = Some(trailing);
+        self
+    }
+
+    pub(crate) fn dot(mut self) -> Self {
+        self.dot = true;
         self
     }
 }
@@ -94,17 +113,23 @@ pub(crate) fn nav_item_spec(
                 .flex_1()
                 .min_w(px(0.))
                 .gap(px(spacing::N2))
-                .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(rgba(if spec.active {
-                            shell.palette.brand
-                        } else {
-                            shell.palette.text_primary
-                        }))
-                        .child(spec.label),
-                )
+                .child({
+                    let mut label = div().relative().child(
+                        div()
+                            .text_size(px(font::BASE))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgba(if spec.active {
+                                shell.palette.brand
+                            } else {
+                                shell.palette.text_primary
+                            }))
+                            .child(spec.label),
+                    );
+                    if spec.dot {
+                        label = label.child(nav_alert_dot(shell));
+                    }
+                    label
+                })
                 .child(
                     div()
                         .overflow_hidden()
@@ -116,6 +141,10 @@ pub(crate) fn nav_item_spec(
                 ),
         );
     } else {
+        let mut label = div().relative().child(spec.label);
+        if spec.dot {
+            label = label.child(nav_alert_dot(shell));
+        }
         item = item
             .text_size(px(font::SM))
             .font_weight(FontWeight::MEDIUM)
@@ -124,23 +153,12 @@ pub(crate) fn nav_item_spec(
             } else {
                 shell.palette.text_secondary
             }))
-            .child(spec.label);
+            .child(label);
     }
     if let Some(trailing) = spec.trailing {
         item = item.child(trailing);
     }
     item
-}
-
-pub(crate) fn nav_item(
-    shell: &Shell,
-    id: impl Into<SharedString>,
-    icon: IconName,
-    label: String,
-    active: bool,
-    cx: &Context<Shell>,
-) -> Stateful<Div> {
-    nav_item_spec(shell, NavItemSpec::new(id, icon, label, active), cx)
 }
 
 pub(crate) struct NavColumn {

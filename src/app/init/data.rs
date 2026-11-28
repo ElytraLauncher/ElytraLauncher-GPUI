@@ -60,8 +60,11 @@ impl InitData {
         mut settings: Settings,
     ) -> Self {
         let default_dir = std::env::var_os("ELY_GAME_DIR")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_GAME_DIR));
+            .map(PathBuf::from)
+            .or_else(|| {
+                elytra_domain::config::game_dirs::default_dir().map(|dir| PathBuf::from(dir.path))
+            })
+            .unwrap_or_else(|| PathBuf::from(".minecraft"));
         // 与旧版 loadDirs 一致：优先恢复持久化的激活目录，失效时退回列表首项。
         let active = settings
             .active_dir

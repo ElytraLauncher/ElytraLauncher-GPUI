@@ -1,8 +1,13 @@
-//! 下拉菜单：触发器 + 锚定浮层，复用 select 的翻转/滚动隔离策略。
+//! 下拉菜单：触发器 + 锚定浮层，统一按触发器窗口坐标定位并隔离下层滚动。
 
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::components::popover::{
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel, panel_min_width,
+    popup_anchor_visible, track_popup_anchor,
+};
 use crate::ui::theme::*;
 
 /// 把触发器与菜单面板组合成一个相对容器。
@@ -15,27 +20,17 @@ pub(crate) fn dropdown(
     items: Vec<AnyElement>,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    if !open && !closing {
-        return div().relative().child(trigger).into_any_element();
-    }
-
-    let above = shell.select_above.get(&id).copied().unwrap_or(false);
-    let weak_shell = cx.entity().downgrade();
+    let anchor = shell.popup_anchor.get(&id).copied().unwrap_or_default();
+    let visible = popup_anchor_visible(shell, &id);
     let panel_id = SharedString::from(format!("menu-panel-{id}"));
     let anim_id = SharedString::from(if open {
         format!("menu-pop-{id}")
     } else {
         format!("menu-pop-out-{id}")
     });
-    let panel = if above {
-        div().absolute().bottom_full().mb(px(spacing::N4))
-    } else {
-        div().absolute().top_full().mt(px(spacing::N4))
-    };
-    let panel = panel
+    let panel = div()
         .id(panel_id)
-        .left(px(0.))
-        .min_w(px(160.))
+        .min_w(px(panel_min_width(anchor, 160.)))
         .max_h(px(240.))
         .overflow_y_scroll()
         .on_scroll(|_, _, cx| cx.stop_propagation())
@@ -62,29 +57,17 @@ pub(crate) fn dropdown(
             },
         );
 
-    div()
+    let mut root = div()
         .relative()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_children_prepainted({
-            let key = id;
-            move |bounds, window, cx| {
-                let Some(trigger) = bounds.first() else {
-                    return;
-                };
-                let above = trigger.bottom() + px(244.) > window.viewport_size().height;
-                let key = key.clone();
-                weak_shell
-                    .update(cx, |this, cx| {
-                        if this.select_above.get(&key).copied() == Some(above) {
-                            return;
-                        }
-                        this.select_above.insert(key, above);
-                        cx.notify();
-                    })
-                    .ok();
-            }
-        })
-        .child(trigger)
-        .child(deferred(panel))
-        .into_any_element()
+        .on_prepaint(track_popup_anchor(id, open, cx))
+        .child(trigger);
+    if (open || closing) && visible {
+        root = root.child(anchored_panel(AnchoredPanel {
+            align: PanelAlign::Start,
+            anchor,
+            body: panel.into_any_element(),
+            priority: PANEL_PRIORITY,
+        }));
+    }
+    root.into_any_element()
 }

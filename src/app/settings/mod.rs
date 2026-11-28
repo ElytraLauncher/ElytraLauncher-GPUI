@@ -922,8 +922,8 @@ mod tests {
     #[test]
     fn add_dir_appends_instead_of_replacing() {
         let mut settings = Settings::default();
-        settings.add_dir("first", "C:/one").unwrap();
-        settings.add_dir("second", "C:/two").unwrap();
+        settings.add_dir("first", "dir-one").unwrap();
+        settings.add_dir("second", "dir-two").unwrap();
         assert_eq!(settings.game_dirs.len(), 2);
         assert_eq!(settings.game_dirs[0].name, "first");
         assert_eq!(settings.game_dirs[1].name, "second");
@@ -932,18 +932,18 @@ mod tests {
     #[test]
     fn add_dir_rejects_duplicate_name_or_path() {
         let mut settings = Settings::default();
-        settings.add_dir("first", "C:/one").unwrap();
-        assert!(settings.add_dir("first", "C:/two").is_err());
-        assert!(settings.add_dir("second", "C:/one").is_err());
+        settings.add_dir("first", "dir-one").unwrap();
+        assert!(settings.add_dir("first", "dir-two").is_err());
+        assert!(settings.add_dir("second", "dir-one").is_err());
         assert_eq!(settings.game_dirs.len(), 1);
     }
 
     #[test]
     fn activate_dir_points_at_selected_folder() {
         let mut settings = Settings::default();
-        settings.add_dir("first", "C:/one").unwrap();
-        settings.add_dir("second", "C:/two").unwrap();
-        settings.activate_dir("C:/two");
-        assert_eq!(settings.active_dir.as_deref(), Some("C:/two"));
+        settings.add_dir("first", "dir-one").unwrap();
+        settings.add_dir("second", "dir-two").unwrap();
+        settings.activate_dir("dir-two");
+        assert_eq!(settings.active_dir.as_deref(), Some("dir-two"));
     }
 }

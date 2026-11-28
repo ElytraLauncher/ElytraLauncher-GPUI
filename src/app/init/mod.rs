@@ -36,8 +36,5 @@ impl Shell {
             }
         }
         self.load_vanilla_list(cx);
-        if self.settings.update_notifications {
-            self.check_launcher_update(cx);
-        }
     }
 }

@@ -4,10 +4,15 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::components::popover::{
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel, panel_min_width,
+    popup_anchor_visible, track_popup_anchor,
+};
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -48,12 +53,8 @@ pub(crate) fn drop_select(
     let id: SharedString = id.into();
     let open = shell.open_select.as_deref() == Some(id.as_str());
     let closing = shell.select_closing.as_deref() == Some(id.as_str());
-    let above = shell.select_above.get(&id).copied().unwrap_or(false);
-    let right_aligned = shell
-        .select_right_aligned
-        .get(&id)
-        .copied()
-        .unwrap_or(false);
+    let anchor = shell.popup_anchor.get(&id).copied().unwrap_or_default();
+    let visible = popup_anchor_visible(shell, &id);
     let selected_label = current.clone();
     let option_count = options.len();
     let selected_index = options
@@ -61,7 +62,6 @@ pub(crate) fn drop_select(
         .position(|option| option.label == selected_label)
         .unwrap_or(0);
     let pick_for_key = on_pick.clone();
-    let weak_shell = cx.entity().downgrade();
     let button = shell
         .hoverable(
             SharedString::from(format!("select-{id}")),
@@ -245,25 +245,15 @@ pub(crate) fn drop_select(
             row.into_any_element()
         })
         .collect();
-    let panel = if above {
-        div().absolute().bottom_full().mb(px(spacing::N4))
-    } else {
-        div().absolute().top_full().mt(px(spacing::N4))
-    };
-    let panel = if right_aligned {
-        panel.right_0()
-    } else {
-        panel.left_0()
-    };
-    let panel = panel
+    let panel = div()
         .id(SharedString::from(format!("select-panel-{id}")))
-        .w_full()
-        .min_w(px(180.))
+        .min_w(px(panel_min_width(anchor, 180.)))
         .max_w(px(380.))
         .p(px(spacing::N6))
         .max_h(px(280.))
         .overflow_y_scroll()
         .on_scroll(|_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .rounded(px(radius::MD))
         .bg(rgba(shell.palette.surface_card))
         .border_1()
@@ -288,36 +278,18 @@ pub(crate) fn drop_select(
                 }
             },
         );
-    let key = id;
-    div()
+    let mut root = div()
         .relative()
         .w_full()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_children_prepainted({
-            let weak_shell = weak_shell.clone();
-            move |bounds, window, cx| {
-                let Some(trigger) = bounds.first() else {
-                    return;
-                };
-                // 预留面板最大高度，空间不足时向上展开。
-                let above = trigger.bottom() + px(284.) > window.viewport_size().height;
-                let right_aligned = trigger.right() + px(220.) > window.viewport_size().width;
-                let key = key.clone();
-                weak_shell
-                    .update(cx, |this, cx| {
-                        if this.select_above.get(&key).copied() == Some(above)
-                            && this.select_right_aligned.get(&key).copied() == Some(right_aligned)
-                        {
-                            return;
-                        }
-                        this.select_above.insert(key.clone(), above);
-                        this.select_right_aligned.insert(key, right_aligned);
-                        cx.notify();
-                    })
-                    .ok();
-            }
-        })
-        .child(button)
-        .child(deferred(panel))
-        .into_any_element()
+        .on_prepaint(track_popup_anchor(id.clone(), open, cx))
+        .child(button);
+    if (open || closing) && visible {
+        root = root.child(anchored_panel(AnchoredPanel {
+            anchor,
+            align: PanelAlign::Start,
+            body: panel.into_any_element(),
+            priority: PANEL_PRIORITY,
+        }));
+    }
+    root.into_any_element()
 }

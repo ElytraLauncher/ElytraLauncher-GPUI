@@ -109,24 +109,22 @@ impl Shell {
             .min_h_0()
             .child(self.tools_nav(cx))
             .child(
-                div()
-                    .id("tools-body")
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .min_h_0()
-                    .h_full()
-                    .p(px(spacing::N20))
-                    .px(px(spacing::N24))
-                    .bg(rgba(self.palette.surface_page))
-                    .overflow_y_scroll()
-                    .child(card)
-                    .with_animation(
-                        SharedString::from(format!("tool-detail-{index}")),
-                        Animation::new(motion::NORMAL).with_easing(motion::ease),
-                        |el, delta| el.opacity(delta),
-                    ),
+                self.switch_in(
+                    SharedString::from(format!("tool-detail-{index}")),
+                    div()
+                        .id("tools-body")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .min_h_0()
+                        .h_full()
+                        .p(px(spacing::N20))
+                        .px(px(spacing::N24))
+                        .bg(rgba(self.palette.surface_page))
+                        .overflow_y_scroll()
+                        .child(card),
+                ),
             )
             .into_any_element()
     }

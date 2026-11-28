@@ -116,6 +116,7 @@ pub(crate) fn community_item(
                                 .text_color(rgba(palette.text_tertiary))
                                 .child(format!(" | {english}"))
                         }))
+                        .child(div().flex_1())
                         .children(if show_source {
                             let curseforge = source != "modrinth";
                             Some(badge(
@@ -134,7 +135,6 @@ pub(crate) fn community_item(
                         } else {
                             None
                         })
-                        .child(div().flex_1())
                         .child(
                             div()
                                 .flex_none()

@@ -580,6 +580,8 @@ impl Shell {
             error: None,
             selected_optional: HashSet::new(),
             overrides: HashMap::new(),
+            required_open: true,
+            optional_open: true,
             seq: 0,
         });
         self.resolve_community_download_plan(true, cx);
@@ -656,10 +658,8 @@ impl Shell {
                 }
                 state.loading = false;
                 state.updating = false;
-                let mut auto_submit = false;
                 match result {
                     Ok(plan) => {
-                        auto_submit = plan.items.is_empty() && plan.errors.is_empty();
                         let project_ids: HashSet<String> = plan
                             .items
                             .iter()
@@ -675,11 +675,7 @@ impl Shell {
                         state.error = Some(error);
                     }
                 }
-                if auto_submit {
-                    this.start_community_mod_files(true, cx);
-                } else {
-                    cx.notify();
-                }
+                cx.notify();
             })
             .ok();
         })

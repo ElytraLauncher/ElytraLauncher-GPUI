@@ -1,5 +1,6 @@
 use crate::app::settings::update::UpdateState;
 use crate::app::{Nav, Shell};
+use crate::ui::components::nav::nav_alert_dot;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -190,6 +191,7 @@ impl Shell {
         )
         .flex()
         .items_center()
+        .justify_center()
         .gap(px(spacing::N6))
         .min_w(px(nav.min_width()))
         .px(px(spacing::N14))
@@ -217,7 +219,13 @@ impl Shell {
             cx.notify();
         }))
         .child(Icon::new(nav.icon()).size(px(size::ICON_MD)))
-        .child(nav.label())
+        .child({
+            let mut label = div().relative().child(nav.label());
+            if nav == Nav::Settings && self.update_state == UpdateState::Available {
+                label = label.child(nav_alert_dot(self));
+            }
+            label
+        })
         .child(if active_tasks > 0 {
             div()
                 .flex()
@@ -236,15 +244,6 @@ impl Shell {
         } else {
             div().into_any_element()
         })
-        .children(
-            (nav == Nav::Settings && self.update_state == UpdateState::Available).then(|| {
-                div()
-                    .size(px(6.))
-                    .rounded(px(radius::FULL))
-                    .bg(rgba(self.palette.danger))
-                    .into_any_element()
-            }),
-        )
     }
 
     pub(crate) fn window_button(

@@ -736,13 +736,16 @@ impl Shell {
             .flex_col()
             .child(header)
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(body),
+                self.switch_in(
+                    SharedString::from(format!("skin-studio-tab-{}", studio.tab)),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .child(body),
+                ),
             )
             .children(footer)
             .into_any_element()

@@ -368,6 +368,12 @@ impl Shell {
             list_children.extend(rows);
             list_scroll("settings-mods-list", list_children)
         };
+        let body = self
+            .switch_in(
+                SharedString::from(format!("mods-tab-{}", updatable as u8)),
+                div().flex().flex_col().flex_1().min_h_0().child(body),
+            )
+            .into_any_element();
 
         let footer = if self.instance_selected.is_empty() {
             None

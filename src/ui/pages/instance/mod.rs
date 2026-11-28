@@ -18,6 +18,7 @@ use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::game_dir_row::{GameDirRowSpec, game_dir_row};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, nav_column};
+use crate::ui::components::popover::{AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
@@ -90,7 +91,8 @@ impl Shell {
                 self.dir_menu_open && self.dir_menu_target.as_deref() == Some(path.as_str());
             let menu = ((self.dir_menu_open || self.dir_menu_closing)
                 && self.dir_menu_target.as_deref() == Some(path.as_str()))
-            .then(|| deferred(self.dir_menu_entry(cx, &path, &name)).into_any_element());
+            .then(|| self.dir_menu_entry(cx, &path, &name));
+            let menu_anchor = SharedString::from(format!("dir-menu-{path}"));
             let row_id = SharedString::from(format!("instance-dir-{index}"));
             let select_path = path.clone();
             let menu_path_click = path.clone();
@@ -103,6 +105,7 @@ impl Shell {
                     path: path.clone(),
                     active,
                     menu_open,
+                    menu_anchor: Some(menu_anchor),
                     menu,
                 },
                 cx.listener(move |this, _, _, cx| {
@@ -490,13 +493,17 @@ impl Shell {
         let delete_path = path.to_string();
         let refresh_path = path.to_string();
         let import_path = path.to_string();
-        div()
-            .id(SharedString::from(format!("dir-menu-{path}")))
-            .absolute()
-            .top_full()
-            .right_0()
-            .mt(px(spacing::N4))
+        let key = SharedString::from(format!("dir-menu-{path}"));
+        if !crate::ui::components::popover::popup_anchor_visible(self, &key) {
+            return div().into_any_element();
+        }
+        let anchor = self.popup_anchor.get(&key).copied().unwrap_or_default();
+        let menu = div()
+            .id(key)
             .w(px(170.))
+            .max_h(px(240.))
+            .overflow_y_scroll()
+            .on_scroll(|_, _, cx| cx.stop_propagation())
             .p(px(spacing::N4))
             .bg(rgba(self.palette.surface_card))
             .border_1()
@@ -580,8 +587,13 @@ impl Shell {
                         cx.notify();
                     }),
                 ),
-            )
-            .into_any_element()
+            );
+        anchored_panel(AnchoredPanel {
+            anchor,
+            align: PanelAlign::End,
+            body: menu.into_any_element(),
+            priority: PANEL_PRIORITY,
+        })
     }
 }
 

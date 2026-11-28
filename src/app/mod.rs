@@ -53,9 +53,6 @@ use crate::ui::pages::download::DownloadTab;
 use crate::ui::pages::instance::{DetailTab, LaunchTab};
 use crate::ui::theme::*;
 
-/// 探针默认游戏目录；正式化后改读配置。
-pub(crate) const DEFAULT_GAME_DIR: &str = r"C:\environment\.minecraft";
-
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum SkinTool {
     Brush,
@@ -269,8 +266,8 @@ pub(crate) struct Shell {
     pub(crate) open_select: Option<SharedString>,
     pub(crate) popup: shell::popups::PopupState,
     pub(crate) select_closing: Option<SharedString>,
-    pub(crate) select_above: HashMap<SharedString, bool>,
-    pub(crate) select_right_aligned: HashMap<SharedString, bool>,
+    pub(crate) popup_anchor: HashMap<SharedString, Bounds<Pixels>>,
+    pub(crate) popup_anchor_visible: HashMap<SharedString, bool>,
     pub(crate) select_highlight: HashMap<SharedString, usize>,
     pub(crate) auto_menu_closing: Option<usize>,
     pub(crate) cf_key_input: Entity<InputState>,
@@ -319,7 +316,6 @@ pub(crate) struct Shell {
     pub(crate) online_checking: bool,
     pub(crate) update_state: UpdateState,
     pub(crate) update_info: Option<LauncherUpdateInfo>,
-    pub(crate) update_error: Option<String>,
     pub(crate) versions: Vec<VersionEntry>,
     pub(crate) sys_log: Vec<String>,
     pub(crate) log_text: Option<String>,
@@ -442,17 +438,20 @@ impl Shell {
             Nav::InstanceManage => self.instance_page(cx),
             Nav::Skins => self.skins_page(cx),
         };
-        let page = div().flex().flex_1().min_h_0().child(page);
-        div()
-            .relative()
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .child(page.with_animation(
-                SharedString::from(format!("page-{}", self.active as u8)),
-                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                |el, delta| el.opacity(delta),
-            ))
+        // 详情页/子页与列表页共用同一个 Nav，用视图层级补进动画 key，
+        // 让进入和退出详情同样播放切换过渡。
+        let view = if self.community_detail.is_some() {
+            1
+        } else if self.instance_detail {
+            2
+        } else {
+            0
+        };
+        let page = self.switch_in(
+            SharedString::from(format!("page-{}-{view}", self.active as u8)),
+            div().flex().flex_1().min_h_0().child(page),
+        );
+        div().relative().flex().flex_1().min_h_0().child(page)
     }
 
     pub(crate) fn effective_theme_mode(&self) -> ThemeMode {

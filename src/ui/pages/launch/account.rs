@@ -1,4 +1,5 @@
 use gpui_kit::assets::IconName;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::spinner::Spinner;
@@ -10,7 +11,7 @@ use crate::ui::components::activation::on_activate;
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
-use crate::ui::components::popover::{Popover, popover};
+use crate::ui::components::popover::{Popover, popover, track_popup_anchor};
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
@@ -69,6 +70,11 @@ impl Shell {
                             .relative()
                             .w(px(size::INPUT_ROW_W))
                             .flex_none()
+                            .on_prepaint(track_popup_anchor(
+                                "offline-history-pop".into(),
+                                self.accounts.offline_open,
+                                cx,
+                            ))
                             .child(
                                 div()
                                     .w_full()
@@ -764,12 +770,8 @@ impl Shell {
                 id: SharedString::from("ms-accounts-menu"),
                 open: self.accounts.accounts_open,
                 closing: false,
-                above: false,
                 width: Some(234.),
-                left: Some(0.),
-                right: None,
                 max_height: Some(220.),
-                offset: spacing::N4,
                 body: div()
                     .flex()
                     .flex_col()
@@ -785,12 +787,8 @@ impl Shell {
                 id: SharedString::from("ms-edit-menu"),
                 open: self.accounts.edit_open,
                 closing: false,
-                above: false,
                 width: Some(180.),
-                left: Some(0.),
-                right: None,
                 max_height: None,
-                offset: spacing::N4,
                 body: div()
                     .flex()
                     .flex_col()
@@ -806,12 +804,8 @@ impl Shell {
                 id: SharedString::from("ext-roles-menu"),
                 open: self.accounts.ext_roles_open,
                 closing: false,
-                above: false,
                 width: Some(210.),
-                left: Some(0.),
-                right: None,
                 max_height: Some(260.),
-                offset: spacing::N4,
                 body: div()
                     .flex()
                     .flex_col()
@@ -828,6 +822,21 @@ impl Shell {
             .h(px(if has_actions { 30.0 } else { 0.0 }))
             .flex()
             .justify_center()
+            .on_prepaint(track_popup_anchor(
+                "ms-accounts-menu".into(),
+                self.accounts.accounts_open,
+                cx,
+            ))
+            .on_prepaint(track_popup_anchor(
+                "ms-edit-menu".into(),
+                self.accounts.edit_open,
+                cx,
+            ))
+            .on_prepaint(track_popup_anchor(
+                "ext-roles-menu".into(),
+                self.accounts.ext_roles_open,
+                cx,
+            ))
             .child(actions)
             .child(accounts_menu)
             .child(edit_menu)
@@ -1018,12 +1027,8 @@ impl Shell {
                 id: SharedString::from("offline-history-pop"),
                 open,
                 closing: self.accounts.offline_closing,
-                above: false,
                 width: None,
-                left: Some(0.),
-                right: Some(0.),
                 max_height: None,
-                offset: spacing::N4,
                 body: div()
                     .flex()
                     .flex_col()

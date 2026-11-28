@@ -483,6 +483,8 @@ pub(crate) struct CommunityDownloadState {
     pub error: Option<String>,
     pub selected_optional: HashSet<String>,
     pub overrides: std::collections::HashMap<String, String>,
+    pub required_open: bool,
+    pub optional_open: bool,
     pub seq: u64,
 }
 

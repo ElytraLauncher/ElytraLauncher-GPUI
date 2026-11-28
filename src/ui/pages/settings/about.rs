@@ -11,9 +11,7 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card;
 use crate::ui::components::controls;
-use crate::ui::components::feedback::{AlertTone, status_line};
 use crate::ui::components::link::text_link;
-use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -23,84 +21,12 @@ impl Shell {
         let version = env!("CARGO_PKG_VERSION");
         let repo = "https://github.com/nefelibetas/ElytraLauncher";
         let issues = "https://github.com/nefelibetas/ElytraLauncher/issues";
-        let releases = "https://github.com/nefelibetas/ElytraLauncher/releases";
         let license = "https://github.com/nefelibetas/ElytraLauncher/blob/main/LICENSE";
         let third_party =
             "https://github.com/nefelibetas/ElytraLauncher/blob/main/THIRD-PARTY-NOTICES.md";
         let security = "https://github.com/nefelibetas/ElytraLauncher/blob/main/SECURITY.md";
 
         let copy_info = format!("Elytra Launcher {version}");
-        let update_status: AnyElement = match self.update_state {
-            UpdateState::Checking => status_line(
-                self,
-                AlertTone::Info,
-                t!("settings.about.checkingUpdate").to_string(),
-                None,
-            ),
-            UpdateState::Available => {
-                if let Some(info) = &self.update_info {
-                    let download = div()
-                        .id("ab-update-download")
-                        .cursor_pointer()
-                        .rounded(px(radius::SM))
-                        .border_1()
-                        .border_color(rgba(palette.danger))
-                        .px(px(spacing::N8))
-                        .py(px(spacing::N2))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.danger))
-                        .child(t!("settings.about.downloadUpdate").to_string())
-                        .on_click(cx.listener({
-                            let url = info.url.clone();
-                            move |_this, _, _, cx| {
-                                cx.open_url(&url);
-                                cx.notify();
-                            }
-                        }))
-                        .into_any_element();
-                    status_line(
-                        self,
-                        AlertTone::Danger,
-                        t!(
-                            "settings.about.newVersion",
-                            version = info.latest_version.clone()
-                        )
-                        .to_string(),
-                        Some(download),
-                    )
-                } else {
-                    div().into_any_element()
-                }
-            }
-            UpdateState::Latest => div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N4))
-                .child(Icon::new(IconName::Check).size(px(size::ICON_XS)))
-                .child(status_line(
-                    self,
-                    AlertTone::Success,
-                    t!("settings.about.upToDate").to_string(),
-                    None,
-                ))
-                .into_any_element(),
-            UpdateState::None => status_line(
-                self,
-                AlertTone::Info,
-                t!("settings.about.noRelease").to_string(),
-                None,
-            ),
-            UpdateState::Error => status_line(
-                self,
-                AlertTone::Danger,
-                self.update_error
-                    .clone()
-                    .map(|error| format_error_text(&error))
-                    .unwrap_or_else(|| t!("settings.about.checkFailed").to_string()),
-                None,
-            ),
-            UpdateState::Idle => div().into_any_element(),
-        };
         let update_notify = controls::check_toggle(
             self,
             SharedString::from("about-update-notify"),
@@ -113,9 +39,43 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        let hero = div()
+        // 更新源尚未接入：当前只展示版本。若后续写入 update_info，则在当前版本
+        // label 内划掉旧版本并绿色标出新版本，label 作为更新入口。
+        let mut version_label = div()
+            .id("about-version-label")
             .flex()
             .items_center()
+            .gap(px(spacing::N4))
+            .px(px(spacing::N8))
+            .py(px(spacing::N2))
+            .rounded(px(radius::FULL))
+            .bg(rgba(palette.surface_hover))
+            .text_size(px(font::SM))
+            .text_color(rgba(palette.text_secondary));
+        if self.update_state == UpdateState::Available
+            && let Some(info) = &self.update_info
+        {
+            version_label = version_label
+                .child(t!("settings.about.versionPrefix").to_string())
+                .child(
+                    div()
+                        .line_through()
+                        .text_color(rgba(palette.text_tertiary))
+                        .child(version),
+                )
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(palette.success))
+                        .child(info.latest_version.clone()),
+                );
+        } else {
+            version_label =
+                version_label.child(t!("settings.about.version", version = version).to_string());
+        }
+        let hero = div()
+            .flex()
+            .items_start()
             .gap(px(spacing::N16))
             .px(px(spacing::N24))
             .py(px(spacing::N20))
@@ -132,31 +92,22 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
+                    .flex_1()
                     .min_w(px(0.))
                     .child(
                         div()
                             .flex()
-                            .items_baseline()
+                            .items_center()
                             .gap(px(spacing::N10))
+                            .w_full()
                             .child(
                                 div()
                                     .text_size(px(font::XXXL))
                                     .text_color(rgba(palette.text_primary))
                                     .child("Elytra Launcher"),
                             )
-                            .child(
-                                div()
-                                    .px(px(spacing::N8))
-                                    .py(px(spacing::N2))
-                                    .rounded(px(radius::FULL))
-                                    .bg(rgba(palette.surface_hover))
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_secondary))
-                                    .child(
-                                        t!("settings.about.version", version = version).to_string(),
-                                    ),
-                            )
-                            .child(update_status)
+                            .child(version_label)
+                            .child(div().flex_1())
                             .child(update_notify),
                     )
                     .child(
@@ -214,25 +165,6 @@ impl Shell {
                             .child(
                                 action_button(
                                     self,
-                                    "ab-quick-releases",
-                                    None,
-                                    t!("settings.about.releases").to_string(),
-                                    ButtonTone::Secondary,
-                                    ButtonSize::Sm,
-                                    false,
-                                    cx,
-                                )
-                                .activate(
-                                    cx,
-                                    move |_this, _, cx| {
-                                        cx.open_url(releases);
-                                        cx.notify();
-                                    },
-                                ),
-                            )
-                            .child(
-                                action_button(
-                                    self,
                                     "ab-quick-copy",
                                     Some(IconName::Copy),
                                     t!("settings.about.copyVersion").to_string(),
@@ -254,37 +186,7 @@ impl Shell {
                                         cx.notify();
                                     },
                                 ),
-                            )
-                            .child(
-                                action_button(
-                                    self,
-                                    "ab-quick-update",
-                                    Some(IconName::RefreshCw),
-                                    if self.update_state == UpdateState::Checking {
-                                        t!("settings.about.checkingUpdate").to_string()
-                                    } else {
-                                        t!("settings.about.checkUpdate").to_string()
-                                    },
-                                    ButtonTone::Secondary,
-                                    ButtonSize::Sm,
-                                    false,
-                                    cx,
-                                )
-                                .activate(cx, |this, _, cx| {
-                                    this.check_launcher_update(cx);
-                                }),
                             ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N10))
-                            .h(px(size::HINT_ROW_H))
-                            .mt(px(spacing::N6))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(t!("settings.about.updateHint").to_string()),
                     ),
             );
 

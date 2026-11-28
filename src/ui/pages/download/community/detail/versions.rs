@@ -314,7 +314,13 @@ pub(super) fn card(
                 .child(download),
         )
         .children(warning)
-        .child(body)
+        .child(shell.switch_in(
+            SharedString::from(format!(
+                "cd-versions-{}-{}-{}",
+                detail.loader_filter, detail.game_filter, release_only as u8
+            )),
+            div().flex().flex_col().flex_1().min_h_0().child(body),
+        ))
         .into_any_element()
 }
 
@@ -432,6 +438,7 @@ fn version_row(
                     .w_full()
                     .min_w(px(0.))
                     .child(loader_row)
+                    .child(div().flex_1())
                     .children(game_tags),
             ),
     )

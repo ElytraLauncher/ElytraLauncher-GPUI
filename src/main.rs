@@ -8,6 +8,7 @@ mod platform;
 mod tools;
 mod ui;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use futures::StreamExt;
@@ -22,20 +23,75 @@ use ui::theme::*;
 
 rust_i18n::i18n!("locales", fallback = "zh-CN");
 
-/// 构建期从 `.env` 注入；缺失时回退到用户 key。
+/// 构建期从 `.env` 注入；缺失时回退到运行时环境变量与 `.env` 文件。
 const CURSEFORGE_API_KEY: Option<&str> = option_env!("ELYTRA_CURSEFORGE_API_KEY");
 
+/// CurseForge Key 解析顺序：运行时环境变量 → 运行时 `.env` → 构建期注入。
+/// 运行期读取让 `cargo run` 不必依赖构建脚本的 mtime 判定。
+fn curseforge_api_key() -> Option<String> {
+    if let Ok(value) = std::env::var("ELYTRA_CURSEFORGE_API_KEY") {
+        let value = value.trim().to_string();
+        if !value.is_empty() {
+            return Some(value);
+        }
+    }
+    let mut candidates = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join(".env")];
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        candidates.push(dir.join(".env"));
+    }
+    if let Some(value) = candidates
+        .iter()
+        .find_map(|path| dotenv_value(path, "ELYTRA_CURSEFORGE_API_KEY"))
+    {
+        return Some(value);
+    }
+    CURSEFORGE_API_KEY
+        .map(str::to_string)
+        .filter(|value| !value.trim().is_empty())
+}
+
+fn dotenv_value(path: &Path, name: &str) -> Option<String> {
+    let content = std::fs::read_to_string(path).ok()?;
+    content.lines().find_map(|line| {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            return None;
+        }
+        let line = line.strip_prefix("export ").unwrap_or(line);
+        let (key, value) = line.split_once('=')?;
+        if key.trim() != name {
+            return None;
+        }
+        let value = value.trim();
+        let value = value
+            .strip_prefix('"')
+            .and_then(|value| value.strip_suffix('"'))
+            .or_else(|| {
+                value
+                    .strip_prefix('\'')
+                    .and_then(|value| value.strip_suffix('\''))
+            })
+            .unwrap_or(value);
+        let value = value.trim();
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
 fn main() {
-    elytra_domain::logging::init();
-    // core 是进程级单例；在读取配置、调用下载/认证前完成身份与运行时注入。
+    // core 是进程级单例；必须先注入身份与运行时路径。
+    // logging::init_file_logging 会读取配置目录，进而锁定 host::config()，
+    // 因此 host::init 必须早于日志初始化，否则 CurseForge Key 会被默认配置覆盖。
     let _ = elytra_domain::host::init(elytra_domain::host::Config {
         identity: elytra_domain::host::Identity {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
-            curseforge_key: CURSEFORGE_API_KEY.map(str::to_string),
+            curseforge_key: curseforge_api_key(),
             ..Default::default()
         },
         ..Default::default()
     });
+    elytra_domain::logging::init();
     let _core_runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

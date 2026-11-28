@@ -56,17 +56,10 @@ impl Shell {
             tab => community::page(self, tab, window, cx),
         };
         let tab = self.dl_tab;
-        let content = div()
-            .min_w(px(0.))
-            .flex()
-            .flex_col()
-            .child(content)
-            .with_animation(
-                SharedString::from(format!("download-tab-{}", tab as u8)),
-                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                |el, delta| el.opacity(delta).mt(px(8.0 * (1.0 - delta))),
-            )
-            .into_any_element();
+        let content = self.switch_in(
+            SharedString::from(format!("download-tab-{}", tab as u8)),
+            div().min_w(px(0.)).flex().flex_col().child(content),
+        );
         let show_vanilla_footer =
             self.dl_tab == DownloadTab::Vanilla && self.install.vd_selected.is_some();
         div()

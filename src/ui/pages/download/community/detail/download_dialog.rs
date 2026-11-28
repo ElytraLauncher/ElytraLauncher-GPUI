@@ -1,4 +1,5 @@
-//! Mod 下载确认弹窗：必装/可选前置、安装状态与提交入口。
+//! Mod 下载确认弹窗：主 Mod、必装/可选前置、安装状态与提交入口。
+//! 版式对齐 Tauri 版：主信息卡 + 分类折叠 + 带边框分组列表 + 侧栏版本下拉。
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
@@ -11,7 +12,9 @@ use crate::app::Shell;
 use crate::app::community_detail::format_community_error;
 use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::components::feedback::loading_line;
+use crate::ui::components::loader_badge::loader_badge;
 use crate::ui::components::select::{SelectOption, drop_select};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 const RENDER_CAP: usize = 200;
@@ -30,6 +33,8 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
     let updating = state.updating;
     let submitting = state.submitting;
     let plan = state.plan.as_ref();
+    let required_open = state.required_open;
+    let optional_open = state.optional_open;
     let required_rows: Vec<_> = plan
         .map(|plan| {
             plan.items
@@ -68,122 +73,175 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
         .gap(px(spacing::N10))
         .flex_1()
         .min_h(px(0.))
+        .px(px(spacing::N20))
+        .py(px(spacing::N18))
         .overflow_y_scrollbar();
-    body = body.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N4))
-            .p(px(spacing::N10))
-            .rounded(px(radius::SM))
-            .bg(rgba(palette.surface_page))
-            .child(
-                div()
-                    .text_size(px(font::BASE))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(palette.text_primary))
-                    .child(project_name.clone()),
-            )
-            .child(meta_row(
-                shell,
-                t!("download.detail.modDepsInstanceLabel").to_string(),
-                plan.map(|plan| format!("{} / {}", plan.instance_mc, plan.instance_loader))
-                    .unwrap_or_else(|| format!("{} / {}", state.target_mc, state.target_loader)),
-            ))
-            .child(meta_row(
-                shell,
-                t!("download.detail.modDepsVersionLabel").to_string(),
-                state.version.version_number.clone(),
-            ))
-            .child(meta_row(
-                shell,
-                t!("download.detail.modDepsFilenameLabel").to_string(),
-                state.version.filename.clone(),
-            )),
-    );
+
+    let mut main_card = div()
+        .flex()
+        .flex_col()
+        .gap(px(spacing::N8))
+        .p(px(spacing::N12))
+        .rounded(px(radius::MD))
+        .bg(rgba(palette.surface_page))
+        .border_1()
+        .border_color(rgba(palette.border_default))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(spacing::N8))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .truncate()
+                        .text_size(px(font::MD))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgba(palette.text_primary))
+                        .child(project_name.clone()),
+                )
+                .children(if state.version.loaders.is_empty() {
+                    None
+                } else {
+                    Some(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .justify_end()
+                            .gap(px(spacing::N4))
+                            .children(
+                                state
+                                    .version
+                                    .loaders
+                                    .iter()
+                                    .map(|loader| loader_badge(shell, loader)),
+                            ),
+                    )
+                }),
+        )
+        .child(meta_row(
+            shell,
+            t!("download.detail.modDepsInstanceLabel").to_string(),
+            plan.map(|plan| format!("{} / {}", plan.instance_mc, plan.instance_loader))
+                .unwrap_or_else(|| format!("{} / {}", state.target_mc, state.target_loader)),
+        ))
+        .child(meta_row(
+            shell,
+            t!("download.detail.modDepsVersionLabel").to_string(),
+            state.version.version_number.clone(),
+        ))
+        .child(meta_row(
+            shell,
+            t!("download.detail.modDepsFilenameLabel").to_string(),
+            state.version.filename.clone(),
+        ));
+    // 主信息卡底部留白由外层 gap 控制，保持与旧版一致的 14px 间距。
+    main_card = main_card.mb(px(spacing::N4));
+    body = body.child(main_card);
 
     if loading || updating {
-        body = body.child(loading_line(
-            shell,
-            t!(if updating {
-                "download.detail.modDepsUpdating"
-            } else {
-                "download.detail.modDepsLoading"
-            })
-            .to_string(),
-        ));
+        body = body.child(
+            div()
+                .py(px(spacing::N18))
+                .text_align(TextAlign::Center)
+                .child(loading_line(
+                    shell,
+                    t!(if updating {
+                        "download.detail.modDepsUpdating"
+                    } else {
+                        "download.detail.modDepsLoading"
+                    })
+                    .to_string(),
+                )),
+        );
     } else if let Some(error) = &state.error {
         body = body.child(
             div()
+                .id("cd-dialog-retry")
                 .flex()
-                .flex_col()
-                .gap(px(spacing::N4))
-                .p(px(spacing::N12))
-                .rounded(px(radius::SM))
-                .bg(rgba(palette.danger_bg))
+                .items_start()
+                .gap(px(spacing::N10))
+                .p(px(spacing::N14))
+                .rounded(px(radius::MD))
                 .border_1()
                 .border_color(rgba(palette.danger))
+                .bg(rgba(palette.surface_page))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.resolve_community_download_plan(true, cx);
+                }))
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.danger))
-                        .child(t!("download.detail.depsLoadFailed").to_string()),
+                    Icon::new(IconName::CircleAlert)
+                        .flex_none()
+                        .size(px(size::ICON_LG))
+                        .text_color(rgba(palette.danger)),
                 )
                 .child(
                     div()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.danger))
-                        .child(format_community_error(error)),
-                )
-                .child(
-                    div()
-                        .id("cd-dialog-retry")
-                        .mt(px(spacing::N2))
-                        .text_size(px(font::XS))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.brand))
-                        .cursor_pointer()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.resolve_community_download_plan(true, cx);
-                        }))
-                        .child(t!("download.detail.clickToRetry").to_string()),
+                        .flex()
+                        .flex_col()
+                        .gap(px(spacing::N2))
+                        .min_w(px(0.))
+                        .child(
+                            div()
+                                .text_size(px(font::BASE))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(palette.text_primary))
+                                .child(t!("download.detail.depsLoadFailed").to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(font::SM))
+                                .text_color(rgba(palette.danger))
+                                .child(format_community_error(error)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(font::XXS))
+                                .text_color(rgba(palette.text_tertiary))
+                                .child(t!("download.detail.clickToRetry").to_string()),
+                        ),
                 ),
         );
     } else if plan.is_some() {
+        if !required_rows.is_empty() || !optional_rows.is_empty() {
+            body = body.child(
+                div()
+                    .text_size(px(font::SM))
+                    .line_height(relative(font::LH_NORMAL))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(t!("download.detail.modDepsVersionHint").to_string()),
+            );
+        }
         if !plan_errors.is_empty() {
             let mut errors = div()
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N2))
                 .p(px(spacing::N8))
-                .rounded(px(radius::SM))
-                .bg(rgba(palette.danger_bg));
+                .px(px(spacing::N10))
+                .rounded(px(radius::MD))
+                .border_1()
+                .border_color(rgba(palette.danger))
+                .bg(rgba(palette.surface_page));
             for error in &plan_errors {
                 errors = errors.child(
                     div()
-                        .text_size(px(font::XS))
+                        .text_size(px(font::BASE))
+                        .line_height(relative(font::LH_NORMAL))
                         .text_color(rgba(palette.danger))
                         .child(format_community_error(error)),
                 );
             }
             body = body.child(errors);
         }
-        if !required_rows.is_empty() || !optional_rows.is_empty() {
-            body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .line_height(relative(font::LH_TIGHT))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("download.detail.modDepsVersionHint").to_string()),
-            );
-        }
         if required_rows.is_empty() && optional_rows.is_empty() {
             body = body.child(
                 div()
-                    .py(px(spacing::N24))
+                    .py(px(spacing::N18))
                     .text_size(px(font::BASE))
-                    .text_color(rgba(palette.text_tertiary))
+                    .text_color(rgba(palette.text_secondary))
                     .text_align(TextAlign::Center)
                     .child(t!("download.detail.modDepsEmpty").to_string()),
             );
@@ -191,39 +249,67 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
         if !required_rows.is_empty() {
             body = body.child(section_header(
                 shell,
+                "cd-required-head",
                 t!("download.detail.modDepsRequired").to_string(),
                 required_rows.len(),
+                required_open,
                 None,
+                cx.listener(|this, _, _, cx| {
+                    if let Some(state) = this.community_download.as_mut() {
+                        state.required_open = !state.required_open;
+                    }
+                    cx.notify();
+                }),
             ));
-            for row in required_rows.iter().take(RENDER_CAP) {
-                body = body.child(dependency_row(shell, row, false, cx));
+            if required_open {
+                body = body.child(dependency_list(shell, &required_rows, false, cx));
             }
         }
         if !optional_rows.is_empty() {
+            let actions = div()
+                .flex()
+                .items_center()
+                .gap(px(spacing::N10))
+                .child(
+                    div()
+                        .id("cd-optional-all")
+                        .text_size(px(font::SM))
+                        .text_color(rgba(palette.brand))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.select_all_community_optional(cx);
+                        }))
+                        .child(t!("download.detail.modDepsSelectAll").to_string()),
+                )
+                .child(
+                    div()
+                        .id("cd-optional-none")
+                        .text_size(px(font::SM))
+                        .text_color(rgba(palette.brand))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.clear_community_optional(cx);
+                        }))
+                        .child(t!("download.detail.modDepsClear").to_string()),
+                )
+                .into_any_element();
             body = body.child(section_header(
                 shell,
+                "cd-optional-head",
                 t!("download.detail.modDepsOptional").to_string(),
                 optional_roots.len(),
-                Some(cx),
+                optional_open,
+                Some(actions),
+                cx.listener(|this, _, _, cx| {
+                    if let Some(state) = this.community_download.as_mut() {
+                        state.optional_open = !state.optional_open;
+                    }
+                    cx.notify();
+                }),
             ));
-            for row in optional_rows.iter().take(RENDER_CAP) {
-                body = body.child(dependency_row(shell, row, true, cx));
+            if optional_open {
+                body = body.child(dependency_list(shell, &optional_rows, true, cx));
             }
-        }
-        if required_rows.len() > RENDER_CAP || optional_rows.len() > RENDER_CAP {
-            body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(
-                        t!(
-                            "download.detail.modDepsHidden",
-                            shown = RENDER_CAP.to_string(),
-                            total = (required_rows.len() + optional_rows.len()).to_string()
-                        )
-                        .to_string(),
-                    ),
-            );
         }
     }
 
@@ -267,9 +353,9 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
     let card = div()
         .flex()
         .flex_col()
-        .w(px(640.))
+        .w(px(560.))
         .max_w(relative(0.92))
-        .max_h(px(580.))
+        .max_h(relative(0.9))
         .rounded(px(radius::LG))
         .bg(rgba(palette.surface_card))
         .shadow_lg()
@@ -281,7 +367,8 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 .items_center()
                 .gap(px(spacing::N8))
                 .px(px(spacing::N20))
-                .py(px(spacing::N14))
+                .pt(px(spacing::N16))
+                .pb(px(spacing::N14))
                 .border_b_1()
                 .border_color(rgba(palette.border_default))
                 .child(
@@ -289,9 +376,9 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                         .flex_1()
                         .min_w(px(0.))
                         .truncate()
-                        .text_size(px(font::LG))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
+                        .text_size(px(font::XL))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgba(palette.brand))
                         .child(
                             t!("download.detail.modDepsTitle", name = project_name.clone())
                                 .to_string(),
@@ -300,38 +387,10 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 .children(updating.then(|| {
                     Icon::new(IconName::RefreshCw)
                         .size(px(size::ICON_SM))
-                        .text_color(rgba(palette.brand))
-                }))
-                .child(
-                    div()
-                        .id("cd-dialog-close")
-                        .size(px(size::ICON_ACTION))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::SM))
-                        .cursor_pointer()
-                        .hover(|style| style.bg(rgba(palette.surface_hover)))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.close_community_download(cx);
-                        }))
-                        .child(
-                            Icon::new(IconName::X)
-                                .size(px(size::ICON_MD))
-                                .text_color(rgba(palette.text_tertiary)),
-                        ),
-                ),
+                        .text_color(rgba(palette.text_tertiary))
+                })),
         )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h(px(0.))
-                .px(px(spacing::N20))
-                .py(px(spacing::N12))
-                .child(body),
-        )
+        .child(div().flex().flex_col().flex_1().min_h(px(0.)).child(body))
         .child(
             div()
                 .flex()
@@ -364,7 +423,12 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                     this.close_community_download(cx);
                 }),
             )
-            .child(card),
+            .child(card)
+            .with_animation(
+                "community-download-overlay",
+                Animation::new(motion::NORMAL).with_easing(motion::ease),
+                |el, delta| el.opacity(delta),
+            ),
     )
     .into_any_element()
 }
@@ -372,9 +436,11 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
 fn meta_row(shell: &Shell, label: String, value: String) -> AnyElement {
     div()
         .flex()
-        .items_center()
-        .gap(px(spacing::N8))
-        .text_size(px(font::XS))
+        .items_baseline()
+        .gap(px(spacing::N6))
+        .min_w(px(0.))
+        .text_size(px(font::SM))
+        .line_height(relative(font::LH_NORMAL))
         .child(
             div()
                 .flex_none()
@@ -386,7 +452,7 @@ fn meta_row(shell: &Shell, label: String, value: String) -> AnyElement {
                 .flex_1()
                 .min_w(px(0.))
                 .truncate()
-                .text_color(rgba(shell.palette.text_secondary))
+                .text_color(rgba(shell.palette.text_primary))
                 .child(value),
         )
         .into_any_element()
@@ -394,55 +460,106 @@ fn meta_row(shell: &Shell, label: String, value: String) -> AnyElement {
 
 fn section_header(
     shell: &Shell,
+    id: &'static str,
     label: String,
     count: usize,
-    actions: Option<&mut Context<Shell>>,
+    open: bool,
+    actions: Option<AnyElement>,
+    on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let caret = Icon::new(IconName::ChevronDown)
+        .flex_none()
+        .size(px(size::ICON_SM))
+        .text_color(rgba(shell.palette.text_secondary))
+        .with_animation(
+            SharedString::from(format!("{id}-caret-{open}")),
+            Animation::new(motion::FAST).with_easing(motion::ease),
+            move |icon, delta| {
+                let angle = if open {
+                    -std::f32::consts::FRAC_PI_2 * (1.0 - delta)
+                } else {
+                    -std::f32::consts::FRAC_PI_2 * delta
+                };
+                icon.rotate(radians(angle))
+            },
+        );
     let mut header = div()
         .flex()
         .items_center()
         .gap(px(spacing::N6))
         .pt(px(spacing::N4))
+        .pb(px(spacing::N7))
         .child(
             div()
-                .text_size(px(font::SM))
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(px(spacing::N6))
+                .cursor_pointer()
+                .text_size(px(font::BASE))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(shell.palette.text_primary))
-                .child(label),
-        )
-        .child(
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(count.to_string()),
+                .text_color(rgba(shell.palette.text_secondary))
+                .on_click(on_toggle)
+                .child(caret)
+                .child(label)
+                .child(
+                    div()
+                        .px(px(spacing::N6))
+                        .rounded(px(radius::FULL))
+                        .bg(rgba(shell.palette.surface_hover))
+                        .text_size(px(font::XS))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(rgba(shell.palette.text_tertiary))
+                        .child(count.to_string()),
+                ),
         );
-    if let Some(cx) = actions {
-        header = header
-            .child(div().flex_1())
-            .child(
-                div()
-                    .id("cd-optional-all")
-                    .text_size(px(font::XS))
-                    .text_color(rgba(shell.palette.brand))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.select_all_community_optional(cx);
-                    }))
-                    .child(t!("download.detail.modDepsSelectAll").to_string()),
-            )
-            .child(
-                div()
-                    .id("cd-optional-none")
-                    .text_size(px(font::XS))
-                    .text_color(rgba(shell.palette.text_tertiary))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.clear_community_optional(cx);
-                    }))
-                    .child(t!("download.detail.modDepsClear").to_string()),
-            );
+    if let Some(actions) = actions {
+        header = header.child(div().flex_1()).child(actions);
     }
     header.into_any_element()
+}
+
+fn dependency_list(
+    shell: &Shell,
+    rows: &[&elytra_domain::game::community::ModDependencyItem],
+    optional: bool,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    let palette = shell.palette;
+    let mut list = div()
+        .flex()
+        .flex_col()
+        .rounded(px(radius::MD))
+        .border_1()
+        .border_color(rgba(palette.border_default))
+        .bg(rgba(palette.surface_page))
+        .overflow_hidden();
+    for (index, item) in rows.iter().take(RENDER_CAP).enumerate() {
+        if index > 0 {
+            list = list.child(div().w_full().h(px(1.)).bg(rgba(palette.border_default)));
+        }
+        list = list.child(dependency_row(shell, item, optional, cx));
+    }
+    if rows.len() > RENDER_CAP {
+        list = list
+            .child(div().w_full().h(px(1.)).bg(rgba(palette.border_default)))
+            .child(
+                div()
+                    .px(px(spacing::N10))
+                    .py(px(spacing::N8))
+                    .text_size(px(font::SM))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(
+                        t!(
+                            "download.detail.modDepsHidden",
+                            shown = RENDER_CAP.to_string(),
+                            total = rows.len().to_string()
+                        )
+                        .to_string(),
+                    ),
+            );
+    }
+    list.into_any_element()
 }
 
 fn dependency_row(
@@ -457,8 +574,21 @@ fn dependency_row(
         .community_download
         .as_ref()
         .is_some_and(|state| state.selected_optional.contains(&item.project_id));
+    let group_error = optional
+        && is_root
+        && shell
+            .community_download
+            .as_ref()
+            .and_then(|state| state.plan.as_ref())
+            .is_some_and(|plan| {
+                plan.items.iter().any(|row| {
+                    row.root_optional.as_deref() == Some(item.project_id.as_str())
+                        && row.error.is_some()
+                })
+            });
     let available = !item.installed
         && item.error.is_none()
+        && !group_error
         && !item.url.is_empty()
         && !item.filename.is_empty();
     let mut row = div()
@@ -468,20 +598,15 @@ fn dependency_row(
         .gap(px(spacing::N8))
         .w_full()
         .min_w(px(0.))
-        .px(px(spacing::N8))
-        .py(px(spacing::N6))
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(if item.error.is_some() {
-            palette.danger
-        } else {
-            color::TRANSPARENT
-        }));
+        .min_h(px(34.))
+        .px(px(spacing::N10))
+        .py(px(spacing::N8))
+        .text_size(px(font::BASE));
     if optional && !is_root {
-        row = row.pl(px(spacing::N24));
+        row = row.pl(px(34.));
     }
     if item.installed {
-        row = row.opacity(0.65);
+        row = row.bg(rgba(palette.surface_hover));
     }
     if optional && is_root {
         let project_id = item.project_id.clone();
@@ -498,6 +623,8 @@ fn dependency_row(
                 .border_1()
                 .border_color(rgba(if selected {
                     palette.brand
+                } else if available {
+                    palette.border_strong
                 } else {
                     palette.border_default
                 }))
@@ -506,6 +633,7 @@ fn dependency_row(
                 } else {
                     color::TRANSPARENT
                 }))
+                .opacity(if available { 1.0 } else { 0.5 })
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if available {
@@ -522,45 +650,97 @@ fn dependency_row(
         row = row.child(
             div()
                 .flex_none()
-                .w(px(size::ICON_MD))
+                .w(px(13.))
                 .text_size(px(font::SM))
                 .text_color(rgba(palette.text_tertiary))
                 .child("↳"),
         );
     }
-    row = row
+
+    let mut main = div()
+        .flex()
+        .flex_col()
+        .gap(px(spacing::N2))
+        .flex_1()
+        .min_w(px(0.))
         .child(
             div()
                 .flex()
-                .flex_col()
-                .gap(px(spacing::N2))
-                .flex_1()
+                .flex_wrap()
+                .items_center()
+                .gap(px(spacing::N6))
                 .min_w(px(0.))
                 .child(
                     div()
-                        .w_full()
+                        .min_w(px(0.))
                         .truncate()
-                        .text_size(px(font::SM))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(rgba(palette.text_primary))
+                        .text_color(rgba(if item.error.is_some() {
+                            palette.danger
+                        } else if optional && !is_root {
+                            palette.text_secondary
+                        } else {
+                            palette.text_primary
+                        }))
                         .child(item.name.clone()),
                 )
-                .child(
+                .children((!item.loader.is_empty()).then(|| loader_badge(shell, &item.loader)))
+                .children(item.installed.then(|| {
                     div()
+                        .id(SharedString::from(format!(
+                            "cd-installed-{}",
+                            item.project_id
+                        )))
+                        .flex_none()
                         .flex()
                         .items_center()
-                        .gap(px(spacing::N4))
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!("{} · {}", item.loader, item.version_label))
-                        .children(item.installed.then(|| {
+                        .text_color(rgba(palette.success))
+                        .tip(t!("download.detail.modDepsInstalled").to_string())
+                        .child(
+                            Icon::new(IconName::CircleCheck)
+                                .size(px(size::ICON_SM))
+                                .text_color(rgba(palette.success)),
+                        )
+                }))
+                .children(
+                    (!item.installed)
+                        .then_some(item.installed_version_label.as_ref())
+                        .flatten()
+                        .map(|version| {
                             div()
-                                .text_color(rgba(palette.success))
-                                .child(t!("download.detail.modDepsInstalled").to_string())
-                        })),
+                                .id(SharedString::from(format!(
+                                    "cd-installed-other-{}",
+                                    item.project_id
+                                )))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .text_color(rgba(palette.text_tertiary))
+                                .tip(
+                                    t!(
+                                        "download.detail.modDepsInstalledOther",
+                                        version = version.clone()
+                                    )
+                                    .to_string(),
+                                )
+                                .child(
+                                    Icon::new(IconName::Info)
+                                        .size(px(size::ICON_SM))
+                                        .text_color(rgba(palette.text_tertiary)),
+                                )
+                        }),
                 ),
-        )
-        .child(version_control(shell, item, cx));
+        );
+    if let Some(error) = &item.error {
+        main = main.child(
+            div()
+                .text_size(px(font::SM))
+                .line_height(relative(font::LH_NORMAL))
+                .text_color(rgba(palette.danger))
+                .child(format_community_error(error)),
+        );
+    }
+    row = row.child(main).child(version_control(shell, item, cx));
     row.into_any_element()
 }
 
@@ -569,28 +749,25 @@ fn version_control(
     item: &elytra_domain::game::community::ModDependencyItem,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    if let Some(error) = &item.error {
-        return div()
-            .flex_none()
-            .max_w(px(180.))
-            .truncate()
-            .text_size(px(font::XXS))
-            .text_color(rgba(shell.palette.danger))
-            .child(format_community_error(error))
-            .into_any_element();
-    }
     if item.installed || item.candidates.is_empty() {
         return div()
             .flex_none()
-            .max_w(px(180.))
-            .truncate()
-            .text_size(px(font::XXS))
-            .text_color(rgba(shell.palette.text_tertiary))
-            .child(if item.filename.is_empty() {
-                item.version_label.clone()
-            } else {
-                item.filename.clone()
-            })
+            .w(px(220.))
+            .min_w(px(0.))
+            .flex()
+            .justify_end()
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .truncate()
+                    .text_size(px(font::SM))
+                    .text_color(rgba(shell.palette.text_secondary))
+                    .child(if item.filename.is_empty() {
+                        item.version_label.clone()
+                    } else {
+                        item.filename.clone()
+                    }),
+            )
             .into_any_element();
     }
     let values: Vec<String> = item
@@ -625,7 +802,8 @@ fn version_control(
     let project_id = item.project_id.clone();
     div()
         .flex_none()
-        .w(px(180.))
+        .w(px(220.))
+        .min_w(px(0.))
         .child(drop_select(
             shell,
             SharedString::from(format!("cd-dep-version-{}", item.project_id)),

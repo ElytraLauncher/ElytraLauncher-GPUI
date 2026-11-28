@@ -9,7 +9,7 @@ use crate::app::settings::update::UpdateState;
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::card::settings_card as card_component;
 use crate::ui::components::field::{FieldRow, field_row};
-use crate::ui::components::nav::nav_item;
+use crate::ui::components::nav::{NavItemSpec, nav_item_spec};
 use crate::ui::theme::*;
 
 mod about;
@@ -106,29 +106,27 @@ impl Shell {
                     .pb(px(size::SETTINGS_BODY_PY))
                     .overflow_y_scroll()
                     .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(spacing::N16))
-                            .w_full()
-                            .min_w(px(0.))
-                            .child(match self.settings_tab {
-                                SettingsTab::Launch => self.settings_launch_panel(cx),
-                                SettingsTab::External => self.settings_external_panel(cx),
-                                SettingsTab::Download => self.settings_download_panel(cx),
-                                SettingsTab::Appearance => self.settings_appearance_panel(cx),
-                                SettingsTab::Online => self.settings_online_panel(cx),
-                                SettingsTab::Log => self.settings_log_panel(cx),
-                                SettingsTab::About => self.settings_about_panel(cx),
-                            })
-                            .with_animation(
-                                SharedString::from(format!(
-                                    "settings-panel-{}",
-                                    self.settings_tab.key()
-                                )),
-                                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                                |el, delta| el.opacity(delta),
-                            ),
+                        self.switch_in(
+                            SharedString::from(format!(
+                                "settings-panel-{}",
+                                self.settings_tab.key()
+                            )),
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(spacing::N16))
+                                .w_full()
+                                .min_w(px(0.))
+                                .child(match self.settings_tab {
+                                    SettingsTab::Launch => self.settings_launch_panel(cx),
+                                    SettingsTab::External => self.settings_external_panel(cx),
+                                    SettingsTab::Download => self.settings_download_panel(cx),
+                                    SettingsTab::Appearance => self.settings_appearance_panel(cx),
+                                    SettingsTab::Online => self.settings_online_panel(cx),
+                                    SettingsTab::Log => self.settings_log_panel(cx),
+                                    SettingsTab::About => self.settings_about_panel(cx),
+                                }),
+                        ),
                     ),
             )
             .into_any_element()
@@ -139,24 +137,16 @@ impl Shell {
             .into_iter()
             .map(|tab| {
                 let active = self.settings_tab == tab;
-                let element = nav_item(
-                    self,
+                let mut spec = NavItemSpec::new(
                     SharedString::from(format!("settings-tab-{}", tab.key())),
                     tab.icon(),
                     tab.label(),
                     active,
-                    cx,
                 );
-                let element = element.children(
-                    (tab == SettingsTab::About && self.update_state == UpdateState::Available)
-                        .then(|| {
-                            div()
-                                .size(px(6.))
-                                .rounded(px(radius::FULL))
-                                .bg(rgba(self.palette.danger))
-                                .into_any_element()
-                        }),
-                );
+                if tab == SettingsTab::About && self.update_state == UpdateState::Available {
+                    spec = spec.dot();
+                }
+                let element = nav_item_spec(self, spec, cx);
                 on_activate(element, cx, move |this, _, cx| {
                     this.settings_tab = tab;
                     if tab == SettingsTab::Launch {

@@ -1,10 +1,12 @@
 //! 游戏目录行：名称 + 路径 + hover 菜单按钮，供实例管理左侧列表复用。
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::components::popover::track_popup_anchor;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -14,6 +16,8 @@ pub(crate) struct GameDirRowSpec {
     pub path: String,
     pub active: bool,
     pub menu_open: bool,
+    /// 目录菜单的锚点键；与菜单使用同一 id。
+    pub menu_anchor: Option<SharedString>,
     pub menu: Option<AnyElement>,
 }
 
@@ -105,6 +109,11 @@ pub(crate) fn game_dir_row(
                 .on_click(on_menu)
                 .child(Icon::new(IconName::Ellipsis).size(px(size::ICON_SM))),
         )
+    } else {
+        row
+    };
+    let row = if let Some(menu_anchor) = spec.menu_anchor {
+        row.on_prepaint(track_popup_anchor(menu_anchor, spec.menu_open, cx))
     } else {
         row
     };

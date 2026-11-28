@@ -244,8 +244,10 @@ pub(crate) fn page(
     );
 
     let search_button = ui_button(shell, "cs-search", ButtonTone::Primary, state.searching, cx)
-        .h(px(size::INPUT_H))
+        .h(px(size::CONTROL_H))
+        .min_w(px(88.))
         .px(px(spacing::N16))
+        .justify_center()
         .flex_none()
         .activate(cx, move |this, _, cx| {
             if let Some(state) = this
@@ -263,8 +265,10 @@ pub(crate) fn page(
             t!("download.search.submit").to_string()
         });
     let reset_button = ui_button(shell, "cs-reset", ButtonTone::Secondary, false, cx)
-        .h(px(size::INPUT_H))
+        .h(px(size::CONTROL_H))
+        .min_w(px(88.))
         .px(px(spacing::N16))
+        .justify_center()
         .flex_none()
         .activate(cx, move |this, window, cx| {
             this.reset_community_category(tab, window, cx);
@@ -443,20 +447,16 @@ pub(crate) fn page(
             .collect();
         let total_pages = state.total.div_ceil(30).max(1) as u32;
         let pager_el = if source_all {
-            if state.page > 1 || state.has_more {
-                pager(
-                    shell,
-                    tab,
-                    state.page,
-                    total_pages,
-                    true,
-                    state.has_more,
-                    cx,
-                )
-            } else {
-                div().into_any_element()
-            }
-        } else if total_pages > 1 {
+            pager(
+                shell,
+                tab,
+                state.page,
+                total_pages,
+                true,
+                state.has_more,
+                cx,
+            )
+        } else {
             pager(
                 shell,
                 tab,
@@ -466,8 +466,6 @@ pub(crate) fn page(
                 state.page < total_pages,
                 cx,
             )
-        } else {
-            div().into_any_element()
         };
         let count_label = t!(
             if source_all {
@@ -559,6 +557,35 @@ fn pager(
     } else {
         format!("{page} / {total_pages}")
     };
+    let prev_disabled = page <= 1;
+    let mut prev = ui_button(shell, "cs-prev", ButtonTone::Secondary, prev_disabled, cx)
+        .h(px(size::BUTTON_H_SM))
+        .child(t!("download.search.prev").to_string());
+    if !prev_disabled {
+        prev = prev.activate(cx, move |this, _, cx| {
+            if let Some(state) = this
+                .community_searches
+                .get_mut(tab.community_index().unwrap_or(0))
+            {
+                state.page = state.page.saturating_sub(1).max(1);
+            }
+            this.search_community_category(tab, cx);
+        });
+    }
+    let mut next = ui_button(shell, "cs-next", ButtonTone::Secondary, next_disabled, cx)
+        .h(px(size::BUTTON_H_SM))
+        .child(t!("download.search.next").to_string());
+    if !next_disabled {
+        next = next.activate(cx, move |this, _, cx| {
+            if let Some(state) = this
+                .community_searches
+                .get_mut(tab.community_index().unwrap_or(0))
+            {
+                state.page = state.page.saturating_add(1);
+            }
+            this.search_community_category(tab, cx);
+        });
+    }
     div()
         .flex()
         .items_center()
@@ -566,39 +593,13 @@ fn pager(
         .gap(px(spacing::N8))
         .px(px(spacing::N12))
         .py(px(spacing::N8))
-        .child(
-            ui_button(shell, "cs-prev", ButtonTone::Secondary, page <= 1, cx)
-                .h(px(size::BUTTON_H_SM))
-                .activate(cx, move |this, _, cx| {
-                    if let Some(state) = this
-                        .community_searches
-                        .get_mut(tab.community_index().unwrap_or(0))
-                    {
-                        state.page = state.page.saturating_sub(1).max(1);
-                    }
-                    this.search_community_category(tab, cx);
-                })
-                .child(t!("download.search.prev").to_string()),
-        )
+        .child(prev)
         .child(
             div()
                 .text_size(px(font::SM))
                 .text_color(rgba(shell.palette.text_tertiary))
                 .child(page_label),
         )
-        .child(
-            ui_button(shell, "cs-next", ButtonTone::Secondary, next_disabled, cx)
-                .h(px(size::BUTTON_H_SM))
-                .activate(cx, move |this, _, cx| {
-                    if let Some(state) = this
-                        .community_searches
-                        .get_mut(tab.community_index().unwrap_or(0))
-                    {
-                        state.page = state.page.saturating_add(1);
-                    }
-                    this.search_community_category(tab, cx);
-                })
-                .child(t!("download.search.next").to_string()),
-        )
+        .child(next)
         .into_any_element()
 }

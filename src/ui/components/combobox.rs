@@ -3,12 +3,17 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::popover::{
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel, panel_min_width,
+    popup_anchor_visible, track_popup_anchor,
+};
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -254,23 +259,23 @@ pub(crate) fn results_popup(
     cx: &mut Context<Shell>,
 ) -> AnyElement {
     if !open && !closing {
-        return div().relative().w_full().child(trigger).into_any_element();
+        return div()
+            .relative()
+            .w_full()
+            .on_prepaint(track_popup_anchor(id, false, cx))
+            .child(trigger)
+            .into_any_element();
     }
 
-    let above = shell.select_above.get(&id).copied().unwrap_or(false);
-    let weak_shell = cx.entity().downgrade();
-    let panel = if above {
-        div().absolute().bottom_full().mb(px(spacing::N4))
-    } else {
-        div().absolute().top_full().mt(px(spacing::N4))
-    };
-    let panel = panel
+    let anchor = shell.popup_anchor.get(&id).copied().unwrap_or_default();
+    let visible = popup_anchor_visible(shell, &id);
+    let panel = div()
         .id(SharedString::from(format!("combo-panel-{id}")))
-        .left(px(0.))
-        .right(px(0.))
+        .w(px(panel_min_width(anchor, 180.)))
         .max_h(px(288.))
         .overflow_y_scroll()
         .on_scroll(|_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .p(px(spacing::N4))
         .bg(rgba(shell.palette.surface_card))
         .border_1()
@@ -297,30 +302,18 @@ pub(crate) fn results_popup(
             },
         );
 
-    div()
+    let mut root = div()
         .relative()
         .w_full()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_children_prepainted({
-            let key = id;
-            move |bounds, window, cx| {
-                let Some(trigger) = bounds.first() else {
-                    return;
-                };
-                let above = trigger.bottom() + px(244.) > window.viewport_size().height;
-                let key = key.clone();
-                weak_shell
-                    .update(cx, |this, cx| {
-                        if this.select_above.get(&key).copied() == Some(above) {
-                            return;
-                        }
-                        this.select_above.insert(key, above);
-                        cx.notify();
-                    })
-                    .ok();
-            }
-        })
-        .child(trigger)
-        .child(deferred(panel))
-        .into_any_element()
+        .on_prepaint(track_popup_anchor(id, open, cx))
+        .child(trigger);
+    if (open || closing) && visible {
+        root = root.child(anchored_panel(AnchoredPanel {
+            align: PanelAlign::Start,
+            anchor,
+            body: panel.into_any_element(),
+            priority: PANEL_PRIORITY,
+        }));
+    }
+    root.into_any_element()
 }
