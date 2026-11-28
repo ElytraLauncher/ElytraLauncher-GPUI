@@ -17,7 +17,8 @@ elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.
 elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.2" }
 elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.2" }
 gpui-kit = "0.11.0"
-image = "0.25"
+# 只保留实际解码的格式；gpui-pre 已开启其余解码器，唯独 avif 会拖入 rav1e 编码器。
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 rust-embed = "8"
 rust-i18n = "4.2.4"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -40,6 +41,13 @@ tray-icon = { version = "0.25", default-features = false, features = ["ksni"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tray-icon = { version = "0.25", default-features = false }
+
+# 发布包体积：fat LTO 跨 crate 去重 + 单 codegen unit 合并泛型实例。
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+strip = "symbols"
 
 # Debug 下 GPUI/布局/文本 shaping 未优化会导致运行时明显卡顿，仅优化框架依赖
 [profile.dev.package]
