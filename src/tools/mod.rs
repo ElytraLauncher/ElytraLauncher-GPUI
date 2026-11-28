@@ -1,5 +1,6 @@
 //! 指令、物品、实体、NBT、MOTD 等工具箱逻辑。
 
+pub(crate) mod biomes_data;
 pub(crate) mod command;
 pub(crate) mod command_data;
 pub(crate) mod gamerule_data;

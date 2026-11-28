@@ -631,6 +631,25 @@ impl Shell {
                             .into_any_element(),
                     };
                     let row_id = SharedString::from(format!("detail-world-{}", world.name));
+                    let preview_root = self
+                        .game_dir
+                        .join("versions")
+                        .join(&version.id)
+                        .join("saves")
+                        .join(&world.name);
+                    let preview = icon_action(
+                        self,
+                        SharedString::from(format!("detail-world-preview-{}", world.name)),
+                        IconName::MapPin,
+                        IconActionTone::Brand,
+                        size::ICON_BOX_MD,
+                        cx_ref,
+                    )
+                    .tip(t!("worldPreview.open"))
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx_ref.listener(move |this, _, _, cx| {
+                        this.worldmap_open_root(preview_root.clone(), cx);
+                    }));
                     resource_row(
                         self,
                         ResourceRow::new(row_id, leading, world.name.clone())
@@ -641,7 +660,14 @@ impl Shell {
                                 )
                                 .to_string(),
                             )
-                            .tail_width(32.),
+                            .actions(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .child(preview)
+                                    .into_any_element(),
+                            )
+                            .tail_width(40.),
                         None,
                         cx_ref,
                     )

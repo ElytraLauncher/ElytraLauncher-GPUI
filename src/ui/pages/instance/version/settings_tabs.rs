@@ -11,12 +11,15 @@ use crate::app::Shell;
 use crate::app::model::resources::ResourceItem;
 use crate::app::model::versions::{VersionEntry, version_icon};
 use crate::ui::components::batch_action_bar::{BatchActionBarSpec, batch_action_bar};
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
 use crate::ui::components::community_file_row::{CommunityFileRowSpec, community_file_row};
 use crate::ui::components::controls;
 use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
+use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, fmt_unix};
 use crate::ui::theme::*;
 
@@ -605,6 +608,26 @@ impl Shell {
                         .into_any_element(),
                 };
                 let click_name = name.clone();
+                let preview_name = name.clone();
+                let preview_root = self
+                    .game_dir
+                    .join("versions")
+                    .join(&version.id)
+                    .join("saves")
+                    .join(&preview_name);
+                let preview = icon_action(
+                    self,
+                    SharedString::from(format!("settings-save-preview-{name}")),
+                    IconName::MapPin,
+                    IconActionTone::Brand,
+                    size::ICON_BOX_MD,
+                    cx,
+                )
+                .tip(t!("worldPreview.open"))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.worldmap_open_root(preview_root.clone(), cx);
+                }));
                 resource_row(
                     self,
                     ResourceRow::new(
@@ -620,7 +643,14 @@ impl Shell {
                         .to_string(),
                     )
                     .selected(selected)
-                    .tail_width(0.),
+                    .actions(
+                        div()
+                            .flex()
+                            .items_center()
+                            .child(preview)
+                            .into_any_element(),
+                    )
+                    .tail_width(40.),
                     Some(Box::new(cx.listener(move |this, _, _, cx| {
                         this.toggle_instance_selection(&click_name);
                         cx.notify();

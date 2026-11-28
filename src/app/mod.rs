@@ -34,6 +34,7 @@ pub(crate) mod init;
 mod install;
 mod instance_settings;
 pub(crate) mod launch;
+pub(crate) mod maps;
 pub(crate) mod model;
 pub(crate) mod settings;
 pub(crate) mod shell;
@@ -296,6 +297,7 @@ pub(crate) struct Shell {
     pub(crate) dl_closing: Option<usize>,
     pub(crate) dl_visible: [usize; 4],
     pub(crate) download_scroll: ScrollHandle,
+    pub(crate) maps: maps::MapsState,
     pub(crate) focus_handle: FocusHandle,
     pub(crate) palette: Palette,
     pub(crate) theme_kind: ThemeKind,

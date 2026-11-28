@@ -210,6 +210,7 @@ impl InitData {
             dl_closing: None,
             dl_visible: [80; 4],
             download_scroll: ScrollHandle::new(),
+            maps: maps::MapsState::new(),
             focus_handle: cx.focus_handle(),
             palette,
             theme_kind,

@@ -4,7 +4,9 @@ mod panels;
 mod tool_command;
 mod tool_entity;
 mod tool_give;
+mod tool_seedmap;
 mod tool_skinpaint;
+mod tool_worldpreview;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::*;

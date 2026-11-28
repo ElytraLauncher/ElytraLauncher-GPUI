@@ -6,12 +6,13 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::*;
 use rust_i18n::t;
 
+use crate::app::maps::{MapCamera, MapView};
 use crate::app::{AuxColorTarget, PopupId, Shell};
 use crate::tools::motd::{
     escape_server_properties, gradient_motd, parse_motd, strip_codes, visible_length,
 };
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
+use crate::ui::components::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
 use crate::ui::components::card::{SectionCard, section_card};
 use crate::ui::theme::*;
 
@@ -746,62 +747,6 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(crate) fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let view = self.tool_button(
-            "seedmap-view",
-            IconName::Map,
-            t!("tools.seedmap.view").to_string(),
-            cx,
-        );
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N12))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .child(
-                        div()
-                            .w(px(96.))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.seedmap.seedLabel").to_string()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(controls::text_field(self, &self.tools.tool_seed_input)),
-                    )
-                    .child(view),
-            )
-            .child(empty_state(
-                self,
-                EmptyState::panel(t!("tools.seedmap.empty").to_string(), 280.),
-            ))
-            .into_any_element()
-    }
-
-    pub(crate) fn tool_worldpreview_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let pick = self.tool_button(
-            "worldpreview-pick",
-            IconName::FolderOpen,
-            t!("tools.worldpreview.chooseFolder").to_string(),
-            cx,
-        );
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N12))
-            .child(pick)
-            .child(empty_state(
-                self,
-                EmptyState::panel(t!("tools.worldpreview.empty").to_string(), 280.),
-            ))
-            .into_any_element()
-    }
-
     pub(crate) fn tool_status_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let edition = self.tools.tool_status_edition.clone();
         let edition_label = if edition == "bedrock" {
@@ -859,4 +804,76 @@ impl Shell {
             )
             .into_any_element()
     }
+}
+
+/// 地图画布固定高度：工具箱内容区可滚动，画布不能依赖 flex 撑开。
+pub(crate) const MAP_CANVAS_H: f32 = 320.0;
+
+/// 地图右上角缩放控件（+ / − / 重置）。
+pub(crate) fn map_zoom_controls(
+    shell: &Shell,
+    view: &MapView,
+    prefix: &'static str,
+    reset: Option<MapCamera>,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    let view_in = view.clone();
+    let zoom_in = icon_action(
+        shell,
+        format!("{prefix}-zoom-in"),
+        IconName::Plus,
+        IconActionTone::Neutral,
+        26.,
+        cx,
+    )
+    .on_click(cx.listener(move |_, _, _, cx| {
+        view_in.zoom_center(1.25);
+        cx.notify();
+    }));
+    let view_out = view.clone();
+    let zoom_out = icon_action(
+        shell,
+        format!("{prefix}-zoom-out"),
+        IconName::Minus,
+        IconActionTone::Neutral,
+        26.,
+        cx,
+    )
+    .on_click(cx.listener(move |_, _, _, cx| {
+        view_out.zoom_center(0.8);
+        cx.notify();
+    }));
+    let view_reset = view.clone();
+    let reset_btn = reset.map(|reset| {
+        icon_action(
+            shell,
+            format!("{prefix}-zoom-reset"),
+            IconName::RotateCcw,
+            IconActionTone::Neutral,
+            26.,
+            cx,
+        )
+        .on_click(cx.listener(move |_, _, _, cx| {
+            view_reset.set_camera(reset);
+            cx.notify();
+        }))
+    });
+    div()
+        .absolute()
+        .left(px(spacing::N8))
+        .top(px(spacing::N8))
+        .flex()
+        .flex_col()
+        .gap(px(spacing::N2))
+        .p(px(spacing::N2))
+        .rounded(px(radius::MD))
+        .border_1()
+        .border_color(rgba(shell.palette.border_default))
+        .bg(rgba(shell.palette.surface_card))
+        .shadow_md()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(zoom_in)
+        .child(zoom_out)
+        .children(reset_btn)
+        .into_any_element()
 }
