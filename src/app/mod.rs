@@ -25,7 +25,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 mod account;
@@ -140,6 +140,49 @@ pub(crate) struct WaitingTask {
     pub error: String,
 }
 
+/// 任务会改写的实例范围；用于阻止任务完成前启动该实例。
+#[derive(Clone, Debug)]
+pub(crate) struct TaskTarget {
+    pub game_dir: PathBuf,
+    pub scope: TaskScope,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum TaskScope {
+    Version(String),
+    /// 整合包目录在解析前未知：`{净化包名}-{mc}` 与 `_{n}` 冲突后缀都算。
+    VersionPrefix(String),
+}
+
+impl TaskTarget {
+    pub(crate) fn version(game_dir: PathBuf, version: String) -> Self {
+        Self {
+            game_dir,
+            scope: TaskScope::Version(version),
+        }
+    }
+
+    pub(crate) fn version_prefix(game_dir: PathBuf, prefix: String) -> Self {
+        Self {
+            game_dir,
+            scope: TaskScope::VersionPrefix(prefix),
+        }
+    }
+
+    fn matches(&self, game_dir: &Path, version_id: &str) -> bool {
+        self.game_dir == game_dir
+            && match &self.scope {
+                TaskScope::Version(target) => target == version_id,
+                TaskScope::VersionPrefix(prefix) => {
+                    version_id == prefix
+                        || version_id
+                            .strip_prefix(prefix)
+                            .is_some_and(|suffix| suffix.starts_with('-'))
+                }
+            }
+    }
+}
+
 /// 版本下载任务（后台线程写入进度；UI 轮询刷新）。
 pub(crate) struct InstallTaskState {
     pub title: String,
@@ -156,6 +199,24 @@ pub(crate) struct InstallTaskState {
     /// 领域 TaskManager 任务 id；领域任务才能暂停/恢复/写快照。
     pub task_id: Option<String>,
     pub waiting: Arc<std::sync::Mutex<Option<WaitingTask>>>,
+    pub target: Option<TaskTarget>,
+}
+
+impl InstallTaskState {
+    /// 未正常完成（运行/等待/暂停/失败）且会改写该实例时，禁止启动。
+    pub(crate) fn blocks_launch(&self, game_dir: &Path, version_id: &str) -> bool {
+        if self.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return false;
+        }
+        let done = self.done.load(std::sync::atomic::Ordering::Relaxed);
+        let paused = self.paused.load(std::sync::atomic::Ordering::Relaxed);
+        let failed = self.error.lock().ok().is_some_and(|error| error.is_some());
+        (!done || paused || failed)
+            && self
+                .target
+                .as_ref()
+                .is_some_and(|target| target.matches(game_dir, version_id))
+    }
 }
 
 pub(crate) struct Shell {
@@ -616,5 +677,27 @@ impl Render for Shell {
             })
             .child(self.community_download_dialog(cx))
             .child(toast_stack(self, cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TaskTarget;
+    use std::path::PathBuf;
+
+    #[test]
+    fn task_target_is_scoped_by_game_dir_and_version_shape() {
+        let game = PathBuf::from("C:/game");
+        let other = PathBuf::from("D:/game");
+        let exact = TaskTarget::version(game.clone(), "26.3".to_string());
+        assert!(exact.matches(&game, "26.3"));
+        assert!(!exact.matches(&game, "26.3.1"));
+        assert!(!exact.matches(&other, "26.3"));
+
+        let prefix = TaskTarget::version_prefix(game.clone(), "Pack".to_string());
+        assert!(prefix.matches(&game, "Pack-1.20.1"));
+        assert!(prefix.matches(&game, "Pack-1.20.1_2"));
+        assert!(!prefix.matches(&game, "Package-1.20.1"));
+        assert!(!prefix.matches(&other, "Pack-1.20.1"));
     }
 }

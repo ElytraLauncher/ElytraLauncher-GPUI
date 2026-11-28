@@ -266,6 +266,15 @@ impl Shell {
         }
     }
 
+    /// 正在改写该实例的任务标题；任务完成前禁止启动，避免读到半成品。
+    pub(crate) fn launch_block_reason(&self, version_id: &str) -> Option<String> {
+        self.install
+            .tasks
+            .iter()
+            .find(|task| task.blocks_launch(&self.game_dir, version_id))
+            .map(|task| task.title.clone())
+    }
+
     pub(crate) fn start_game(&mut self, cx: &mut Context<Self>) {
         if self.launch.is_running() {
             return;
@@ -283,6 +292,10 @@ impl Shell {
             cx.notify();
             return;
         };
+        if let Some(task) = self.launch_block_reason(&version.id) {
+            self.show_toast(t!("launch.status.blocked", task = task).to_string(), cx);
+            return;
+        }
 
         let mode = self.accounts.auth_mode;
         let offline_name = self

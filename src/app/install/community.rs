@@ -4,9 +4,9 @@ use elytra_domain::task::files::spawn_files_task;
 use elytra_domain::task::{DownloadFileItem, DownloadFilesTask};
 use gpui_kit::*;
 
-use crate::app::Shell;
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::settings::download;
+use crate::app::{Shell, TaskTarget};
 use crate::ui::format::format_error_text;
 
 impl Shell {
@@ -17,6 +17,7 @@ impl Shell {
         title: String,
         cx: &mut Context<Self>,
     ) {
+        let target = TaskTarget::version(self.game_dir.clone(), version_dir.clone());
         let task = DownloadFilesTask {
             version_dir_name: version_dir,
             files,
@@ -29,7 +30,7 @@ impl Shell {
         let ui = DomainTaskUi::new(task.files.len() as u64, title.clone());
         match spawn_files_task(sink(&ui), task) {
             Ok(id) => {
-                self.register_domain_task(id, title, &ui, cx);
+                self.register_domain_task(id, title, &ui, Some(target), cx);
                 self.monitor_domain_task(ui, cx);
             }
             Err(error) => {

@@ -1,21 +1,56 @@
 //! 整合包安装：领域任务负责快照、重试与进度，GPUI 只做任务卡桥接。
 
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
-use elytra_domain::game::modpack::ModpackRequest;
+use elytra_domain::game::modpack::{ModpackRequest, PackSource};
 use elytra_domain::task::modpack::{initial_step_specs, run_install};
 use elytra_domain::task::store::JobSpec;
 use elytra_domain::task::{ModpackInstallSpec, TaskText, spawn_task_with_sink};
 use elytra_domain::util::sanitize_fs_name;
 use gpui_kit::*;
+use rust_i18n::t;
 
-use crate::app::Shell;
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::scan_versions;
 use crate::app::settings::download;
+use crate::app::{Shell, TaskTarget};
+use crate::platform::dialogs;
 use crate::ui::format::format_error_text;
 
 impl Shell {
+    /// 导入本地整合包到指定游戏目录：先选文件，选中后再切换目录，取消不改变当前目录。
+    pub(crate) fn import_modpack(&mut self, game_dir: PathBuf, cx: &mut Context<Self>) {
+        let Some(path) = dialogs::pick_modpack_file() else {
+            return;
+        };
+        if self.game_dir != game_dir {
+            self.set_game_dir(game_dir);
+        }
+        let name = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .filter(|stem| !stem.trim().is_empty())
+            .unwrap_or_else(|| t!("download.tabs.modpack").to_string());
+        let title = t!("download.detail.modpackTaskName", name = name.clone()).to_string();
+        self.start_modpack_install(
+            ModpackRequest {
+                name,
+                source: PackSource::Local {
+                    path: path.display().to_string(),
+                },
+                icon_url: None,
+            },
+            title,
+            cx,
+        );
+        let message = t!("download.detail.modpackSubmitted").to_string();
+        self.push_sys_log(message.clone());
+        self.show_toast(message, cx);
+        self.last_action = t!("settings.version.select.importModpack").to_string();
+        cx.notify();
+    }
+
     pub(crate) fn start_modpack_install(
         &mut self,
         request: ModpackRequest,
@@ -25,6 +60,10 @@ impl Shell {
         let specs = initial_step_specs(&request);
         let ui = DomainTaskUi::new(specs.len() as u64, title.clone());
         let request_name = request.name.clone();
+        let target = TaskTarget::version_prefix(
+            self.game_dir.clone(),
+            sanitize_fs_name(&request_name, "modpack"),
+        );
         let spec = JobSpec::ModpackInstall(ModpackInstallSpec {
             request: request.clone(),
         });
@@ -47,7 +86,7 @@ impl Shell {
         );
         match result {
             Ok(id) => {
-                self.register_domain_task(id, title, &ui, cx);
+                self.register_domain_task(id, title, &ui, Some(target), cx);
                 let monitor = ui.clone();
                 cx.spawn(async move |this, cx| {
                     loop {

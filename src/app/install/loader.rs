@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::TaskTarget;
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::scan_versions;
 use crate::app::settings::download;
@@ -148,6 +149,7 @@ impl Shell {
             "neoforge" => LoaderKind::NeoForge,
             _ => LoaderKind::Fabric,
         };
+        let target = TaskTarget::version(self.game_dir.clone(), dir_name.clone());
         let task = DownloadTask {
             version_id: mc.clone(),
             version_url,
@@ -167,7 +169,7 @@ impl Shell {
         let ui = DomainTaskUi::new(0, title.clone());
         match spawn_download(sink(&ui), task) {
             Ok(id) => {
-                self.register_domain_task(id, title, &ui, cx);
+                self.register_domain_task(id, title, &ui, Some(target), cx);
                 self.monitor_loader_install(ui, dir_name, cx);
                 self.show_toast(t!("download.vanilla.queued").to_string(), cx);
             }

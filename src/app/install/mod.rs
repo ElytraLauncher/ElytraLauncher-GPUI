@@ -276,7 +276,13 @@ impl Shell {
         let ui = DomainTaskUi::new(0, title.clone());
         let started = match spawn_download(sink(&ui), task) {
             Ok(id) => {
-                self.register_domain_task(id, title, &ui, cx);
+                self.register_domain_task(
+                    id,
+                    title,
+                    &ui,
+                    Some(TaskTarget::version(self.game_dir.clone(), target.clone())),
+                    cx,
+                );
                 self.monitor_download_task(ui, target, cx);
                 self.install.vd_install_busy = false;
                 true

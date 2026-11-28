@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::TaskTarget;
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::launch::{LaunchAlert, LaunchAlertAction, LaunchAlertActionSpec};
 use crate::app::model::jdk::auto_scan;
@@ -24,7 +25,7 @@ impl Shell {
         let ui = DomainTaskUi::new(0, title.clone());
         match spawn_install_jdk(sink(&ui), major) {
             Ok(id) => {
-                self.register_domain_task(id, title, &ui, cx);
+                self.register_domain_task(id, title, &ui, None, cx);
                 self.monitor_jdk_task(ui, major, cx);
                 self.show_toast(
                     t!("settings.jdk.submitted", major = major.to_string()).to_string(),
@@ -399,6 +400,7 @@ impl Shell {
             return;
         }
         let version = version_id.to_string();
+        let task_game_dir = self.game_dir.clone();
         download::sync(&self.game_dir);
         self.show_toast(title.clone(), cx);
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -455,7 +457,13 @@ impl Shell {
                     );
                     match result {
                         Ok(id) => {
-                            this.register_domain_task(id, title, &ui, cx);
+                            this.register_domain_task(
+                                id,
+                                title,
+                                &ui,
+                                Some(TaskTarget::version(task_game_dir.clone(), version.clone())),
+                                cx,
+                            );
                             this.monitor_domain_task(ui, cx);
                         }
                         Err(error) => {

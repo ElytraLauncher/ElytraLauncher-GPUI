@@ -992,7 +992,7 @@ impl Shell {
             format,
         ) {
             Ok(task_id) => {
-                self.register_domain_task(task_id, title, &ui, cx);
+                self.register_domain_task(task_id, title, &ui, None, cx);
                 self.monitor_domain_task(ui, cx);
                 let message = t!("settings.version.setup.export.modpackSubmitted").to_string();
                 self.push_sys_log(message.clone());
@@ -2081,7 +2081,16 @@ impl Shell {
                     let ui = DomainTaskUi::new(0, title.clone());
                     match spawn_download(sink(&ui), task) {
                         Ok(task_id) => {
-                            this.register_domain_task(task_id, title, &ui, cx);
+                            this.register_domain_task(
+                                task_id,
+                                title,
+                                &ui,
+                                Some(TaskTarget::version(
+                                    this.game_dir.clone(),
+                                    version_id.clone(),
+                                )),
+                                cx,
+                            );
                             if let Some(task) = this.install.tasks.last_mut() {
                                 task.pausable = false;
                             }

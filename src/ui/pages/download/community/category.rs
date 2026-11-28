@@ -274,6 +274,19 @@ pub(crate) fn page(
             this.reset_community_category(tab, window, cx);
         })
         .child(t!("download.search.reset").to_string());
+    let import_button = (tab == DownloadTab::Modpack).then(|| {
+        ui_button(shell, "cs-import-local", ButtonTone::Secondary, false, cx)
+            .h(px(size::CONTROL_H))
+            .min_w(px(88.))
+            .px(px(spacing::N16))
+            .justify_center()
+            .flex_none()
+            .activate(cx, |this, _, cx| {
+                let game_dir = this.game_dir.clone();
+                this.import_modpack(game_dir, cx);
+            })
+            .child(t!("download.search.importLocal").to_string())
+    });
 
     let mut source_holder = Some(source_select);
     let mut sort_holder = Some(sort_select);
@@ -381,15 +394,20 @@ pub(crate) fn page(
                 .p(px(spacing::N12))
                 .child(name_row)
                 .child(filter_row)
-                .child(
-                    div()
+                .child({
+                    let mut actions = div()
                         .flex()
+                        .items_center()
+                        .w_full()
                         .min_w(px(0.))
-                        .justify_end()
-                        .gap(px(spacing::N10))
-                        .child(search_button)
-                        .child(reset_button),
-                ),
+                        .gap(px(spacing::N10));
+                    if let Some(import_button) = import_button {
+                        actions = actions.child(import_button).child(div().flex_1());
+                    } else {
+                        actions = actions.justify_end();
+                    }
+                    actions.child(search_button).child(reset_button)
+                }),
         );
 
     let result_body: AnyElement = if let Some(error) = &state.error {

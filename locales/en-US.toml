@@ -73,6 +73,7 @@ addIcon = "Change Icon"
 rename = "Rename Instance"
 launch = "Launch game"
 launching = "Launching..."
+blocked = "Unavailable"
 selectVersion = "Manage instances"
 gameFolder = "Game folder"
 repair = "Repair"
@@ -81,6 +82,7 @@ openSaves = "Open saves"
 
 [launch.status]
 noVersion = "No game instance found"
+blocked = "%{task} is incomplete; launching is disabled"
 
 [launch.auth]
 external = "Third-party"
@@ -1377,7 +1379,6 @@ jdkDownloadDone = "Java %{major} downloaded"
 jdkDownloadStart = "Started downloading Java %{major}"
 emptyFragment = "(empty)"
 migrating = "%{label} (migration pending)"
-modpackPending = "Modpack installation is not wired yet"
 themeEditorPending = "Custom theme editor is not migrated yet"
 javaMissing = "No Java runtime found; scan JDKs in Settings first"
 gameStarted = "Launched %{version} (pid %{pid})"

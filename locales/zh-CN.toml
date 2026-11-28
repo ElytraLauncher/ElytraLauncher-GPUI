@@ -73,6 +73,7 @@ addIcon = "修改图标"
 rename = "重命名实例"
 launch = "启动游戏"
 launching = "启动中..."
+blocked = "暂不可启动"
 selectVersion = "实例管理"
 gameFolder = "游戏文件夹"
 repair = "修复"
@@ -81,6 +82,7 @@ openSaves = "打开存档"
 
 [launch.status]
 noVersion = "未找到可用的游戏实例"
+blocked = "%{task} 未完成，暂不可启动"
 
 [launch.auth]
 external = "第三方"
@@ -1377,7 +1379,6 @@ jdkDownloadDone = "Java %{major} 下载完成"
 jdkDownloadStart = "开始下载 Java %{major}"
 emptyFragment = "（空）"
 migrating = "%{label}（迁移中）"
-modpackPending = "整合包安装尚未接入"
 themeEditorPending = "自定义主题编辑器迁移中"
 javaMissing = "未找到 Java 运行时，请先在设置中扫描 JDK"
 gameStarted = "已启动 %{version}（pid %{pid}）"

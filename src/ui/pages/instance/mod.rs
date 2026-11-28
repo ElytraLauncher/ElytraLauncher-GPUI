@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
@@ -582,11 +582,7 @@ impl Shell {
             item(t!("settings.version.select.importModpack").to_string(), cx).on_click(
                 cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
-                    if this.game_dir.display().to_string() != import_path {
-                        this.set_game_dir(std::path::PathBuf::from(import_path.clone()));
-                    }
-                    this.push_sys_log(t!("logs.modpackPending").to_string());
-                    this.last_action = t!("settings.version.select.importModpack").to_string();
+                    this.import_modpack(PathBuf::from(import_path.clone()), cx);
                     this.close_dir_menu(cx);
                     cx.notify();
                 }),

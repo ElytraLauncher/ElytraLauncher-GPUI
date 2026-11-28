@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::app::install::version::{InstallProgress, InstallStep};
 use crate::app::model::versions::scan_versions;
-use crate::app::{InstallTaskState, Shell, WaitingTask};
+use crate::app::{InstallTaskState, Shell, TaskTarget, WaitingTask};
 use crate::ui::format::format_error_text;
 
 /// 单个领域任务的 UI 共享状态；任务线程和任务卡片共用。
@@ -171,6 +171,7 @@ impl Shell {
         id: String,
         title: String,
         ui: &DomainTaskUi,
+        target: Option<TaskTarget>,
         cx: &mut Context<Self>,
     ) {
         self.install.tasks.push(InstallTaskState {
@@ -184,6 +185,7 @@ impl Shell {
             pausable: true,
             task_id: Some(id),
             waiting: ui.waiting.clone(),
+            target,
         });
         cx.notify();
     }

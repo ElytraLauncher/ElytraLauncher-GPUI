@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-fn open_dialog(pick_folders: bool) -> Option<PathBuf> {
+fn open_dialog(pick_folders: bool, filter: Option<(&str, &[&str])>) -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
         use windows::Win32::System::Com::{
@@ -10,9 +10,10 @@ fn open_dialog(pick_folders: bool) -> Option<PathBuf> {
             CoTaskMemFree, CoUninitialize,
         };
         use windows::Win32::UI::Shell::{
-            FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-            SIGDN_FILESYSPATH,
+            Common::COMDLG_FILTERSPEC, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog,
+            IFileOpenDialog, SIGDN_FILESYSPATH,
         };
+        use windows::core::{HSTRING, PCWSTR};
         unsafe {
             let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let initialized = hr.is_ok();
@@ -25,6 +26,21 @@ fn open_dialog(pick_folders: bool) -> Option<PathBuf> {
                     target |= FOS_PICKFOLDERS;
                 }
                 dialog.SetOptions(target).ok()?;
+                if !pick_folders && let Some((label, extensions)) = filter {
+                    let spec = extensions
+                        .iter()
+                        .map(|extension| format!("*.{extension}"))
+                        .collect::<Vec<_>>()
+                        .join(";");
+                    let label = HSTRING::from(label);
+                    let spec = HSTRING::from(spec);
+                    dialog
+                        .SetFileTypes(&[COMDLG_FILTERSPEC {
+                            pszName: PCWSTR(label.as_ptr()),
+                            pszSpec: PCWSTR(spec.as_ptr()),
+                        }])
+                        .ok()?;
+                }
                 dialog.Show(None).ok()?;
                 let item = dialog.GetResult().ok()?;
                 let wide = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
@@ -40,7 +56,10 @@ fn open_dialog(pick_folders: bool) -> Option<PathBuf> {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let dialog = rfd::FileDialog::new();
+        let mut dialog = rfd::FileDialog::new();
+        if !pick_folders && let Some((label, extensions)) = filter {
+            dialog = dialog.add_filter(label, extensions);
+        }
         if pick_folders {
             dialog.pick_folder()
         } else {
@@ -50,11 +69,17 @@ fn open_dialog(pick_folders: bool) -> Option<PathBuf> {
 }
 
 pub fn pick_folder() -> Option<PathBuf> {
-    open_dialog(true)
+    open_dialog(true, None)
 }
 
 pub fn pick_file() -> Option<PathBuf> {
-    open_dialog(false)
+    open_dialog(false, None)
+}
+
+/// 选择整合包（.mrpack / .zip，格式由领域层嗅探）。
+pub fn pick_modpack_file() -> Option<PathBuf> {
+    let label = rust_i18n::t!("download.tabs.modpack").to_string();
+    open_dialog(false, Some((&label, &["mrpack", "zip"])))
 }
 
 /// 保存文件对话框（默认文件名 + png 扩展名）。

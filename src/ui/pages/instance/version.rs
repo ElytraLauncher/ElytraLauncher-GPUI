@@ -925,12 +925,20 @@ impl Shell {
     pub(crate) fn launch_area(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = self.selected.and_then(|index| self.versions.get(index));
         let running = self.launch.is_running();
+        let blocker = selected.and_then(|version| self.launch_block_reason(&version.id));
+        let disabled = running || blocker.is_some();
         let (label, subtitle) = match selected {
             Some(version) if running => (
                 t!("launch.action.launching").to_string(),
                 version.id.clone(),
             ),
-            Some(version) => (t!("launch.action.launch").to_string(), version.id.clone()),
+            Some(version) => match &blocker {
+                Some(task) => (
+                    t!("launch.action.blocked").to_string(),
+                    t!("launch.status.blocked", task = task.clone()).to_string(),
+                ),
+                None => (t!("launch.action.launch").to_string(), version.id.clone()),
+            },
             None => (
                 t!("launch.action.downloadGame").to_string(),
                 t!("launch.status.noVersion").to_string(),
@@ -965,12 +973,12 @@ impl Shell {
                     .text_color(rgba(self.palette.text_inverse))
                     .shadow_lg()
                     .cursor_pointer()
-                    .opacity(if running { 0.6 } else { 1.0 })
+                    .opacity(if disabled { 0.6 } else { 1.0 })
                     .focusable()
-                    .tab_stop(!running)
+                    .tab_stop(!disabled)
                     .hover(|style| style.opacity(0.96))
                     .activate(cx, move |this, _, cx| {
-                        if !running {
+                        if !disabled {
                             this.start_game(cx);
                         }
                     })
