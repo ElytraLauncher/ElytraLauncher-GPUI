@@ -122,6 +122,7 @@ impl Shell {
                         .p(px(spacing::N20))
                         .px(px(spacing::N24))
                         .bg(rgba(self.palette.surface_page))
+                        .rounded_br(px(radius::LG))
                         .overflow_y_scroll()
                         .child(card),
                 ),
@@ -164,6 +165,7 @@ impl Shell {
             .min_w(px(220.))
             .h_full()
             .bg(rgba(self.palette.surface_card))
+            .rounded_bl(px(radius::LG))
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N12))

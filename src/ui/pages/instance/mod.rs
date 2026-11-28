@@ -235,6 +235,7 @@ impl Shell {
             .min_w(px(0.))
             .min_h_0()
             .bg(rgba(self.palette.surface_page))
+            .rounded_br(px(radius::LG))
             .px(px(spacing::N24))
             .py(px(spacing::N20))
             .overflow_y_scrollbar();

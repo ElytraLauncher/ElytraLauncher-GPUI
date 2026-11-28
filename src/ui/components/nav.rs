@@ -179,6 +179,7 @@ pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
         .h_full()
         .flex_none()
         .bg(rgba(shell.palette.surface_card))
+        .rounded_bl(px(radius::LG))
         .border_r_1()
         .border_color(rgba(shell.palette.border_default))
         .px(px(spec.padding_x))

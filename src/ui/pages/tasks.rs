@@ -660,6 +660,7 @@ impl Shell {
             .h_full()
             .relative()
             .bg(rgba(palette.surface_page))
+            .rounded_b(px(radius::LG))
             .p(px(spacing::N16))
             .px(px(spacing::N20))
             .pb(px(spacing::N20))

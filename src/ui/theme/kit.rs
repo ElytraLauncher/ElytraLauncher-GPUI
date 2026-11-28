@@ -136,6 +136,8 @@ pub(crate) fn sync(palette: &Palette, mode: ThemeMode, cx: &mut App) {
         theme.font_family = ui_font_family().into();
         theme.radius = px(radius::SM);
         theme.radius_lg = px(radius::LG);
+        // Linux 客户端装饰由 gpui-component 的 WindowBorder 绘制；默认 0 会让窗体与阴影成方角。
+        theme.window_radius = px(radius::LG);
         theme.focus_ring = false;
         theme.scrollbar_mode = gpui_kit::base::ScrollbarMode::Hover;
     });
