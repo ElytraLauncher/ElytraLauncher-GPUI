@@ -28,6 +28,7 @@ impl Shell {
         self.refresh_launch_items();
         self.watch_task_failures(cx);
         self.watch_tray_requests(cx);
+        self.install_online_consumer(cx);
         self.load_interrupted_tasks(cx);
         if self.instance_detail {
             self.refresh_detail_items();

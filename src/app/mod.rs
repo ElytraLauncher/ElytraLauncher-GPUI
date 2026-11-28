@@ -36,6 +36,7 @@ mod instance_settings;
 pub(crate) mod launch;
 pub(crate) mod maps;
 pub(crate) mod model;
+pub(crate) mod online;
 pub(crate) mod settings;
 pub(crate) mod shell;
 pub(crate) mod skin;
@@ -315,6 +316,7 @@ pub(crate) struct Shell {
     pub(crate) jdk_selected: Option<String>,
     pub(crate) jdk_download_major: u32,
     pub(crate) online_checks: Vec<OnlineNodeCheck>,
+    pub(crate) online_session: online::OnlineState,
     pub(crate) online_checking: bool,
     pub(crate) update_state: UpdateState,
     pub(crate) update_info: Option<LauncherUpdateInfo>,

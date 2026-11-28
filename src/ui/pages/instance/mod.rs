@@ -27,6 +27,7 @@ use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
+mod online;
 mod version;
 
 pub(crate) use version::{DetailTab, LaunchTab, loader_icon_path, version_icon_source};

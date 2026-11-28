@@ -229,6 +229,7 @@ impl InitData {
             jdk_selected,
             jdk_download_major: 17,
             online_checks: Vec::new(),
+            online_session: online::OnlineState::new(),
             online_checking: false,
             update_state: UpdateState::Idle,
             update_info: None,
