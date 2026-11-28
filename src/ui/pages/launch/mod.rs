@@ -81,6 +81,8 @@ impl Shell {
                 div()
                     .flex_1()
                     .h_full()
+                    .flex()
+                    .flex_col()
                     .bg(rgba(self.palette.surface_page))
                     .rounded_br(px(radius::LG))
                     .p(px(spacing::N16))

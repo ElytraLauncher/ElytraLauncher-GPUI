@@ -353,6 +353,7 @@ impl Shell {
             return div()
                 .flex()
                 .flex_1()
+                .h_full()
                 .items_center()
                 .justify_center()
                 .child(empty_state(
