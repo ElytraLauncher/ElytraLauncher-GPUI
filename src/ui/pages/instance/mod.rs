@@ -36,7 +36,7 @@ impl Shell {
         self.instance_settings_shell(cx)
     }
 
-    pub(crate) fn instance_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn instance_page(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.instance_detail {
             return self.instance_detail_panel(cx);
         }
@@ -45,7 +45,7 @@ impl Shell {
             .flex_1()
             .min_h_0()
             .child(self.instance_sidebar(cx))
-            .child(self.instance_version_list(cx))
+            .child(self.instance_version_list(window, cx))
             .into_any_element()
     }
 
@@ -217,7 +217,7 @@ impl Shell {
         )
     }
 
-    fn instance_version_list(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn instance_version_list(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let query = self.instance_search.read(cx).value().trim().to_lowercase();
         let filtered: Vec<(usize, VersionEntry)> = self
             .versions
@@ -330,6 +330,7 @@ impl Shell {
                 body_id: SharedString::from("instance-card-body"),
                 max_body_height: None,
                 body_scrollable: false,
+                outer_scroll: None,
             },
             |this, _, cx| {
                 if this.instance_expanded {
@@ -340,6 +341,7 @@ impl Shell {
                     cx.notify();
                 }
             },
+            window,
             cx,
         ))
         .into_any_element()

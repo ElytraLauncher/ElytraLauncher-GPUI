@@ -7,6 +7,7 @@ use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::scroll::ScrollableElement;
 
 fn is_april_fools(version: &VersionMeta) -> bool {
     version.release_time.get(5..10) == Some("04-01")
@@ -253,6 +254,7 @@ impl Shell {
                     body_id: SharedString::from(format!("vanilla-group-body-{index}")),
                     max_body_height: None,
                     body_scrollable: false,
+                    outer_scroll: None,
                 },
                 move |this, _, cx| {
                     if this.dl_expanded[index] {
@@ -277,6 +279,7 @@ impl Shell {
                     }
                     cx.notify();
                 },
+                window,
                 cx,
             ));
         }
@@ -354,7 +357,7 @@ impl Shell {
         .into_any_element()
     }
 
-    fn vanilla_detail(&self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn vanilla_detail(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(id) = self.install.vd_selected.clone() else {
             return div().into_any_element();
         };
@@ -617,6 +620,7 @@ impl Shell {
                     body_id: SharedString::from(format!("vd-loader-body-{index}")),
                     max_body_height: Some(320.),
                     body_scrollable: true,
+                    outer_scroll: Some(self.download_scroll.clone()),
                 },
                 move |this, _, cx| {
                     if this.install.vd_loaders[index].is_none()
@@ -632,6 +636,7 @@ impl Shell {
                         cx.notify();
                     }
                 },
+                window,
                 cx,
             ));
         }

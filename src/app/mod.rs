@@ -435,7 +435,7 @@ impl Shell {
             Nav::Tasks => self.tasks_page(cx),
             Nav::Settings => self.settings_page(cx),
             Nav::Tools => self.tools_page(cx),
-            Nav::InstanceManage => self.instance_page(cx),
+            Nav::InstanceManage => self.instance_page(window, cx),
             Nav::Skins => self.skins_page(cx),
         };
         // 详情页/子页与列表页共用同一个 Nav，用视图层级补进动画 key，

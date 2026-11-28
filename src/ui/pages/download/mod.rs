@@ -1,8 +1,8 @@
 //! 资源中心：左侧分类导航 + 右侧内容页。
 //! 原版页沿用现有功能；社区分类先保留占位页，后续逐页接入。
 
+use gpui_kit::base::{Scrollbar, ScrollbarAxis};
 use gpui_kit::component::Icon;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -80,15 +80,49 @@ impl Shell {
                     .h_full()
                     .min_w(px(0.))
                     .min_h_0()
-                    .p(px(spacing::N24))
+                    // 右侧不留父内边距：滚动条贴窗口边缘，右侧留白放进滚动内容。
+                    .pt(px(spacing::N24))
+                    .pb(px(spacing::N24))
+                    .pl(px(spacing::N24))
                     .child(
                         div()
-                            .id("download-body-scroll")
-                            .track_scroll(&self.download_scroll)
+                            .relative()
+                            .flex()
+                            .flex_col()
                             .flex_1()
                             .min_h_0()
-                            .overflow_y_scrollbar()
-                            .child(content),
+                            .child(
+                                div()
+                                    .id("download-body-scroll")
+                                    .track_scroll(&self.download_scroll)
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .overflow_y_scroll()
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .w_full()
+                                            .min_h_full()
+                                            .pr(px(spacing::N24))
+                                            .child(content),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .left_0()
+                                    .right_0()
+                                    .child(
+                                        Scrollbar::new(&self.download_scroll)
+                                            .id("download-body-bar")
+                                            .axis(ScrollbarAxis::Vertical)
+                                            .viewport_from_layout(),
+                                    ),
+                            ),
                     )
                     .children(show_vanilla_footer.then(|| {
                         div()
@@ -96,6 +130,7 @@ impl Shell {
                             .flex()
                             .w_full()
                             .justify_center()
+                            .px(px(spacing::N24))
                             .pt(px(spacing::N12))
                             .child(self.vanilla_start_button(cx))
                     })),
