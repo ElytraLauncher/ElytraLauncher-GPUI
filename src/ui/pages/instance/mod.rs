@@ -18,7 +18,10 @@ use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::game_dir_row::{GameDirRowSpec, game_dir_row};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, nav_column};
-use crate::ui::components::popover::{AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel};
+use crate::ui::components::popover::{
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, PanelSurface, anchored_panel, panel_surface,
+    popup_anchor_visible,
+};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
@@ -494,100 +497,97 @@ impl Shell {
         let refresh_path = path.to_string();
         let import_path = path.to_string();
         let key = SharedString::from(format!("dir-menu-{path}"));
-        if !crate::ui::components::popover::popup_anchor_visible(self, &key) {
+        if !popup_anchor_visible(self, &key) {
             return div().into_any_element();
         }
         let anchor = self.popup_anchor.get(&key).copied().unwrap_or_default();
-        let menu = div()
-            .id(key)
-            .w(px(170.))
-            .max_h(px(240.))
-            .overflow_y_scroll()
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .p(px(spacing::N4))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .rounded(px(radius::MD))
-            .shadow_lg()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N2))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .with_animation(
-                SharedString::from(if menu_open {
-                    "dir-menu"
+        let menu = panel_surface(
+            self,
+            PanelSurface {
+                id: key,
+                width: Some(170.),
+                min_width: None,
+                max_width: None,
+                max_height: 240.,
+                padding: spacing::N4,
+                radius: radius::MD,
+                gap: spacing::N2,
+            },
+        )
+        .with_animation(
+            SharedString::from(if menu_open {
+                "dir-menu"
+            } else {
+                "dir-menu-out"
+            }),
+            Animation::new(motion::FAST).with_easing(motion::ease),
+            move |el, delta| {
+                if menu_open {
+                    el.opacity(delta)
                 } else {
-                    "dir-menu-out"
-                }),
-                Animation::new(motion::FAST).with_easing(motion::ease),
-                move |el, delta| {
-                    if menu_open {
-                        el.opacity(delta)
-                    } else {
-                        el.opacity(1.0 - delta)
-                    }
+                    el.opacity(1.0 - delta)
+                }
+            },
+        )
+        .child(
+            item(t!("settings.version.select.rename").to_string(), cx).on_click(cx.listener(
+                move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.rename_target = Some(rename_path.clone());
+                    this.close_all_transient_popups(cx);
+                    this.rename_open = true;
+                    this.rename_error = None;
+                    this.close_dir_menu(cx);
+                    this.rename_state.update(cx, |state, cx| {
+                        state.set_value(rename_name.clone(), window, cx);
+                    });
+                    cx.notify();
                 },
-            )
-            .child(
-                item(t!("settings.version.select.rename").to_string(), cx).on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.rename_target = Some(rename_path.clone());
-                        this.close_all_transient_popups(cx);
-                        this.rename_open = true;
-                        this.rename_error = None;
-                        this.close_dir_menu(cx);
-                        this.rename_state.update(cx, |state, cx| {
-                            state.set_value(rename_name.clone(), window, cx);
-                        });
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(
-                item(t!("settings.version.select.open").to_string(), cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        cx.open_with_system(Path::new(&open_path));
-                        this.close_dir_menu(cx);
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(
-                item(t!("settings.version.select.delete").to_string(), cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.delete_game_dir(&delete_path, cx);
-                    },
-                )),
-            )
-            .child(
-                item(t!("settings.version.select.refresh").to_string(), cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.set_game_dir(std::path::PathBuf::from(refresh_path.clone()));
-                        this.close_dir_menu(cx);
-                        this.dir_error = None;
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(
-                item(t!("settings.version.select.importModpack").to_string(), cx).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        if this.game_dir.display().to_string() != import_path {
-                            this.set_game_dir(std::path::PathBuf::from(import_path.clone()));
-                        }
-                        this.push_sys_log(t!("logs.modpackPending").to_string());
-                        this.last_action = t!("settings.version.select.importModpack").to_string();
-                        this.close_dir_menu(cx);
-                        cx.notify();
-                    }),
-                ),
-            );
+            )),
+        )
+        .child(
+            item(t!("settings.version.select.open").to_string(), cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    cx.open_with_system(Path::new(&open_path));
+                    this.close_dir_menu(cx);
+                    cx.notify();
+                },
+            )),
+        )
+        .child(
+            item(t!("settings.version.select.delete").to_string(), cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.delete_game_dir(&delete_path, cx);
+                },
+            )),
+        )
+        .child(
+            item(t!("settings.version.select.refresh").to_string(), cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.set_game_dir(std::path::PathBuf::from(refresh_path.clone()));
+                    this.close_dir_menu(cx);
+                    this.dir_error = None;
+                    cx.notify();
+                },
+            )),
+        )
+        .child(
+            item(t!("settings.version.select.importModpack").to_string(), cx).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    if this.game_dir.display().to_string() != import_path {
+                        this.set_game_dir(std::path::PathBuf::from(import_path.clone()));
+                    }
+                    this.push_sys_log(t!("logs.modpackPending").to_string());
+                    this.last_action = t!("settings.version.select.importModpack").to_string();
+                    this.close_dir_menu(cx);
+                    cx.notify();
+                }),
+            ),
+        );
         anchored_panel(AnchoredPanel {
             anchor,
             align: PanelAlign::End,

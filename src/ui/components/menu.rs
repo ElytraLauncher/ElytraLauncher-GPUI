@@ -5,8 +5,8 @@ use gpui_kit::*;
 
 use crate::app::Shell;
 use crate::ui::components::popover::{
-    AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel, panel_min_width,
-    popup_anchor_visible, track_popup_anchor,
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, PanelSurface, anchored_panel, panel_min_width,
+    panel_surface, popup_anchor_visible, track_popup_anchor,
 };
 use crate::ui::theme::*;
 
@@ -28,34 +28,31 @@ pub(crate) fn dropdown(
     } else {
         format!("menu-pop-out-{id}")
     });
-    let panel = div()
-        .id(panel_id)
-        .min_w(px(panel_min_width(anchor, 160.)))
-        .max_h(px(240.))
-        .overflow_y_scroll()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .p(px(spacing::N4))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .rounded(px(radius::SM))
-        .shadow_lg()
-        .flex()
-        .flex_col()
-        .gap(px(spacing::N2))
-        .children(items)
-        .with_animation(
-            anim_id,
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| {
-                if open {
-                    el.opacity(delta)
-                } else {
-                    el.opacity(1.0 - delta)
-                }
-            },
-        );
+    let panel = panel_surface(
+        shell,
+        PanelSurface {
+            id: panel_id,
+            width: None,
+            min_width: Some(panel_min_width(anchor, 160.)),
+            max_width: None,
+            max_height: 240.,
+            padding: spacing::N4,
+            radius: radius::SM,
+            gap: spacing::N2,
+        },
+    )
+    .children(items)
+    .with_animation(
+        anim_id,
+        Animation::new(motion::FAST).with_easing(motion::ease),
+        move |el, delta| {
+            if open {
+                el.opacity(delta)
+            } else {
+                el.opacity(1.0 - delta)
+            }
+        },
+    );
 
     let mut root = div()
         .relative()

@@ -10,9 +10,12 @@ use crate::app::Shell;
 use crate::app::model::versions::{VersionEntry, loader_title};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
+use crate::ui::components::field::{FieldRow, field_row};
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
 use crate::ui::pages::instance::{loader_icon_path, version_icon_source};
 use crate::ui::theme::*;
+
+use std::rc::Rc;
 
 use elytra_domain::game::updates::{UpgradeModReport, UpgradeModStatus};
 
@@ -207,7 +210,7 @@ impl Shell {
             "upgrade-target-mc",
             mc_label,
             mc_options,
-            std::rc::Rc::new(|index, this, cx| {
+            Rc::new(|index, this, cx| {
                 if let Some(version) = this.install.vanilla_versions.get(index) {
                     let mc = version.id.clone();
                     this.instance_upgrade_target_mc = mc.clone();
@@ -293,13 +296,19 @@ impl Shell {
             )
             .child(field_row(
                 self,
-                t!("settings.version.setup.upgrade.targetMc").to_string(),
-                div().w(px(220.)).child(mc_select).into_any_element(),
+                FieldRow::new(
+                    t!("settings.version.setup.upgrade.targetMc").to_string(),
+                    div().w(px(220.)).child(mc_select).into_any_element(),
+                )
+                .label_width(size::LABEL_W),
             ))
             .child(field_row(
                 self,
-                t!("settings.version.setup.upgrade.targetLoader").to_string(),
-                loader_tiles.into_any_element(),
+                FieldRow::new(
+                    t!("settings.version.setup.upgrade.targetLoader").to_string(),
+                    loader_tiles.into_any_element(),
+                )
+                .label_width(size::LABEL_W),
             ));
         if target_loader != "vanilla" {
             let label = if self.instance_upgrade_loader_loading {
@@ -320,7 +329,7 @@ impl Shell {
                 "upgrade-target-loader-version",
                 label,
                 options,
-                std::rc::Rc::new(|index, this, cx| {
+                Rc::new(|index, this, cx| {
                     if let Some(version) = this.instance_upgrade_loader_versions.get(index) {
                         this.instance_upgrade_loader_version = version.clone();
                         this.instance_upgrade_report = None;
@@ -331,8 +340,11 @@ impl Shell {
             );
             target_body = target_body.child(field_row(
                 self,
-                t!("settings.version.setup.upgrade.loaderVersion").to_string(),
-                div().w(px(220.)).child(select).into_any_element(),
+                FieldRow::new(
+                    t!("settings.version.setup.upgrade.loaderVersion").to_string(),
+                    div().w(px(220.)).child(select).into_any_element(),
+                )
+                .label_width(size::LABEL_W),
             ));
         }
         let mut status_warning = false;
@@ -674,23 +686,6 @@ fn muted_line(shell: &Shell, text: String) -> AnyElement {
         .text_size(px(font::XS))
         .text_color(rgba(shell.palette.text_tertiary))
         .child(text)
-        .into_any_element()
-}
-
-fn field_row(shell: &Shell, label: String, control: AnyElement) -> AnyElement {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(spacing::N12))
-        .child(
-            div()
-                .w(px(size::LABEL_W))
-                .flex_none()
-                .text_size(px(font::BASE))
-                .text_color(rgba(shell.palette.text_secondary))
-                .child(label),
-        )
-        .child(div().flex_1().min_w(px(0.)).child(control))
         .into_any_element()
 }
 

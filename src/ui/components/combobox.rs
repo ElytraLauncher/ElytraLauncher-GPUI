@@ -11,8 +11,8 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::popover::{
-    AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel, panel_min_width,
-    popup_anchor_visible, track_popup_anchor,
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, PanelSurface, anchored_panel, panel_min_width,
+    panel_surface, popup_anchor_visible, track_popup_anchor,
 };
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -269,38 +269,35 @@ pub(crate) fn results_popup(
 
     let anchor = shell.popup_anchor.get(&id).copied().unwrap_or_default();
     let visible = popup_anchor_visible(shell, &id);
-    let panel = div()
-        .id(SharedString::from(format!("combo-panel-{id}")))
-        .w(px(panel_min_width(anchor, 180.)))
-        .max_h(px(288.))
-        .overflow_y_scroll()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .p(px(spacing::N4))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .rounded(px(radius::SM))
-        .shadow_lg()
-        .flex()
-        .flex_col()
-        .gap(px(spacing::N2))
-        .children(rows)
-        .with_animation(
-            SharedString::from(if open {
-                format!("combo-pop-{id}")
+    let panel = panel_surface(
+        shell,
+        PanelSurface {
+            id: SharedString::from(format!("combo-panel-{id}")),
+            width: Some(panel_min_width(anchor, 180.)),
+            min_width: None,
+            max_width: None,
+            max_height: 288.,
+            padding: spacing::N4,
+            radius: radius::SM,
+            gap: spacing::N2,
+        },
+    )
+    .children(rows)
+    .with_animation(
+        SharedString::from(if open {
+            format!("combo-pop-{id}")
+        } else {
+            format!("combo-pop-out-{id}")
+        }),
+        Animation::new(motion::FAST).with_easing(motion::ease),
+        move |el, delta| {
+            if open {
+                el.opacity(delta)
             } else {
-                format!("combo-pop-out-{id}")
-            }),
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| {
-                if open {
-                    el.opacity(delta)
-                } else {
-                    el.opacity(1.0 - delta)
-                }
-            },
-        );
+                el.opacity(1.0 - delta)
+            }
+        },
+    );
 
     let mut root = div()
         .relative()

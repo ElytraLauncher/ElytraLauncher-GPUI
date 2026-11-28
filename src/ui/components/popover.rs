@@ -15,11 +15,7 @@ pub(crate) fn track_popup_anchor(
 ) -> impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static {
     let weak = cx.entity().downgrade();
     move |bounds, window, cx| {
-        let viewport = window.viewport_size();
-        let visible = bounds.top() >= px(size::TITLEBAR)
-            && bounds.bottom() <= viewport.height
-            && bounds.left() >= px(0.)
-            && bounds.right() <= viewport.width;
+        let visible = anchor_fully_visible(bounds, window.viewport_size(), px(size::TITLEBAR));
         let id = id.clone();
         weak.update(cx, |this, cx| {
             let anchor_changed = this.popup_anchor.get(&id).copied() != Some(bounds);
@@ -35,6 +31,17 @@ pub(crate) fn track_popup_anchor(
         })
         .ok();
     }
+}
+
+pub(crate) fn anchor_fully_visible(
+    bounds: Bounds<Pixels>,
+    viewport: Size<Pixels>,
+    top_inset: Pixels,
+) -> bool {
+    bounds.top() >= top_inset
+        && bounds.bottom() <= viewport.height
+        && bounds.left() >= px(0.)
+        && bounds.right() <= viewport.width
 }
 
 /// 浮层触发器的最近一次可见性；未测量前默认可见。
@@ -80,6 +87,47 @@ pub(crate) fn panel_min_width(anchor: Bounds<Pixels>, floor: f32) -> f32 {
     f32::from(anchor.size.width).max(floor)
 }
 
+/// 浮层表面样式：统一卡片背景、边框、圆角、阴影、滚动与鼠标隔离。
+/// 具体宽度/最大高度/内边距由调用方按控件类型传入。
+pub(crate) struct PanelSurface {
+    pub id: SharedString,
+    pub width: Option<f32>,
+    pub min_width: Option<f32>,
+    pub max_width: Option<f32>,
+    pub max_height: f32,
+    pub padding: f32,
+    pub radius: f32,
+    pub gap: f32,
+}
+
+pub(crate) fn panel_surface(shell: &Shell, spec: PanelSurface) -> Stateful<Div> {
+    let mut panel = div()
+        .id(spec.id)
+        .max_h(px(spec.max_height))
+        .overflow_y_scroll()
+        .on_scroll(|_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .p(px(spec.padding))
+        .rounded(px(spec.radius))
+        .bg(rgba(shell.palette.surface_card))
+        .border_1()
+        .border_color(rgba(shell.palette.border_default))
+        .shadow_lg()
+        .flex()
+        .flex_col()
+        .gap(px(spec.gap));
+    if let Some(width) = spec.width {
+        panel = panel.w(px(width));
+    }
+    if let Some(min_width) = spec.min_width {
+        panel = panel.min_w(px(min_width));
+    }
+    if let Some(max_width) = spec.max_width {
+        panel = panel.max_w(px(max_width));
+    }
+    panel
+}
+
 /// 浮层默认绘制层级：位于普通内容之上、tooltip 之下。
 pub(crate) const PANEL_PRIORITY: usize = POPUP_PRIORITY;
 
@@ -104,28 +152,22 @@ pub(crate) fn popover(shell: &Shell, spec: Popover) -> AnyElement {
         .get(&spec.id)
         .copied()
         .unwrap_or_default();
-    let mut panel = div()
-        .id(spec.id.clone())
-        .max_h(px(spec.max_height.unwrap_or(320.)))
-        .overflow_y_scroll()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .p(px(spacing::N4))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .rounded(px(radius::MD))
-        .shadow_lg()
-        .flex()
-        .flex_col()
-        .gap(px(spacing::N2))
-        .child(spec.body);
-    panel = if let Some(width) = spec.width {
-        panel.w(px(width))
-    } else {
-        panel.w(px(panel_min_width(anchor, 160.)))
-    };
-    let panel = panel.with_animation(
+    let width = spec.width.unwrap_or_else(|| panel_min_width(anchor, 160.));
+    let panel = panel_surface(
+        shell,
+        PanelSurface {
+            id: spec.id.clone(),
+            width: Some(width),
+            min_width: None,
+            max_width: None,
+            max_height: spec.max_height.unwrap_or(320.),
+            padding: spacing::N4,
+            radius: radius::MD,
+            gap: spacing::N2,
+        },
+    )
+    .child(spec.body)
+    .with_animation(
         SharedString::from(format!("popover-{}-{}", spec.id, spec.open)),
         Animation::new(motion::FAST).with_easing(motion::ease),
         move |el, delta| {
@@ -142,4 +184,55 @@ pub(crate) fn popover(shell: &Shell, spec: Popover) -> AnyElement {
         body: panel.into_any_element(),
         priority: PANEL_PRIORITY,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{anchor_fully_visible, panel_min_width};
+    use gpui_kit::{Bounds, point, px, size};
+
+    fn bounds(x: f32, y: f32, w: f32, h: f32) -> Bounds<gpui_kit::Pixels> {
+        Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
+    }
+
+    #[test]
+    fn anchor_requires_full_visibility_below_titlebar() {
+        let viewport = size(px(1000.), px(700.));
+        assert!(anchor_fully_visible(
+            bounds(10., 60., 120., 30.),
+            viewport,
+            px(48.)
+        ));
+        assert!(!anchor_fully_visible(
+            bounds(10., 40., 120., 30.),
+            viewport,
+            px(48.)
+        ));
+        assert!(!anchor_fully_visible(
+            bounds(10., 680., 120., 30.),
+            viewport,
+            px(48.)
+        ));
+    }
+
+    #[test]
+    fn anchor_requires_horizontal_visibility() {
+        let viewport = size(px(1000.), px(700.));
+        assert!(!anchor_fully_visible(
+            bounds(-1., 100., 120., 30.),
+            viewport,
+            px(48.)
+        ));
+        assert!(!anchor_fully_visible(
+            bounds(900., 100., 120., 30.),
+            viewport,
+            px(48.)
+        ));
+    }
+
+    #[test]
+    fn panel_min_width_keeps_trigger_width() {
+        assert_eq!(panel_min_width(bounds(0., 0., 220., 30.), 180.), 220.);
+        assert_eq!(panel_min_width(bounds(0., 0., 120., 30.), 180.), 180.);
+    }
 }

@@ -10,8 +10,8 @@ use gpui_kit::*;
 
 use crate::app::Shell;
 use crate::ui::components::popover::{
-    AnchoredPanel, PANEL_PRIORITY, PanelAlign, anchored_panel, panel_min_width,
-    popup_anchor_visible, track_popup_anchor,
+    AnchoredPanel, PANEL_PRIORITY, PanelAlign, PanelSurface, anchored_panel, panel_min_width,
+    panel_surface, popup_anchor_visible, track_popup_anchor,
 };
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -245,39 +245,35 @@ pub(crate) fn drop_select(
             row.into_any_element()
         })
         .collect();
-    let panel = div()
-        .id(SharedString::from(format!("select-panel-{id}")))
-        .min_w(px(panel_min_width(anchor, 180.)))
-        .max_w(px(380.))
-        .p(px(spacing::N6))
-        .max_h(px(280.))
-        .overflow_y_scroll()
-        .on_scroll(|_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .rounded(px(radius::MD))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .shadow_lg()
-        .flex()
-        .flex_col()
-        .gap(px(spacing::N4))
-        .children(rows)
-        .with_animation(
-            SharedString::from(if open {
-                format!("select-pop-{id}")
+    let panel = panel_surface(
+        shell,
+        PanelSurface {
+            id: SharedString::from(format!("select-panel-{id}")),
+            width: None,
+            min_width: Some(panel_min_width(anchor, 180.)),
+            max_width: Some(380.),
+            max_height: 280.,
+            padding: spacing::N6,
+            radius: radius::MD,
+            gap: spacing::N4,
+        },
+    )
+    .children(rows)
+    .with_animation(
+        SharedString::from(if open {
+            format!("select-pop-{id}")
+        } else {
+            format!("select-pop-out-{id}")
+        }),
+        Animation::new(motion::FAST).with_easing(motion::ease),
+        move |el, delta| {
+            if open {
+                el.opacity(delta)
             } else {
-                format!("select-pop-out-{id}")
-            }),
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| {
-                if open {
-                    el.opacity(delta)
-                } else {
-                    el.opacity(1.0 - delta)
-                }
-            },
-        );
+                el.opacity(1.0 - delta)
+            }
+        },
+    );
     let mut root = div()
         .relative()
         .w_full()
