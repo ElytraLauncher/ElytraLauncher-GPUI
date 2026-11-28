@@ -201,6 +201,8 @@ impl MapFit {
 #[derive(Clone)]
 pub(crate) struct MapView {
     camera: Rc<Cell<MapCamera>>,
+    /// 拖拽中的上一帧鼠标位置；存在 MapView 里，跨重绘保持。
+    drag: Rc<Cell<Option<Point<Pixels>>>>,
     viewport: Rc<Cell<Bounds<Pixels>>>,
     tiles: Rc<RefCell<HashMap<TileKey, MapTile>>>,
     order: Rc<RefCell<VecDeque<TileKey>>>,
@@ -265,6 +267,7 @@ impl MapView {
                     scale: scale_min.max(0.25).min(scale_max),
                     ..MapCamera::default()
                 })),
+                drag: Rc::new(Cell::new(None)),
                 viewport: Rc::new(Cell::new(Bounds::new(
                     point(px(0.), px(0.)),
                     size(px(0.), px(0.)),
@@ -289,6 +292,28 @@ impl MapView {
 
     pub(crate) fn set_camera(&self, camera: MapCamera) {
         self.camera.set(camera);
+    }
+
+    /// 直接定位到世界坐标；清掉待执行的 fit，避免下一帧被重新套整图缩放。
+    pub(crate) fn focus_on(&self, x: f32, z: f32, scale: f32) {
+        self.fit.set(None);
+        self.camera.set(MapCamera {
+            x,
+            z,
+            scale: scale.clamp(self.scale_min, self.scale_max),
+        });
+    }
+
+    pub(crate) fn drag_position(&self) -> Option<Point<Pixels>> {
+        self.drag.get()
+    }
+
+    pub(crate) fn set_drag_position(&self, position: Option<Point<Pixels>>) {
+        self.drag.set(position);
+    }
+
+    pub(crate) fn end_drag(&self) -> bool {
+        self.drag.take().is_some()
     }
 
     pub(crate) fn viewport_bounds(&self) -> Bounds<Pixels> {
@@ -356,6 +381,7 @@ impl MapView {
         bounds: Bounds<Pixels>,
         background: Background,
         overlay: MapPaintOverlay,
+        seed_tiles: bool,
     ) {
         window.paint_quad(fill(bounds, background));
         let camera = self.camera.get();
@@ -375,13 +401,71 @@ impl MapView {
         let rx1 = ((camera.x + half_w) / TILE_BLOCKS).floor() as i32;
         let rz0 = ((camera.z - half_z) / TILE_BLOCKS).floor() as i32;
         let rz1 = ((camera.z + half_z) / TILE_BLOCKS).floor() as i32;
-        let lod = TileKey::lod_for_scale(scale);
+        let lod = if seed_tiles {
+            0
+        } else {
+            TileKey::lod_for_scale(scale)
+        };
 
         for rz in rz0..=rz1 {
             for rx in rx0..=rx1 {
-                let Some(tile) = tiles.get(&TileKey { rx, rz, lod }) else {
+                let tile = tiles.get(&TileKey { rx, rz, lod }).or_else(|| {
+                    // 换 LOD 时旧瓦片仍可先垫一帧，避免整屏闪黑。
+                    (0..=2u8)
+                        .filter(|other| *other != lod)
+                        .min_by_key(|other| i32::from(*other) - i32::from(lod))
+                        .and_then(|other| tiles.get(&TileKey { rx, rz, lod: other }))
+                });
+                let Some(tile) = tile else {
                     continue;
                 };
+                // GPUI 的图集采样固定为线性；放到最大时整张瓦片会被插值糊掉。
+                // 高倍率改为逐方块铺纯色四边形，等价于 Tauri 的 imageSmoothingEnabled=false。
+                if scale >= 6.0 {
+                    let image_size = tile.image.size(0);
+                    let img_w = image_size.width.0.max(1) as f32;
+                    let img_h = image_size.height.0.max(1) as f32;
+                    let Some(bytes) = tile.image.as_bytes(0) else {
+                        continue;
+                    };
+                    let tile_bx = rx as f32 * TILE_BLOCKS;
+                    let tile_bz = rz as f32 * TILE_BLOCKS;
+                    let bx0 = (camera.x - half_w).max(tile_bx).floor() as i32;
+                    let bx1 = (camera.x + half_w).min(tile_bx + TILE_BLOCKS).ceil() as i32;
+                    let bz0 = (camera.z - half_z).max(tile_bz).floor() as i32;
+                    let bz1 = (camera.z + half_z).min(tile_bz + TILE_BLOCKS).ceil() as i32;
+                    let quad = px(scale + 0.5);
+                    for bz in bz0..bz1 {
+                        let sy = (((bz as f32 - tile_bz) / TILE_BLOCKS) * img_h)
+                            .floor()
+                            .clamp(0., img_h - 1.) as usize;
+                        for bx in bx0..bx1 {
+                            let sx = (((bx as f32 - tile_bx) / TILE_BLOCKS) * img_w)
+                                .floor()
+                                .clamp(0., img_w - 1.)
+                                as usize;
+                            let offset = (sy * img_w as usize + sx) * 4;
+                            let Some(pixel) = bytes.get(offset..offset + 4) else {
+                                continue;
+                            };
+                            let [b, g, r, a] = [pixel[0], pixel[1], pixel[2], pixel[3]];
+                            if a == 0 {
+                                continue;
+                            }
+                            let origin = to_screen(bx as f32, bz as f32);
+                            window.paint_quad(fill(
+                                Bounds::new(origin, size(quad, quad)),
+                                rgba(
+                                    (r as u32) << 24
+                                        | (g as u32) << 16
+                                        | (b as u32) << 8
+                                        | a as u32,
+                                ),
+                            ));
+                        }
+                    }
+                    continue;
+                }
                 let origin = to_screen(rx as f32 * TILE_BLOCKS, rz as f32 * TILE_BLOCKS);
                 let image_bounds = Bounds::new(origin, size(px(tile_size), px(tile_size)));
                 let _ = window.paint_image(
@@ -561,7 +645,11 @@ impl MapView {
         let rx1 = ((camera.x + half_w) / TILE_BLOCKS).floor() as i32;
         let rz0 = ((camera.z - half_z) / TILE_BLOCKS).floor() as i32;
         let rz1 = ((camera.z + half_z) / TILE_BLOCKS).floor() as i32;
-        let lod = TileKey::lod_for_scale(scale);
+        let lod = match source {
+            // 种子瓦片始终是完整分辨率，LOD 只影响绘制尺寸。
+            TileSource::Seed { .. } => 0,
+            TileSource::World { .. } => TileKey::lod_for_scale(scale),
+        };
         let mut requested = 0;
         for rz in rz0..=rz1 {
             for rx in rx0..=rx1 {
@@ -573,6 +661,25 @@ impl MapView {
                 self.request(TileKey { rx, rz, lod }, source);
                 requested += 1;
                 if requested >= MAX_VISIBLE_TILES {
+                    return;
+                }
+            }
+        }
+        // 视口外扩一圈，拖动时新进入视野的瓦片已在途，减少黑边停留。
+        let mut prefetched = 0;
+        for rz in rz0.saturating_sub(1)..=rz1.saturating_add(1) {
+            for rx in rx0.saturating_sub(1)..=rx1.saturating_add(1) {
+                if rx >= rx0 && rx <= rx1 && rz >= rz0 && rz <= rz1 {
+                    continue;
+                }
+                if let Some(regions) = regions
+                    && !regions.contains(&(rx, rz))
+                {
+                    continue;
+                }
+                self.request(TileKey { rx, rz, lod }, source);
+                prefetched += 1;
+                if prefetched >= 12 {
                     return;
                 }
             }

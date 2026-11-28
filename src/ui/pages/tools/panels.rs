@@ -806,15 +806,13 @@ impl Shell {
     }
 }
 
-/// 地图画布固定高度：工具箱内容区可滚动，画布不能依赖 flex 撑开。
-pub(crate) const MAP_CANVAS_H: f32 = 320.0;
-
 /// 地图右上角缩放控件（+ / − / 重置）。
 pub(crate) fn map_zoom_controls(
     shell: &Shell,
     view: &MapView,
     prefix: &'static str,
     reset: Option<MapCamera>,
+    horizontal: bool,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
     let view_in = view.clone();
@@ -858,12 +856,8 @@ pub(crate) fn map_zoom_controls(
             cx.notify();
         }))
     });
-    div()
-        .absolute()
-        .left(px(spacing::N8))
-        .top(px(spacing::N8))
+    let bar = div()
         .flex()
-        .flex_col()
         .gap(px(spacing::N2))
         .p(px(spacing::N2))
         .rounded(px(radius::MD))
@@ -871,9 +865,44 @@ pub(crate) fn map_zoom_controls(
         .border_color(rgba(shell.palette.border_default))
         .bg(rgba(shell.palette.surface_card))
         .shadow_md()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(zoom_in)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+    let bar = if horizontal {
+        bar.flex_row()
+    } else {
+        bar.flex_col()
+    };
+    bar.child(zoom_in)
         .child(zoom_out)
         .children(reset_btn)
+        .into_any_element()
+}
+
+/// 地图空白态：无边框、居中；与旧前端 `.wp-center` / `.smt-map` 空态一致。
+pub(crate) fn map_empty(shell: &Shell, icon: IconName, title: String, hint: String) -> AnyElement {
+    let palette = shell.palette;
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(spacing::N8))
+        .p(px(spacing::N24))
+        .child(
+            Icon::new(icon)
+                .size(px(44.))
+                .text_color(rgba(palette.text_tertiary)),
+        )
+        .child(
+            div()
+                .text_size(px(font::BASE))
+                .text_color(rgba(palette.text_secondary))
+                .child(title),
+        )
+        .children((!hint.is_empty()).then(|| {
+            div()
+                .text_size(px(font::XS))
+                .text_color(rgba(palette.text_tertiary))
+                .child(hint)
+        }))
         .into_any_element()
 }

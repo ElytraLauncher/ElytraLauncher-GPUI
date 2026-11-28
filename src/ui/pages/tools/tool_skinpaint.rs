@@ -536,7 +536,7 @@ impl Shell {
                 this.skin.paint_yaw -= dx * 0.008;
                 this.skin.paint_pitch = (this.skin.paint_pitch + dy * 0.008).clamp(-1.45, 1.45);
                 this.skin.preview_drag = Some(pos);
-                if this.skin.last_render.elapsed().as_millis() >= 33 {
+                if this.skin.last_render.elapsed().as_millis() >= 16 {
                     this.skin.last_render = std::time::Instant::now();
                     this.rerender_paint3d();
                 }

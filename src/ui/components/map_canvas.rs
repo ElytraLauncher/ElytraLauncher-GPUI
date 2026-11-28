@@ -1,6 +1,5 @@
 //! 可平移/缩放的地图瓦片画布；存档地图与种子地图共用。
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::*;
@@ -25,6 +24,7 @@ pub(crate) fn map_canvas(
 ) -> AnyElement {
     let prepaint_view = view.clone();
     let prepaint_regions = regions.clone();
+    let seed_tiles = matches!(&source, TileSource::Seed { .. });
     let paint_view = view.clone();
     let paint_canvas = canvas(
         move |bounds, _, _| {
@@ -32,24 +32,23 @@ pub(crate) fn map_canvas(
             bounds
         },
         move |bounds, _, window, _| {
-            paint_view.paint_frame(window, bounds, background, overlay);
+            paint_view.paint_frame(window, bounds, background, overlay, seed_tiles);
         },
     )
     .size_full();
 
-    let dragging = Rc::new(Cell::new(None::<Point<Pixels>>));
-    let drag_down = dragging.clone();
+    let view_down = view.clone();
     let hover_down = on_hover.clone();
-    let drag_move = dragging.clone();
     let view_move = view.clone();
     let hover_move = on_hover.clone();
-    let drag_up = dragging.clone();
+    let view_up = view.clone();
     let hover_up = on_hover.clone();
-    let drag_leave = dragging.clone();
+    let view_leave = view.clone();
     let hover_leave = on_hover.clone();
+    let view_exit = view.clone();
     let hover_exit = on_hover.clone();
     let view_scroll = view.clone();
-    let cursor = if dragging.get().is_some() {
+    let cursor = if view.drag_position().is_some() {
         CursorStyle::ClosedHand
     } else {
         CursorStyle::OpenHand
@@ -66,13 +65,13 @@ pub(crate) fn map_canvas(
             MouseButton::Left,
             cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                 window.focus(&this.focus_handle, cx);
-                drag_down.set(Some(event.position));
+                view_down.set_drag_position(Some(event.position));
                 hover_down(this, None, cx);
                 cx.notify();
             }),
         )
         .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-            if let Some(last) = drag_move.get() {
+            if let Some(last) = view_move.drag_position() {
                 let camera = view_move.camera();
                 let scale = camera.scale.max(0.0001);
                 view_move.set_camera(crate::app::maps::MapCamera {
@@ -80,7 +79,7 @@ pub(crate) fn map_canvas(
                     z: camera.z - f32::from(event.position.y - last.y) / scale,
                     ..camera
                 });
-                drag_move.set(Some(event.position));
+                view_move.set_drag_position(Some(event.position));
                 hover_move(this, None, cx);
                 cx.notify();
             } else if let Some(block) = view_move.block_at(event.position) {
@@ -90,7 +89,7 @@ pub(crate) fn map_canvas(
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
-                if drag_up.take().is_some() {
+                if view_up.end_drag() {
                     hover_up(this, None, cx);
                     cx.notify();
                 }
@@ -99,14 +98,14 @@ pub(crate) fn map_canvas(
         .on_mouse_up_out(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
-                if drag_leave.take().is_some() {
+                if view_leave.end_drag() {
                     hover_leave(this, None, cx);
                     cx.notify();
                 }
             }),
         )
         .on_mouse_exit(cx.listener(move |this, _, _, cx| {
-            if dragging.get().is_none() {
+            if view_exit.drag_position().is_none() {
                 hover_exit(this, None, cx);
             }
         }))

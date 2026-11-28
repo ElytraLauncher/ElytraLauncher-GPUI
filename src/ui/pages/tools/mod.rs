@@ -86,8 +86,8 @@ impl Shell {
             7 => self.tool_worldpreview_panel(cx),
             _ => self.tool_download_panel(cx),
         };
-        let card = if index == 5 {
-            // 皮肤绘画器自带标题与操作栏，直接铺在页面上，不再套外层卡片。
+        let card = if matches!(index, 5..=7) {
+            // 皮肤绘画器与地图工具自带工具栏，直接铺满页面，不再套外层卡片。
             div()
                 .flex_1()
                 .w_full()
@@ -104,31 +104,48 @@ impl Shell {
             )
         };
 
+        let body = {
+            let body = div()
+                .id("tools-body")
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w(px(0.))
+                .min_h_0()
+                .h_full()
+                .p(px(spacing::N20))
+                .px(px(spacing::N24))
+                .bg(rgba(self.palette.surface_page))
+                .rounded_br(px(radius::LG));
+            let body = if matches!(index, 5..=7) {
+                body.overflow_hidden()
+            } else {
+                body.overflow_y_scroll()
+            };
+            body.child(card)
+        };
+        let detail = if matches!(index, 5..=7) {
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w(px(0.))
+                .min_h_0()
+                .h_full()
+                .child(body)
+                .into_any_element()
+        } else {
+            self.switch_in(SharedString::from(format!("tool-detail-{index}")), body)
+                .into_any_element()
+        };
+
         div()
             .flex()
             .flex_1()
             .h_full()
             .min_h_0()
             .child(self.tools_nav(cx))
-            .child(
-                self.switch_in(
-                    SharedString::from(format!("tool-detail-{index}")),
-                    div()
-                        .id("tools-body")
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .min_h_0()
-                        .h_full()
-                        .p(px(spacing::N20))
-                        .px(px(spacing::N24))
-                        .bg(rgba(self.palette.surface_page))
-                        .rounded_br(px(radius::LG))
-                        .overflow_y_scroll()
-                        .child(card),
-                ),
-            )
+            .child(detail)
             .into_any_element()
     }
 

@@ -308,7 +308,7 @@ impl Shell {
         if self.skin.edit_mode == SkinEditMode::Flat {
             self.rebuild_flat_image();
         }
-        if self.skin.paint_preview_at.elapsed().as_millis() >= 33 {
+        if self.skin.paint_preview_at.elapsed().as_millis() >= 16 {
             self.skin.paint_preview_at = std::time::Instant::now();
             let unit = if self.skin.edit_mode == SkinEditMode::Flat {
                 12.0
@@ -432,7 +432,7 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
-                    .timer(std::time::Duration::from_millis(33))
+                    .timer(std::time::Duration::from_millis(16))
                     .await;
                 let alive = this.update(cx, |this, cx| {
                     if this.skin.animation_generation != generation || this.skin.animation == 0 {

@@ -12,11 +12,10 @@ use crate::app::maps::{MapCamera, MapPaintOverlay, TileSource};
 use crate::tools::biomes_data::{biome_label, structure_color};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
-use crate::ui::components::empty::{EmptyState, EmptyVariant, empty_state};
 use crate::ui::components::map_canvas::map_canvas;
 use crate::ui::theme::*;
 
-use super::panels::{MAP_CANVAS_H, map_zoom_controls};
+use super::panels::{map_empty, map_zoom_controls};
 
 impl Shell {
     pub(crate) fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -49,11 +48,15 @@ impl Shell {
             "seedmap-open",
             None,
             t!("tools.seedmap.view").to_string(),
-            ButtonTone::Primary,
-            ButtonSize::Sm,
+            ButtonTone::Secondary,
+            ButtonSize::Md,
             seed_value.is_empty(),
             cx,
         )
+        .bg(rgba(palette.brand_bg))
+        .text_color(rgba(palette.brand))
+        .text_size(px(font::BASE))
+        .px(px(spacing::N16))
         .on_click(cx.listener(|this, _, _, cx| this.seedmap_open(cx)));
 
         let mut bar = div()
@@ -198,7 +201,7 @@ impl Shell {
                         t!("tools.seedmap.findAction").to_string()
                     },
                     ButtonTone::Secondary,
-                    ButtonSize::Sm,
+                    ButtonSize::Md,
                     applied.is_none() || state.find_busy,
                     cx,
                 )
@@ -211,10 +214,12 @@ impl Shell {
                     Some(IconName::RotateCcw),
                     t!("tools.seedmap.reset").to_string(),
                     ButtonTone::Secondary,
-                    ButtonSize::Sm,
+                    ButtonSize::Md,
                     state.results.is_empty(),
                     cx,
                 )
+                .bg(rgba(palette.warning_bg))
+                .text_color(rgba(palette.warning))
                 .on_click(cx.listener(|this, _, _, cx| this.seedmap_clear_find(cx))),
             );
 
@@ -276,28 +281,50 @@ impl Shell {
             };
             let results = state.results.clone();
             let loading = view.pending_len();
+            let status = state.status.clone();
             div()
                 .relative()
+                .flex_1()
+                .min_h(px(260.))
                 .w_full()
-                .h(px(MAP_CANVAS_H))
                 .rounded(px(radius::MD))
                 .border_1()
                 .border_color(rgba(palette.border_default))
                 .overflow_hidden()
                 .child(canvas)
                 .children(markers)
-                .child(map_zoom_controls(
-                    self,
-                    &view,
-                    "seedmap",
-                    Some(MapCamera {
-                        x: 0.0,
-                        z: 0.0,
-                        scale: 0.25,
-                    }),
-                    cx,
-                ))
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(spacing::N8))
+                        .top(px(spacing::N8))
+                        .child(map_zoom_controls(
+                            self,
+                            &view,
+                            "seedmap",
+                            Some(MapCamera {
+                                x: 0.0,
+                                z: 0.0,
+                                scale: 0.25,
+                            }),
+                            false,
+                            cx,
+                        )),
+                )
                 .children(seed_results_panel(self, &results, cx))
+                .children(status.map(|status| {
+                    div()
+                        .absolute()
+                        .left(px(spacing::N8))
+                        .bottom(px(spacing::N8))
+                        .px(px(spacing::N8))
+                        .py(px(spacing::N3))
+                        .rounded(px(radius::SM))
+                        .bg(rgba(palette.overlay))
+                        .text_size(px(font::XXS))
+                        .text_color(rgba(palette.warning))
+                        .child(status)
+                }))
                 .children((loading > 0).then(|| {
                     div()
                         .absolute()
@@ -314,22 +341,20 @@ impl Shell {
                 .into_any_element()
         } else {
             div()
+                .flex_1()
+                .min_h(px(260.))
                 .w_full()
-                .h(px(MAP_CANVAS_H))
                 .rounded(px(radius::MD))
                 .border_1()
                 .border_color(rgba(palette.border_default))
-                .child(empty_state(
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(map_empty(
                     self,
-                    EmptyState {
-                        icon: Some(IconName::Map),
-                        icon_size: Some(44.),
-                        title: Some(t!("tools.seedmap.empty").to_string()),
-                        hint: Some(t!("tools.seedmap.emptySub").to_string()),
-                        variant: EmptyVariant::Panel,
-                        min_height: None,
-                        grow: true,
-                    },
+                    IconName::Map,
+                    t!("tools.seedmap.empty").to_string(),
+                    t!("tools.seedmap.emptySub").to_string(),
                 ))
                 .into_any_element()
         };
@@ -348,7 +373,7 @@ impl Shell {
                 .unwrap_or_else(|| t!("tools.seedmap.unknownBiome").to_string()),
             None => t!("tools.seedmap.hoverHint").to_string(),
         };
-        let mut legend = div().flex().items_center().gap(px(spacing::N8)).flex_wrap();
+        let mut legend = div().flex().items_center().gap(px(spacing::N6)).flex_wrap();
         for kind in LEGEND {
             legend = legend.child(
                 div()
@@ -372,11 +397,11 @@ impl Shell {
         let footer = div()
             .flex()
             .items_center()
-            .gap(px(spacing::N10))
+            .gap(px(spacing::N8))
             .w_full()
             .child(
                 div()
-                    .min_w(px(100.))
+                    .min_w(px(88.))
                     .font_family("Consolas")
                     .text_size(px(font::XS))
                     .text_color(rgba(palette.text_secondary))
@@ -385,6 +410,7 @@ impl Shell {
             .child(
                 div()
                     .flex_none()
+                    .whitespace_nowrap()
                     .text_size(px(font::XS))
                     .text_color(rgba(palette.text_secondary))
                     .child(biome),
@@ -392,21 +418,16 @@ impl Shell {
             .child(div().flex_1())
             .child(legend);
 
-        let status = state.status.clone();
         div()
             .flex()
             .flex_col()
             .gap(px(spacing::N10))
-            .w_full()
+            .size_full()
+            .h_full()
             .min_w(px(0.))
+            .min_h_0()
             .child(bar)
             .child(find_bar)
-            .children(status.map(|status| {
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.warning))
-                    .child(status)
-            }))
             .child(map)
             .child(footer)
             .into_any_element()

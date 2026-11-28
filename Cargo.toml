@@ -12,10 +12,10 @@ path = "src/main.rs"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3.34"
-elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.1" }
-elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.1" }
-elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.1" }
-elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.1" }
+elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.2" }
+elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.2" }
+elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.2" }
+elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.1.2" }
 gpui-kit = "0.11.0"
 image = "0.25"
 rust-embed = "8"

@@ -17,9 +17,10 @@ pub struct Pose {
 
 type HitBuffer = Vec<Option<(u32, u32, u8)>>;
 
-/// 动画相位每 33ms 帧增量：待机 0.21（约 1 秒一个周期），行走保持原速。
+/// 动画相位每 16ms 帧增量：保持原 30fps 时的角速度。
 pub(crate) fn animation_phase_step(animation: usize) -> f32 {
-    if animation == 1 { 0.21 } else { 0.3 }
+    // 每 16ms 一帧；保持在 30fps 时代相同的角速度。
+    if animation == 1 { 0.105 } else { 0.15 }
 }
 
 /// 3D 直绘拾取参数：屏幕坐标、目标图层与当前姿态。

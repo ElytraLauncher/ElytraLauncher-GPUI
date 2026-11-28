@@ -496,7 +496,7 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
-                    .timer(Duration::from_millis(33))
+                    .timer(Duration::from_millis(16))
                     .await;
                 let alive = this.update(cx, |this, cx| {
                     if this.skin.studio.animation_gen != generation
@@ -540,7 +540,7 @@ impl Shell {
         self.skin.studio.yaw -= dx * 0.010_472; // 0.6° / px
         let limit = PITCH_LIMIT_DEG.to_radians();
         self.skin.studio.pitch = (self.skin.studio.pitch + dy * 0.008_727).clamp(-limit, limit);
-        if self.skin.studio.drag_render_at.elapsed().as_millis() >= 45 {
+        if self.skin.studio.drag_render_at.elapsed().as_millis() >= 16 {
             self.skin.studio.drag_render_at = Instant::now();
             self.render_studio();
         }

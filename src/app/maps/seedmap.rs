@@ -149,7 +149,7 @@ impl Shell {
             cx.spawn(async move |this, cx| {
                 loop {
                     cx.background_executor()
-                        .timer(Duration::from_millis(40))
+                        .timer(Duration::from_millis(16))
                         .await;
                     let mut batch = Vec::new();
                     while let Ok(outcome) = tile_rx.try_recv() {
