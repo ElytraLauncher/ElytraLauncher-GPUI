@@ -5,6 +5,7 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::platform::tray;
+use crate::platform::window_state;
 use crate::ui::components::controls;
 use crate::ui::components::dialog;
 use crate::ui::theme::*;
@@ -84,6 +85,11 @@ impl Shell {
                 }
                 if quit {
                     let _ = this.update(cx, |this, cx| {
+                        if let Some(window) = cx.active_window() {
+                            let _ = window.update(cx, |_, window, _| {
+                                window_state::save(window.window_bounds());
+                            });
+                        }
                         this.allow_quit = true;
                         cx.quit();
                     });

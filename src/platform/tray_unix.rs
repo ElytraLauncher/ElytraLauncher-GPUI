@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui_kit::Window;
 use rust_i18n::t;
+
+use crate::app_assets;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -35,8 +37,10 @@ pub(crate) fn take_show_requested() -> bool {
 }
 
 fn menu() -> Option<Menu> {
-    let show = MenuItem::with_id(SHOW_ID, t!("common.tray.show").to_string(), true, None);
-    let quit = MenuItem::with_id(QUIT_ID, t!("common.tray.quit").to_string(), true, None);
+    let show_label = t!("common.tray.show");
+    let quit_label = t!("common.tray.quit");
+    let show = MenuItem::with_id(SHOW_ID, show_label.as_ref(), true, None);
+    let quit = MenuItem::with_id(QUIT_ID, quit_label.as_ref(), true, None);
     let menu = Menu::new();
     menu.append(&show).ok()?;
     menu.append(&quit).ok()?;
@@ -44,7 +48,7 @@ fn menu() -> Option<Menu> {
 }
 
 fn icon() -> Option<Icon> {
-    let bytes = crate::app_assets::embedded("assets/icon.png")?;
+    let bytes = app_assets::embedded("assets/icon.png")?;
     let image = image::load_from_memory(&bytes).ok()?.into_rgba8();
     let (width, height) = image.dimensions();
     Icon::from_rgba(image.into_raw(), width, height).ok()

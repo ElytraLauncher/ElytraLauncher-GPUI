@@ -30,8 +30,13 @@ windows = { version = "0.58", features = ["Win32_Foundation", "Win32_UI_WindowsA
 [target.'cfg(not(windows))'.dependencies]
 rfd = "0.16"
 sysinfo = "0.31"
+
 # Linux 使用 KSNI（纯 D-Bus，不依赖 GTK/libappindicator）；macOS 使用 NSStatusBar。
+[target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.25", default-features = false, features = ["ksni"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tray-icon = { version = "0.25", default-features = false }
 
 # Debug 下 GPUI/布局/文本 shaping 未优化会导致运行时明显卡顿，仅优化框架依赖
 [profile.dev.package]
