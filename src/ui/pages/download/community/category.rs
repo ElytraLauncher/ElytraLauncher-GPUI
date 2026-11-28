@@ -538,6 +538,24 @@ pub(crate) fn page(
 }
 
 /// 结果分页：上一页 / 页码 / 下一页；聚合模式只知道是否还有更多。
+/// 分页按钮可用性：首/尾页与聚合模式的 has_more 共同决定。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PagerControls {
+    prev_disabled: bool,
+    next_disabled: bool,
+}
+
+fn pager_controls(page: u32, total_pages: u32, aggregate: bool, has_more: bool) -> PagerControls {
+    PagerControls {
+        prev_disabled: page <= 1,
+        next_disabled: if aggregate {
+            !has_more
+        } else {
+            page >= total_pages
+        },
+    }
+}
+
 fn pager(
     shell: &Shell,
     tab: DownloadTab,
@@ -547,17 +565,15 @@ fn pager(
     has_more: bool,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let next_disabled = if aggregate {
-        !has_more
-    } else {
-        page >= total_pages
-    };
+    let PagerControls {
+        prev_disabled,
+        next_disabled,
+    } = pager_controls(page, total_pages, aggregate, has_more);
     let page_label = if aggregate {
         t!("download.search.pageLabel", page = page.to_string()).to_string()
     } else {
         format!("{page} / {total_pages}")
     };
-    let prev_disabled = page <= 1;
     let mut prev = ui_button(shell, "cs-prev", ButtonTone::Secondary, prev_disabled, cx)
         .h(px(size::BUTTON_H_SM))
         .child(t!("download.search.prev").to_string());
@@ -602,4 +618,40 @@ fn pager(
         )
         .child(next)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod pager_tests {
+    use super::pager_controls;
+
+    #[test]
+    fn first_page_disables_prev() {
+        let controls = pager_controls(1, 5, false, false);
+        assert!(controls.prev_disabled);
+        assert!(!controls.next_disabled);
+    }
+
+    #[test]
+    fn last_page_disables_next() {
+        let controls = pager_controls(5, 5, false, false);
+        assert!(!controls.prev_disabled);
+        assert!(controls.next_disabled);
+    }
+
+    #[test]
+    fn aggregate_follows_has_more() {
+        let more = pager_controls(1, 1, true, true);
+        assert!(more.prev_disabled);
+        assert!(!more.next_disabled);
+        let end = pager_controls(2, 1, true, false);
+        assert!(!end.prev_disabled);
+        assert!(end.next_disabled);
+    }
+
+    #[test]
+    fn single_page_disables_both_edges() {
+        let controls = pager_controls(1, 1, false, false);
+        assert!(controls.prev_disabled);
+        assert!(controls.next_disabled);
+    }
 }

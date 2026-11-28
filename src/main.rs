@@ -53,7 +53,10 @@ fn curseforge_api_key() -> Option<String> {
 }
 
 fn dotenv_value(path: &Path, name: &str) -> Option<String> {
-    let content = std::fs::read_to_string(path).ok()?;
+    parse_dotenv_value(&std::fs::read_to_string(path).ok()?, name)
+}
+
+fn parse_dotenv_value(content: &str, name: &str) -> Option<String> {
     content.lines().find_map(|line| {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -345,5 +348,45 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
+    }
+}
+
+#[cfg(test)]
+mod dotenv_tests {
+    use super::parse_dotenv_value;
+
+    #[test]
+    fn parses_plain_and_export_lines() {
+        let content = "ELYTRA_KEY=abc\nOTHER=x\n";
+        assert_eq!(
+            parse_dotenv_value(content, "ELYTRA_KEY").as_deref(),
+            Some("abc")
+        );
+        let content = "export ELYTRA_KEY=abc\n";
+        assert_eq!(
+            parse_dotenv_value(content, "ELYTRA_KEY").as_deref(),
+            Some("abc")
+        );
+    }
+
+    #[test]
+    fn strips_matching_quotes_and_whitespace() {
+        let content = " ELYTRA_KEY = \"  abc  \" \n";
+        assert_eq!(
+            parse_dotenv_value(content, "ELYTRA_KEY").as_deref(),
+            Some("abc")
+        );
+        let content = "ELYTRA_KEY='abc'\n";
+        assert_eq!(
+            parse_dotenv_value(content, "ELYTRA_KEY").as_deref(),
+            Some("abc")
+        );
+    }
+
+    #[test]
+    fn ignores_comments_other_keys_and_empty_values() {
+        let content = "# ELYTRA_KEY=abc\nOTHER=def\nELYTRA_KEY=\n";
+        assert_eq!(parse_dotenv_value(content, "ELYTRA_KEY"), None);
+        assert_eq!(parse_dotenv_value("ELYTRA_KEY=abc\n", "OTHER"), None);
     }
 }

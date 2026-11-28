@@ -72,7 +72,7 @@ impl InitData {
             .filter(|path| settings.game_dirs.iter().any(|dir| dir.path == *path));
         let game_dir = active
             .or_else(|| settings.game_dirs.first().map(|dir| dir.path.as_str()))
-            .map(std::path::PathBuf::from)
+            .map(PathBuf::from)
             .unwrap_or(default_dir);
         let game_dir_text = game_dir.display().to_string();
         settings.ensure_dir(&game_dir_text);
@@ -164,7 +164,7 @@ impl InitData {
         let theme_mode = settings.theme_mode();
         let system_dark = matches!(
             window.appearance(),
-            gpui_kit::WindowAppearance::Dark | gpui_kit::WindowAppearance::VibrantDark
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
         let effective_mode = match theme_mode {
             ThemeMode::System => {
