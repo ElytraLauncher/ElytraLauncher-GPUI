@@ -281,9 +281,9 @@ pub(crate) fn page(
             .px(px(spacing::N16))
             .justify_center()
             .flex_none()
-            .activate(cx, |this, _, cx| {
+            .activate(cx, |this, window, cx| {
                 let game_dir = this.game_dir.clone();
-                this.import_modpack(game_dir, cx);
+                this.import_modpack(game_dir, window, cx);
             })
             .child(t!("download.search.importLocal").to_string())
     });

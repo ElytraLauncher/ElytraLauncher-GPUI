@@ -15,15 +15,58 @@ use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::scan_versions;
 use crate::app::settings::download;
 use crate::app::{Shell, TaskTarget};
-use crate::platform::dialogs;
 use crate::ui::format::format_error_text;
 
 impl Shell {
-    /// 导入本地整合包到指定游戏目录：先选文件，选中后再切换目录，取消不改变当前目录。
-    pub(crate) fn import_modpack(&mut self, game_dir: PathBuf, cx: &mut Context<Self>) {
-        let Some(path) = dialogs::pick_modpack_file() else {
+    /// 导入本地整合包到指定游戏目录：异步文件对话框，避免阻塞 GPUI 主线程；取消不改变当前目录。
+    pub(crate) fn import_modpack(
+        &mut self,
+        game_dir: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let prompt = t!("settings.version.select.importModpack").to_string();
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(prompt.into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.start_local_modpack_import(game_dir, path, cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn start_local_modpack_import(
+        &mut self,
+        game_dir: PathBuf,
+        path: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        let supported = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("mrpack") || extension.eq_ignore_ascii_case("zip")
+            });
+        if !supported {
+            self.show_toast(
+                t!("settings.version.select.modpackUnsupported").to_string(),
+                cx,
+            );
             return;
-        };
+        }
         if self.game_dir != game_dir {
             self.set_game_dir(game_dir);
         }

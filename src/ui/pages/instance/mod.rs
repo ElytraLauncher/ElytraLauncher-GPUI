@@ -580,9 +580,9 @@ impl Shell {
         )
         .child(
             item(t!("settings.version.select.importModpack").to_string(), cx).on_click(
-                cx.listener(move |this, _, _, cx| {
+                cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
-                    this.import_modpack(PathBuf::from(import_path.clone()), cx);
+                    this.import_modpack(PathBuf::from(import_path.clone()), window, cx);
                     this.close_dir_menu(cx);
                     cx.notify();
                 }),
