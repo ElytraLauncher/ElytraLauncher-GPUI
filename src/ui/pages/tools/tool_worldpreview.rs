@@ -5,14 +5,16 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::collapsible::Collapsible;
+use gpui_kit::component::slider::Slider;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::maps::world::MAX_Y_STEP;
 use crate::app::maps::{MapPaintOverlay, TileSource};
 use crate::tools::biomes_data::biome_label;
-use crate::ui::components::button::{IconActionTone, icon_action};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
 use crate::ui::components::controls;
 use crate::ui::components::map_canvas::map_canvas;
 use crate::ui::components::tooltip::TooltipExt;
@@ -115,7 +117,7 @@ impl Shell {
             let overlay = MapPaintOverlay {
                 grid: state.grid,
                 chunk_borders: state.chunk_borders,
-                slime: false,
+                slime: state.show_slime && state.dimension.is_empty(),
             };
             let source = TileSource::World {
                 root: root.clone().unwrap_or_default(),
@@ -182,6 +184,41 @@ impl Shell {
             } else {
                 Vec::new()
             };
+            let find_marker = state.find_hit.and_then(|(x, z)| {
+                let sx = view_w / 2.0 + (x as f32 - camera.x) * camera.scale;
+                let sy = view_h / 2.0 + (z as f32 - camera.z) * camera.scale;
+                (sx >= -24.0 && sx <= view_w + 24.0 && sy >= -40.0 && sy <= view_h + 24.0).then(
+                    || {
+                        div()
+                            .absolute()
+                            .left(px(sx - 10.0))
+                            .top(px(sy - 36.0))
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .gap(px(spacing::N2))
+                            .child(
+                                div()
+                                    .px(px(spacing::N4))
+                                    .py(px(spacing::N2))
+                                    .rounded(px(radius::XS))
+                                    .border_1()
+                                    .border_color(rgba(palette.warning))
+                                    .bg(rgba(palette.overlay))
+                                    .text_size(px(font::XXS))
+                                    .text_color(rgba(palette.warning))
+                                    .whitespace_nowrap()
+                                    .child(format!("X {x}, Z {z}")),
+                            )
+                            .child(
+                                Icon::new(IconName::MapPin)
+                                    .size(px(18.))
+                                    .text_color(rgba(palette.warning)),
+                            )
+                            .into_any_element()
+                    },
+                )
+            });
             let canvas = map_canvas(
                 SharedString::from("world-canvas"),
                 &view,
@@ -195,13 +232,7 @@ impl Shell {
             map_area = map_area
                 .child(canvas)
                 .children(player_markers)
-                .child(self.world_dimension_panel(
-                    &dims,
-                    &state.dimension,
-                    state.dim_open,
-                    state.dims_more,
-                    cx,
-                ))
+                .children(find_marker)
                 .child(
                     div()
                         .absolute()
@@ -210,6 +241,15 @@ impl Shell {
                         .child(map_zoom_controls(self, &view, "world", None, true, cx)),
                 )
                 .child(self.world_config_panel(state.config_open, cx))
+                .child(self.world_find_panel(state.find_open, cx))
+                .child(self.world_players_panel(state.player_open, cx))
+                .child(self.world_dimension_panel(
+                    &dims,
+                    &state.dimension,
+                    state.dim_open,
+                    state.dims_more,
+                    cx,
+                ))
                 .child(self.world_coordinate_panel(state.coord_open, cx))
                 .children((state.regions.is_empty()).then(|| {
                     div()
@@ -494,98 +534,49 @@ impl Shell {
             .gap(px(spacing::N10))
             .p(px(spacing::N10))
             .pt(px(spacing::N2))
-            .max_h(px(340.))
+            .max_h(px(if state.find_open { 310. } else { 340. }))
             .overflow_y_scroll();
 
-        // 玩家标点
-        body = body.child(section_label(self, t!("worldPreview.players").to_string()));
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .text_size(px(font::XXS))
-                .text_color(rgba(palette.text_tertiary))
-                .child(format!("{} / 5", state.selected_players.len())),
-        );
-        if state.players_loading {
+        // 最大 Y
+        body = body.child(section_label(self, t!("worldPreview.maxY").to_string()));
+        if let Some(slider) = &state.max_y_slider {
             body = body.child(
                 div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("worldPreview.playersLoading").to_string()),
-            );
-        } else if state.players.is_empty() {
-            body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("worldPreview.playersEmpty").to_string()),
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N16))
+                    .child(
+                        div().flex_1().min_w(px(120.)).pr(px(spacing::N4)).child(
+                            Slider::new(slider)
+                                .w_full()
+                                .text_color(rgba(palette.text_primary)),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(52.))
+                            .h(px(26.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(radius::SM))
+                            .border_1()
+                            .border_color(rgba(palette.border_default))
+                            .bg(rgba(palette.surface_page))
+                            .text_size(px(font::XS))
+                            .text_color(rgba(palette.text_primary))
+                            .child(format!("Y {}", state.max_y)),
+                    ),
             );
         } else {
-            let mut list = div().flex().flex_col().gap(px(spacing::N2));
-            for player in &state.players {
-                let checked = state.selected_players.contains(&player.uuid);
-                let uuid = player.uuid.clone();
-                let label = format!(
-                    "{}  ·  {}  ({}, {})",
-                    player.name,
-                    state.dimension_label(&player.dimension),
-                    player.x.round() as i32,
-                    player.z.round() as i32
-                );
-                list = list.child(
-                    controls::check_toggle(
-                        self,
-                        SharedString::from(format!("world-player-{}", player.uuid)),
-                        checked,
-                        label,
-                        cx,
-                    )
-                    .w_full()
+            body = body.child(
+                div()
                     .text_size(px(font::XS))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.worldmap_toggle_player(uuid.clone(), cx)
-                    })),
-                );
-            }
-            body = body.child(list);
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(format!("Y {}", state.max_y)),
+            );
         }
-
-        // 最大 Y
-        let minus = icon_action(
-            self,
-            "world-y-minus",
-            IconName::Minus,
-            IconActionTone::Neutral,
-            size::ICON_BOX,
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.worldmap_step_max_y(-MAX_Y_STEP, cx)));
-        let plus = icon_action(
-            self,
-            "world-y-plus",
-            IconName::Plus,
-            IconActionTone::Neutral,
-            size::ICON_BOX,
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.worldmap_step_max_y(MAX_Y_STEP, cx)));
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N6))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!("{}: {}", t!("worldPreview.maxY"), state.max_y)),
-                )
-                .child(minus)
-                .child(plus),
-        );
 
         // 显示
         body = body.child(section_label(self, t!("worldPreview.display").to_string()));
@@ -670,6 +661,291 @@ impl Shell {
                 Collapsible::new()
                     .open(open)
                     .motion_id("world-config-reveal")
+                    .content(body),
+            );
+        card.into_any_element()
+    }
+
+    /// 左下角查找浮层：群系 / 史莱姆区块。
+    fn world_find_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
+        let palette = self.palette;
+        let state = &self.maps.world;
+        let header = div()
+            .id("world-find-toggle")
+            .flex()
+            .items_center()
+            .gap(px(spacing::N6))
+            .px(px(spacing::N10))
+            .py(px(spacing::N6))
+            .cursor_pointer()
+            .text_size(px(font::SM))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgba(palette.text_secondary))
+            .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_find(cx)))
+            .child(Icon::new(IconName::Search).size(px(size::ICON_SM)))
+            .child(t!("worldPreview.find").to_string())
+            .child(
+                Icon::new(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronUp
+                })
+                .size(px(size::ICON_XS))
+                .text_color(rgba(palette.text_tertiary)),
+            );
+
+        let overworld = state.dimension.is_empty();
+        let mode_label = if state.find_mode == 1 {
+            t!("worldPreview.findSlime").to_string()
+        } else {
+            t!("worldPreview.findBiome").to_string()
+        };
+        let mut mode_options = vec![(
+            "biome".to_string(),
+            t!("worldPreview.findBiome").to_string(),
+        )];
+        if overworld {
+            mode_options.push((
+                "slime".to_string(),
+                t!("worldPreview.findSlime").to_string(),
+            ));
+        }
+        let mode_select = controls::select_field(
+            self,
+            "world-find-mode",
+            mode_label,
+            mode_options,
+            Rc::new(|index, this, cx| this.worldmap_set_find_mode(index, cx)),
+            cx,
+        );
+
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::N10))
+            .p(px(spacing::N10))
+            .pt(px(spacing::N2))
+            .w_full()
+            .child(field_labeled(
+                self,
+                t!("worldPreview.findType").to_string(),
+                mode_select,
+            ));
+        if state.find_mode == 0 {
+            let biome_options: Vec<(String, String)> = state
+                .biomes
+                .iter()
+                .map(|biome| (biome.biome.clone(), biome_label(&biome.biome)))
+                .collect();
+            let biome_text = if state.biomes_loading {
+                t!("worldPreview.scanning").to_string()
+            } else {
+                state
+                    .biome_index
+                    .and_then(|index| state.biomes.get(index))
+                    .map(|biome| biome_label(&biome.biome))
+                    .unwrap_or_else(|| t!("worldPreview.findBiome").to_string())
+            };
+            let biome_select = controls::select_field(
+                self,
+                "world-biome",
+                biome_text,
+                biome_options,
+                Rc::new(|index, this, cx| this.worldmap_set_biome(index, cx)),
+                cx,
+            );
+            body = body.child(field_labeled(
+                self,
+                t!("worldPreview.findBiome").to_string(),
+                biome_select,
+            ));
+        }
+        body = body.child(
+            action_button(
+                self,
+                "world-find",
+                Some(IconName::Search),
+                if state.find_busy {
+                    t!("worldPreview.finding").to_string()
+                } else {
+                    t!("worldPreview.findAction").to_string()
+                },
+                ButtonTone::Secondary,
+                ButtonSize::Sm,
+                state.root_path().is_none() || state.find_busy,
+                cx,
+            )
+            .w_full()
+            .on_click(cx.listener(|this, _, _, cx| this.worldmap_find(cx))),
+        );
+        if let Some(status) = &state.find_status {
+            body = body.child(
+                div()
+                    .text_size(px(font::XXS))
+                    .text_color(rgba(palette.warning))
+                    .child(status.clone()),
+            );
+        }
+
+        let card = div()
+            .absolute()
+            .left(px(spacing::N14))
+            .bottom(px(spacing::N12))
+            .flex()
+            .flex_col()
+            .w(px(if open { 252. } else { 90. }))
+            .rounded(px(radius::MD))
+            .border_1()
+            .border_color(rgba(palette.border_default))
+            .bg(rgba(palette.surface_card))
+            .shadow_md()
+            .overflow_hidden()
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(header)
+            .child(
+                Collapsible::new()
+                    .open(open)
+                    .motion_id("world-find-reveal")
+                    .content(body),
+            );
+        card.into_any_element()
+    }
+
+    /// 右下角玩家标点浮层：可搜索、可滚动、默认最近 5 人。
+    fn world_players_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
+        let palette = self.palette;
+        let state = &self.maps.world;
+        let header = div()
+            .id("world-players-toggle")
+            .flex()
+            .items_center()
+            .gap(px(spacing::N6))
+            .px(px(spacing::N10))
+            .py(px(spacing::N6))
+            .cursor_pointer()
+            .text_size(px(font::SM))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgba(palette.text_secondary))
+            .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_players(cx)))
+            .child(Icon::new(IconName::Users).size(px(size::ICON_SM)))
+            .child(t!("worldPreview.players").to_string())
+            .child(
+                Icon::new(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronUp
+                })
+                .size(px(size::ICON_XS))
+                .text_color(rgba(palette.text_tertiary)),
+            );
+        let query = state
+            .player_search
+            .read(cx)
+            .value()
+            .to_string()
+            .to_lowercase();
+        let filtered: Vec<_> = state
+            .players
+            .iter()
+            .filter(|player| {
+                query.is_empty()
+                    || player.name.to_lowercase().contains(&query)
+                    || player.uuid.to_lowercase().contains(&query)
+            })
+            .collect();
+        let mut body = div()
+            .id("world-players-body")
+            .flex()
+            .flex_col()
+            .gap(px(spacing::N8))
+            .p(px(spacing::N10))
+            .pt(px(spacing::N2))
+            .w_full()
+            .max_h(px(280.))
+            .overflow_y_scroll()
+            .child(controls::text_field(self, &state.player_search))
+            .child(
+                div()
+                    .text_size(px(font::XXS))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(format!(
+                        "{} / {}",
+                        state.selected_players.len(),
+                        state.players.len()
+                    )),
+            );
+        if state.players_loading {
+            body = body.child(
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(t!("worldPreview.playersLoading").to_string()),
+            );
+        } else if state.players.is_empty() {
+            body = body.child(
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(t!("worldPreview.playersEmpty").to_string()),
+            );
+        } else if filtered.is_empty() {
+            body = body.child(
+                div()
+                    .text_size(px(font::XS))
+                    .text_color(rgba(palette.text_tertiary))
+                    .child(t!("worldPreview.playerSearchEmpty").to_string()),
+            );
+        } else {
+            let mut list = div().flex().flex_col().gap(px(spacing::N2));
+            for player in filtered {
+                let checked = state.selected_players.contains(&player.uuid);
+                let uuid = player.uuid.clone();
+                let label = format!(
+                    "{}  ·  {}  ({}, {})",
+                    player.name,
+                    state.dimension_label(&player.dimension),
+                    player.x.round() as i32,
+                    player.z.round() as i32
+                );
+                list = list.child(
+                    controls::check_toggle(
+                        self,
+                        SharedString::from(format!("world-player-{}", player.uuid)),
+                        checked,
+                        label,
+                        cx,
+                    )
+                    .w_full()
+                    .text_size(px(font::XS))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.worldmap_toggle_player(uuid.clone(), cx)
+                    })),
+                );
+            }
+            body = body.child(list);
+        }
+
+        let card = div()
+            .absolute()
+            .right(px(spacing::N14))
+            .bottom(px(spacing::N12))
+            .flex()
+            .flex_col()
+            .w(px(if open { 252. } else { 122. }))
+            .rounded(px(radius::MD))
+            .border_1()
+            .border_color(rgba(palette.border_default))
+            .bg(rgba(palette.surface_card))
+            .shadow_md()
+            .overflow_hidden()
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(header)
+            .child(
+                Collapsible::new()
+                    .open(open)
+                    .motion_id("world-players-reveal")
                     .content(body),
             );
         card.into_any_element()
@@ -787,6 +1063,22 @@ impl Shell {
             .child(card)
             .into_any_element()
     }
+}
+
+fn field_labeled(shell: &Shell, label: String, control: AnyElement) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(spacing::N4))
+        .w_full()
+        .child(
+            div()
+                .text_size(px(font::XS))
+                .text_color(rgba(shell.palette.text_tertiary))
+                .child(label),
+        )
+        .child(control)
+        .into_any_element()
 }
 
 fn section_label(shell: &Shell, label: String) -> AnyElement {

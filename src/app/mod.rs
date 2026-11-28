@@ -291,6 +291,8 @@ pub(crate) struct Shell {
     pub(crate) auto_add_menu: Option<usize>,
     pub(crate) auto_next_step_id: u64,
     pub(crate) tools_tab: usize,
+    pub(crate) tool_prev: Option<usize>,
+    pub(crate) tool_transition_gen: u64,
     pub(crate) rename_error: Option<String>,
     pub(crate) rename_state: Entity<InputState>,
     pub(crate) dl_tab: DownloadTab,

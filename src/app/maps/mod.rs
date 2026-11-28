@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 
+use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
 use crate::app::rgba_to_render_image;
@@ -804,10 +805,10 @@ pub(crate) struct MapsState {
 }
 
 impl MapsState {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(player_search: Entity<InputState>) -> Self {
         Self {
             seedmap: seedmap::SeedMapState::new(),
-            world: world::WorldMapState::new(),
+            world: world::WorldMapState::new(player_search),
         }
     }
 }

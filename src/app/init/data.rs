@@ -29,6 +29,7 @@ pub(super) struct InitData {
     pub instance_game_args_scroll: ScrollHandle,
     pub instance_launch_mem_slider: Entity<SliderState>,
     pub cf_key_input: Entity<InputState>,
+    pub world_player_search: Entity<InputState>,
     pub threads_slider: Entity<SliderState>,
     pub speed_slider: Entity<SliderState>,
     pub auto_cmd_inputs: HashMap<u64, Entity<InputState>>,
@@ -127,6 +128,9 @@ impl InitData {
         let cf_key_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("settings.download.curseforgeKey.placeholderNone").to_string())
+        });
+        let world_player_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("worldPreview.playerSearch").to_string())
         });
         let threads_slider = cx.new(|_| {
             SliderState::new()
@@ -247,6 +251,7 @@ impl InitData {
             instance_game_args_scroll,
             instance_launch_mem_slider,
             cf_key_input,
+            world_player_search,
             threads_slider,
             speed_slider,
             auto_cmd_inputs,

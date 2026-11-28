@@ -80,6 +80,15 @@ impl Shell {
             );
         }
         subs.push(cx.subscribe_in(
+            &self.maps.world.player_search,
+            window,
+            |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
             &self.cf_key_input,
             window,
             |_, _, event: &InputEvent, _, cx| {

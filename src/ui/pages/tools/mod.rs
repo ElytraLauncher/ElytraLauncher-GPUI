@@ -74,6 +74,52 @@ const TOOLS: [ToolDef; 9] = [
 impl Shell {
     pub(crate) fn tools_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let index = self.tools_tab.min(TOOLS.len() - 1);
+        let body = self.tool_page_body(index, cx);
+        let detail = self
+            .switch_in(SharedString::from(format!("tool-detail-{index}")), body)
+            .into_any_element();
+
+        let previous = self
+            .tool_prev
+            .filter(|previous| *previous != index)
+            .map(|previous| {
+                let previous = previous.min(TOOLS.len() - 1);
+                let body = self.tool_page_body(previous, cx);
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(body)
+                    .with_animation(
+                        SharedString::from(format!("tool-exit-{}", self.tool_transition_gen)),
+                        Animation::new(motion::NORMAL).with_easing(motion::ease),
+                        move |el, delta| el.opacity(1.0 - delta),
+                    )
+                    .into_any_element()
+            });
+        let mut stage = div()
+            .relative()
+            .flex_1()
+            .w_full()
+            .min_w(px(0.))
+            .min_h_0()
+            .h_full();
+        if let Some(previous) = previous {
+            stage = stage.child(previous);
+        }
+        stage = stage.child(detail);
+
+        div()
+            .flex()
+            .flex_1()
+            .h_full()
+            .min_h_0()
+            .child(self.tools_nav(cx))
+            .child(stage)
+            .into_any_element()
+    }
+
+    fn tool_page_body(&self, index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+        let index = index.min(TOOLS.len() - 1);
         let tool = &TOOLS[index];
         let content = match index {
             0 => self.tool_status_panel(cx),
@@ -104,9 +150,9 @@ impl Shell {
             )
         };
 
-        let body = {
+        {
             let body = div()
-                .id("tools-body")
+                .id(SharedString::from(format!("tools-body-{index}")))
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -123,30 +169,7 @@ impl Shell {
                 body.overflow_y_scroll()
             };
             body.child(card)
-        };
-        let detail = if matches!(index, 5..=7) {
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w(px(0.))
-                .min_h_0()
-                .h_full()
-                .child(body)
-                .into_any_element()
-        } else {
-            self.switch_in(SharedString::from(format!("tool-detail-{index}")), body)
-                .into_any_element()
-        };
-
-        div()
-            .flex()
-            .flex_1()
-            .h_full()
-            .min_h_0()
-            .child(self.tools_nav(cx))
-            .child(detail)
-            .into_any_element()
+        }
     }
 
     fn tools_nav(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -168,7 +191,25 @@ impl Shell {
                 );
                 on_activate(element, cx, move |this, _, cx| {
                     this.close_all_transient_popups(cx);
-                    this.tools_tab = index;
+                    if this.tools_tab != index {
+                        this.tool_prev = Some(this.tools_tab);
+                        this.tools_tab = index;
+                        this.tool_transition_gen = this.tool_transition_gen.wrapping_add(1);
+                        let generation = this.tool_transition_gen;
+                        cx.spawn(async move |this, cx| {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(240))
+                                .await;
+                            this.update(cx, |this, cx| {
+                                if this.tool_transition_gen == generation {
+                                    this.tool_prev = None;
+                                    cx.notify();
+                                }
+                            })
+                            .ok();
+                        })
+                        .detach();
+                    }
                     cx.notify();
                 })
                 .into_any_element()

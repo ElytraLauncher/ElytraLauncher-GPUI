@@ -9,20 +9,22 @@ use elytra_map::folder::{MapFolderEntry, discover_worlds};
 use elytra_map::region_io::{
     MapRegionInfo, dimension_dir, list_region_files, region_file_for, surface_info,
 };
+use elytra_map::search::{MapBiomeSummary, find_biome, list_biomes};
 use elytra_map::world_info::{MapWorldInfo, world_info};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::maps::{MapFit, MapView, TileOutcome};
+use crate::app::maps::{MapCamera, MapFit, MapView, TileOutcome};
 use crate::ui::format::format_error_text;
 use elytra_map::players::{MapPlayer, load_players};
 
 const WORLD_SCALE_MIN: f32 = 0.05;
 const WORLD_SCALE_MAX: f32 = 8.0;
 const WORLD_TILE_CACHE: usize = 96;
-/// 降 Y 步长：俯视从 max_y 向下找首个非空气方块。
-pub(crate) const MAX_Y_STEP: i32 = 32;
+const SLIME_SEARCH_RADIUS: i32 = 5000;
 
 #[derive(Clone)]
 pub(crate) struct WorldHover {
@@ -48,6 +50,17 @@ enum WorldEvent {
         players: Vec<MapPlayer>,
         focus: bool,
     },
+    Biomes {
+        generation: u64,
+        biomes: Vec<MapBiomeSummary>,
+        error: Option<String>,
+    },
+    Find {
+        generation: u64,
+        hit: Option<(i32, i32)>,
+        status: Option<String>,
+        error: Option<String>,
+    },
 }
 
 pub(crate) struct WorldMapState {
@@ -66,6 +79,18 @@ pub(crate) struct WorldMapState {
     pub(crate) grid: bool,
     pub(crate) chunk_borders: bool,
     pub(crate) mod_colors: bool,
+    pub(crate) find_mode: usize,
+    pub(crate) biomes: Vec<MapBiomeSummary>,
+    pub(crate) biome_index: Option<usize>,
+    pub(crate) biomes_loading: bool,
+    pub(crate) find_busy: bool,
+    pub(crate) find_status: Option<String>,
+    pub(crate) show_slime: bool,
+    pub(crate) find_open: bool,
+    pub(crate) player_open: bool,
+    pub(crate) player_search: Entity<InputState>,
+    pub(crate) max_y_slider: Option<Entity<SliderState>>,
+    pub(crate) find_hit: Option<(i32, i32)>,
     pub(crate) hover: Option<WorldHover>,
     pub(crate) dim_open: bool,
     pub(crate) dims_more: bool,
@@ -79,10 +104,14 @@ pub(crate) struct WorldMapState {
     hover_gen: u64,
     player_gen: u64,
     player_selection_seeded: bool,
+    find_gen: u64,
+    biome_gen: u64,
+    find_after_scan: bool,
+    _max_y_sub: Option<Subscription>,
 }
 
 impl WorldMapState {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(player_search: Entity<InputState>) -> Self {
         let (view, tile_rx) = MapView::new(WORLD_SCALE_MIN, WORLD_SCALE_MAX, WORLD_TILE_CACHE);
         let (event_tx, event_rx) = mpsc::channel();
         Self {
@@ -101,6 +130,18 @@ impl WorldMapState {
             grid: false,
             chunk_borders: false,
             mod_colors: true,
+            find_mode: 0,
+            biomes: Vec::new(),
+            biome_index: None,
+            biomes_loading: false,
+            find_busy: false,
+            find_status: None,
+            show_slime: false,
+            find_open: false,
+            player_open: false,
+            player_search,
+            max_y_slider: None,
+            find_hit: None,
             hover: None,
             dim_open: false,
             dims_more: false,
@@ -114,6 +155,10 @@ impl WorldMapState {
             hover_gen: 0,
             player_gen: 0,
             player_selection_seeded: false,
+            find_gen: 0,
+            biome_gen: 0,
+            find_after_scan: false,
+            _max_y_sub: None,
         }
     }
 
@@ -182,6 +227,7 @@ impl Shell {
                         let mut open_first = false;
                         let mut focus_player = None;
                         let mut switch_dimension = false;
+                        let mut run_find = false;
                         for event in events {
                             match event {
                                 WorldEvent::Roots { entries, error } => {
@@ -213,6 +259,56 @@ impl Shell {
                                         changed = true;
                                     }
                                 }
+                                WorldEvent::Biomes {
+                                    generation,
+                                    biomes,
+                                    error,
+                                } => {
+                                    let state = &mut this.maps.world;
+                                    if generation != state.biome_gen {
+                                        continue;
+                                    }
+                                    state.biomes_loading = false;
+                                    changed = true;
+                                    let after_scan = state.find_after_scan;
+                                    state.find_after_scan = false;
+                                    match error {
+                                        Some(error) => state.find_status = Some(error),
+                                        None => {
+                                            state.biomes = biomes;
+                                            state.biome_index =
+                                                (!state.biomes.is_empty()).then_some(0);
+                                            state.find_status = if state.biomes.is_empty() {
+                                                Some(t!("worldPreview.noBiomes").to_string())
+                                            } else {
+                                                None
+                                            };
+                                            run_find = after_scan && !state.biomes.is_empty();
+                                        }
+                                    }
+                                }
+                                WorldEvent::Find {
+                                    generation,
+                                    hit,
+                                    status,
+                                    error,
+                                } => {
+                                    let state = &mut this.maps.world;
+                                    if generation != state.find_gen {
+                                        continue;
+                                    }
+                                    state.find_busy = false;
+                                    state.find_status = error.or(status);
+                                    state.find_hit = hit;
+                                    changed = true;
+                                    if let Some((x, z)) = hit {
+                                        state.view.set_camera(MapCamera {
+                                            x: x as f32,
+                                            z: z as f32,
+                                            scale: state.view.camera().scale.max(0.5),
+                                        });
+                                    }
+                                }
                                 WorldEvent::Players {
                                     generation,
                                     players,
@@ -232,15 +328,12 @@ impl Shell {
                                             .retain(|uuid| available.contains(uuid));
                                     } else {
                                         state.player_selection_seeded = true;
-                                        state.selected_players = if state.players.len() <= 5 {
-                                            available
-                                        } else {
-                                            state
-                                                .players
-                                                .first()
-                                                .map(|player| HashSet::from([player.uuid.clone()]))
-                                                .unwrap_or_default()
-                                        };
+                                        state.selected_players = state
+                                            .players
+                                            .iter()
+                                            .take(5)
+                                            .map(|player| player.uuid.clone())
+                                            .collect();
                                     }
                                     if focus && !state.players.is_empty() {
                                         let player = state.players[0].clone();
@@ -266,6 +359,9 @@ impl Shell {
                         if let Some((x, z)) = focus_player {
                             this.maps.world.view.focus_on(x, z, 1.0);
                             cx.notify();
+                        }
+                        if run_find {
+                            this.worldmap_find(cx);
                         }
                         if changed {
                             cx.notify();
@@ -333,6 +429,7 @@ impl Shell {
         }
         state.info = Some(info);
         self.worldmap_reload_regions(cx);
+        self.worldmap_reset_max_y_slider(cx);
         self.worldmap_load_players(root, false, cx);
     }
 
@@ -346,6 +443,15 @@ impl Shell {
         state.max_y = info.max_y;
         state.min_y = info.min_y;
         state.seed = info.seed.clone();
+        state.biomes.clear();
+        state.biome_index = None;
+        state.biomes_loading = false;
+        state.find_status = None;
+        state.find_busy = false;
+        state.show_slime = false;
+        state.find_after_scan = false;
+        state.find_open = false;
+        state.find_hit = None;
         state.hover = None;
         state.error = None;
         let dimensions = info.dimensions.clone();
@@ -357,7 +463,53 @@ impl Shell {
             return;
         }
         self.worldmap_reload_regions(cx);
+        self.worldmap_reset_max_y_slider(cx);
         self.worldmap_load_players(root, true, cx);
+    }
+
+    /// 按当前世界高度重建 max Y 滑块；值变化只更新文案，释放后才重置瓦片。
+    fn worldmap_reset_max_y_slider(&mut self, cx: &mut Context<Self>) {
+        let state = &mut self.maps.world;
+        state.max_y_slider = None;
+        state._max_y_sub = None;
+        let Some(info) = state.info.as_ref() else {
+            return;
+        };
+        let min = info.min_y as f32;
+        let max = info.max_y as f32;
+        let current = state.max_y.clamp(info.min_y, info.max_y);
+        state.max_y = current;
+        let slider = cx.new(|_| {
+            SliderState::new()
+                .min(min)
+                .max(max)
+                .step(1.)
+                .default_value(current as f32)
+        });
+        let sub = cx.subscribe(&slider, |this, _, event: &SliderEvent, cx| {
+            let (value, release) = match event {
+                SliderEvent::Change(value) => (value, false),
+                SliderEvent::Release(value) => (value, true),
+            };
+            let SliderValue::Single(value) = value else {
+                return;
+            };
+            let next = value.round() as i32;
+            let Some(info) = this.maps.world.info.as_ref() else {
+                return;
+            };
+            let next = next.clamp(info.min_y, info.max_y);
+            if next == this.maps.world.max_y && !release {
+                return;
+            }
+            this.maps.world.max_y = next;
+            if release {
+                this.maps.world.view.reset();
+            }
+            cx.notify();
+        });
+        state.max_y_slider = Some(slider);
+        state._max_y_sub = Some(sub);
     }
 
     /// 读取玩家列表；`focus` 仅用于世界首次打开（单人时自动定位）。
@@ -389,10 +541,6 @@ impl Shell {
         let state = &mut self.maps.world;
         if state.selected_players.remove(&uuid) {
             cx.notify();
-            return;
-        }
-        if state.selected_players.len() >= 5 {
-            self.show_toast(t!("worldPreview.playerLimit").to_string(), cx);
             return;
         }
         state.selected_players.insert(uuid);
@@ -427,21 +575,20 @@ impl Shell {
             return;
         };
         state.dimension = dimension;
+        state.biomes.clear();
+        state.biome_index = None;
+        state.biomes_loading = false;
+        state.find_status = None;
+        state.find_busy = false;
+        state.show_slime = false;
+        state.find_mode = 0;
+        state.find_after_scan = false;
+        state.find_hit = None;
         state.hover = None;
         self.worldmap_reload_regions(cx);
-    }
-
-    pub(crate) fn worldmap_step_max_y(&mut self, delta: i32, cx: &mut Context<Self>) {
-        let state = &mut self.maps.world;
-        let lower = state.info.as_ref().map_or(state.min_y, |info| info.min_y);
-        let upper = state.info.as_ref().map_or(state.max_y, |info| info.max_y);
-        let next = (state.max_y + delta).clamp(lower, upper);
-        if next == state.max_y {
-            return;
+        if self.maps.world.find_open && self.maps.world.find_mode == 0 {
+            self.worldmap_ensure_biomes(cx);
         }
-        state.max_y = next;
-        state.view.reset();
-        cx.notify();
     }
 
     pub(crate) fn worldmap_toggle_mod_colors(&mut self, cx: &mut Context<Self>) {
@@ -459,6 +606,154 @@ impl Shell {
     pub(crate) fn worldmap_toggle_chunk_borders(&mut self, cx: &mut Context<Self>) {
         self.maps.world.chunk_borders = !self.maps.world.chunk_borders;
         cx.notify();
+    }
+
+    pub(crate) fn worldmap_set_find_mode(&mut self, mode: usize, cx: &mut Context<Self>) {
+        let state = &mut self.maps.world;
+        state.find_mode = mode;
+        state.show_slime = mode == 1;
+        state.find_status = None;
+        state.find_busy = false;
+        state.find_gen = state.find_gen.wrapping_add(1);
+        if mode == 0 {
+            self.worldmap_ensure_biomes(cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn worldmap_set_biome(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.maps.world.biome_index = Some(index);
+        cx.notify();
+    }
+
+    pub(crate) fn worldmap_ensure_biomes(&mut self, cx: &mut Context<Self>) {
+        let state = &mut self.maps.world;
+        if state.biomes_loading || !state.biomes.is_empty() {
+            return;
+        }
+        let Some(root) = state.root_path() else {
+            return;
+        };
+        let dimension = state.dimension.clone();
+        let max_y = state.max_y;
+        state.biome_gen = state.biome_gen.wrapping_add(1);
+        let generation = state.biome_gen;
+        state.biomes_loading = true;
+        state.find_status = Some(t!("worldPreview.scanning").to_string());
+        let tx = state.event_tx.clone();
+        cx.notify();
+        elytra_domain::util::spawn(async move {
+            let result =
+                tokio::task::spawn_blocking(move || list_biomes(&root, &dimension, max_y)).await;
+            let (biomes, error) = match result {
+                Ok(biomes) => (biomes, None),
+                Err(error) => (Vec::new(), Some(error.to_string())),
+            };
+            let _ = tx.send(WorldEvent::Biomes {
+                generation,
+                biomes,
+                error,
+            });
+        });
+    }
+
+    pub(crate) fn worldmap_find(&mut self, cx: &mut Context<Self>) {
+        if self.maps.world.find_busy {
+            return;
+        }
+        let Some(root) = self.maps.world.root_path() else {
+            return;
+        };
+        self.maps.world.find_hit = None;
+        let state = &self.maps.world;
+        let (cx0, cz0) = state.view.center_block();
+        if state.find_mode == 1 {
+            let Some(seed) = state.seed_value() else {
+                self.show_toast(t!("worldPreview.seedMissing").to_string(), cx);
+                return;
+            };
+            let state = &mut self.maps.world;
+            state.show_slime = true;
+            state.find_gen = state.find_gen.wrapping_add(1);
+            let generation = state.find_gen;
+            state.find_busy = true;
+            state.find_status = Some(t!("worldPreview.scanning").to_string());
+            let tx = state.event_tx.clone();
+            cx.notify();
+            elytra_domain::util::spawn(async move {
+                let list = tokio::task::spawn_blocking(move || {
+                    elytra_seedmap::find_slime_chunks_seed(seed, cx0, cz0, SLIME_SEARCH_RADIUS)
+                })
+                .await;
+                let hit = list.ok().and_then(|list| {
+                    list.first()
+                        .map(|chunk| (chunk.x * 16 + 8, chunk.z * 16 + 8))
+                });
+                let status = match hit {
+                    Some((x, z)) => Some(
+                        t!("worldPreview.foundAt", x = x.to_string(), z = z.to_string())
+                            .to_string(),
+                    ),
+                    None => Some(t!("worldPreview.noFind").to_string()),
+                };
+                let _ = tx.send(WorldEvent::Find {
+                    generation,
+                    hit,
+                    status,
+                    error: None,
+                });
+            });
+            return;
+        }
+        if state.biomes.is_empty() || state.biome_index.is_none() {
+            self.maps.world.find_after_scan = true;
+            self.worldmap_ensure_biomes(cx);
+            return;
+        }
+        let Some(biome) = state
+            .biome_index
+            .and_then(|index| state.biomes.get(index))
+            .map(|biome| biome.biome.clone())
+        else {
+            return;
+        };
+        let dimension = state.dimension.clone();
+        let max_y = state.max_y;
+        let state = &mut self.maps.world;
+        state.find_gen = state.find_gen.wrapping_add(1);
+        let generation = state.find_gen;
+        state.find_busy = true;
+        state.find_status = Some(t!("worldPreview.finding").to_string());
+        let tx = state.event_tx.clone();
+        cx.notify();
+        elytra_domain::util::spawn(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                find_biome(&root, &dimension, max_y, &biome, cx0, cz0)
+            })
+            .await;
+            let (hit, status, error) = match result {
+                Ok(Some(hit)) => (
+                    Some((hit.x, hit.z)),
+                    Some(
+                        t!(
+                            "worldPreview.foundAt",
+                            x = hit.x.to_string(),
+                            z = hit.z.to_string()
+                        )
+                        .to_string(),
+                    ),
+                    None,
+                ),
+                Ok(None) => (None, Some(t!("worldPreview.noFind").to_string()), None),
+                Err(error) => (None, None, Some(error.to_string())),
+            };
+            let _ = tx.send(WorldEvent::Find {
+                generation,
+                hit,
+                status,
+                error,
+            });
+        });
     }
 
     pub(crate) fn worldmap_hover(&mut self, block: Option<(i32, i32)>, cx: &mut Context<Self>) {
@@ -577,6 +872,20 @@ impl Shell {
         cx.notify();
     }
 
+    pub(crate) fn worldmap_toggle_players(&mut self, cx: &mut Context<Self>) {
+        self.maps.world.player_open = !self.maps.world.player_open;
+        cx.notify();
+    }
+
+    pub(crate) fn worldmap_toggle_find(&mut self, cx: &mut Context<Self>) {
+        let open = !self.maps.world.find_open;
+        self.maps.world.find_open = open;
+        if open && self.maps.world.find_mode == 0 {
+            self.worldmap_ensure_biomes(cx);
+        }
+        cx.notify();
+    }
+
     pub(crate) fn worldmap_toggle_coord(&mut self, cx: &mut Context<Self>) {
         self.maps.world.coord_open = !self.maps.world.coord_open;
         cx.notify();
@@ -595,6 +904,14 @@ impl Shell {
         state.players_loading = false;
         state.player_selection_seeded = false;
         state.player_gen = state.player_gen.wrapping_add(1);
+        state.biomes.clear();
+        state.biome_index = None;
+        state.biomes_loading = false;
+        state.find_busy = false;
+        state.find_status = None;
+        state.show_slime = false;
+        state.find_after_scan = false;
+        state.find_hit = None;
         state.hover = None;
         state.error = None;
         state.view.reset();
