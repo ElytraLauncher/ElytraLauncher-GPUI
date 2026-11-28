@@ -21,6 +21,7 @@ cargo build --release                          # 性能测量必须用 release
 
 - **格式化**：rustfmt 默认 4 空格、`max_width = 100`；改 Rust 后跑 `cargo fmt`
 - **注释**：只写代码读不出来的约束（不变量、边界、平台差异、协议），不写回归叙事
+- **导入**：`crate::` 路径必须在模块顶部 `use`，禁止写进方法体或表达式内联
 - **UI 字符串**：统一 `t!("key")`（rust-i18n），禁止裸中文；文案在 `locales/`
 - **视觉 token**：颜色/间距对齐旧仓库 `src/App.vue` 的 Grass 主题
 - **探针代码**：标注“临时”，正式化前删除；`scripts/` 为临时辅助脚本

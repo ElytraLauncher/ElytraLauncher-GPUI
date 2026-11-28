@@ -10,6 +10,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::app::community_detail::format_community_error;
 use crate::app::model::community::{
     CommunityDetailState, display_loaders, game_filter_options, loader_filter_options,
     shown_game_versions,
@@ -23,6 +24,7 @@ use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::components::loader_badge::{loader_badge, loader_label};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_datetime, fmt_size};
+use crate::ui::pages::download::DownloadTab;
 use crate::ui::theme::*;
 
 pub(super) fn card(
@@ -59,7 +61,7 @@ pub(super) fn card(
         t!("download.detail.selectVersionTooltip").to_string()
     } else if !has_download {
         t!("download.detail.noDirectDownload").to_string()
-    } else if detail.tab == crate::ui::pages::download::DownloadTab::Modpack {
+    } else if detail.tab == DownloadTab::Modpack {
         t!("download.detail.installTooltip").to_string()
     } else {
         t!("download.detail.downloadTooltip").to_string()
@@ -91,7 +93,7 @@ pub(super) fn card(
     );
 
     let mut loader_select: Option<AnyElement> = None;
-    if detail.tab == crate::ui::pages::download::DownloadTab::Mod {
+    if detail.tab == DownloadTab::Mod {
         let mut options = vec![(String::new(), t!("download.search.allLoaders").to_string())];
         options.extend(
             loader_filter_options(&detail.versions, detail.tab)
@@ -174,7 +176,7 @@ pub(super) fn card(
     let body: AnyElement = if detail.versions_loading {
         loading_line(shell, t!("download.detail.loadingVersions").to_string())
     } else if let Some(error) = &detail.versions_error {
-        let message = crate::app::community_detail::format_community_error(error);
+        let message = format_community_error(error);
         div()
             .id("cd-versions-error")
             .flex()

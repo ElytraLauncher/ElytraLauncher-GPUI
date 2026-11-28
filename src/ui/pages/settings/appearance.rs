@@ -6,6 +6,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::platform::tray;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
@@ -301,7 +302,7 @@ impl Shell {
                         rust_i18n::set_locale("zh-CN");
                     }
                 }
-                crate::platform::tray::refresh_labels();
+                tray::refresh_labels();
                 this.settings.save();
                 cx.notify();
             }),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
+use crate::app::launch::{LaunchAlert, LaunchAlertAction, LaunchAlertActionSpec};
 use crate::app::model::jdk::auto_scan;
 use crate::app::settings::download;
 use crate::ui::format::format_error_text;
@@ -126,16 +127,15 @@ impl Shell {
                                 cx,
                             );
                             if this.launch.alert.is_none() {
-                                this.launch.alert = Some(crate::app::launch::LaunchAlert {
+                                this.launch.alert = Some(LaunchAlert {
                                     title: t!("tasks.failureTitle").to_string(),
                                     summary: format!("{name}: {summary}"),
                                     detail: error.clone(),
                                     copy: format!("{name}\n{error}"),
-                                    actions: vec![crate::app::launch::LaunchAlertActionSpec {
+                                    actions: vec![LaunchAlertActionSpec {
                                         label: t!("tasks.openTaskCenter").to_string(),
                                         primary: true,
-                                        action:
-                                            crate::app::launch::LaunchAlertAction::OpenTaskCenter,
+                                        action: LaunchAlertAction::OpenTaskCenter,
                                     }],
                                 });
                             }
