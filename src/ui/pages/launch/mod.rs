@@ -49,7 +49,7 @@ impl Shell {
                     .flex_col()
                     .overflow_y_scrollbar()
                     .bg(rgba(self.palette.surface_card))
-                    .rounded_bl(px(radius::LG))
+                    .rounded_bl(self.window_corners.bottom_left)
                     .border_r_1()
                     .border_color(rgba(self.palette.border_default))
                     .px(px(spacing::N24))
@@ -84,7 +84,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .bg(rgba(self.palette.surface_page))
-                    .rounded_br(px(radius::LG))
+                    .rounded_br(self.window_corners.bottom_right)
                     .p(px(spacing::N16))
                     .on_mouse_down(
                         MouseButton::Left,

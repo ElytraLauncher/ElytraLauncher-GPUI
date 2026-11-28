@@ -30,7 +30,7 @@ impl Shell {
             .min_w(px(size::DOWNLOAD_NAV_MIN_W))
             .h_full()
             .bg(rgba(self.palette.surface_card))
-            .rounded_bl(px(radius::LG))
+            .rounded_bl(self.window_corners.bottom_left)
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N12))

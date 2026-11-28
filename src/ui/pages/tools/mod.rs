@@ -162,7 +162,7 @@ impl Shell {
                 .p(px(spacing::N20))
                 .px(px(spacing::N24))
                 .bg(rgba(self.palette.surface_page))
-                .rounded_br(px(radius::LG));
+                .rounded_br(self.window_corners.bottom_right);
             let body = if matches!(index, 5..=7) {
                 body.overflow_hidden()
             } else {
@@ -225,7 +225,7 @@ impl Shell {
             .min_w(px(220.))
             .h_full()
             .bg(rgba(self.palette.surface_card))
-            .rounded_bl(px(radius::LG))
+            .rounded_bl(self.window_corners.bottom_left)
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N12))

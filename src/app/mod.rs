@@ -20,6 +20,7 @@ use elytra_domain::launcher::model::InstanceLaunchOptions;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
+use gpui_kit::component::window_corner_radii;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::cell::RefCell;
@@ -308,6 +309,8 @@ pub(crate) struct Shell {
     pub(crate) system_dark: bool,
     pub(crate) theme_anim: u64,
     pub(crate) chevron_key: u64,
+    /// 窗口角半径：Server 装饰（Windows）为 0，由系统裁切；Client 装饰（Linux）跟随主题。
+    pub(crate) window_corners: Corners<Pixels>,
     pub(crate) hover_states: HashMap<SharedString, HoverState>,
     pub(crate) settings: Settings,
     pub(crate) jdk_list: Vec<JdkInfo>,
@@ -483,6 +486,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.window_corners = window_corner_radii(window, cx);
         let weak = cx.entity().downgrade();
         let back_listener = canvas(
             |_, _, _| {},
@@ -523,7 +527,10 @@ impl Render for Shell {
             .track_focus(&self.focus_handle)
             .font_family(ui_font_family())
             .bg(rgba(self.palette.surface_page))
-            .rounded(px(radius::LG))
+            .rounded_tl(self.window_corners.top_left)
+            .rounded_tr(self.window_corners.top_right)
+            .rounded_bl(self.window_corners.bottom_left)
+            .rounded_br(self.window_corners.bottom_right)
             .overflow_hidden()
             .text_color(rgba(self.palette.text_secondary))
             .capture_any_mouse_down(|_, window, cx| {

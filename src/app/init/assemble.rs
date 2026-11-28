@@ -222,6 +222,7 @@ impl InitData {
             tray_available,
             theme_anim: 0,
             chevron_key: 0,
+            window_corners: Corners::default(),
             hover_states: HashMap::new(),
             settings,
             jdk_list,

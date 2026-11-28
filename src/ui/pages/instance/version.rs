@@ -300,7 +300,7 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .bg(rgba(self.palette.surface_page))
-                .rounded_br(px(radius::LG))
+                .rounded_br(self.window_corners.bottom_right)
                 .child(content),
         )
         .into_any_element()

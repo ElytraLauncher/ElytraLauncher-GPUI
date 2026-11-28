@@ -366,7 +366,7 @@ impl Shell {
             .border_r_1()
             .border_color(rgba(self.palette.border_default))
             .bg(rgba(stage_bg))
-            .rounded_bl(px(radius::LG))
+            .rounded_bl(self.window_corners.bottom_left)
             .overflow_hidden()
             .child(stage_interactive)
             .into_any_element()

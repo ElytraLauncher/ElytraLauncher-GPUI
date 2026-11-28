@@ -98,8 +98,8 @@ impl Shell {
             .h(px(size::TITLEBAR))
             .px(px(spacing::N12))
             .gap(px(spacing::N16))
-            .rounded_tl(px(radius::LG))
-            .rounded_tr(px(radius::LG))
+            .rounded_tl(self.window_corners.top_left)
+            .rounded_tr(self.window_corners.top_right)
             .bg(linear_gradient(
                 135.0,
                 LinearColorStop {
