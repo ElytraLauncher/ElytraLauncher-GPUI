@@ -13,6 +13,7 @@ impl Shell {
             "version-delete" => self.version_delete_target.is_some(),
             "instance-delete" => self.instance_batch_delete.is_some(),
             "delete" => self.pending_delete.is_some(),
+            "theme-delete" => self.theme_delete_target.is_some(),
             "relay" => self.accounts.relay_confirm_open,
             "quit" => self.close_confirm_open,
             _ => false,
@@ -35,6 +36,7 @@ impl Shell {
                         "version-delete" => this.version_delete_target = None,
                         "instance-delete" => this.instance_batch_delete = None,
                         "delete" => this.pending_delete = None,
+                        "theme-delete" => this.theme_delete_target = None,
                         "relay" => this.accounts.relay_confirm_open = false,
                         "quit" => this.close_confirm_open = false,
                         _ => {}

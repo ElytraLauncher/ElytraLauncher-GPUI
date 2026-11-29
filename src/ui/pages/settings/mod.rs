@@ -76,60 +76,63 @@ impl SettingsTab {
 
 impl Shell {
     pub(crate) fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let log_tab = self.settings_tab == SettingsTab::Log;
+        let panel = match self.settings_tab {
+            SettingsTab::Launch => self.settings_launch_panel(cx),
+            SettingsTab::External => self.settings_external_panel(cx),
+            SettingsTab::Download => self.settings_download_panel(cx),
+            SettingsTab::Appearance => self.settings_appearance_panel(cx),
+            SettingsTab::Online => self.settings_online_panel(cx),
+            SettingsTab::Log => self.settings_log_panel(cx),
+            SettingsTab::About => self.settings_about_panel(cx),
+        };
+        let mut panel_wrap = div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::N16))
+            .w_full()
+            .min_w(px(0.))
+            .child(panel);
+        if log_tab {
+            panel_wrap = panel_wrap.flex_1().min_h(px(0.));
+        }
+        let mut body = div()
+            .id("settings-body")
+            .capture_any_mouse_down(|_, window, cx| {
+                window.blur(cx);
+            })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.close_all_menus(cx);
+                }),
+            )
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w(px(0.))
+            .min_h_0()
+            .h_full()
+            .bg(rgba(self.palette.surface_page))
+            .rounded_br(self.window_corners.bottom_right)
+            .px(px(spacing::N24))
+            .pt(px(size::SETTINGS_BODY_PY))
+            .pb(px(size::SETTINGS_BODY_PY));
+        body = if log_tab {
+            body.overflow_hidden()
+        } else {
+            body.overflow_y_scroll()
+        };
         div()
             .flex()
             .flex_1()
             .min_h_0()
             .h_full()
             .child(self.settings_nav(cx))
-            .child(
-                div()
-                    .id("settings-body")
-                    .capture_any_mouse_down(|_, window, cx| {
-                        window.blur(cx);
-                    })
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            this.close_all_menus(cx);
-                        }),
-                    )
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .min_h_0()
-                    .h_full()
-                    .bg(rgba(self.palette.surface_page))
-                    .rounded_br(self.window_corners.bottom_right)
-                    .px(px(spacing::N24))
-                    .pt(px(size::SETTINGS_BODY_PY))
-                    .pb(px(size::SETTINGS_BODY_PY))
-                    .overflow_y_scroll()
-                    .child(
-                        self.switch_in(
-                            SharedString::from(format!(
-                                "settings-panel-{}",
-                                self.settings_tab.key()
-                            )),
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(spacing::N16))
-                                .w_full()
-                                .min_w(px(0.))
-                                .child(match self.settings_tab {
-                                    SettingsTab::Launch => self.settings_launch_panel(cx),
-                                    SettingsTab::External => self.settings_external_panel(cx),
-                                    SettingsTab::Download => self.settings_download_panel(cx),
-                                    SettingsTab::Appearance => self.settings_appearance_panel(cx),
-                                    SettingsTab::Online => self.settings_online_panel(cx),
-                                    SettingsTab::Log => self.settings_log_panel(cx),
-                                    SettingsTab::About => self.settings_about_panel(cx),
-                                }),
-                        ),
-                    ),
-            )
+            .child(body.child(self.switch_in(
+                SharedString::from(format!("settings-panel-{}", self.settings_tab.key())),
+                panel_wrap,
+            )))
             .into_any_element()
     }
 
@@ -154,7 +157,7 @@ impl Shell {
                         this.refresh_mem_slider(cx);
                     }
                     if tab == SettingsTab::Log {
-                        this.load_launcher_log();
+                        this.load_launcher_log(cx);
                     }
                     cx.notify();
                 })

@@ -7,6 +7,7 @@ use crate::app::model::community::{
 use crate::app::model::resources::ResourceItem;
 use crate::app::model::versions::{VersionEntry, WorldEntry};
 use crate::app::settings::Settings;
+use crate::app::settings::appearance::ThemeEditor;
 use crate::app::settings::online::OnlineNodeCheck;
 use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
 use crate::ui::components::toast::toast_stack;
@@ -394,7 +395,10 @@ pub(crate) struct Shell {
     pub(crate) focus_handle: FocusHandle,
     pub(crate) palette: Palette,
     pub(crate) theme_kind: ThemeKind,
+    pub(crate) custom_theme_id: Option<String>,
     pub(crate) theme_mode: ThemeMode,
+    pub(crate) theme_editor: Option<ThemeEditor>,
+    pub(crate) theme_delete_target: Option<String>,
     pub(crate) system_dark: bool,
     pub(crate) theme_anim: u64,
     pub(crate) chevron_key: u64,
@@ -417,6 +421,7 @@ pub(crate) struct Shell {
     pub(crate) versions: Vec<VersionEntry>,
     pub(crate) sys_log: Vec<String>,
     pub(crate) log_text: Option<String>,
+    pub(crate) log_loading: bool,
     pub(crate) selected: Option<usize>,
     pub(crate) last_action: String,
     pub(crate) _subs: Vec<Subscription>,
@@ -537,6 +542,7 @@ impl Shell {
             Nav::Launch => self.launch_page(cx),
             Nav::Download => self.download_page(window, cx),
             Nav::Tasks => self.tasks_page(cx),
+            Nav::Settings if self.theme_editor.is_some() => self.custom_theme_page(cx),
             Nav::Settings => self.settings_page(cx),
             Nav::Tools => self.tools_page(cx),
             Nav::InstanceManage => self.instance_page(window, cx),
@@ -544,7 +550,9 @@ impl Shell {
         };
         // 详情页/子页与列表页共用同一个 Nav，用视图层级补进动画 key，
         // 让进入和退出详情同样播放切换过渡。
-        let view = if self.community_detail.is_some() {
+        let view = if self.theme_editor.is_some() {
+            3
+        } else if self.community_detail.is_some() {
             1
         } else if self.instance_detail {
             2
@@ -711,6 +719,7 @@ impl Render for Shell {
                 div().into_any_element()
             })
             .child(self.community_download_dialog(cx))
+            .child(self.theme_delete_dialog(window, cx))
             .child(toast_stack(self, cx))
     }
 }

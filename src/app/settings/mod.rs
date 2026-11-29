@@ -1,5 +1,6 @@
 //! 设置持久化：写入统一配置目录 `Settings.toml` 的 `[gpui]` section。
 
+pub(crate) mod appearance;
 pub(crate) mod download;
 pub(crate) mod online;
 mod preferences;
@@ -10,8 +11,9 @@ use std::path::Path;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
+use self::appearance::{CUSTOM_THEME_PREFIX, CustomTheme};
 use crate::tools::minecraft_languages_data;
-use crate::ui::theme::{ThemeKind, ThemeMode};
+use crate::ui::theme::{Palette, ThemeKind, ThemeMode};
 use elytra_domain::auth::external::{ExternalConfig as DomainExternalConfig, ExternalServer};
 use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};
 use elytra_domain::config::game_dirs as game_dirs_config;
@@ -384,6 +386,8 @@ pub struct Settings {
     #[serde(default)]
     pub theme_mode: Option<String>,
     #[serde(default)]
+    pub custom_themes: Vec<CustomTheme>,
+    #[serde(default)]
     pub game_dirs: Vec<GameDir>,
     #[serde(default)]
     pub active_dir: Option<String>,
@@ -411,6 +415,12 @@ impl Settings {
         self.locale = persist::read::<String>("locale").ok();
         self.theme = persist::read::<String>("theme").ok();
         self.theme_mode = persist::read::<String>("theme_mode").ok();
+        self.custom_themes = persist::read::<Vec<CustomTheme>>("custom_themes").unwrap_or_default();
+        if let Some(id) = self.custom_theme_id().map(str::to_owned)
+            && self.custom_theme(&id).is_none()
+        {
+            self.theme = None;
+        }
         self.auth_mode = persist::read::<String>("auth_mode").ok();
         self.launch.close_action =
             persist::read::<String>("close_action").unwrap_or_else(|_| default_close_action());
@@ -677,6 +687,11 @@ impl Settings {
                 let _ = persist::remove(key);
             }
         }
+        if self.custom_themes.is_empty() {
+            let _ = persist::remove("custom_themes");
+        } else {
+            let _ = persist::save("custom_themes", &self.custom_themes);
+        }
         let _ = persist::save("external_server", &self.external.server);
         let _ = persist::save("close_action", &self.launch.close_action);
     }
@@ -813,14 +828,80 @@ impl Settings {
     }
 
     pub fn theme_kind(&self) -> ThemeKind {
+        if let Some(theme) = self.custom_theme_id().and_then(|id| self.custom_theme(id)) {
+            return theme.kind();
+        }
         self.theme
             .as_deref()
             .map(ThemeKind::from_key)
             .unwrap_or(ThemeKind::Grass)
     }
 
+    pub fn theme_palette(&self, mode: ThemeMode) -> Palette {
+        if let Some(theme) = self.custom_theme_id().and_then(|id| self.custom_theme(id)) {
+            return theme.palette(mode);
+        }
+        *self.theme_kind().palette(mode)
+    }
+
     pub fn set_theme(&mut self, kind: ThemeKind) {
         self.theme = Some(kind.key().to_string());
+    }
+
+    pub fn custom_theme_id(&self) -> Option<&str> {
+        self.theme
+            .as_deref()
+            .filter(|id| id.starts_with(CUSTOM_THEME_PREFIX))
+    }
+
+    pub fn custom_theme(&self, id: &str) -> Option<&CustomTheme> {
+        self.custom_themes.iter().find(|theme| theme.id == id)
+    }
+
+    pub fn set_custom_theme(&mut self, id: &str) {
+        self.theme = Some(id.to_string());
+    }
+
+    pub fn next_custom_theme_id(&self) -> String {
+        let mut n = self
+            .custom_themes
+            .iter()
+            .filter_map(|theme| theme.id.strip_prefix(CUSTOM_THEME_PREFIX))
+            .filter_map(|suffix| suffix.parse::<usize>().ok())
+            .max()
+            .unwrap_or(0)
+            + 1;
+        loop {
+            let id = format!("{CUSTOM_THEME_PREFIX}{n}");
+            if self.custom_theme(&id).is_none() {
+                return id;
+            }
+            n += 1;
+        }
+    }
+
+    /// 新建或覆盖同 id 外观；调用方负责切换当前主题并持久化。
+    pub fn upsert_custom_theme(&mut self, theme: CustomTheme) {
+        match self
+            .custom_themes
+            .iter_mut()
+            .find(|existing| existing.id == theme.id)
+        {
+            Some(existing) => *existing = theme,
+            None => self.custom_themes.push(theme),
+        }
+    }
+
+    /// 删除自定义外观；若当前正在使用则回退草方块绿。
+    pub fn remove_custom_theme(&mut self, id: &str) -> bool {
+        let Some(index) = self.custom_themes.iter().position(|theme| theme.id == id) else {
+            return false;
+        };
+        self.custom_themes.remove(index);
+        if self.custom_theme_id() == Some(id) {
+            self.set_theme(ThemeKind::Grass);
+        }
+        true
     }
 
     pub fn theme_mode(&self) -> ThemeMode {

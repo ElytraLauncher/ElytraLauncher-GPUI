@@ -38,6 +38,7 @@ pub(super) struct InitData {
     pub auto_next_step_id: u64,
     pub palette: Palette,
     pub theme_kind: ThemeKind,
+    pub custom_theme_id: Option<String>,
     pub theme_mode: ThemeMode,
     pub system_dark: bool,
     pub tray_available: bool,
@@ -166,6 +167,7 @@ impl InitData {
             settings.save();
         }
         let theme_mode = settings.theme_mode();
+        let custom_theme_id = settings.custom_theme_id().map(str::to_owned);
         let system_dark = matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
@@ -180,7 +182,7 @@ impl InitData {
             }
             mode => mode,
         };
-        let palette = *theme_kind.palette(effective_mode);
+        let palette = settings.theme_palette(effective_mode);
         let versions = versions::scan_versions(&game_dir);
         let selected = (!versions.is_empty()).then_some(0);
         let jdk_list = settings.jdk.scanned.clone();
@@ -260,6 +262,7 @@ impl InitData {
             auto_next_step_id,
             palette,
             theme_kind,
+            custom_theme_id,
             theme_mode,
             system_dark,
             tray_available,

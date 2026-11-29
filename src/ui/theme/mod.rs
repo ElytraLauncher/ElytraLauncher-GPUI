@@ -6,7 +6,9 @@
 
 pub(crate) mod kit;
 
-#[derive(Clone, Copy)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Palette {
     pub brand: u32,
     pub brand_dark: u32,
@@ -446,6 +448,10 @@ pub mod size {
     pub const FORM_LABEL_W: f32 = 150.0;
     pub const SKIN_STAGE_MIN_W: f32 = 280.0;
     pub const SKIN_STAGE_MAX_W: f32 = 520.0;
+    pub const THEME_EDITOR_RAIL_MIN_W: f32 = 300.0;
+    pub const THEME_EDITOR_RAIL_MAX_W: f32 = 420.0;
+    pub const THEME_PREVIEW_SIDEBAR_MIN_W: f32 = 84.0;
+    pub const THEME_PREVIEW_SIDEBAR_MAX_W: f32 = 132.0;
     pub const LOGO_H: f32 = 30.0;
     pub const WINDOW_CONTROL: f32 = 30.0;
     pub const AVATAR: f32 = 96.0;

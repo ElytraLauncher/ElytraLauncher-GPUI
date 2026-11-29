@@ -12,8 +12,19 @@ use rust_i18n::t;
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let community_detail = self.active == Nav::Download && self.community_detail.is_some();
-        let detail = self.active.is_detail() || community_detail;
-        let detail_title = if community_detail {
+        let theme_page = self.active == Nav::Settings && self.theme_editor.is_some();
+        let detail = self.active.is_detail() || community_detail || theme_page;
+        let detail_title = if theme_page {
+            let editing = self
+                .theme_editor
+                .as_ref()
+                .is_some_and(|editor| editor.editing);
+            if editing {
+                t!("settings.appearance.editor.editTitle").to_string()
+            } else {
+                t!("settings.appearance.editor.newTitle").to_string()
+            }
+        } else if community_detail {
             self.community_detail_title()
                 .unwrap_or_else(|| t!("nav.download").to_string())
         } else if self.active == Nav::InstanceManage && self.instance_detail {
@@ -37,7 +48,9 @@ impl Shell {
             .text_color(rgba(self.palette.titlebar_fg_dim))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, _, cx| {
-                if community_detail {
+                if theme_page {
+                    this.navigate_back(cx);
+                } else if community_detail {
                     this.community_detail_back(cx);
                 } else {
                     this.active = Nav::Launch;

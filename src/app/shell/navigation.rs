@@ -12,6 +12,22 @@ impl Shell {
             return;
         }
         self.last_back = Some(now);
+        if self
+            .theme_editor
+            .as_ref()
+            .is_some_and(|editor| editor.picker_open)
+        {
+            self.theme_editor_close_picker(cx);
+            return;
+        }
+        if self.theme_editor.is_some() {
+            self.close_theme_editor(cx);
+            return;
+        }
+        if self.theme_delete_target.is_some() {
+            self.close_dialog("theme-delete", cx);
+            return;
+        }
         if self.install.loader_open {
             self.install.loader_open = false;
             self.install.loader_error = None;
@@ -91,6 +107,7 @@ impl Shell {
 
     /// 关闭全部弹出层（点击页面其他位置时调用）。
     pub(crate) fn apply_theme(&mut self, kind: ThemeKind, cx: &mut Context<Self>) {
+        self.custom_theme_id = None;
         self.theme_kind = kind;
         self.settings.set_theme(kind);
         self.settings.save();
@@ -98,11 +115,27 @@ impl Shell {
         self.transition_palette(to, cx);
     }
 
+    pub(crate) fn apply_custom_theme(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(theme) = self.settings.custom_theme(id).cloned() else {
+            return;
+        };
+        self.custom_theme_id = Some(id.to_string());
+        self.theme_kind = theme.kind();
+        self.settings.set_custom_theme(id);
+        self.settings.save();
+        let to = theme.palette(self.effective_theme_mode());
+        self.transition_palette(to, cx);
+    }
+
+    pub(crate) fn active_palette(&self, mode: ThemeMode) -> Palette {
+        self.settings.theme_palette(mode)
+    }
+
     pub(crate) fn apply_theme_mode(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
         self.theme_mode = mode;
         self.settings.set_theme_mode(mode);
         self.settings.save();
-        let to = *self.theme_kind.palette(self.effective_theme_mode());
+        let to = self.active_palette(self.effective_theme_mode());
         self.transition_palette(to, cx);
     }
 

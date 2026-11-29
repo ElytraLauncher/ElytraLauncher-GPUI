@@ -386,7 +386,15 @@ impl Shell {
             return;
         }
         let root = self.tools.aux_picker_root.get();
-        self.tools.aux_picker_pos = place_popup(anchor, root, size(px(252.), px(320.)), 8.0);
+        self.tools.aux_picker_pos = place_popup(
+            anchor,
+            root,
+            size(
+                px(crate::ui::components::color_picker::COLOR_PICKER_POPUP_W),
+                px(crate::ui::components::color_picker::COLOR_PICKER_POPUP_H),
+            ),
+            8.0,
+        );
         self.tools.aux_picker_target = Some(target);
         self.tools.aux_picker.update(cx, |picker, cx| {
             picker.set_color(color);

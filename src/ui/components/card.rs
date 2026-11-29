@@ -19,6 +19,7 @@ pub(crate) struct SectionCard {
     pub actions: Option<AnyElement>,
     pub body: AnyElement,
     pub density: CardDensity,
+    pub fill: bool,
 }
 
 impl SectionCard {
@@ -29,6 +30,7 @@ impl SectionCard {
             actions: None,
             body,
             density: CardDensity::Settings,
+            fill: false,
         }
     }
 
@@ -51,6 +53,12 @@ impl SectionCard {
         self.density = CardDensity::Compact;
         self
     }
+
+    /// 占满父级剩余高度，内容自行滚动（日志等）。
+    pub(crate) fn fill(mut self) -> Self {
+        self.fill = true;
+        self
+    }
 }
 
 pub(crate) fn section_card(shell: &Shell, spec: SectionCard) -> AnyElement {
@@ -70,6 +78,9 @@ pub(crate) fn section_card(shell: &Shell, spec: SectionCard) -> AnyElement {
         .border_1()
         .border_color(rgba(shell.palette.border_default))
         .rounded(px(card_radius));
+    if spec.fill {
+        card = card.flex_1().min_h(px(0.));
+    }
 
     if spec.title.is_some() || spec.subtitle.is_some() || spec.actions.is_some() {
         let mut text = div()

@@ -1,6 +1,10 @@
-//! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
+//! 设置页：启动器日志卡。读取在后台线程完成，避免大文件阻塞 UI。
+
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -9,8 +13,11 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card::{SectionCard, section_card};
 use crate::ui::components::controls;
-use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::theme::*;
+
+/// 只读日志尾部：大日志不整体载入内存，UI 只展示最近 200 行。
+const LOG_TAIL_BYTES: u64 = 512 * 1024;
+const LOG_TAIL_LINES: usize = 200;
 
 impl Shell {
     pub(crate) fn settings_log_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -40,8 +47,8 @@ impl Shell {
             "open-dir",
             IconName::FolderOpen,
             t!("settings.log.openDir").to_string(),
-            std::rc::Rc::new(move |this: &mut Shell, _cx: &mut Context<Shell>| {
-                let _ = std::process::Command::new("explorer").arg(&log_dir).spawn();
+            std::rc::Rc::new(move |this: &mut Shell, cx: &mut Context<Shell>| {
+                cx.open_with_system(&log_dir);
                 this.push_sys_log(
                     t!("logs.openDir", path = log_dir.display().to_string()).to_string(),
                 );
@@ -52,18 +59,20 @@ impl Shell {
             IconName::RefreshCw,
             t!("settings.log.refresh").to_string(),
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
-                this.load_launcher_log();
-                cx.notify();
+                this.load_launcher_log(cx);
             }),
         );
-        let empty_message = t!("settings.log.empty").to_string();
-        let text = self.log_text.clone().unwrap_or_else(|| {
-            if self.sys_log.is_empty() {
-                empty_message.clone()
-            } else {
-                self.sys_log.join("\n")
-            }
-        });
+        let text = if self.log_loading {
+            t!("settings.log.loading").to_string()
+        } else {
+            self.log_text.clone().unwrap_or_else(|| {
+                if self.sys_log.is_empty() {
+                    t!("settings.log.empty").to_string()
+                } else {
+                    self.sys_log.join("\n")
+                }
+            })
+        };
         let actions = div()
             .flex()
             .items_center()
@@ -72,51 +81,121 @@ impl Shell {
             .child(open_dir)
             .child(refresh)
             .into_any_element();
-        let log_view = if text.trim().is_empty() || text == empty_message {
-            empty_state(self, EmptyState::panel(empty_message, size::LOG_VIEW_MIN_H))
-        } else {
-            div()
-                .id("slog-pre")
-                .p(px(spacing::N12))
-                .max_h(px(size::LOG_VIEW_MAX_H))
-                .min_h(px(size::LOG_VIEW_MIN_H))
-                .overflow_y_scroll()
-                .on_scroll(|_, _, cx| cx.stop_propagation())
-                .bg(rgba(self.palette.surface_card))
-                .border_1()
-                .border_color(rgba(self.palette.border_default))
-                .rounded(px(radius::MD))
-                .font_family("Consolas")
-                .text_size(px(font::SM))
-                .line_height(relative(font::LH_CODE))
-                .text_color(rgba(self.palette.text_secondary))
-                .child(text)
-                .into_any_element()
-        };
+        let log_view = div()
+            .id("slog-pre")
+            .flex_1()
+            .min_h(px(size::LOG_VIEW_MIN_H))
+            .min_w(px(0.))
+            .p(px(spacing::N12))
+            .overflow_x_hidden()
+            .overflow_y_scrollbar()
+            .whitespace_normal()
+            .bg(rgba(self.palette.surface_page))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .rounded(px(radius::MD))
+            .font_family("Consolas")
+            .text_size(px(font::SM))
+            .line_height(relative(font::LH_CODE))
+            .text_color(rgba(self.palette.text_secondary))
+            .child(text)
+            .into_any_element();
         section_card(
             self,
-            SectionCard::new(div().flex().flex_col().child(log_view).into_any_element())
-                .title(t!("settings.log.title").to_string())
-                .subtitle(t!("settings.log.subtitle").to_string())
-                .actions(actions)
-                .compact(),
+            SectionCard::new(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .child(log_view)
+                    .into_any_element(),
+            )
+            .title(t!("settings.log.title").to_string())
+            .subtitle(t!("settings.log.subtitle").to_string())
+            .actions(actions)
+            .compact()
+            .fill(),
         )
     }
 }
 
 impl Shell {
-    pub(crate) fn load_launcher_log(&mut self) {
-        let path = self.game_dir.join("logs").join("elytra-launch.log");
-        let text = std::fs::read_to_string(&path).ok().or_else(|| {
-            let path = elytra_domain::util::config_dir().join("launcher.log");
-            std::fs::read_to_string(path).ok()
+    pub(crate) fn load_launcher_log(&mut self, cx: &mut Context<Self>) {
+        if self.log_loading {
+            return;
+        }
+        self.log_loading = true;
+        cx.notify();
+
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let text = read_log_tail(&elytra_domain::util::config_dir().join("launcher.log"));
+            let _ = tx.send(text);
         });
-        self.log_text = Some(text.unwrap_or_else(|| {
-            if self.sys_log.is_empty() {
-                t!("settings.log.empty").to_string()
-            } else {
-                self.sys_log.join("\n")
-            }
-        }));
+        cx.spawn(async move |this, cx| {
+            let text = rx.await.ok().flatten();
+            this.update(cx, |this, cx| {
+                this.log_loading = false;
+                this.log_text = Some(match text {
+                    Some(text) if !text.trim().is_empty() => text,
+                    _ if !this.sys_log.is_empty() => this.sys_log.join("\n"),
+                    _ => t!("settings.log.empty").to_string(),
+                });
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+/// 读取文件尾部并裁到最近 `LOG_TAIL_LINES` 行；路径缺失/不可读返回 None。
+fn read_log_tail(path: &Path) -> Option<String> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let start = len.saturating_sub(LOG_TAIL_BYTES);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut bytes = Vec::with_capacity((len - start) as usize);
+    file.read_to_end(&mut bytes).ok()?;
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+    if start > 0
+        && let Some(index) = text.find('\n')
+    {
+        text = text[index + 1..].to_string();
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let tail = lines.len().saturating_sub(LOG_TAIL_LINES);
+    Some(lines[tail..].join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_log_tail;
+
+    #[test]
+    fn log_tail_keeps_last_lines() {
+        let dir = std::env::temp_dir().join(format!("elytra-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("launcher.log");
+        let body: String = (0..250).map(|i| format!("line-{i}\n")).collect();
+        std::fs::write(&path, body).unwrap();
+        let tail = read_log_tail(&path).unwrap();
+        assert!(tail.starts_with("line-50\n"));
+        assert!(tail.ends_with("line-249"));
+        assert_eq!(tail.lines().count(), 200);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn log_tail_reads_small_file_whole() {
+        let dir = std::env::temp_dir().join(format!("elytra-log-small-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("launcher.log");
+        std::fs::write(&path, "a\nb\nc").unwrap();
+        assert_eq!(read_log_tail(&path).as_deref(), Some("a\nb\nc"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

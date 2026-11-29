@@ -118,7 +118,7 @@ fn main() {
             KeyBinding::new("escape", Escape, None),
         ]);
         let theme_mode = settings.theme_mode();
-        ui::theme::kit::sync(settings.theme_kind().palette(theme_mode), theme_mode, cx);
+        ui::theme::kit::sync(&settings.theme_palette(theme_mode), theme_mode, cx);
         platform::tray::start();
 
         // 系统“动画效果”关闭时 GPUI 会把 with_animation 渲染成终态；应用内动画独立于系统开关

@@ -15,6 +15,10 @@ pub enum PickerPart {
     Hue,
 }
 
+/// 取色器浮层尺寸（定位与自身宽度共用，避免两处硬编码）。
+pub const COLOR_PICKER_POPUP_W: f32 = 252.0;
+pub const COLOR_PICKER_POPUP_H: f32 = 320.0;
+
 pub struct AuxColorPicker {
     hsv: (f32, f32, f32),
     pub sv_bounds: Rc<Cell<Bounds<Pixels>>>,
@@ -136,11 +140,12 @@ pub fn color_picker_popup(
         })
     };
     let close = on_close.clone();
+    let picker_for_apply = picker.clone();
     let apply = {
         let on_apply = on_apply.clone();
         let on_close = on_close.clone();
         move |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
-            let color = this.tools.aux_picker.read(cx).color();
+            let color = picker_for_apply.read(cx).color();
             on_apply(this, window, cx, color);
             on_close(this, cx);
         }
@@ -153,7 +158,7 @@ pub fn color_picker_popup(
             cx.listener(|_, _, _, cx| cx.stop_propagation()),
         )
         .p(px(spacing::N10))
-        .w(px(252.))
+        .w(px(COLOR_PICKER_POPUP_W))
         .flex()
         .flex_col()
         .gap(px(spacing::N8))
