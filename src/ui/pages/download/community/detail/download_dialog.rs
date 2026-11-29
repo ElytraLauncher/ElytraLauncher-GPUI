@@ -413,13 +413,16 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
             .left_0()
             .right_0()
             .bottom_0()
+            .occlude()
             .flex()
             .items_center()
             .justify_center()
             .bg(rgba(palette.overlay))
+            .on_scroll(|_, _, cx| cx.stop_propagation())
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
                     this.close_community_download(cx);
                 }),
             )

@@ -84,12 +84,18 @@ pub(crate) fn overlay(
             .left_0()
             .right_0()
             .bottom_0()
+            .occlude()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .bg(rgba(palette.overlay))
-            .on_mouse_down(MouseButton::Left, dismiss)
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                // 遮罩必须吃下事件：dismiss 后继续冒泡会点到下层页面。
+                cx.stop_propagation();
+                dismiss(event, window, cx);
+            })
             .child(card)
             .with_animation(
                 SharedString::from(if closing {
