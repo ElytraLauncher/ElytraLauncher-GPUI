@@ -136,7 +136,7 @@ impl Shell {
             let view_w = f32::from(viewport.size.width);
             let view_h = f32::from(viewport.size.height);
             let player_markers: Vec<AnyElement> = if view_w > 0.0 && view_h > 0.0 {
-                state
+                let mut visible: Vec<_> = state
                     .players
                     .iter()
                     .filter(|player| {
@@ -148,37 +148,47 @@ impl Shell {
                         let sx = view_w / 2.0 + (player.x as f32 - camera.x) * camera.scale;
                         let sy = view_h / 2.0 + (player.z as f32 - camera.z) * camera.scale;
                         (sx >= -12.0 && sx <= view_w + 12.0 && sy >= -12.0 && sy <= view_h + 12.0)
-                            .then(|| {
+                            .then_some((player, sx, sy))
+                    })
+                    .collect();
+                visible.sort_by(|a, b| a.2.total_cmp(&b.2));
+                let mut next_label_y = f32::NEG_INFINITY;
+                visible
+                    .into_iter()
+                    .map(|(player, sx, sy)| {
+                        let label_y = sy.max(next_label_y + 4.0);
+                        next_label_y = label_y + 20.0;
+                        div()
+                            .absolute()
+                            .left(px(sx - 4.0))
+                            .top(px(sy - 4.0))
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N4))
+                            .child(
                                 div()
-                                    .absolute()
-                                    .left(px(sx - 4.0))
-                                    .top(px(sy - 4.0))
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N4))
-                                    .child(
-                                        div()
-                                            .size(px(8.))
-                                            .rounded_full()
-                                            .bg(rgba(palette.brand))
-                                            .border_1()
-                                            .border_color(rgba(palette.text_inverse)),
-                                    )
-                                    .child(
-                                        div()
-                                            .px(px(spacing::N4))
-                                            .py(px(spacing::N2))
-                                            .rounded(px(radius::XS))
-                                            .border_1()
-                                            .border_color(rgba(palette.border_default))
-                                            .bg(rgba(palette.overlay))
-                                            .text_size(px(font::XXS))
-                                            .text_color(rgba(palette.text_primary))
-                                            .whitespace_nowrap()
-                                            .child(player.name.clone()),
-                                    )
-                                    .into_any_element()
-                            })
+                                    .size(px(8.))
+                                    .rounded_full()
+                                    .bg(rgba(palette.brand))
+                                    .border_1()
+                                    .border_color(rgba(palette.text_inverse)),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .top(px(label_y - sy))
+                                    .px(px(spacing::N4))
+                                    .py(px(spacing::N2))
+                                    .rounded(px(radius::XS))
+                                    .border_1()
+                                    .border_color(rgba(palette.border_default))
+                                    .bg(rgba(palette.overlay))
+                                    .text_size(px(font::XXS))
+                                    .text_color(rgba(palette.text_inverse))
+                                    .whitespace_nowrap()
+                                    .child(player.name.clone()),
+                            )
+                            .into_any_element()
                     })
                     .collect()
             } else {
