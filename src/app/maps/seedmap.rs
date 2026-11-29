@@ -159,7 +159,11 @@ impl Shell {
                         continue;
                     }
                     this.update(cx, |this, cx| {
-                        if this.maps.seedmap.view.apply_outcomes(batch) {
+                        let (changed, removed) = this.maps.seedmap.view.apply_outcomes(batch);
+                        for image in removed {
+                            cx.drop_image(image, None);
+                        }
+                        if changed {
                             cx.notify();
                         }
                     })
@@ -275,7 +279,9 @@ impl Shell {
             }
         };
         let state = &mut self.maps.seedmap;
-        state.view.reset();
+        for image in state.view.reset() {
+            cx.drop_image(image, None);
+        }
         state.view.set_camera(MapCamera {
             x: 0.0,
             z: 0.0,

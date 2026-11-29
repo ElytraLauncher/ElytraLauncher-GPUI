@@ -201,7 +201,11 @@ impl Shell {
                         continue;
                     }
                     this.update(cx, |this, cx| {
-                        if this.maps.world.view.apply_outcomes(batch) {
+                        let (changed, removed) = this.maps.world.view.apply_outcomes(batch);
+                        for image in removed {
+                            cx.drop_image(image, None);
+                        }
+                        if changed {
                             cx.notify();
                         }
                     })
@@ -559,7 +563,9 @@ impl Shell {
         let state = &mut self.maps.world;
         let regions = list_region_files(&dimension_dir(&root, &state.dimension));
         state.regions = regions;
-        state.view.reset();
+        for image in state.view.reset() {
+            cx.drop_image(image, None);
+        }
         let pairs: Vec<(i32, i32)> = state
             .regions
             .iter()
@@ -599,7 +605,9 @@ impl Shell {
     pub(crate) fn worldmap_toggle_mod_colors(&mut self, cx: &mut Context<Self>) {
         let state = &mut self.maps.world;
         state.mod_colors = !state.mod_colors;
-        state.view.reset();
+        for image in state.view.reset() {
+            cx.drop_image(image, None);
+        }
         cx.notify();
     }
 
@@ -919,7 +927,9 @@ impl Shell {
         state.find_hit = None;
         state.hover = None;
         state.error = None;
-        state.view.reset();
+        for image in state.view.reset() {
+            cx.drop_image(image, None);
+        }
         cx.notify();
     }
 

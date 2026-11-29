@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
+use crate::app::Nav;
 use crate::app::rgba_to_render_image;
 use crate::app::tools::{SEEDMAP_TAB, WORLD_MAP_TAB};
 
@@ -842,6 +843,28 @@ impl MapsState {
             seedmap: seedmap::SeedMapState::new(),
             world: world::WorldMapState::new(player_search),
         }
+    }
+
+    /// 离开工具箱或切到其他页签时释放对应瓦片；返回需从 sprite atlas 移除的图片。
+    /// `tool_prev` 仍在退场动画中时先保留，动画结束后下一帧再释放。
+    pub(crate) fn release_hidden(
+        &self,
+        active: Nav,
+        tools_tab: usize,
+        tool_prev: Option<usize>,
+    ) -> Vec<Arc<RenderImage>> {
+        let seedmap_visible =
+            active == Nav::Tools && (tools_tab == SEEDMAP_TAB || tool_prev == Some(SEEDMAP_TAB));
+        let world_visible = active == Nav::Tools
+            && (tools_tab == WORLD_MAP_TAB || tool_prev == Some(WORLD_MAP_TAB));
+        let mut images = Vec::new();
+        if !seedmap_visible {
+            images.extend(self.seedmap.view.release());
+        }
+        if !world_visible {
+            images.extend(self.world.view.release());
+        }
+        images
     }
 }
 
