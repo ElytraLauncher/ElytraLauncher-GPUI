@@ -145,6 +145,8 @@ pub(crate) struct WaitingTask {
 pub(crate) struct TaskTarget {
     pub game_dir: PathBuf,
     pub scope: TaskScope,
+    /// 提交任务时已存在的同作用域版本目录；终态清理只删此后新建的目录。
+    pub(crate) existing_versions: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -154,33 +156,56 @@ pub(crate) enum TaskScope {
     VersionPrefix(String),
 }
 
+/// 版本目录名是否落在任务作用域内。
+pub(crate) fn version_in_scope(scope: &TaskScope, version_id: &str) -> bool {
+    match scope {
+        TaskScope::Version(target) => target == version_id,
+        TaskScope::VersionPrefix(prefix) => {
+            version_id == prefix
+                || version_id
+                    .strip_prefix(prefix)
+                    .is_some_and(|suffix| suffix.starts_with('-') || suffix.starts_with('_'))
+        }
+    }
+}
+
 impl TaskTarget {
     pub(crate) fn version(game_dir: PathBuf, version: String) -> Self {
+        let scope = TaskScope::Version(version);
+        let existing_versions = existing_versions(&game_dir, &scope);
         Self {
             game_dir,
-            scope: TaskScope::Version(version),
+            scope,
+            existing_versions,
         }
     }
 
     pub(crate) fn version_prefix(game_dir: PathBuf, prefix: String) -> Self {
+        let scope = TaskScope::VersionPrefix(prefix);
+        let existing_versions = existing_versions(&game_dir, &scope);
         Self {
             game_dir,
-            scope: TaskScope::VersionPrefix(prefix),
+            scope,
+            existing_versions,
         }
     }
 
-    fn matches(&self, game_dir: &Path, version_id: &str) -> bool {
-        self.game_dir == game_dir
-            && match &self.scope {
-                TaskScope::Version(target) => target == version_id,
-                TaskScope::VersionPrefix(prefix) => {
-                    version_id == prefix
-                        || version_id
-                            .strip_prefix(prefix)
-                            .is_some_and(|suffix| suffix.starts_with('-'))
-                }
-            }
+    pub(crate) fn matches(&self, game_dir: &Path, version_id: &str) -> bool {
+        self.game_dir == game_dir && version_in_scope(&self.scope, version_id)
     }
+}
+
+/// 当前 `versions/` 下已存在且匹配作用域的目录名。
+fn existing_versions(game_dir: &Path, scope: &TaskScope) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(game_dir.join("versions")) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|id| version_in_scope(scope, id))
+        .collect()
 }
 
 /// 版本下载任务（后台线程写入进度；UI 轮询刷新）。
@@ -225,6 +250,8 @@ pub(crate) struct Shell {
     pub(crate) tools: tools::ToolsState,
     pub(crate) skin: skin::SkinState,
     pub(crate) install: install::InstallState,
+    /// 本地整合包与既有实例冲突时等待用户选择更新/新建。
+    pub(crate) modpack_choice: Option<install::modpack::ModpackChoice>,
     pub(crate) interrupted_tasks: Vec<elytra_domain::task::store::InterruptedJob>,
     pub(crate) interrupted_loading: bool,
     pub(crate) toast: toast::ToastState,
@@ -665,6 +692,7 @@ impl Render for Shell {
             } else {
                 div().into_any_element()
             })
+            .child(self.modpack_choice_dialog(window, cx))
             .child(if self.launch.alert.is_some() {
                 self.launch_alert_dialog(window, cx)
             } else {

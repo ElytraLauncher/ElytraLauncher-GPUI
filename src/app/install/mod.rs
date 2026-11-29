@@ -1,5 +1,6 @@
 use super::*;
 
+mod cleanup;
 pub(crate) mod community;
 mod loader;
 pub(crate) mod modpack;

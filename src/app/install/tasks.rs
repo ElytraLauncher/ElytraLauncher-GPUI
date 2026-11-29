@@ -106,6 +106,7 @@ impl Shell {
                 let alive = this
                     .update(cx, |this, cx| {
                         let mut failures = Vec::new();
+                        let mut cleanups = Vec::new();
                         for task in &this.install.tasks {
                             if task.error_notified.load(Ordering::Relaxed)
                                 || task.paused.load(Ordering::Relaxed)
@@ -117,6 +118,13 @@ impl Shell {
                             {
                                 task.error_notified.store(true, Ordering::Relaxed);
                                 failures.push((task.title.clone(), error));
+                                cleanups.push((task.target.clone(), task.task_id.clone()));
+                            }
+                        }
+                        // 失败收口：领域任务通常自删新建目录；这里兜底宿主侧提前失败/清理路径未登记。
+                        for (target, task_id) in cleanups {
+                            if let Some(target) = target {
+                                target.spawn_cleanup_created(task_id);
                             }
                         }
                         for (name, error) in failures {
@@ -214,7 +222,7 @@ impl Shell {
             JobSpec::ModpackInstall(spec) => {
                 store::remove_snapshot(&task_id);
                 self.install.tasks.remove(index);
-                self.start_modpack_install(spec.request, name, cx);
+                self.start_modpack_install(spec.request, name, None, cx);
             }
             JobSpec::Repair { version_dir_name } => {
                 store::remove_snapshot(&task_id);
@@ -249,6 +257,10 @@ impl Shell {
         if let Some(task_id) = task.task_id.as_deref() {
             store::remove_snapshot(task_id);
         }
+        // 放弃暂停任务：清掉本次任务新建的半成品版本目录（已有实例保留）。
+        if let Some(target) = task.target.clone() {
+            target.spawn_cleanup_created(None);
+        }
         self.show_toast(t!("tasks.dismissed", name = task.title).to_string(), cx);
         cx.notify();
     }
@@ -260,12 +272,21 @@ impl Shell {
         let task = self.install.tasks.remove(index);
         task.cancel
             .store(true, std::sync::atomic::Ordering::Relaxed);
-        if let Some(task_id) = task.task_id.as_deref() {
-            if task.paused.load(std::sync::atomic::Ordering::Relaxed) {
+        let task_id = task.task_id.clone();
+        let paused = task.paused.load(std::sync::atomic::Ordering::Relaxed);
+        let cancelled = if paused {
+            if let Some(task_id) = task_id.as_deref() {
                 store::remove_snapshot(task_id);
-            } else {
-                global().cancel(task_id);
             }
+            true
+        } else if let Some(task_id) = task_id.as_deref() {
+            // 返回 false 说明任务已自行收口（可能刚好完成），此时不能删产物。
+            global().cancel(task_id)
+        } else {
+            true
+        };
+        if cancelled && let Some(target) = task.target.clone() {
+            target.spawn_cleanup_created(task_id);
         }
         self.show_toast(t!("tasks.cancelled", name = task.title).to_string(), cx);
         cx.notify();
@@ -365,7 +386,7 @@ impl Shell {
                 }
                 JobSpec::ModpackInstall(spec) => {
                     store::remove_snapshot(&job.id);
-                    self.start_modpack_install(spec.request, name, cx);
+                    self.start_modpack_install(spec.request, name, None, cx);
                     restored += 1;
                 }
             }

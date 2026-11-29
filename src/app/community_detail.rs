@@ -553,8 +553,9 @@ impl Shell {
                 size: file.file_size,
             },
             icon_url: project.icon_url,
+            target: elytra_domain::game::modpack::ModpackTarget::Auto,
         };
-        self.start_modpack_install(request, title, cx);
+        self.start_modpack_install(request, title, None, cx);
     }
 
     fn begin_community_mod_download(

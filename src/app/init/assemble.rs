@@ -73,6 +73,7 @@ impl InitData {
             tools,
             skin,
             install,
+            modpack_choice: None,
             interrupted_tasks: Vec::new(),
             interrupted_loading: false,
             toast: Default::default(),

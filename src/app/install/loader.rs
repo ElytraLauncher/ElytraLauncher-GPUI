@@ -142,7 +142,9 @@ impl Shell {
             loader = loader_label
         )
         .to_string();
-        let dir_name = format!("{mc}-{kind}-{loader}");
+        let base_dir = format!("{mc}-{kind}-{loader}");
+        let dir_name =
+            elytra_domain::game::version::dir::resolve_version_dir(&self.game_dir, &base_dir).0;
         let loader_kind = match kind.as_str() {
             "quilt" => LoaderKind::Quilt,
             "forge" => LoaderKind::Forge,
