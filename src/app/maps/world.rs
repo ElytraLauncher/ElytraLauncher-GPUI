@@ -18,6 +18,7 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::app::maps::{MapCamera, MapFit, MapView, TileOutcome};
+use crate::app::tools::WORLD_MAP_TAB;
 use crate::ui::format::format_error_text;
 use elytra_map::players::{MapPlayer, load_players};
 
@@ -458,7 +459,9 @@ impl Shell {
         state.info = Some(info);
         if dimensions.is_empty() {
             state.regions.clear();
-            state.view.reset();
+            for image in state.view.reset() {
+                cx.drop_image(image, None);
+            }
             cx.notify();
             return;
         }
@@ -504,7 +507,9 @@ impl Shell {
             }
             this.maps.world.max_y = next;
             if release {
-                this.maps.world.view.reset();
+                for image in this.maps.world.view.reset() {
+                    cx.drop_image(image, None);
+                }
             }
             cx.notify();
         });
@@ -844,7 +849,7 @@ impl Shell {
                 self.maps.world.roots = entries;
                 self.maps.world.selected = Some(0);
                 self.active = crate::app::Nav::Tools;
-                self.tools_tab = 7;
+                self.tools_tab = WORLD_MAP_TAB;
                 self.worldmap_open_selected(cx);
             }
             Ok(_) => self.show_toast(t!("tools.worldpreview.noWorlds").to_string(), cx),

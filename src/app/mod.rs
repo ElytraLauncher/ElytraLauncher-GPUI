@@ -527,6 +527,12 @@ pub(crate) fn auto_memory_range() -> (u32, u32) {
 
 impl Shell {
     pub(crate) fn content(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        for image in self
+            .maps
+            .release_hidden(self.active, self.tools_tab, self.tool_prev)
+        {
+            cx.drop_image(image, None);
+        }
         let page = match self.active {
             Nav::Launch => self.launch_page(cx),
             Nav::Download => self.download_page(window, cx),

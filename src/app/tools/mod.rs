@@ -4,6 +4,10 @@ use crate::tools::give::{enchant_name, hex_to_section_x, localized};
 use crate::tools::{command, give_data, nbt, nbt_data};
 use crate::ui::components::color_picker::AuxColorPicker;
 
+/// 地图类页签下标；与 `src/ui/pages/tools` 的 `TOOLS` 顺序一致。
+pub(crate) const SEEDMAP_TAB: usize = 6;
+pub(crate) const WORLD_MAP_TAB: usize = 7;
+
 /// 占位文案没有布局宽度信息，按字符显示宽度做保守换行/截断。
 fn placeholder_units(ch: char) -> usize {
     if ch.is_ascii() { 1 } else { 2 }

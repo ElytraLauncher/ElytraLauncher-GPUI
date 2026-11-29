@@ -15,6 +15,7 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
 use crate::app::rgba_to_render_image;
+use crate::app::tools::{SEEDMAP_TAB, WORLD_MAP_TAB};
 
 /// 单块瓦片覆盖的方块边长（elytra-map region 与 elytra-seedmap 瓦片一致）。
 pub(crate) const TILE_BLOCKS: f32 = 512.0;
@@ -329,13 +330,36 @@ impl MapView {
         self.pending.lock().unwrap().len()
     }
 
-    /// 清空缓存并作废在途瓦片；相机由调用方重置。
-    pub(crate) fn reset(&self) {
+    /// 清空缓存并作废在途瓦片；返回需要从 sprite atlas 移除的图片。
+    pub(crate) fn reset(&self) -> Vec<Arc<RenderImage>> {
         self.generation.fetch_add(1, Ordering::Relaxed);
-        self.tiles.borrow_mut().clear();
+        self.fit.set(None);
+        self.take_tiles()
+    }
+
+    /// 离开地图页时释放瓦片；无缓存时不做任何事，可每帧安全调用。
+    pub(crate) fn release(&self) -> Vec<Arc<RenderImage>> {
+        if self.tiles.borrow().is_empty()
+            && self.order.borrow().is_empty()
+            && self.pending.lock().unwrap().is_empty()
+        {
+            return Vec::new();
+        }
+        self.generation.fetch_add(1, Ordering::Relaxed);
+        self.fit.set(None);
+        self.take_tiles()
+    }
+
+    fn take_tiles(&self) -> Vec<Arc<RenderImage>> {
+        let images = self
+            .tiles
+            .borrow_mut()
+            .drain()
+            .map(|(_, tile)| tile.image)
+            .collect();
         self.order.borrow_mut().clear();
         self.pending.lock().unwrap().clear();
-        self.fit.set(None);
+        images
     }
 
     pub(crate) fn request_fit(&self, fit: MapFit) {
@@ -565,9 +589,13 @@ impl MapView {
         ));
     }
 
-    pub(crate) fn apply_outcomes(&self, outcomes: impl IntoIterator<Item = TileOutcome>) -> bool {
+    pub(crate) fn apply_outcomes(
+        &self,
+        outcomes: impl IntoIterator<Item = TileOutcome>,
+    ) -> (bool, Vec<Arc<RenderImage>>) {
         let current = self.generation();
         let mut changed = false;
+        let mut removed = Vec::new();
         let mut tiles = self.tiles.borrow_mut();
         let mut order = self.order.borrow_mut();
         for outcome in outcomes {
@@ -579,19 +607,23 @@ impl MapView {
                 continue;
             }
             if let Some(tile) = outcome.tile {
-                if tiles.insert(outcome.key, tile).is_none() {
+                if let Some(old) = tiles.insert(outcome.key, tile) {
+                    removed.push(old.image);
+                } else {
                     order.push_back(outcome.key);
                 }
                 while tiles.len() > self.capacity {
                     let Some(oldest) = order.pop_front() else {
                         break;
                     };
-                    tiles.remove(&oldest);
+                    if let Some(old) = tiles.remove(&oldest) {
+                        removed.push(old.image);
+                    }
                 }
                 changed = true;
             }
         }
-        changed
+        (changed, removed)
     }
 
     fn request(&self, key: TileKey, source: &TileSource) {
@@ -810,5 +842,48 @@ impl MapsState {
             seedmap: seedmap::SeedMapState::new(),
             world: world::WorldMapState::new(player_search),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui_kit::RenderImage;
+
+    use super::{MapTile, MapView, TileKey};
+
+    #[test]
+    fn release_clears_tiles_and_returns_images() {
+        let (view, _outcomes) = MapView::new(0.1, 4.0, 4);
+        let key = TileKey {
+            rx: 0,
+            rz: 0,
+            lod: 0,
+        };
+        let image = Arc::new(RenderImage::new(vec![image::Frame::new(
+            image::RgbaImage::new(1, 1),
+        )]));
+        view.tiles.borrow_mut().insert(
+            key,
+            MapTile {
+                image: image.clone(),
+                slime: Vec::new(),
+                structures: Vec::new(),
+            },
+        );
+        view.order.borrow_mut().push_back(key);
+
+        let generation = view.generation();
+        let released = view.release();
+        assert_eq!(released.len(), 1, "释放应返回缓存图片");
+        assert!(Arc::ptr_eq(&released[0], &image), "返回的应是瓦片原图");
+        assert_eq!(view.generation(), generation + 1, "释放应作废在途瓦片");
+        assert!(view.tiles.borrow().is_empty(), "释放应清空瓦片缓存");
+        assert!(view.order.borrow().is_empty(), "释放应清空 LRU 顺序");
+
+        let generation = view.generation();
+        assert!(view.release().is_empty(), "空缓存重复释放应为 no-op");
+        assert_eq!(view.generation(), generation, "空缓存不应推进代际");
     }
 }
