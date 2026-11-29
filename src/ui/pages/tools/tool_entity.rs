@@ -532,7 +532,7 @@ impl Shell {
                         div()
                             .flex_1()
                             .min_w(px(0.))
-                            .child(Textarea::new(&self.tools.entity_extra).h(px(52.))),
+                            .child(Textarea::new(&self.tools.entity_extra)),
                     )
                     .into_any_element(),
             );

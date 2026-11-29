@@ -1114,7 +1114,7 @@ rawPlaceholderLegacy = "Extra NBT (e.g. CustomModelData:7)"
 fullCommand = "Full command (%{range})"
 commandCopied = "Command copied"
 outputEmpty = "(fill in parameters to generate)"
-pasteHint = "The fragment can be pasted into villager-trade custom NBT and similar NBT fields"
+pasteHint = "The full command is ready to run; the fragment can be pasted into villager-trade custom NBT or the command generator's extra NBT"
 legacyTagHint = "Legacy item stacks keep custom data inside tag; pasting into /give extracts the inner part"
 legacyItemHint = "Before 1.13, flattened item IDs/Damage are used; unmapped or later-added items are unavailable"
 attributeHint = "Attribute modifiers use random UUIDs/ids so identical modifiers do not stack"
@@ -1172,7 +1172,7 @@ copied = "Command copied"
 outputEmpty = "(fill in parameters to generate)"
 
 [tools.command.defs.give]
-desc = "Give an item to a player (paste modifiers from the item NBT builder)"
+desc = "Give an item; paste a full item stack or component data from the Item NBT builder"
 [tools.command.defs.give.fields]
 item = "Item"
 count = "Count"
@@ -1181,7 +1181,7 @@ nbt = "Extra NBT"
 
 [tools.command.defs.give.placeholders]
 item = "Search items…"
-nbt = "Use component/NBT syntax (e.g. custom_model_data=7 or CustomModelData:7); use Item NBT Generator for full customization"
+nbt = "Component/NBT syntax (e.g. custom_model_data=7); a full item stack from the Item NBT builder also works"
 [tools.command.defs.summon.placeholders]
 nbt = "Entity NBT (e.g. {NoAI:1b}; paste villager trade tool output for a full villager)"
 [tools.command.defs.gamerule.placeholders]

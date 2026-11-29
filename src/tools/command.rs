@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::tools::command_data::{GAMERULES, NamedEntry, POTION_EFFECTS};
 use crate::tools::gamerule_data;
-use crate::tools::give::{localized, normalize_fragment};
+use crate::tools::give::{components_to_command, localized, normalize_fragment, parse_item_stack};
 use crate::tools::nbt_data::SUMMON_ENTITIES;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -319,23 +319,39 @@ pub fn build(
 ) -> String {
     match command.id {
         "give" => {
+            let count = clamp_num(number(values, "count", 1.0), 1.0, 99.0);
+            let extra = normalize_fragment(text(values, "nbt"));
+            // 粘贴完整物品栈时以栈内 id/数量为准，直接生成可执行指令。
+            if let Some(stack) = parse_item_stack(&extra) {
+                let stack_count = stack
+                    .count
+                    .map(|value| i64::from(value).clamp(1, 99))
+                    .unwrap_or(count);
+                let item = ns(&stack.id);
+                if let Some(components) = stack.components {
+                    return format!("/give @p {item}[{components}] {stack_count}");
+                }
+                if stack.legacy_tags.is_some() {
+                    return format!("/summon item ~ ~ ~ {{Item:{{{extra}}}}}");
+                }
+                return format!("/give @p {item} {stack_count}");
+            }
             let item = text(values, "item").trim();
             if item.is_empty() {
                 return String::new();
             }
-            let count = clamp_num(number(values, "count", 1.0), 1.0, 99.0);
-            let extra = normalize_fragment(text(values, "nbt"));
             let head = format!("/give @p {}", ns(item));
             if extra.is_empty() {
                 return format!("{head} {count}");
             }
-            let as_components = extra.starts_with('"') || has_top_level_equals(&extra);
-            let wrapped = if as_components {
-                format!("[{extra}]")
-            } else {
-                format!("{{{extra}}}")
-            };
-            format!("{head}{wrapped} {count}")
+            if extra.starts_with('"') || has_top_level_equals(&extra) {
+                return format!("{head}[{}] {count}", components_to_command(&extra));
+            }
+            // 旧版 NBT 无法进入现代 /give，改用掉落物形式，与物品 NBT 生成器一致。
+            format!(
+                "/summon item ~ ~ ~ {{Item:{{id:\"{}\",Count:{count}b,tag:{{{extra}}}}}}}",
+                ns(item)
+            )
         }
         "summon" => {
             let entity = text(values, "entity").trim();
@@ -402,5 +418,67 @@ pub fn build(
             }
         }
         _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tools::give::{EnchantInput, ItemMods, build_trade_item};
+
+    fn give_def() -> &'static CommandDef {
+        COMMANDS.iter().find(|def| def.id == "give").unwrap()
+    }
+
+    fn build_give(item: &str, nbt: &str) -> String {
+        let mut values = HashMap::new();
+        values.insert("item".to_string(), item.to_string());
+        values.insert("count".to_string(), "1".to_string());
+        values.insert("nbt".to_string(), nbt.to_string());
+        build(give_def(), &values, &HashMap::new())
+    }
+
+    fn mods() -> ItemMods {
+        ItemMods {
+            enchantments: vec![EnchantInput {
+                id: "sharpness".to_string(),
+                level: 5,
+            }],
+            ..ItemMods::default()
+        }
+    }
+
+    #[test]
+    fn give_accepts_pasted_modern_stack() {
+        let stack = build_trade_item("diamond_sword", 1, &mods(), "1.21.2-1.21.4", "");
+        assert_eq!(
+            build_give("stone", &stack),
+            r#"/give @p minecraft:diamond_sword[minecraft:enchantments={levels:{"minecraft:sharpness":5}}] 1"#
+        );
+    }
+
+    #[test]
+    fn give_accepts_component_fragment_with_quoted_key() {
+        assert_eq!(
+            build_give("diamond_sword", r#""minecraft:custom_model_data":7"#),
+            r#"/give @p minecraft:diamond_sword[minecraft:custom_model_data=7] 1"#
+        );
+    }
+
+    #[test]
+    fn give_turns_legacy_nbt_into_item_drop() {
+        assert_eq!(
+            build_give("diamond_sword", "CustomModelData:7"),
+            r#"/summon item ~ ~ ~ {Item:{id:"minecraft:diamond_sword",Count:1b,tag:{CustomModelData:7}}}"#
+        );
+    }
+
+    #[test]
+    fn give_accepts_pasted_legacy_stack() {
+        let stack = build_trade_item("diamond_sword", 1, &mods(), "1.19-1.20.4", "");
+        assert_eq!(
+            build_give("stone", &stack),
+            format!("/summon item ~ ~ ~ {{Item:{stack}}}")
+        );
     }
 }

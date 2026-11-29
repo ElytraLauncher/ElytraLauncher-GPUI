@@ -188,7 +188,7 @@ impl Shell {
                         Some(area) => div()
                             .flex_1()
                             .min_w(px(0.))
-                            .child(Textarea::new(area).h(px(52.)))
+                            .child(Textarea::new(area))
                             .into_any_element(),
                         None => div().into_any_element(),
                     }

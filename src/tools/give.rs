@@ -214,13 +214,14 @@ fn modern_components(mods: &ItemMods, version: &str, for_book: bool) -> Vec<(Str
     }
     let name = mods.custom_name.trim();
     if !name.is_empty() || !mods.color_code.is_empty() {
-        parts.push((
-            "custom_name".to_string(),
-            format!(
-                "'\"{}\"'",
-                json_str(&format!("{}{}", mods.color_code, name))
-            ),
-        ));
+        let text = format!("{}{}", mods.color_code, name);
+        // 1.21.5 起文本组件直接用 SNBT，不再包一层 JSON 字符串。
+        let value = if max >= 21.5 {
+            format!("{{text:\"{}\"}}", json_str(&text))
+        } else {
+            format!("'\"{}\"'", json_str(&text))
+        };
+        parts.push(("custom_name".to_string(), value));
     }
     let lore: Vec<&str> = mods
         .lore
@@ -231,7 +232,13 @@ fn modern_components(mods: &ItemMods, version: &str, for_book: bool) -> Vec<(Str
     if !lore.is_empty() {
         let items = lore
             .iter()
-            .map(|line| format!("'\"{}\"'", json_str(line)))
+            .map(|line| {
+                if max >= 21.5 {
+                    format!("{{text:\"{}\"}}", json_str(line))
+                } else {
+                    format!("'\"{}\"'", json_str(line))
+                }
+            })
             .collect::<Vec<_>>()
             .join(",");
         parts.push(("lore".to_string(), format!("[{items}]")));
@@ -525,6 +532,191 @@ pub fn check_fragment(raw: &str) -> Option<String> {
     None
 }
 
+/// 顶层字符位置（跳过引号与括号内部）；`last` 取最后一个匹配。
+fn find_top_level(text: &str, needle: char, last: bool) -> Option<usize> {
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut found = None;
+    for (index, ch) in text.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if let Some(q) = quote {
+            if ch == '\\' {
+                escaped = true;
+            } else if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => quote = Some(ch),
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth -= 1,
+            _ if ch == needle && depth == 0 => {
+                if !last {
+                    return Some(index);
+                }
+                found = Some(index);
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// 按顶层逗号切分（忽略引号与括号内部的逗号）。
+fn split_top_level(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut start = 0;
+    for (index, ch) in text.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if let Some(q) = quote {
+            if ch == '\\' {
+                escaped = true;
+            } else if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => quote = Some(ch),
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(&text[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+fn unquote(text: &str) -> &str {
+    let text = text.trim();
+    let bytes = text.as_bytes();
+    if bytes.len() >= 2 {
+        let quote = bytes[0];
+        if (quote == b'"' || quote == b'\'') && bytes[bytes.len() - 1] == quote {
+            return &text[1..text.len() - 1];
+        }
+    }
+    text
+}
+
+/// 拆出 `键=值` / `键:值`；命名空间 ID 的冒号留在键里，取最后一个顶层冒号。
+fn split_entry(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim();
+    if let Some(index) = find_top_level(text, '=', false) {
+        return Some((&text[..index], &text[index + 1..]));
+    }
+    let index = find_top_level(text, ':', true)?;
+    Some((&text[..index], &text[index + 1..]))
+}
+
+fn braced_body(text: &str) -> Option<&str> {
+    let text = text.trim();
+    text.strip_prefix('{')?.strip_suffix('}')
+}
+
+fn numeric_prefix(text: &str) -> &str {
+    let text = text.trim();
+    let end = text
+        .char_indices()
+        .find(|(_, ch)| !(ch.is_ascii_digit() || *ch == '-'))
+        .map(|(index, _)| index)
+        .unwrap_or(text.len());
+    &text[..end]
+}
+
+/// 组件/NBT 映射内文 → `/give` 组件列表（去键引号，`:` 改 `=`）。
+pub fn components_to_command(raw: &str) -> String {
+    let body = normalize_fragment(raw);
+    if body.is_empty() {
+        return String::new();
+    }
+    split_top_level(&body)
+        .into_iter()
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| match split_entry(entry) {
+            Some((key, value)) => format!("{}={}", unquote(key), value.trim()),
+            None => entry.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// 完整物品栈片段（`{id,count,components}` / `{id,Count,tag}`）的浅解析结果。
+#[derive(Clone, Debug, Default)]
+pub struct ParsedItemStack {
+    pub id: String,
+    pub count: Option<u32>,
+    /// 已转换为 `/give` 组件列表语法的内文。
+    pub components: Option<String>,
+    pub legacy_tags: Option<String>,
+    pub damage: Option<i32>,
+}
+
+pub fn parse_item_stack(raw: &str) -> Option<ParsedItemStack> {
+    let body = normalize_fragment(raw);
+    if body.is_empty() {
+        return None;
+    }
+    let mut stack = ParsedItemStack::default();
+    for entry in split_top_level(&body) {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let Some((key, value)) = split_entry(entry) else {
+            continue;
+        };
+        let key = unquote(key);
+        let value = value.trim();
+        match key {
+            "id" => {
+                let id = unquote(value);
+                stack.id = id.strip_prefix("minecraft:").unwrap_or(id).to_string();
+            }
+            "count" | "Count" => {
+                stack.count = numeric_prefix(value).parse::<u32>().ok();
+            }
+            "components" => {
+                if let Some(inner) = braced_body(value) {
+                    let components = components_to_command(inner);
+                    if !components.is_empty() {
+                        stack.components = Some(components);
+                    }
+                }
+            }
+            "tag" => {
+                if let Some(inner) = braced_body(value) {
+                    let tags = inner.trim();
+                    if !tags.is_empty() {
+                        stack.legacy_tags = Some(tags.to_string());
+                    }
+                }
+            }
+            "Damage" => {
+                stack.damage = numeric_prefix(value).parse::<i32>().ok();
+            }
+            _ => {}
+        }
+    }
+    (!stack.id.is_empty()).then_some(stack)
+}
+
 /// 交易物品槽：modern `{id,count,components:{...}}` / legacy `{id,Count,Damage,tag:{...}}`。
 pub fn build_trade_item(id: &str, count: u32, mods: &ItemMods, version: &str, raw: &str) -> String {
     let count = count.clamp(1, 64);
@@ -580,26 +772,43 @@ pub fn build_trade_item(id: &str, count: u32, mods: &ItemMods, version: &str, ra
 /// 1.13–1.20.4 的 /give 不支持 NBT，改用掉落物形式。
 pub fn build_give_command(id: &str, count: u32, mods: &ItemMods, version: &str) -> String {
     let count = count.clamp(1, 64);
-    let fragment = build_trade_item(id, count, mods, version, "");
+    let for_book = id == "enchanted_book";
     if is_modern(version) {
-        let components = fragment
-            .find(",components:{")
-            .map(|pos| fragment[pos + ",components:{".len()..fragment.len() - 1].to_string());
-        return match components {
-            Some(components) => format!("/give @p minecraft:{id}[{components}]"),
-            None => format!("/give @p minecraft:{id}"),
+        let mut components = modern_components(mods, version, for_book)
+            .into_iter()
+            .map(|(key, value)| format!("{key}={value}"))
+            .collect::<Vec<_>>();
+        let raw = components_to_command(&mods.raw_modern);
+        if !raw.is_empty() {
+            components.push(raw);
+        }
+        let list = if components.is_empty() {
+            String::new()
+        } else {
+            format!("[{}]", components.join(","))
         };
+        let count = if count == 1 {
+            String::new()
+        } else {
+            format!(" {count}")
+        };
+        return format!("/give @p minecraft:{id}{list}{count}");
     }
     if max_version(version) <= 12.2 {
         let (legacy_id, damage) = legacy_item_ref(id, version);
-        let tag = fragment
-            .find(",tag:{")
-            .map(|pos| fragment[pos + ",tag:{".len()..fragment.len() - 1].to_string());
-        return match tag {
-            Some(tag) => format!("/give @p minecraft:{legacy_id} {count} {damage} {{{tag}}}"),
-            None => format!("/give @p minecraft:{legacy_id} {count} {damage}"),
+        let mut tags = legacy_tags(mods, version, for_book);
+        let raw = normalize_fragment(&mods.raw_legacy);
+        if !raw.is_empty() {
+            tags.push(raw);
+        }
+        let tag = if tags.is_empty() {
+            String::new()
+        } else {
+            format!(" {{{}}}", tags.join(","))
         };
+        return format!("/give @p minecraft:{legacy_id} {count} {damage}{tag}");
     }
+    let fragment = build_trade_item(id, count, mods, version, "");
     format!("/summon item ~ ~ ~ {{Item:{fragment}}}")
 }
 
@@ -615,4 +824,91 @@ pub fn hex_to_section_x(hex: &str) -> Option<String> {
         out.push(ch.to_ascii_lowercase());
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mods() -> ItemMods {
+        ItemMods {
+            custom_name: "Test".to_string(),
+            enchantments: vec![EnchantInput {
+                id: "sharpness".to_string(),
+                level: 5,
+            }],
+            unbreakable: true,
+            ..ItemMods::default()
+        }
+    }
+
+    #[test]
+    fn modern_command_uses_component_list_without_extra_brace() {
+        let command = build_give_command("diamond_sword", 1, &mods(), "1.21.2-1.21.4");
+        assert_eq!(
+            command,
+            r#"/give @p minecraft:diamond_sword[enchantments={levels:{"minecraft:sharpness":5}},unbreakable={},custom_name='"Test"']"#
+        );
+    }
+
+    #[test]
+    fn modern_command_uses_snbt_text_components_since_1_21_5() {
+        let mods = ItemMods {
+            custom_name: "Test".to_string(),
+            lore: vec!["Line".to_string()],
+            ..ItemMods::default()
+        };
+        let command = build_give_command("stick", 1, &mods, "1.21.5+");
+        assert_eq!(
+            command,
+            r#"/give @p minecraft:stick[custom_name={text:"Test"},lore=[{text:"Line"}]]"#
+        );
+    }
+
+    #[test]
+    fn modern_command_accepts_legacy_nbt_style_raw_components() {
+        let mods = ItemMods {
+            raw_modern: r#""minecraft:custom_model_data":7"#.to_string(),
+            ..ItemMods::default()
+        };
+        let command = build_give_command("stick", 1, &mods, "1.21.2-1.21.4");
+        assert_eq!(
+            command,
+            r#"/give @p minecraft:stick[minecraft:custom_model_data=7]"#
+        );
+    }
+
+    #[test]
+    fn legacy_command_has_one_tag_pair() {
+        let command = build_give_command("diamond_sword", 1, &mods(), "1.12.2");
+        assert_eq!(
+            command,
+            r#"/give @p minecraft:diamond_sword 1 0 {ench:[{id:16s,lvl:5s}],Unbreakable:1b,display:{Name:'{"text":"Test"}'}}"#
+        );
+    }
+
+    #[test]
+    fn stack_parser_reads_modern_and_legacy_fragments() {
+        let modern = build_trade_item("diamond_sword", 1, &mods(), "1.21.2-1.21.4", "");
+        let parsed = parse_item_stack(&modern).expect("modern stack");
+        assert_eq!(parsed.id, "diamond_sword");
+        assert_eq!(parsed.count, Some(1));
+        assert_eq!(
+            parsed.components.as_deref(),
+            Some(
+                r#"minecraft:enchantments={levels:{"minecraft:sharpness":5}},minecraft:unbreakable={},minecraft:custom_name='"Test"'"#
+            )
+        );
+
+        let legacy = build_trade_item("diamond_sword", 1, &mods(), "1.19-1.20.4", "");
+        let parsed = parse_item_stack(&legacy).expect("legacy stack");
+        assert_eq!(parsed.id, "diamond_sword");
+        assert_eq!(parsed.count, Some(1));
+        assert_eq!(
+            parsed.legacy_tags.as_deref(),
+            Some(
+                r#"Enchantments:[{id:"minecraft:sharpness",lvl:5}],Unbreakable:1b,display:{Name:'{"text":"Test"}'}"#
+            )
+        );
+    }
 }

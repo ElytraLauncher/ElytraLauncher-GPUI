@@ -403,7 +403,7 @@ impl Shell {
                         div()
                             .flex_1()
                             .min_w(px(0.))
-                            .child(Textarea::new(&self.tools.give_lore).h(px(56.))),
+                            .child(Textarea::new(&self.tools.give_lore)),
                     )
                     .into_any_element(),
             );
@@ -775,7 +775,7 @@ impl Shell {
                                     .text_color(rgba(palette.text_secondary))
                                     .child(t!("tools.give.rawNbt").to_string()),
                             )
-                            .child(div().flex_1().min_w(px(0.)).child(raw_area.h(px(52.)))),
+                            .child(div().flex_1().min_w(px(0.)).child(raw_area)),
                     )
                     .child(if let Some(error) = raw_error {
                         div()

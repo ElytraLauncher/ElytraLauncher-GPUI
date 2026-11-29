@@ -190,6 +190,7 @@ impl ToolsState {
                             key,
                             cx.new(|cx| {
                                 TextareaState::new(window, cx)
+                                    .auto_grow(2, 8)
                                     .placeholder(wrap_textarea_placeholder(placeholder.clone()))
                             }),
                         );
@@ -227,11 +228,12 @@ impl ToolsState {
         let entity_sell = cx.new(|cx| InputState::new(window, cx).placeholder("emerald"));
         let entity_sell_count = cx.new(|cx| InputState::new(window, cx).default_value("1"));
         let entity_max_uses = cx.new(|cx| InputState::new(window, cx).default_value("8"));
-        let entity_extra = cx.new(|cx| {
-            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
-                t!("tools.entity.extraPlaceholder").to_string(),
-            ))
-        });
+        let entity_extra =
+            cx.new(|cx| {
+                TextareaState::new(window, cx).auto_grow(2, 8).placeholder(
+                    wrap_textarea_placeholder(t!("tools.entity.extraPlaceholder").to_string()),
+                )
+            });
         let give_default_item = give_data::GIVE_ITEMS
             .iter()
             .position(|item| item.id == "stone")
@@ -249,24 +251,27 @@ impl ToolsState {
             InputState::new(window, cx)
                 .placeholder(t!("tools.give.customNamePlaceholder").to_string())
         });
-        let give_lore = cx.new(|cx| {
-            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
-                t!("tools.give.lorePlaceholder").to_string(),
-            ))
-        });
+        let give_lore =
+            cx.new(|cx| {
+                TextareaState::new(window, cx).auto_grow(2, 8).placeholder(
+                    wrap_textarea_placeholder(t!("tools.give.lorePlaceholder").to_string()),
+                )
+            });
         let give_hex = cx.new(|cx| InputState::new(window, cx).placeholder("#RRGGBB".to_string()));
         let give_enchant_level = cx.new(|cx| InputState::new(window, cx).default_value("1"));
         let give_attribute_amount = cx.new(|cx| InputState::new(window, cx).default_value("1"));
-        let give_raw_modern = cx.new(|cx| {
-            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
-                t!("tools.give.rawPlaceholderModern").to_string(),
-            ))
-        });
-        let give_raw_legacy = cx.new(|cx| {
-            TextareaState::new(window, cx).placeholder(wrap_textarea_placeholder(
-                t!("tools.give.rawPlaceholderLegacy").to_string(),
-            ))
-        });
+        let give_raw_modern =
+            cx.new(|cx| {
+                TextareaState::new(window, cx).auto_grow(2, 8).placeholder(
+                    wrap_textarea_placeholder(t!("tools.give.rawPlaceholderModern").to_string()),
+                )
+            });
+        let give_raw_legacy =
+            cx.new(|cx| {
+                TextareaState::new(window, cx).auto_grow(2, 8).placeholder(
+                    wrap_textarea_placeholder(t!("tools.give.rawPlaceholderLegacy").to_string()),
+                )
+            });
         let tool_status_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t!("tools.status.addressPlaceholder").to_string())

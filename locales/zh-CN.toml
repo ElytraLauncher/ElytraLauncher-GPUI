@@ -1114,7 +1114,7 @@ rawPlaceholderLegacy = "附加 NBT（如 CustomModelData:7）"
 fullCommand = "完整指令（%{range}）"
 commandCopied = "指令已复制"
 outputEmpty = "（配置后生成）"
-pasteHint = "片段可直接粘贴到村民交易的「自定义 NBT」等 NBT 场景"
+pasteHint = "完整指令可直接运行；片段可粘贴到村民交易的自定义 NBT，或指令生成器的附加 NBT"
 legacyTagHint = "旧版物品栈的自定义数据位于 tag 内；粘贴到 /give 附加段时会自动提取内层"
 legacyItemHint = "1.13 前使用扁平化前物品 ID/Damage；未映射或该版本之后新增的物品不可用"
 attributeHint = "属性修饰符使用随机 UUID/id，避免同属性修饰不叠加"
@@ -1171,7 +1171,7 @@ copied = "指令已复制"
 outputEmpty = "（填写参数后生成）"
 
 [tools.command.defs.give]
-desc = "给予玩家物品（附加段可贴「物品 NBT 生成」的修饰内容）"
+desc = "给予玩家物品；可直接粘贴「物品 NBT 生成」的完整物品栈或组件内文"
 [tools.command.defs.give.fields]
 item = "物品"
 count = "数量"
@@ -1180,7 +1180,7 @@ nbt = "附加 NBT"
 
 [tools.command.defs.give.placeholders]
 item = "搜索物品…"
-nbt = "按组件/NBT 语法书写（如 custom_model_data=7 或 CustomModelData:7）；完整修饰用「物品 NBT 生成」"
+nbt = "按组件/NBT 语法书写（如 custom_model_data=7）；也可直接粘贴「物品 NBT 生成」的完整物品栈"
 [tools.command.defs.summon.placeholders]
 nbt = "实体 NBT（如 {NoAI:1b}；村民整套 NBT 可贴村民交易工具的产物）"
 [tools.command.defs.gamerule.placeholders]
