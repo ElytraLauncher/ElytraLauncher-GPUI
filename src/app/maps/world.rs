@@ -930,6 +930,7 @@ impl Shell {
         for image in state.view.reset() {
             cx.drop_image(image, None);
         }
+        self.maps.reset_world_caches();
         cx.notify();
     }
 

@@ -835,6 +835,8 @@ fn render_tile(job: &TileRequest) -> Option<MapTile> {
 pub(crate) struct MapsState {
     pub(crate) seedmap: seedmap::SeedMapState,
     pub(crate) world: world::WorldMapState,
+    /// 世界预览是否用过全局 region/群系解析缓存；退出时清一次。
+    world_cache_dirty: Cell<bool>,
 }
 
 impl MapsState {
@@ -842,7 +844,13 @@ impl MapsState {
         Self {
             seedmap: seedmap::SeedMapState::new(),
             world: world::WorldMapState::new(player_search),
+            world_cache_dirty: Cell::new(false),
         }
+    }
+
+    fn clear_world_caches(&self) {
+        self.world_cache_dirty.set(false);
+        elytra_map::clear_world_caches();
     }
 
     /// 离开工具箱或切到其他页签时释放对应瓦片；返回需从 sprite atlas 移除的图片。
@@ -863,8 +871,18 @@ impl MapsState {
         }
         if !world_visible {
             images.extend(self.world.view.release());
+            if self.world_cache_dirty.replace(false) {
+                elytra_map::clear_world_caches();
+            }
+        } else {
+            self.world_cache_dirty.set(true);
         }
         images
+    }
+
+    /// 清空世界预览及核心 map 的解析缓存（世界预览“清空”按钮）。
+    pub(crate) fn reset_world_caches(&self) {
+        self.clear_world_caches();
     }
 }
 
