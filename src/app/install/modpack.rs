@@ -290,28 +290,70 @@ impl Shell {
         cx.notify();
     }
 
-    /// 选择框结果：update=true 复用现有实例，false 强制新建 `_n`。
+    /// 选择框结果：update=true 复用现有实例，false 强制新建 `_n`；先播收起动画再提交。
     pub(crate) fn resolve_modpack_choice(&mut self, update: bool, cx: &mut Context<Self>) {
-        let Some(mut choice) = self.modpack_choice.take() else {
+        if self.modpack_choice.is_none() || self.dialog_closing.is_some() {
             return;
-        };
-        let (target, scope) = if update {
-            if choice.matched == ModpackMatchKind::Source {
-                // 同源复用走 Auto，让领域按标记把实例名更新到新包名。
-                (ModpackTarget::Auto, choice.inspection.display_name.clone())
-            } else {
-                (
-                    ModpackTarget::Existing {
-                        dir_name: choice.existing.clone(),
-                    },
-                    choice.existing.clone(),
-                )
-            }
-        } else {
-            (ModpackTarget::New, choice.inspection.display_name.clone())
-        };
-        choice.request.target = target;
-        self.launch_modpack_install(choice.request, choice.title, Some(scope), cx);
+        }
+        self.dialog_closing = Some("modpack-choice");
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.dialog_closing != Some("modpack-choice") {
+                    return;
+                }
+                this.dialog_closing = None;
+                let Some(mut choice) = this.modpack_choice.take() else {
+                    cx.notify();
+                    return;
+                };
+                let (target, scope) = if update {
+                    if choice.matched == ModpackMatchKind::Source {
+                        // 同源复用走 Auto，让领域按标记把实例名更新到新包名。
+                        (ModpackTarget::Auto, choice.inspection.display_name.clone())
+                    } else {
+                        (
+                            ModpackTarget::Existing {
+                                dir_name: choice.existing.clone(),
+                            },
+                            choice.existing.clone(),
+                        )
+                    }
+                } else {
+                    (ModpackTarget::New, choice.inspection.display_name.clone())
+                };
+                choice.request.target = target;
+                this.launch_modpack_install(choice.request, choice.title, Some(scope), cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// 取消选择：同样先播放收起动画。
+    pub(crate) fn cancel_modpack_choice(&mut self, cx: &mut Context<Self>) {
+        if self.modpack_choice.is_none() || self.dialog_closing.is_some() {
+            return;
+        }
+        self.dialog_closing = Some("modpack-choice");
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.dialog_closing == Some("modpack-choice") {
+                    this.dialog_closing = None;
+                    this.modpack_choice = None;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// 已存在匹配实例时让用户选择更新或新建。
@@ -376,8 +418,7 @@ impl Shell {
                 t!("download.modpackChoice.cancel").to_string(),
                 palette,
                 cx.listener(|this, _, _, cx| {
-                    this.modpack_choice = None;
-                    cx.notify();
+                    this.cancel_modpack_choice(cx);
                 }),
             ),
             ui_button(self, "modpack-choice-new", ButtonTone::Secondary, false, cx)
@@ -396,7 +437,7 @@ impl Shell {
         ];
         dialog::overlay(
             "modpack-choice",
-            false,
+            self.dialog_closing == Some("modpack-choice"),
             dialog::DialogSpec {
                 title: t!("download.modpackChoice.title").to_string().into(),
                 body,
@@ -405,8 +446,7 @@ impl Shell {
             window,
             palette,
             cx.listener(|this, _, _, cx| {
-                this.modpack_choice = None;
-                cx.notify();
+                this.cancel_modpack_choice(cx);
             }),
         )
     }

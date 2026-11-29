@@ -78,6 +78,8 @@ impl Shell {
             || self.pending_delete.is_some()
             || self.accounts.relay_confirm_open
             || self.install.loader_open
+            || self.community_download.is_some()
+            || self.modpack_choice.is_some()
             || self.dialog_closing.is_some()
     }
 

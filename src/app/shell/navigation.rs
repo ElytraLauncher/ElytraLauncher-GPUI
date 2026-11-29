@@ -39,6 +39,10 @@ impl Shell {
             self.close_all_menus(cx);
             return;
         }
+        if self.modpack_choice.is_some() {
+            self.cancel_modpack_choice(cx);
+            return;
+        }
         if self.active == Nav::Download && self.community_detail.is_some() {
             self.community_detail_back(cx);
             return;

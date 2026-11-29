@@ -109,11 +109,8 @@ impl Shell {
 
     /// 详情返回：弹栈恢复依赖链上一层；栈空则回到资源列表。弹窗打开时优先关闭弹窗。
     pub(crate) fn community_detail_back(&mut self, cx: &mut Context<Self>) {
-        if self.community_download.take().is_some() {
-            if let Some(detail) = self.community_detail.as_mut() {
-                detail.download_busy = false;
-            }
-            cx.notify();
+        if self.community_download.is_some() {
+            self.close_community_download(cx);
             return;
         }
         let Some(mut detail) = self.community_detail.take() else {
@@ -585,6 +582,7 @@ impl Shell {
             optional_open: true,
             seq: 0,
         });
+        self.community_download_closing = false;
         self.resolve_community_download_plan(true, cx);
         cx.notify();
     }
@@ -739,18 +737,36 @@ impl Shell {
     }
 
     pub(crate) fn close_community_download(&mut self, cx: &mut Context<Self>) {
-        if self
-            .community_download
-            .as_ref()
-            .is_some_and(|state| state.submitting)
+        if self.community_download_closing
+            || self
+                .community_download
+                .as_ref()
+                .is_some_and(|state| state.submitting)
         {
             return;
         }
-        self.community_download = None;
-        if let Some(detail) = self.community_detail.as_mut() {
-            detail.download_busy = false;
+        if self.community_download.is_none() {
+            return;
         }
+        self.community_download_closing = true;
         cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(160))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.community_download_closing {
+                    this.community_download_closing = false;
+                    this.community_download = None;
+                    if let Some(detail) = this.community_detail.as_mut() {
+                        detail.download_busy = false;
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub(crate) fn start_community_mod_files(&mut self, main_only: bool, cx: &mut Context<Self>) {

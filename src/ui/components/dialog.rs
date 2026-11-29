@@ -77,6 +77,18 @@ pub(crate) fn overlay(
                 .child(separator(true))
                 .children(spec.footer),
         );
+    let card = card.with_animation(
+        SharedString::from(if closing {
+            format!("dialog-card-out-{id}")
+        } else {
+            format!("dialog-card-{id}")
+        }),
+        Animation::new(motion::FAST).with_easing(motion::ease),
+        move |el, delta| {
+            let value = if closing { 1.0 - delta } else { delta };
+            el.opacity(value).mt(px(8.0 * (1.0 - value)))
+        },
+    );
     deferred(
         div()
             .absolute()
@@ -84,27 +96,31 @@ pub(crate) fn overlay(
             .left_0()
             .right_0()
             .bottom_0()
-            .occlude()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .bg(rgba(palette.overlay))
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                // 遮罩必须吃下事件：dismiss 后继续冒泡会点到下层页面。
-                cx.stop_propagation();
-                dismiss(event, window, cx);
-            })
-            .child(card)
-            .with_animation(
-                SharedString::from(if closing {
-                    format!("dialog-overlay-out-{id}")
-                } else {
-                    format!("dialog-overlay-{id}")
-                }),
-                Animation::new(motion::FAST).with_easing(motion::ease),
-                move |el, delta| el.opacity(if closing { 1.0 - delta } else { delta }),
+            .child(
+                div()
+                    .size_full()
+                    .occlude()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(palette.overlay))
+                    .on_scroll(|_, _, cx| cx.stop_propagation())
+                    .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                        // 遮罩必须吃下事件：dismiss 后继续冒泡会点到下层页面。
+                        cx.stop_propagation();
+                        dismiss(event, window, cx);
+                    })
+                    .child(card)
+                    .with_animation(
+                        SharedString::from(if closing {
+                            format!("dialog-overlay-out-{id}")
+                        } else {
+                            format!("dialog-overlay-{id}")
+                        }),
+                        Animation::new(motion::FAST).with_easing(motion::ease),
+                        move |el, delta| el.opacity(if closing { 1.0 - delta } else { delta }),
+                    ),
             ),
     )
     .into_any_element()

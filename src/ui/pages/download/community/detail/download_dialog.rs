@@ -24,6 +24,7 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
         return div().into_any_element();
     };
     let palette = shell.palette;
+    let closing = shell.community_download_closing;
     let project_name = shell
         .community_detail
         .as_ref()
@@ -405,6 +406,18 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 .child(main_only)
                 .child(download),
         );
+    let card = card.with_animation(
+        SharedString::from(if closing {
+            "community-download-card-out"
+        } else {
+            "community-download-card"
+        }),
+        Animation::new(motion::NORMAL).with_easing(motion::ease),
+        move |el, delta| {
+            let value = if closing { 1.0 - delta } else { delta };
+            el.opacity(value).mt(px(8.0 * (1.0 - value)))
+        },
+    );
 
     deferred(
         div()
@@ -413,24 +426,32 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
             .left_0()
             .right_0()
             .bottom_0()
-            .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgba(palette.overlay))
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.close_community_download(cx);
-                }),
-            )
-            .child(card)
-            .with_animation(
-                "community-download-overlay",
-                Animation::new(motion::NORMAL).with_easing(motion::ease),
-                |el, delta| el.opacity(delta),
+            .child(
+                div()
+                    .size_full()
+                    .occlude()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(palette.overlay))
+                    .on_scroll(|_, _, cx| cx.stop_propagation())
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.close_community_download(cx);
+                        }),
+                    )
+                    .child(card)
+                    .with_animation(
+                        SharedString::from(if closing {
+                            "community-download-overlay-out"
+                        } else {
+                            "community-download-overlay"
+                        }),
+                        Animation::new(motion::NORMAL).with_easing(motion::ease),
+                        move |el, delta| el.opacity(if closing { 1.0 - delta } else { delta }),
+                    ),
             ),
     )
     .into_any_element()

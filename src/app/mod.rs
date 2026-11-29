@@ -264,6 +264,7 @@ pub(crate) struct Shell {
     pub(crate) community_searches: Vec<CommunityCategoryState>,
     pub(crate) community_detail: Option<CommunityDetailState>,
     pub(crate) community_download: Option<CommunityDownloadState>,
+    pub(crate) community_download_closing: bool,
     pub(crate) community_icons: HashMap<String, Arc<RenderImage>>,
     pub(crate) community_icon_lru: RefCell<VecDeque<String>>,
     pub(crate) community_icon_pending: HashSet<String>,

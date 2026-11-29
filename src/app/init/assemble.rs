@@ -80,6 +80,7 @@ impl InitData {
             community_searches,
             community_detail: None,
             community_download: None,
+            community_download_closing: false,
             community_icons: HashMap::new(),
             community_icon_lru: RefCell::new(VecDeque::new()),
             community_icon_pending: HashSet::new(),
