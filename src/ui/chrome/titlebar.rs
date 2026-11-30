@@ -202,6 +202,7 @@ impl Shell {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, _, cx| {
             this.close_all_transient_popups(cx);
+            hover::reset_all(cx);
             this.active = nav;
             // 顶部导航永远进入页面本身；实例设置只能从版本详情进入。
             if nav == Nav::InstanceManage || nav == Nav::Launch {

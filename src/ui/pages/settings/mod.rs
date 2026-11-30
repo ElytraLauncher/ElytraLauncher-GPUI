@@ -1,5 +1,6 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
+use crate::ui::ds::hover;
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::transition;
 use gpui_kit::*;
@@ -153,6 +154,7 @@ impl Shell {
                 }
                 let element = nav_item_spec(self, spec, cx);
                 on_activate(element, cx, move |this, _, cx| {
+                    hover::reset_all(cx);
                     this.settings_tab = tab;
                     if tab == SettingsTab::Launch {
                         this.refresh_mem_slider(cx);

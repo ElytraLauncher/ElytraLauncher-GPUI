@@ -258,6 +258,7 @@ pub(crate) struct Shell {
     pub(crate) interrupted_loading: bool,
     pub(crate) toast: toast::ToastState,
     pub(crate) active: Nav,
+    pub(crate) viewport_width: f32,
     pub(crate) detail_tab: DetailTab,
     pub(crate) launch_tab: LaunchTab,
     pub(crate) game_dir: PathBuf,
@@ -582,6 +583,7 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.window_corners = window_corner_radii(window, px(radius::LG));
+        self.viewport_width = f32::from(window.viewport_size().width);
         let weak = cx.entity().downgrade();
         let back_listener = canvas(
             |_, _, _| {},

@@ -64,6 +64,7 @@ impl InitData {
                     _ => Nav::Launch,
                 }
             },
+            viewport_width: crate::ui::theme::size::WINDOW_W,
             detail_tab: DetailTab::Mods,
             launch_tab: LaunchTab::Saves,
             game_dir,

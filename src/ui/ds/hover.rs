@@ -547,3 +547,11 @@ impl HoverStyle {
             )
     }
 }
+
+/// 页面切换时清空全部 hover 状态，避免卸载元素的残留 hover 带到新页面。
+pub(crate) fn reset_all(cx: &mut App) {
+    if cx.has_global::<HoverRegistry>() {
+        cx.global_mut::<HoverRegistry>().states.clear();
+        cx.refresh_windows();
+    }
+}

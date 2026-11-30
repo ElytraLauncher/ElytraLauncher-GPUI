@@ -293,18 +293,22 @@ impl Shell {
             DetailTab::AutoTasks => self.settings_auto_tasks_page(version, cx),
             DetailTab::Upgrade => self.settings_upgrade_page(version, cx),
         };
-        transition::switch_in(
-            SharedString::from(format!("instance-settings-{}", self.detail_tab as u8)),
-            page_container("instance-settings-body", cx)
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .flex_col()
-                .rounded_br(self.window_corners.bottom_right)
-                .child(content),
-        )
-        .into_any_element()
+        div()
+            .flex_1()
+            .min_w(px(0.))
+            .h_full()
+            .child(transition::switch_in(
+                SharedString::from(format!("instance-settings-{}", self.detail_tab as u8)),
+                page_container("instance-settings-body", cx)
+                    .min_w_0()
+                    .pr(px(spacing::N8))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .rounded_br(self.window_corners.bottom_right)
+                    .child(content),
+            ))
+            .into_any_element()
     }
 
     /// 启动页刷新资源列表：同时加载当前 tab 的 Modrinth 元数据。
@@ -327,6 +331,7 @@ impl Shell {
     }
 
     pub(crate) fn open_instance_settings(&mut self, version_id: &str, cx: &mut Context<Self>) {
+        hover::reset_all(cx);
         if let Some(index) = self
             .versions
             .iter()
@@ -500,10 +505,11 @@ impl Shell {
 
         let open_dir = version_dir.clone();
         let open_kind = tab.dir_name().to_string();
+        let rail_w = (self.viewport_width * size::DETAIL_RAIL_RATIO)
+            .clamp(size::DETAIL_RAIL_MIN_W, size::DETAIL_RAIL_MAX_W);
         let rail = Surface::card()
-            .w(relative(size::DETAIL_RAIL_RATIO))
-            .min_w(px(size::DETAIL_RAIL_MIN_W))
-            .max_w(px(size::DETAIL_RAIL_MAX_W))
+            .w(px(rail_w))
+            .flex_none()
             .flex_none()
             .flex()
             .flex_col()
@@ -960,7 +966,9 @@ impl Shell {
             .px(px(spacing::N8))
             .py(px(spacing::N8))
             .rounded(px(radius::MD))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, _, window, cx| {
+                hover::reset_all(cx);
+                window.blur(cx);
                 this.active = target;
                 cx.notify();
             }))

@@ -156,6 +156,14 @@ pub(crate) struct NavColumn {
 }
 
 pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
+    let backdrop = Surface::card()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .rounded_bl(shell.window_corners.bottom_left)
+        .border_r_1();
     let surface = Surface::card()
         .flex()
         .flex_col()
@@ -164,17 +172,17 @@ pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
         .min_h_full()
         .flex_none()
         .rounded(px(0.))
-        .rounded_bl(shell.window_corners.bottom_left)
         .border_0()
-        .border_r_1()
+        .bg(rgba(color::TRANSPARENT))
         .px(px(spec.padding_x))
         .py(px(spec.padding_y))
         .children(spec.children);
     let min_width = spec.min_width.unwrap_or(size::DETAIL_NAV_MIN_W);
+    let width = (shell.viewport_width * size::DETAIL_NAV_RATIO).clamp(min_width, spec.width);
     let column = div()
-        .w(relative(size::DETAIL_NAV_RATIO))
-        .min_w(px(min_width))
-        .max_w(px(spec.width))
+        .relative()
+        .w(px(width))
+        .flex_none()
         .h_full()
         .flex_none()
         .flex()
@@ -182,10 +190,16 @@ pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
         .min_h(px(0.));
     if spec.scroll {
         column
-            .overflow_y_scrollbar()
-            .child(surface)
+            .child(backdrop)
+            .child(
+                div()
+                    .h_full()
+                    .w_full()
+                    .overflow_y_scrollbar()
+                    .child(surface),
+            )
             .into_any_element()
     } else {
-        column.child(surface).into_any_element()
+        column.child(backdrop).child(surface).into_any_element()
     }
 }

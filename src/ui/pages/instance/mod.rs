@@ -242,7 +242,8 @@ impl Shell {
             .min_w(px(0.))
             .min_h_0()
             .rounded_br(self.window_corners.bottom_right)
-            .px(px(spacing::N24))
+            .pl(px(spacing::N24))
+            .pr(px(spacing::N32))
             .py(px(spacing::N20))
             .overflow_y_scrollbar();
 
