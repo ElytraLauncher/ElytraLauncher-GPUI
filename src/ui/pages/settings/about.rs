@@ -12,12 +12,12 @@ use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card;
 use crate::ui::components::controls;
 use crate::ui::components::link::text_link;
-use crate::ui::motion::HoverConfig;
+use crate::ui::ds::surface::{Surface, interactive_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn settings_about_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let version = env!("CARGO_PKG_VERSION");
         let repo = "https://github.com/nefelibetas/ElytraLauncher";
         let issues = "https://github.com/nefelibetas/ElytraLauncher/issues";
@@ -41,47 +41,50 @@ impl Shell {
         }));
         // 更新源尚未接入：当前只展示版本。若后续写入 update_info，则在当前版本
         // label 内划掉旧版本并绿色标出新版本，label 作为更新入口。
-        let mut version_label = div()
-            .id("about-version-label")
-            .flex()
-            .items_center()
-            .gap(px(spacing::N4))
-            .px(px(spacing::N8))
-            .py(px(spacing::N2))
-            .rounded(px(radius::FULL))
-            .bg(rgba(palette.surface_hover))
-            .text_size(px(font::SM))
-            .text_color(rgba(palette.text_secondary));
-        if self.update_state == UpdateState::Available
+        let version_label = if self.update_state == UpdateState::Available
             && let Some(info) = &self.update_info
         {
-            version_label = version_label
-                .child(t!("settings.about.versionPrefix").to_string())
+            Surface::muted()
+                .flex()
+                .items_center()
+                .gap(px(spacing::N4))
+                .px(px(spacing::N8))
+                .py(px(spacing::N2))
+                .rounded(px(radius::FULL))
                 .child(
-                    div()
-                        .line_through()
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(version),
+                    Text::new(t!("settings.about.versionPrefix"))
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm)
+                        .child(
+                            Text::new(version)
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm)
+                                .line_through(),
+                        )
+                        .child(
+                            Text::new(info.latest_version.clone())
+                                .tone(TextTone::Success)
+                                .size(TextSize::Sm)
+                                .weight(FontWeight::SEMIBOLD),
+                        ),
                 )
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.success))
-                        .child(info.latest_version.clone()),
-                );
         } else {
-            version_label =
-                version_label.child(t!("settings.about.version", version = version).to_string());
-        }
-        let hero = div()
+            Surface::muted()
+                .px(px(spacing::N8))
+                .py(px(spacing::N2))
+                .rounded(px(radius::FULL))
+                .child(
+                    Text::new(t!("settings.about.version", version = version))
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm),
+                )
+        };
+        let hero = Surface::card()
             .flex()
             .items_start()
             .gap(px(spacing::N16))
             .px(px(spacing::N24))
             .py(px(spacing::N20))
-            .bg(rgba(palette.surface_card))
-            .border_1()
-            .border_color(rgba(palette.border_default))
             .rounded(px(radius::LG))
             .child(
                 img("assets/icon.png")
@@ -101,22 +104,20 @@ impl Shell {
                             .gap(px(spacing::N10))
                             .w_full()
                             .child(
-                                div()
-                                    .text_size(px(font::XXXL))
-                                    .text_color(rgba(palette.text_primary))
-                                    .child("Elytra Launcher"),
+                                Text::new("Elytra Launcher")
+                                    .tone(TextTone::Primary)
+                                    .size(TextSize::Xxxl),
                             )
                             .child(version_label)
                             .child(div().flex_1())
                             .child(update_notify),
                     )
                     .child(
-                        div()
+                        Text::new(t!("settings.about.tagline"))
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Base)
                             .mt(px(spacing::N4))
-                            .mb(px(spacing::N10))
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(t!("settings.about.tagline").to_string()),
+                            .mb(px(spacing::N10)),
                     )
                     .child(
                         div()
@@ -221,19 +222,16 @@ impl Shell {
                 .into_iter()
                 .map(|(label, url)| link_btn(label, url, cx))
                 .collect();
-            div()
-                .flex()
+            let card = if featured {
+                Surface::featured_card()
+            } else {
+                Surface::card()
+            };
+            card.flex()
                 .flex_col()
                 .gap(px(spacing::N10))
                 .px(px(spacing::N18))
                 .py(px(spacing::N16))
-                .bg(rgba(palette.surface_card))
-                .border_1()
-                .border_color(if featured {
-                    rgba(palette.brand)
-                } else {
-                    rgba(palette.border_default)
-                })
                 .rounded(px(radius::LG))
                 .child(
                     div()
@@ -249,7 +247,6 @@ impl Shell {
                                 .flex_none()
                                 .p(px(spacing::N4))
                                 .rounded(px(radius::LG))
-                                .bg(rgba(palette.surface_card))
                                 .child(img(icon).size(px(icon_size - 8.))),
                         )
                         .child(
@@ -257,38 +254,36 @@ impl Shell {
                                 .flex()
                                 .flex_col()
                                 .child(
-                                    div()
-                                        .mb(px(spacing::N4))
-                                        .text_size(px(font::LG))
-                                        .text_color(rgba(palette.text_primary))
-                                        .child(name),
+                                    Text::new(name)
+                                        .tone(TextTone::Primary)
+                                        .size(TextSize::Lg)
+                                        .mb(px(spacing::N4)),
                                 )
                                 .child(
-                                    div()
-                                        .text_size(px(font::BASE))
-                                        .line_height(relative(font::LH_RELAXED))
-                                        .text_color(rgba(palette.text_secondary))
-                                        .child(desc),
+                                    Text::new(desc)
+                                        .tone(TextTone::Secondary)
+                                        .size(TextSize::Base)
+                                        .line_height(font::LH_RELAXED),
                                 ),
                         ),
                 )
                 .child(
-                    div()
+                    Surface::muted()
                         .px(px(spacing::N10))
                         .py(px(spacing::N8))
                         .rounded(px(radius::SM))
-                        .bg(rgba(palette.surface_hover))
-                        .text_size(px(font::BASE))
-                        .line_height(relative(font::LH_RELAXED))
-                        .text_color(rgba(palette.text_primary))
-                        .child(recommend),
+                        .child(
+                            Text::new(recommend)
+                                .tone(TextTone::Primary)
+                                .size(TextSize::Base)
+                                .line_height(font::LH_RELAXED),
+                        ),
                 )
                 .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .line_height(relative(font::LH_NORMAL))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(note),
+                    Text::new(note)
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs)
+                        .line_height(font::LH_NORMAL),
                 )
                 .child(
                     div()
@@ -306,23 +301,12 @@ impl Shell {
                            url: &'static str,
                            cx: &mut Context<Shell>|
          -> AnyElement {
-            let card = self
-                .hoverable(
-                    SharedString::from(format!("ab-credit-{name}")),
-                    HoverConfig::new()
-                        .bg(palette.surface_card, palette.surface_hover)
-                        .border(palette.border_default, palette.brand)
-                        .radius(radius::SM),
-                    cx,
-                )
+            let card = interactive_card(format!("ab-credit-{name}"), cx)
                 .flex()
                 .items_start()
                 .gap(px(spacing::N10))
                 .px(px(spacing::N12))
                 .py(px(spacing::N10))
-                .border_1()
-                .border_color(rgba(palette.border_default))
-                .rounded(px(radius::SM))
                 .cursor_pointer()
                 .on_click(cx.listener(move |_this, _, _, cx| {
                     cx.open_url(url);
@@ -337,12 +321,10 @@ impl Shell {
                         .flex_none()
                         .p(px(spacing::N3))
                         .rounded(px(radius::MD))
-                        .bg(rgba(palette.surface_card))
                         .child(match icon {
                             Some(path) => img(path).size(px(size::ICON_BOX_MD)).into_any_element(),
                             None => Icon::new(IconName::Waypoints)
                                 .size(px(size::ICON_BOX))
-                                .text_color(rgba(palette.text_secondary))
                                 .into_any_element(),
                         }),
                 )
@@ -351,19 +333,13 @@ impl Shell {
                         .flex()
                         .flex_col()
                         .min_w(px(0.))
+                        .child(Text::new(name).tone(TextTone::Primary).size(TextSize::Base))
                         .child(
-                            div()
-                                .text_size(px(font::BASE))
-                                .text_color(rgba(palette.text_primary))
-                                .child(name),
-                        )
-                        .child(
-                            div()
-                                .mt(px(spacing::N2))
-                                .text_size(px(font::XS))
-                                .line_height(relative(font::LH_NORMAL))
-                                .text_color(rgba(palette.text_tertiary))
-                                .child(desc),
+                            Text::new(desc)
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Xs)
+                                .line_height(font::LH_NORMAL)
+                                .mt(px(spacing::N2)),
                         ),
                 );
             card.into_any_element()
@@ -523,35 +499,30 @@ impl Shell {
             cx,
         );
 
-        let license_card = div()
+        let license_card = Surface::card()
             .flex()
             .flex_col()
             .gap(px(spacing::N8))
             .px(px(spacing::N18))
             .py(px(spacing::N16))
-            .bg(rgba(palette.surface_card))
-            .border_1()
-            .border_color(rgba(palette.border_default))
             .rounded(px(radius::LG))
             .child(section_title(
                 t!("settings.about.license.title").to_string(),
                 None,
             ))
             .child(
-                div()
+                Text::new(t!("settings.about.license.copyright"))
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Base)
                     .flex()
                     .flex_wrap()
                     .items_baseline()
                     .gap(px(spacing::N10))
-                    .text_size(px(font::BASE))
-                    .text_color(rgba(palette.text_secondary))
                     .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(palette.text_primary))
-                            .child(t!("settings.about.license.gpl").to_string()),
-                    )
-                    .child(t!("settings.about.license.copyright").to_string()),
+                        Text::new(t!("settings.about.license.gpl"))
+                            .tone(TextTone::Primary)
+                            .weight(FontWeight::SEMIBOLD),
+                    ),
             )
             .child(
                 div()
@@ -575,18 +546,16 @@ impl Shell {
                     )),
             )
             .child(
-                div()
-                    .text_size(px(font::XS))
-                    .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("settings.about.license.icons").to_string()),
+                Text::new(t!("settings.about.license.icons"))
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Xs)
+                    .line_height(font::LH_NORMAL),
             )
             .child(
-                div()
-                    .text_size(px(font::XS))
-                    .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("settings.about.license.disclaimer").to_string()),
+                Text::new(t!("settings.about.license.disclaimer"))
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Xs)
+                    .line_height(font::LH_NORMAL),
             );
 
         div()

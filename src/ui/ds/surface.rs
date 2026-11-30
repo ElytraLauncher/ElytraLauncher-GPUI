@@ -12,6 +12,8 @@ enum SurfaceTone {
     Outline,
     Brand,
     Warning,
+    Featured,
+    Muted,
 }
 
 #[derive(IntoElement)]
@@ -61,6 +63,22 @@ impl Surface {
             style: StyleRefinement::default(),
         }
     }
+
+    pub(crate) fn featured_card() -> Self {
+        Self {
+            tone: SurfaceTone::Featured,
+            children: Vec::new(),
+            style: StyleRefinement::default(),
+        }
+    }
+
+    pub(crate) fn muted() -> Self {
+        Self {
+            tone: SurfaceTone::Muted,
+            children: Vec::new(),
+            style: StyleRefinement::default(),
+        }
+    }
 }
 
 impl ParentElement for Surface {
@@ -84,6 +102,8 @@ impl RenderOnce for Surface {
             SurfaceTone::Outline => (color::TRANSPARENT, palette.border_default),
             SurfaceTone::Brand => (palette.brand_bg, palette.brand),
             SurfaceTone::Warning => (palette.warning_bg, palette.warning),
+            SurfaceTone::Featured => (palette.surface_card, palette.brand),
+            SurfaceTone::Muted => (palette.surface_hover, color::TRANSPARENT),
         };
         div()
             .bg(rgba(bg))
@@ -93,4 +113,19 @@ impl RenderOnce for Surface {
             .children(self.children)
             .refine_style(&self.style)
     }
+}
+
+pub(crate) fn interactive_card(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+    let palette = ElytraTheme::global(cx).palette;
+    div()
+        .id(id)
+        .bg(rgba(palette.surface_card))
+        .border_1()
+        .border_color(rgba(palette.border_default))
+        .rounded(px(radius::SM))
+        .hover(move |style| {
+            style
+                .bg(rgba(palette.surface_hover))
+                .border_color(rgba(palette.brand))
+        })
 }
