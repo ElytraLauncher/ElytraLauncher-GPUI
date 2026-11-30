@@ -360,7 +360,6 @@ pub(crate) struct Shell {
     pub(crate) popup: shell::popups::PopupState,
     pub(crate) popup_anchor: HashMap<SharedString, Bounds<Pixels>>,
     pub(crate) popup_anchor_visible: HashMap<SharedString, bool>,
-    pub(crate) select_highlight: HashMap<SharedString, usize>,
     pub(crate) cf_key_input: Entity<InputState>,
     pub(crate) dl_urls_focused: bool,
     pub(crate) threads_slider: Entity<SliderState>,

@@ -5,7 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::{PopupId, Shell};
+use crate::app::Shell;
 use crate::tools::give::{check_fragment, localized, max_version};
 use crate::tools::give_data::VERSION_OPTIONS;
 use crate::tools::nbt::{
@@ -16,12 +16,12 @@ use crate::tools::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, 
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
-use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::combobox::{Combobox, ComboboxOption};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -96,43 +96,31 @@ impl Shell {
         );
 
         let selected_entity = self.entity_entry().map(|entry| entry.id);
-        let options: Vec<SearchOption> = SUMMON_ENTITIES
+        let options: Vec<ComboboxOption> = SUMMON_ENTITIES
             .iter()
-            .map(|entry| SearchOption {
-                value: entry.id.to_string(),
-                label: localized(entry.name, entry.name_en).to_string(),
-                desc: entry.id.to_string(),
+            .map(|entry| {
+                ComboboxOption::new(entry.id, localized(entry.name, entry.name_en), entry.id)
             })
             .collect();
-        let entity_picker = search_select(
-            self,
-            SearchSelect {
-                id: SharedString::from("entity-item"),
-                input: self.tools.entity_query.clone(),
-                open: self.tools.entity_open,
-                closing: self.tools.entity_closing,
-                options,
-                selected: selected_entity.map(str::to_string),
-                allow_custom: false,
-                on_open: std::rc::Rc::new(|this, cx| {
-                    if !this.open_popup(PopupId::EntityPicker, cx) {
-                        return;
-                    }
-                    this.tools.entity_open = true;
-                    this.tools.entity_closing = false;
-                    cx.notify();
-                }),
-                on_close: std::rc::Rc::new(|this, cx| this.close_entity_list(cx)),
-                on_pick: std::rc::Rc::new(|value, this, cx| {
-                    if let Some(index) = SUMMON_ENTITIES.iter().position(|entry| entry.id == value)
-                    {
-                        this.tools.entity_id = Some(index);
-                    }
-                    this.close_entity_list(cx);
-                }),
-            },
-            cx,
-        );
+        let shell = cx.entity();
+        let entity_picker = Combobox::new(
+            "entity-item",
+            &self.tools.entity_query,
+            options,
+            selected_entity.map(SharedString::from),
+        )
+        .empty_label(t!("tools.search.empty").to_string())
+        .on_pick(move |value, _window, cx| {
+            shell.update(cx, |this, cx| {
+                if let Some(index) = SUMMON_ENTITIES
+                    .iter()
+                    .position(|entry| entry.id == value.as_ref())
+                {
+                    this.tools.entity_id = Some(index);
+                }
+                cx.notify();
+            });
+        });
         let entity_section = div()
             .mb(px(spacing::N8))
             .child(field_row(

@@ -6,8 +6,6 @@ use crate::app::*;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PopupId {
-    GiveItemPicker,
-    EntityPicker,
     ColorPicker(AuxColorTarget),
     SkinPalette,
     DirMenu,
@@ -105,8 +103,6 @@ impl Shell {
     /// 关闭所有临时浮层；Modal、页面折叠区、tab 不在此列。
     pub(crate) fn close_all_transient_popups(&mut self, cx: &mut Context<Self>) {
         self.popup.active = None;
-        self.close_give_items(cx);
-        self.close_entity_list(cx);
         self.close_aux_color_picker(cx);
         self.close_skin_palette(cx);
         self.close_dir_menu(cx);

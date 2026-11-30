@@ -431,7 +431,11 @@ impl RenderOnce for Combobox {
             .trigger(trigger)
             .on_open_change({
                 let state = state.clone();
-                move |open, _, cx| {
+                let input = input.clone();
+                move |open, window, cx| {
+                    if *open {
+                        input.update(cx, |state, cx| state.select_all(window, cx));
+                    }
                     state.update(cx, |state, cx| {
                         state.open = *open;
                         if *open {

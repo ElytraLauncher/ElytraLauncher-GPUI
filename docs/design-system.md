@@ -66,8 +66,8 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 - Tooltip：短解释；HoverCard：只读补充预览；Popover：可交互上下文；Menu：命令列表；Dialog/Sheet：决策与补充工作区。
 - Escape 关闭最上层，点击遮罩关闭，焦点回到触发器。
 - 浮层不得依赖 hover 才能完成必要操作；键盘路径必须存在。
-- 标准下拉/菜单与指令生成器搜索框使用 `ds::Select` / `ds::Menu` / `ds::Combobox`，不再写入 `Shell` 的开合状态。
-- 工具页的实体/物品选择仍使用旧搜索选择器，待迁移完再删除 `select_highlight`。
+- 标准下拉/菜单与工具页全部搜索选择器使用 `ds::Select` / `ds::Menu` / `ds::Combobox`，不再写入 `Shell` 的开合状态。
+- 旧 `components::combobox` 与 `Shell.select_highlight` 已删除。
 - 边框只由元素根节点绘制；不要在 `hoverable` 外再叠加绝对定位边框层。
 
 ## 验证

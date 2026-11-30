@@ -8,7 +8,6 @@ use crate::app::Shell;
 use crate::tools::command::{self, COMMANDS, CommandDef, CommandField, FieldKind, build};
 use crate::tools::give::{enchant_name, localized};
 use crate::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
-use crate::ui::components::combobox::SearchOption;
 use crate::ui::components::controls;
 use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
@@ -81,7 +80,7 @@ impl Shell {
         &self,
         def: &CommandDef,
         field: &CommandField,
-        options: Vec<SearchOption>,
+        options: Vec<ComboboxOption>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let key = format!("{}:{}", def.id, field.key);
@@ -92,10 +91,6 @@ impl Shell {
         let selected = self.tools.command_selects.get(&key).cloned();
         let pick_key = key.clone();
         let shell = cx.entity();
-        let options = options
-            .into_iter()
-            .map(|option| ComboboxOption::new(option.value, option.label, option.desc))
-            .collect();
         let select = Combobox::new(
             SharedString::from(id),
             input,
@@ -167,10 +162,12 @@ impl Shell {
                 FieldKind::Item => {
                     let options = GIVE_ITEMS
                         .iter()
-                        .map(|item| SearchOption {
-                            value: item.id.to_string(),
-                            label: localized(item.name, item.name_en).to_string(),
-                            desc: item.id.to_string(),
+                        .map(|item| {
+                            ComboboxOption::new(
+                                item.id,
+                                localized(item.name, item.name_en),
+                                item.id,
+                            )
                         })
                         .collect();
                     self.command_search_field(def, field, options, cx)
@@ -192,14 +189,16 @@ impl Shell {
                         .map(|entries| {
                             entries
                                 .iter()
-                                .map(|entry| SearchOption {
-                                    value: entry.id.to_string(),
-                                    label: command::option_label(def.id, entry),
-                                    desc: if def.id == "gamerule" {
-                                        String::new()
-                                    } else {
-                                        entry.id.to_string()
-                                    },
+                                .map(|entry| {
+                                    ComboboxOption::new(
+                                        entry.id,
+                                        command::option_label(def.id, entry),
+                                        if def.id == "gamerule" {
+                                            String::new()
+                                        } else {
+                                            entry.id.to_string()
+                                        },
+                                    )
                                 })
                                 .collect()
                         })
@@ -209,10 +208,8 @@ impl Shell {
                 FieldKind::EnchantSearch => {
                     let options = ENCHANTMENTS
                         .iter()
-                        .map(|enchant| SearchOption {
-                            value: enchant.id.to_string(),
-                            label: enchant_name(enchant.id),
-                            desc: enchant.id.to_string(),
+                        .map(|enchant| {
+                            ComboboxOption::new(enchant.id, enchant_name(enchant.id), enchant.id)
                         })
                         .collect();
                     self.command_search_field(def, field, options, cx)

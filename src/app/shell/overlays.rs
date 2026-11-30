@@ -153,50 +153,6 @@ impl Shell {
         }
     }
 
-    /// 收起物品搜索浮层（带收起动画）。
-    pub(crate) fn close_give_items(&mut self, cx: &mut Context<Self>) {
-        if !self.tools.give_item_open {
-            return;
-        }
-        self.tools.give_item_open = false;
-        self.tools.give_item_closing = true;
-        self.popup_closed(PopupId::GiveItemPicker);
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(160))
-                .await;
-            this.update(cx, |this, cx| {
-                this.tools.give_item_closing = false;
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// 收起实体搜索浮层（带收起动画）。
-    pub(crate) fn close_entity_list(&mut self, cx: &mut Context<Self>) {
-        if !self.tools.entity_open {
-            return;
-        }
-        self.tools.entity_open = false;
-        self.tools.entity_closing = true;
-        self.popup_closed(PopupId::EntityPicker);
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(160))
-                .await;
-            this.update(cx, |this, cx| {
-                this.tools.entity_closing = false;
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     /// 启动当前实例（离线账号 + 本地已装配版本）。
     pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
         self.close_all_transient_popups(cx);

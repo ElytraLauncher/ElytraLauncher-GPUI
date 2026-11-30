@@ -6,7 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::{AuxColorTarget, PopupId, Shell};
+use crate::app::{AuxColorTarget, Shell};
 use crate::tools::give::{
     AttributeInput, EnchantInput, ItemMods, attribute_name, build_give_command, build_trade_item,
     check_fragment, enchant_name, filtered_attributes, filtered_enchantments, hex_to_section_x,
@@ -18,11 +18,11 @@ use crate::ui::components::button::{
 };
 use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
-use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
 use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, copy_button, output_block};
+use crate::ui::ds::combobox::{Combobox, ComboboxOption};
 use crate::ui::theme::*;
 
 /// Minecraft 16 色写讲码与颜色值。
@@ -139,44 +139,26 @@ impl Shell {
             .give_item
             .and_then(|index| GIVE_ITEMS.get(index))
             .map(|item| item.id);
-        let options: Vec<SearchOption> = GIVE_ITEMS
+        let options: Vec<ComboboxOption> = GIVE_ITEMS
             .iter()
-            .map(|item| SearchOption {
-                value: item.id.to_string(),
-                label: item.name.to_string(),
-                desc: item.id.to_string(),
-            })
+            .map(|item| ComboboxOption::new(item.id, item.name, item.id))
             .collect();
-        let open = self.tools.give_item_open;
-        let closing = self.tools.give_item_closing;
-        let item_picker = search_select(
-            self,
-            SearchSelect {
-                id: SharedString::from("give-item"),
-                input: self.tools.give_item_query.clone(),
-                open,
-                closing,
-                options,
-                selected: selected_item_id.map(str::to_string),
-                allow_custom: false,
-                on_open: std::rc::Rc::new(|this, cx| {
-                    if !this.open_popup(PopupId::GiveItemPicker, cx) {
-                        return;
-                    }
-                    this.tools.give_item_open = true;
-                    this.tools.give_item_closing = false;
-                    cx.notify();
-                }),
-                on_close: std::rc::Rc::new(|this, cx| this.close_give_items(cx)),
-                on_pick: std::rc::Rc::new(|value, this, cx| {
-                    if let Some(index) = GIVE_ITEMS.iter().position(|item| item.id == value) {
-                        this.tools.give_item = Some(index);
-                    }
-                    this.close_give_items(cx);
-                }),
-            },
-            cx,
-        );
+        let shell = cx.entity();
+        let item_picker = Combobox::new(
+            "give-item",
+            &self.tools.give_item_query,
+            options,
+            selected_item_id.map(SharedString::from),
+        )
+        .empty_label(t!("tools.search.empty").to_string())
+        .on_pick(move |value, _window, cx| {
+            shell.update(cx, |this, cx| {
+                if let Some(index) = GIVE_ITEMS.iter().position(|item| item.id == value.as_ref()) {
+                    this.tools.give_item = Some(index);
+                }
+                cx.notify();
+            });
+        });
         let item_section = div()
             .mb(px(spacing::N8))
             .child(field_row(
