@@ -1,6 +1,6 @@
 //! 侧栏导航项：图标 + 标题，可选描述、徽标和尾部操作。
 
-use crate::ui::ds::hover::{self, HoverRoot, HoverStyle};
+use crate::ui::ds::hover::{self, HoverRoot};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, selectable_card};
@@ -70,7 +70,8 @@ impl NavItemSpec {
 pub(crate) fn nav_item_spec(shell: &Shell, spec: NavItemSpec, cx: &Context<Shell>) -> HoverRoot {
     let has_desc = spec.desc.is_some();
     let hover_id = spec.id.clone();
-    let hover_style = HoverStyle::selectable(spec.active, cx);
+    let (hovered, _) = hover::status(hover_id.clone(), cx);
+    let brand = spec.active || hovered;
     let mut item = selectable_card(hover_id.clone(), spec.active, cx)
         .border_0()
         .flex()
@@ -82,7 +83,11 @@ pub(crate) fn nav_item_spec(shell: &Shell, spec: NavItemSpec, cx: &Context<Shell
         .focusable()
         .tab_stop(true)
         .focus_visible(|style| style.border_color(rgba(Tone::Brand.color(cx))))
-        .child(Icon::new(spec.icon).size(px(size::ICON_MD)));
+        .child(Icon::new(spec.icon).size(px(size::ICON_MD)).tone(if brand {
+            TextTone::Brand
+        } else {
+            TextTone::Tertiary
+        }));
     if !spec.active {
         item = item.bg(rgba(color::TRANSPARENT));
     }
@@ -95,14 +100,16 @@ pub(crate) fn nav_item_spec(shell: &Shell, spec: NavItemSpec, cx: &Context<Shell
                 .min_w(px(0.))
                 .gap(px(spacing::N2))
                 .child({
-                    let mut label = div().relative().child(hover::text_fade(
-                        hover_id.clone(),
-                        spec.label.into(),
-                        hover_style,
-                        font::BASE,
-                        FontWeight::MEDIUM,
-                        cx,
-                    ));
+                    let mut label = div().relative().child(
+                        Text::new(spec.label)
+                            .size(TextSize::Base)
+                            .weight(FontWeight::MEDIUM)
+                            .tone(if brand {
+                                TextTone::Brand
+                            } else {
+                                TextTone::Primary
+                            }),
+                    );
                     if spec.dot {
                         label = label.child(nav_alert_dot(shell));
                     }
@@ -118,14 +125,16 @@ pub(crate) fn nav_item_spec(shell: &Shell, spec: NavItemSpec, cx: &Context<Shell
                 ),
         );
     } else {
-        let mut label = div().relative().child(hover::text_fade(
-            hover_id,
-            spec.label.into(),
-            hover_style,
-            font::SM,
-            FontWeight::MEDIUM,
-            cx,
-        ));
+        let mut label = div().relative().child(
+            Text::new(spec.label)
+                .size(TextSize::Sm)
+                .weight(FontWeight::MEDIUM)
+                .tone(if brand {
+                    TextTone::Brand
+                } else {
+                    TextTone::Secondary
+                }),
+        );
         if spec.dot {
             label = label.child(nav_alert_dot(shell));
         }

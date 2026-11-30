@@ -38,6 +38,7 @@ impl Shell {
         };
         let left: AnyElement = if detail {
             hover::root("titlebar-back", HoverStyle::titlebar(false, cx), cx)
+                .cursor_pointer()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N6))
@@ -46,6 +47,7 @@ impl Shell {
                 .text_color(rgba(hover::titlebar_fg_dim(cx)))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    hover::reset("titlebar-back", cx);
                     if theme_page {
                         this.navigate_back(cx);
                     } else if community_detail {

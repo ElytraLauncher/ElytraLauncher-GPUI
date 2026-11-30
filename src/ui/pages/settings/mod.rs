@@ -97,7 +97,8 @@ impl Shell {
         if log_tab {
             panel_wrap = panel_wrap.flex_1().min_h(px(0.));
         }
-        let mut body = page_container("settings-body", cx)
+        let body_id = SharedString::from(format!("settings-body-{}", self.settings_tab.key()));
+        let mut body = page_container(body_id, cx)
             .capture_any_mouse_down(|_, window, cx| {
                 window.blur(cx);
             })

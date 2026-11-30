@@ -85,8 +85,6 @@ impl RenderOnce for Segmented {
             .p(px(spacing::N2))
             .rounded(px(radius::SM))
             .bg(rgba(palette.surface_page))
-            .border_1()
-            .border_color(rgba(palette.border_default))
             .children(items)
             .refine_style(&self.style)
     }

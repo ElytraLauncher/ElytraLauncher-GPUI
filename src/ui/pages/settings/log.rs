@@ -96,13 +96,15 @@ impl Shell {
                     .overflow_x_hidden()
                     .overflow_y_scrollbar()
                     .child(
-                        Text::new(text)
+                        Text::new(wrap_log_text(&text))
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .line_height(font::LH_CODE)
                             .font_family("Consolas")
                             .whitespace_normal()
-                            .w_full(),
+                            .w_full()
+                            .max_w(relative(1.0))
+                            .min_w(px(0.)),
                     ),
             )
             .into_any_element();
@@ -154,6 +156,26 @@ impl Shell {
         })
         .detach();
     }
+}
+
+/// 为超长路径/堆栈插入软换行点，避免单行撑开日志面板。
+fn wrap_log_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + text.len() / 80);
+    for (line_index, line) in text.lines().enumerate() {
+        if line_index > 0 {
+            out.push('\n');
+        }
+        let mut width = 0;
+        for ch in line.chars() {
+            if width >= 80 && !ch.is_whitespace() {
+                out.push('\u{200b}');
+                width = 0;
+            }
+            out.push(ch);
+            width += 1;
+        }
+    }
+    out
 }
 
 /// 读取文件尾部并裁到最近 `LOG_TAIL_LINES` 行；路径缺失/不可读返回 None。

@@ -209,7 +209,8 @@ impl Shell {
         let coord_sec = div()
             .flex()
             .flex_col()
-            .py(px(spacing::N12))
+            .gap(px(spacing::N8))
+            .py(px(spacing::N16))
             .child(section_heading(
                 self,
                 t!("settings.online.coordTitle").to_string(),
@@ -256,7 +257,7 @@ impl Shell {
                     .items_center()
                     .justify_end()
                     .gap(px(spacing::N8))
-                    .pt(px(spacing::N8))
+                    .pt(px(spacing::N12))
                     .child(check_nodes)
                     .child(save_nodes),
             )
@@ -291,7 +292,8 @@ impl Shell {
         let relay_sec = div()
             .flex()
             .flex_col()
-            .py(px(spacing::N12))
+            .gap(px(spacing::N8))
+            .py(px(spacing::N16))
             .child(Divider::horizontal())
             .child(section_heading(
                 self,
@@ -325,7 +327,8 @@ impl Shell {
         let motd_sec = div()
             .flex()
             .flex_col()
-            .py(px(spacing::N12))
+            .gap(px(spacing::N8))
+            .py(px(spacing::N16))
             .child(Divider::horizontal())
             .child(section_heading(
                 self,
@@ -349,7 +352,7 @@ impl Shell {
                 div()
                     .flex()
                     .justify_end()
-                    .pt(px(spacing::N8))
+                    .pt(px(spacing::N12))
                     .child(save_motd),
             );
 
@@ -376,7 +379,8 @@ impl Shell {
         let nickname_sec = div()
             .flex()
             .flex_col()
-            .py(px(spacing::N12))
+            .gap(px(spacing::N8))
+            .py(px(spacing::N16))
             .child(Divider::horizontal())
             .child(section_heading(
                 self,
@@ -394,7 +398,7 @@ impl Shell {
                 div()
                     .flex()
                     .justify_end()
-                    .pt(px(spacing::N8))
+                    .pt(px(spacing::N12))
                     .child(save_nickname),
             );
 

@@ -388,6 +388,7 @@ fn version_row(
         selected,
         cx,
     )
+    .border_0()
     .flex()
     .items_center()
     .gap(px(spacing::N10))
@@ -400,9 +401,7 @@ fn version_row(
         this.select_community_version(version_id.clone(), cx);
     }));
     if !selected {
-        row = row
-            .bg(rgba(color::TRANSPARENT))
-            .border_color(rgba(color::TRANSPARENT));
+        row = row.bg(rgba(color::TRANSPARENT));
     }
     row.child(
         div()

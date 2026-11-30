@@ -498,33 +498,10 @@ pub(crate) fn animate<E: Styled + IntoElement + 'static>(
     )
 }
 
-/// 双色文字交叉淡入：不依赖父级 text_color 继承，保证 hover 文字确实过渡。
-pub(crate) fn text_fade(
-    id: impl Into<ElementId>,
-    text: SharedString,
-    style: HoverStyle,
-    size: f32,
-    weight: FontWeight,
-    cx: &App,
-) -> impl IntoElement {
-    let id = id.into();
-    let element = element_key(&id);
-    let (hovered, key) = status(id, cx);
-    let (base, hover) = style.fg.unwrap_or_else(|| {
-        let palette = palette(cx);
-        (palette.text_primary, palette.text_primary)
-    });
-    div()
-        .text_size(px(size))
-        .font_weight(weight)
-        .text_color(rgba(if hovered { hover } else { base }))
-        .child(text)
-        .with_animation(
-            SharedString::from(format!("hover-text-{element}-{key}")),
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| {
-                let opacity = if key == 0 { 1.0 } else { delta };
-                el.opacity(opacity)
-            },
-        )
+/// 清除某个元素的 hover 状态；元素卸载/点击后调用，避免重新挂载时残留选中态。
+pub(crate) fn reset(id: impl Into<ElementId>, cx: &mut App) {
+    if cx.has_global::<HoverRegistry>() {
+        cx.global_mut::<HoverRegistry>().states.remove(&id.into());
+        cx.refresh_windows();
+    }
 }
