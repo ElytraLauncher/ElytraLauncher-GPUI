@@ -1,12 +1,11 @@
 //! 游戏目录行：名称 + 路径 + hover 菜单按钮，供实例管理左侧列表复用。
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::menu::{Menu, MenuItem, OpenHandler};
 use gpui_kit::assets::IconName;
-use gpui_kit::base::ElementExt as _;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::components::popover::track_popup_anchor;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
@@ -16,9 +15,8 @@ pub(crate) struct GameDirRowSpec {
     pub path: String,
     pub active: bool,
     pub menu_open: bool,
-    /// 目录菜单的锚点键；与菜单使用同一 id。
-    pub menu_anchor: Option<SharedString>,
-    pub menu: Option<AnyElement>,
+    pub menu_items: Vec<MenuItem>,
+    pub on_menu_open_change: Option<OpenHandler>,
 }
 
 /// 单击选中目录；右侧省略号或右键打开目录菜单。
@@ -26,7 +24,6 @@ pub(crate) fn game_dir_row(
     shell: &Shell,
     spec: GameDirRowSpec,
     on_select: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    on_menu: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_context: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
     cx: &Context<Shell>,
 ) -> AnyElement {
@@ -45,10 +42,10 @@ pub(crate) fn game_dir_row(
     } else {
         shell.palette.surface_hover
     };
-    let menu_id = SharedString::from(format!("{}-menu", spec.id));
+    let row_id = spec.id.clone();
     let row = shell
         .hoverable(
-            spec.id,
+            row_id,
             HoverConfig::new().bg(bg, hover_bg).radius(radius::SM),
             cx,
         )
@@ -87,35 +84,35 @@ pub(crate) fn game_dir_row(
                         .child(spec.path),
                 ),
         );
-    let row = if hovered || spec.menu_open {
-        row.child(
-            shell
-                .hoverable(
-                    menu_id,
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, shell.palette.surface_hover)
-                        .fg(shell.palette.text_tertiary, shell.palette.text_primary)
-                        .radius(radius::SM),
-                    cx,
-                )
-                .flex_none()
-                .size(px(size::ICON_BOX_MD))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(on_menu)
-                .child(Icon::new(IconName::Ellipsis).size(px(size::ICON_SM))),
-        )
+
+    if hovered || spec.menu_open {
+        let menu_id = SharedString::from(format!("{}-menu", spec.id));
+        let trigger = shell
+            .hoverable(
+                menu_id.clone(),
+                HoverConfig::new()
+                    .bg(color::TRANSPARENT, shell.palette.surface_hover)
+                    .fg(shell.palette.text_tertiary, shell.palette.text_primary)
+                    .radius(radius::SM),
+                cx,
+            )
+            .flex_none()
+            .size(px(size::ICON_BOX_MD))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(Icon::new(IconName::Ellipsis).size(px(size::ICON_SM)));
+
+        let mut menu = Menu::new(menu_id, trigger, spec.menu_items).open(spec.menu_open);
+        if let Some(handler) = spec.on_menu_open_change {
+            menu = menu.on_open_change(move |open, window, cx| handler(open, window, cx));
+        }
+        row.child(menu)
     } else {
         row
-    };
-    let row = if let Some(menu_anchor) = spec.menu_anchor {
-        row.on_prepaint(track_popup_anchor(menu_anchor, spec.menu_open, cx))
-    } else {
-        row
-    };
-    row.children(spec.menu).into_any_element()
+    }
+    .into_any_element()
 }

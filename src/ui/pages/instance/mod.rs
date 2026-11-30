@@ -18,11 +18,8 @@ use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::game_dir_row::{GameDirRowSpec, game_dir_row};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, nav_column};
-use crate::ui::components::popover::{
-    AnchoredPanel, PANEL_PRIORITY, PanelAlign, PanelSurface, anchored_panel, panel_surface,
-    popup_anchor_visible,
-};
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::menu::MenuItem;
 use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
@@ -93,13 +90,26 @@ impl Shell {
             let active = active_index == Some(index);
             let menu_open =
                 self.dir_menu_open && self.dir_menu_target.as_deref() == Some(path.as_str());
-            let menu = ((self.dir_menu_open || self.dir_menu_closing)
-                && self.dir_menu_target.as_deref() == Some(path.as_str()))
-            .then(|| self.dir_menu_entry(cx, &path, &name));
-            let menu_anchor = SharedString::from(format!("dir-menu-{path}"));
+            let menu_items = self.dir_menu_items(cx, &path, &name);
+            let shell = cx.entity();
+            let menu_path = path.clone();
+            let on_menu_open_change =
+                std::rc::Rc::new(move |open: bool, _window: &mut Window, cx: &mut App| {
+                    let menu_path = menu_path.clone();
+                    shell.update(cx, |this, cx| {
+                        if open {
+                            this.close_all_transient_popups(cx);
+                            this.dir_menu_target = Some(menu_path.clone());
+                            this.dir_menu_open = true;
+                        } else if this.dir_menu_target.as_deref() == Some(menu_path.as_str()) {
+                            this.dir_menu_open = false;
+                            this.dir_menu_target = None;
+                        }
+                        cx.notify();
+                    });
+                });
             let row_id = SharedString::from(format!("instance-dir-{index}"));
             let select_path = path.clone();
-            let menu_path_click = path.clone();
             let menu_path_context = path.clone();
             let row = game_dir_row(
                 self,
@@ -109,8 +119,8 @@ impl Shell {
                     path: path.clone(),
                     active,
                     menu_open,
-                    menu_anchor: Some(menu_anchor),
-                    menu,
+                    menu_items,
+                    on_menu_open_change: Some(on_menu_open_change),
                 },
                 cx.listener(move |this, _, _, cx| {
                     this.dir_error = None;
@@ -120,9 +130,6 @@ impl Shell {
                     }
                     this.close_dir_menu(cx);
                     cx.notify();
-                }),
-                cx.listener(move |this, _, _, cx| {
-                    this.toggle_dir_menu(&menu_path_click, cx);
                 }),
                 cx.listener(move |this, _, _, cx| {
                     this.toggle_dir_menu(&menu_path_context, cx);
@@ -455,88 +462,25 @@ impl Shell {
     }
 
     fn toggle_dir_menu(&mut self, path: &str, cx: &mut Context<Self>) {
-        if self.dir_menu_open {
-            if self.dir_menu_target.as_deref() == Some(path) {
-                self.close_dir_menu(cx);
-            } else {
-                self.dir_menu_target = Some(path.to_string());
-                self.dir_menu_closing = false;
-                self.dir_error = None;
-                cx.notify();
-            }
+        if self.dir_menu_open && self.dir_menu_target.as_deref() == Some(path) {
+            self.close_dir_menu(cx);
             return;
         }
-        if self.open_popup(PopupId::DirMenu, cx) {
-            self.dir_menu_target = Some(path.to_string());
-            self.dir_menu_closing = false;
-            self.dir_menu_open = true;
-            self.dir_error = None;
-            cx.notify();
-        }
+        self.close_all_transient_popups(cx);
+        self.dir_menu_target = Some(path.to_string());
+        self.dir_menu_open = true;
+        self.dir_error = None;
+        cx.notify();
     }
 
-    fn dir_menu_entry(&self, cx: &mut Context<Self>, path: &str, name: &str) -> AnyElement {
-        let menu_open = self.dir_menu_open;
-        let item = |label: String, cx: &Context<Shell>| {
-            let id = SharedString::from(format!("dir-menu-{path}-{label}"));
-            self.hoverable(
-                id,
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.brand_bg)
-                    .fg(self.palette.text_primary, self.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .px(px(spacing::N8))
-            .py(px(spacing::N6))
-            .rounded(px(radius::SM))
-            .text_size(px(font::SM))
-            .cursor_pointer()
-            .child(label)
-        };
+    fn dir_menu_items(&self, cx: &Context<Self>, path: &str, name: &str) -> Vec<MenuItem> {
+        let shell = cx.entity();
         let rename_path = path.to_string();
         let rename_name = name.to_string();
-        let open_path = path.to_string();
-        let delete_path = path.to_string();
-        let refresh_path = path.to_string();
-        let import_path = path.to_string();
-        let key = SharedString::from(format!("dir-menu-{path}"));
-        if !popup_anchor_visible(self, &key) {
-            return div().into_any_element();
-        }
-        let anchor = self.popup_anchor.get(&key).copied().unwrap_or_default();
-        let menu = panel_surface(
-            self,
-            PanelSurface {
-                id: key,
-                width: Some(170.),
-                min_width: None,
-                max_width: None,
-                max_height: 240.,
-                padding: spacing::N4,
-                radius: radius::MD,
-                gap: spacing::N2,
-            },
-        )
-        .with_animation(
-            SharedString::from(if menu_open {
-                "dir-menu"
-            } else {
-                "dir-menu-out"
-            }),
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| {
-                if menu_open {
-                    el.opacity(delta)
-                } else {
-                    el.opacity(1.0 - delta)
-                }
-            },
-        )
-        .child(
-            item(t!("settings.version.select.rename").to_string(), cx).on_click(cx.listener(
-                move |this, _, window, cx| {
-                    cx.stop_propagation();
+        let rename_shell = shell.clone();
+        let rename =
+            MenuItem::new(t!("settings.version.select.rename")).on_click(move |window, cx| {
+                rename_shell.update(cx, |this, cx| {
                     this.rename_target = Some(rename_path.clone());
                     this.close_all_transient_popups(cx);
                     this.rename_open = true;
@@ -546,54 +490,55 @@ impl Shell {
                         state.set_value(rename_name.clone(), window, cx);
                     });
                     cx.notify();
-                },
-            )),
-        )
-        .child(
-            item(t!("settings.version.select.open").to_string(), cx).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    cx.open_with_system(Path::new(&open_path));
-                    this.close_dir_menu(cx);
-                    cx.notify();
-                },
-            )),
-        )
-        .child(
-            item(t!("settings.version.select.delete").to_string(), cx).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.delete_game_dir(&delete_path, cx);
-                },
-            )),
-        )
-        .child(
-            item(t!("settings.version.select.refresh").to_string(), cx).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.set_game_dir(std::path::PathBuf::from(refresh_path.clone()));
+                });
+            });
+
+        let open_path = path.to_string();
+        let open_shell = shell.clone();
+        let open = MenuItem::new(t!("settings.version.select.open")).on_click(move |_, cx| {
+            open_shell.update(cx, |this, cx| {
+                cx.stop_propagation();
+                cx.open_with_system(Path::new(&open_path));
+                this.close_dir_menu(cx);
+                cx.notify();
+            });
+        });
+
+        let delete_path = path.to_string();
+        let delete_shell = shell.clone();
+        let delete = MenuItem::new(t!("settings.version.select.delete")).on_click(move |_, cx| {
+            delete_shell.update(cx, |this, cx| {
+                this.delete_game_dir(&delete_path, cx);
+                this.close_dir_menu(cx);
+                cx.notify();
+            });
+        });
+
+        let refresh_path = path.to_string();
+        let refresh_shell = shell.clone();
+        let refresh =
+            MenuItem::new(t!("settings.version.select.refresh")).on_click(move |_, cx| {
+                refresh_shell.update(cx, |this, cx| {
+                    this.set_game_dir(PathBuf::from(refresh_path.clone()));
                     this.close_dir_menu(cx);
                     this.dir_error = None;
                     cx.notify();
-                },
-            )),
-        )
-        .child(
-            item(t!("settings.version.select.importModpack").to_string(), cx).on_click(
-                cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
+                });
+            });
+
+        let import_path = path.to_string();
+        let import_shell = shell.clone();
+        let import = MenuItem::new(t!("settings.version.select.importModpack")).on_click(
+            move |window, cx| {
+                import_shell.update(cx, |this, cx| {
                     this.import_modpack(PathBuf::from(import_path.clone()), window, cx);
                     this.close_dir_menu(cx);
                     cx.notify();
-                }),
-            ),
+                });
+            },
         );
-        anchored_panel(AnchoredPanel {
-            anchor,
-            align: PanelAlign::End,
-            body: menu.into_any_element(),
-            priority: PANEL_PRIORITY,
-        })
+
+        vec![rename, open, delete, refresh, import]
     }
 }
 

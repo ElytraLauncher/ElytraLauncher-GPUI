@@ -8,7 +8,6 @@ use crate::app::*;
 pub(crate) enum PopupId {
     ColorPicker(AuxColorTarget),
     SkinPalette,
-    DirMenu,
     OfflineAccount,
     InstanceList,
 }

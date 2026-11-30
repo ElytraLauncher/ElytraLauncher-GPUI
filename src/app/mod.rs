@@ -340,7 +340,6 @@ pub(crate) struct Shell {
     pub(crate) instance_closing: bool,
     pub(crate) instance_detail: bool,
     pub(crate) dir_menu_open: bool,
-    pub(crate) dir_menu_closing: bool,
     pub(crate) dir_menu_target: Option<String>,
     pub(crate) add_open: bool,
     pub(crate) add_state: Entity<InputState>,

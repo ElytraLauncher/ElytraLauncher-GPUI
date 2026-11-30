@@ -154,7 +154,6 @@ impl InitData {
             instance_closing: false,
             instance_detail: std::env::var("ELY_PAGE").as_deref() == Ok("instance-settings"),
             dir_menu_open: false,
-            dir_menu_closing: false,
             dir_menu_target: None,
             add_open: false,
             add_state,

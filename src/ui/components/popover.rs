@@ -53,7 +53,6 @@ pub(crate) fn popup_anchor_visible(shell: &Shell, id: &SharedString) -> bool {
 #[derive(Clone, Copy)]
 pub(crate) enum PanelAlign {
     Start,
-    End,
 }
 
 /// 用触发器窗口坐标锚定浮层：优先向下展开，空间不足翻到上方，
@@ -68,7 +67,6 @@ pub(crate) struct AnchoredPanel {
 pub(crate) fn anchored_panel(spec: AnchoredPanel) -> AnyElement {
     let align = match spec.align {
         PanelAlign::Start => Align::Start,
-        PanelAlign::End => Align::End,
     };
     let panel = Positioner::side(spec.anchor)
         .placement(Placement::Bottom)

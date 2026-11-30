@@ -10,6 +10,7 @@ use crate::ui::theme::{ElytraTheme, radius, spacing};
 
 type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 type KeyHandler = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
+pub(crate) type OpenHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 pub(crate) struct MenuItem {
     label: SharedString,
@@ -40,9 +41,24 @@ pub(crate) struct Menu {
     id: ElementId,
     trigger: AnyElement,
     items: Vec<MenuItem>,
+    open: Option<bool>,
+    on_open_change: Option<OpenHandler>,
 }
 
 impl Menu {
+    pub(crate) fn open(mut self, open: bool) -> Self {
+        self.open = Some(open);
+        self
+    }
+
+    pub(crate) fn on_open_change(
+        mut self,
+        handler: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(handler));
+        self
+    }
+
     pub(crate) fn new(
         id: impl Into<ElementId>,
         trigger: impl IntoElement,
@@ -52,6 +68,8 @@ impl Menu {
             id: id.into(),
             trigger: trigger.into_any_element(),
             items,
+            open: None,
+            on_open_change: None,
         }
     }
 }
@@ -88,6 +106,12 @@ impl RenderOnce for Trigger {
     }
 }
 
+fn notify_open(handler: &Option<OpenHandler>, open: bool, window: &mut Window, cx: &mut App) {
+    if let Some(handler) = handler.as_ref() {
+        handler(open, window, cx);
+    }
+}
+
 impl RenderOnce for Menu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
@@ -104,15 +128,18 @@ impl RenderOnce for Menu {
             .read(cx)
             .clone();
 
-        let open = state.read(cx).open;
+        let controlled_open = self.open;
+        let open = controlled_open.unwrap_or_else(|| state.read(cx).open);
+        let open_handler = self.on_open_change;
         let items = Rc::new(self.items);
         let item_count = items.len();
 
         let key_state = state.clone();
         let key_items = items.clone();
+        let key_open_handler = open_handler.clone();
         let key_handler = move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
             let key = event.keystroke.key.as_str();
-            let open = key_state.read(cx).open;
+            let open = controlled_open.unwrap_or_else(|| key_state.read(cx).open);
             match key {
                 "enter" | "space" => {
                     if open {
@@ -129,12 +156,14 @@ impl RenderOnce for Menu {
                             state.open = false;
                             cx.notify();
                         });
+                        notify_open(&key_open_handler, false, window, cx);
                     } else {
                         key_state.update(cx, |state, cx| {
                             state.open = true;
                             state.highlight = 0;
                             cx.notify();
                         });
+                        notify_open(&key_open_handler, true, window, cx);
                     }
                     cx.notify(parent_view);
                     cx.stop_propagation();
@@ -145,6 +174,7 @@ impl RenderOnce for Menu {
                         state.highlight = (state.highlight + 1).min(item_count.saturating_sub(1));
                         cx.notify();
                     });
+                    notify_open(&key_open_handler, true, window, cx);
                     cx.notify(parent_view);
                     cx.stop_propagation();
                 }
@@ -154,6 +184,7 @@ impl RenderOnce for Menu {
                         state.highlight = state.highlight.saturating_sub(1);
                         cx.notify();
                     });
+                    notify_open(&key_open_handler, true, window, cx);
                     cx.notify(parent_view);
                     cx.stop_propagation();
                 }
@@ -162,6 +193,7 @@ impl RenderOnce for Menu {
                         state.open = false;
                         cx.notify();
                     });
+                    notify_open(&key_open_handler, false, window, cx);
                     cx.notify(parent_view);
                     cx.stop_propagation();
                 }
@@ -173,12 +205,14 @@ impl RenderOnce for Menu {
             let items = items.clone();
             let state = state.clone();
             let id = self.id.clone();
+            let click_open_handler = open_handler.clone();
             move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
                 let highlighted = state.read(cx).highlight;
                 let rows = items.iter().enumerate().map(|(index, item)| {
                     let state = state.clone();
                     let label = item.label.clone();
                     let action = item.on_click.clone();
+                    let click_open_handler = click_open_handler.clone();
                     let id = id.clone();
 
                     div()
@@ -198,6 +232,7 @@ impl RenderOnce for Menu {
                                 state.open = false;
                                 cx.notify();
                             });
+                            notify_open(&click_open_handler, false, window, cx);
                             cx.notify(parent_view);
                         })
                         .child(label)
@@ -238,7 +273,8 @@ impl RenderOnce for Menu {
             .trigger(trigger)
             .on_open_change({
                 let state = state.clone();
-                move |open, _, cx| {
+                let handler = open_handler.clone();
+                move |open, window, cx| {
                     state.update(cx, |state, cx| {
                         state.open = *open;
                         if *open {
@@ -246,6 +282,7 @@ impl RenderOnce for Menu {
                         }
                         cx.notify();
                     });
+                    notify_open(&handler, *open, window, cx);
                 }
             })
             .content(content)

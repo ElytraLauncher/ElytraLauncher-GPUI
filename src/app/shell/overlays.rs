@@ -93,29 +93,14 @@ impl Shell {
         .detach();
     }
 
-    /// 收起目录菜单（带收起动画，160ms 后移除）。
+    /// 收起目录菜单。
     pub(crate) fn close_dir_menu(&mut self, cx: &mut Context<Self>) {
         if !self.dir_menu_open {
             return;
         }
         self.dir_menu_open = false;
-        self.dir_menu_closing = true;
-        self.popup_closed(PopupId::DirMenu);
+        self.dir_menu_target = None;
         cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(160))
-                .await;
-            this.update(cx, |this, cx| {
-                this.dir_menu_closing = false;
-                if !this.dir_menu_open {
-                    this.dir_menu_target = None;
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// 收起离线账号弹层（带收起动画，160ms 后移除）。
