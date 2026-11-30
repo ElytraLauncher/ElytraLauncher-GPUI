@@ -10,6 +10,7 @@ use crate::ui::components::activation::on_activate;
 use crate::ui::components::card::settings_card as card_component;
 use crate::ui::components::field::{FieldRow, field_row};
 use crate::ui::components::nav::{NavItemSpec, nav_item_spec};
+use crate::ui::ds::surface::{card_container, page_container};
 use crate::ui::theme::*;
 
 mod about;
@@ -96,8 +97,7 @@ impl Shell {
         if log_tab {
             panel_wrap = panel_wrap.flex_1().min_h(px(0.));
         }
-        let mut body = div()
-            .id("settings-body")
+        let mut body = page_container("settings-body", cx)
             .capture_any_mouse_down(|_, window, cx| {
                 window.blur(cx);
             })
@@ -113,7 +113,6 @@ impl Shell {
             .min_w(px(0.))
             .min_h_0()
             .h_full()
-            .bg(rgba(self.palette.surface_page))
             .rounded_br(self.window_corners.bottom_right)
             .px(px(spacing::N24))
             .pt(px(size::SETTINGS_BODY_PY))
@@ -164,16 +163,13 @@ impl Shell {
                 .into_any_element()
             })
             .collect();
-        div()
+        card_container("settings-nav", cx)
             .flex()
             .flex_col()
             .gap(px(spacing::N2))
             .w(px(size::SETTINGS_NAV_W))
             .h_full()
-            .bg(rgba(self.palette.surface_card))
             .rounded_bl(self.window_corners.bottom_left)
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N8))
             .py(px(spacing::N12))
             .children(tabs)
