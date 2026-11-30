@@ -84,7 +84,8 @@ impl Styled for IconButton {
 impl RenderOnce for IconButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let style = match (self.tone, self.active) {
-            (_, true) => HoverStyle::icon_neutral(true, cx),
+            (IconButtonTone::Brand, true) => HoverStyle::icon_brand(true, cx),
+            (IconButtonTone::Neutral, true) => HoverStyle::icon_neutral(true, cx),
             (IconButtonTone::Brand, false) => HoverStyle::icon_brand(false, cx),
             (IconButtonTone::Neutral, false) => HoverStyle::icon_neutral(false, cx),
         };
