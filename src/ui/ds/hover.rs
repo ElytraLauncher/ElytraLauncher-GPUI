@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::rc::Rc;
 
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
@@ -261,13 +262,26 @@ pub(crate) fn fx(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> AnyEl
 }
 
 /// 生成带主题 hover 动画的容器；调用方继续 `.child(...)`、`.on_click(...)`。
+type HoverListener = dyn Fn(&bool, &mut Window, &mut App);
+
 #[derive(IntoElement)]
 pub(crate) struct HoverRoot {
     id: ElementId,
     style: HoverStyle,
     visual: StyleRefinement,
     children: Vec<AnyElement>,
+    hover_listeners: Vec<Rc<HoverListener>>,
     interactivity: Interactivity,
+}
+
+impl HoverRoot {
+    pub(crate) fn on_hover(
+        mut self,
+        listener: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.hover_listeners.push(Rc::new(listener));
+        self
+    }
 }
 
 impl Styled for HoverRoot {
@@ -295,13 +309,18 @@ impl RenderOnce for HoverRoot {
         let id = self.id.clone();
         let element = element_key(&id);
         let event_id = id.clone();
+        let hover_listeners = std::mem::take(&mut self.hover_listeners);
         let (hovered, key) = status(id.clone(), cx);
         let mut root = div().relative().id(id.clone());
         let mut interactivity = std::mem::take(&mut self.interactivity);
         interactivity.element_id = Some(id.clone());
         *root.interactivity() = interactivity;
-        root = root
-            .on_hover(move |is_hovered: &bool, _, cx| update(event_id.clone(), *is_hovered, cx));
+        root = root.on_hover(move |is_hovered: &bool, window, cx| {
+            update(event_id.clone(), *is_hovered, cx);
+            for listener in &hover_listeners {
+                listener(is_hovered, window, cx);
+            }
+        });
 
         if let Some((base, _)) = self.style.bg {
             root = root.bg(rgba(base));
@@ -351,6 +370,7 @@ pub(crate) fn root(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> Hov
         style,
         visual: StyleRefinement::default(),
         children: Vec::new(),
+        hover_listeners: Vec::new(),
         interactivity: Interactivity::default(),
     }
 }
