@@ -55,6 +55,7 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 - `ds::Tone`：品牌/成功/危险/警告/中性语义色，仅用于图标、状态点等必须传具体颜色的场景。
 - `ds::StatusDot`：延迟解析主题的状态点，可在无 `cx` 的组合组件中构造。
 - `ds::Icon::tone`：图标按语义文本色延迟上色，替代在构造期读取 palette。
+- `ds::hover`：`HoverStyle` 提供 row/card/selectable/button/icon/titlebar 语义配色；`hover::root` 统一管理状态与背景过渡，`track`/`fx` 供 Base Button 等已有交互元素复用。组件禁止直接写 `.hover(...)`。
 
 新增组件先判断 Base 是否已有行为原语；没有才在 `ds` 写组合，不复制 Base 的焦点/键盘/定位逻辑。
 
@@ -90,6 +91,7 @@ cargo test
 
 - `rg "gpui_kit::component" src` 必须为 0。
 - `rg "palette\\." src/ui/pages src/ui/components src/ui/chrome` 必须为 0；页面与组合层只通过 `ds` 取视觉。
+- `rg "\.hover\(" src/ui --glob "!src/ui/ds/hover.rs"` 必须为 0；hover 统一走 `ds::hover`。
 - `cargo tree -e features -i gpui-component` 必须为空。
 - 主题投影单测覆盖 palette → Base tokens。
 - 启动应用做一次真实窗口冒烟：主题、图标、输入、滑条、滚动区域。

@@ -7,9 +7,10 @@ use gpui_kit::base::Button as BaseButton;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::tooltip::TooltipExt;
-use crate::ui::theme::{ElytraTheme, color, radius, size};
+use crate::ui::theme::{color, radius, size};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum IconButtonTone {
@@ -82,36 +83,34 @@ impl Styled for IconButton {
 
 impl RenderOnce for IconButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = ElytraTheme::global(cx).palette;
-        let (fg, hover_bg, hover_fg) = match (self.tone, self.active) {
-            (_, true) => (palette.brand, palette.brand_bg, palette.brand),
-            (IconButtonTone::Brand, false) => {
-                (palette.text_tertiary, palette.brand_bg, palette.brand)
-            }
-            (IconButtonTone::Neutral, false) => (
-                palette.text_tertiary,
-                palette.surface_hover,
-                palette.text_primary,
-            ),
+        let style = match (self.tone, self.active) {
+            (_, true) => HoverStyle::icon_neutral(true, cx),
+            (IconButtonTone::Brand, false) => HoverStyle::icon_brand(false, cx),
+            (IconButtonTone::Neutral, false) => HoverStyle::icon_neutral(false, cx),
         };
-        let bg = if self.active {
-            palette.brand_bg
-        } else {
-            color::TRANSPARENT
-        };
-        let mut button = BaseButton::new(self.id)
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(self.size))
-            .flex_none()
-            .rounded(px(radius::SM))
-            .bg(rgba(bg))
-            .text_color(rgba(fg))
-            .hover(move |style| style.bg(rgba(hover_bg)).text_color(rgba(hover_fg)))
-            .active(|style| style.opacity(0.85))
-            .focus_visible(|style| style.border_color(rgba(palette.brand)))
-            .child(Icon::new(self.icon).size(px(size::ICON_SM)));
+        let (hovered, _) = hover::status(self.id.clone(), cx);
+        let (bg, _) = style.bg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let (fg, hover_fg) = style.fg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let id = self.id.clone();
+        let icon = self.icon;
+        let icon_size = self.size;
+        let mut button = hover::track(
+            BaseButton::new(id.clone())
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(icon_size))
+                .flex_none()
+                .rounded(px(radius::SM))
+                .bg(rgba(bg))
+                .text_color(rgba(if hovered { hover_fg } else { fg }))
+                .active(|style| style.opacity(0.85))
+                .focus_visible(move |style| style.border_color(rgba(hover_fg)))
+                .child(hover::fx(id.clone(), style, cx))
+                .child(Icon::new(icon).size(px(size::ICON_SM))),
+            id,
+            cx,
+        );
         if let Some(tooltip) = self.tooltip {
             button = button.tip(tooltip);
         }

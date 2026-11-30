@@ -16,7 +16,6 @@ pub(crate) struct HoverState {
 
 /// hover 外观配置：背景与边框各自支持常态/hover 两组颜色。
 pub(crate) struct HoverConfig {
-    pub bg: Option<(u32, u32)>,
     pub fg: Option<(u32, u32)>,
     pub radius: f32,
 }
@@ -24,15 +23,9 @@ pub(crate) struct HoverConfig {
 impl HoverConfig {
     pub fn new() -> Self {
         Self {
-            bg: None,
             fg: None,
             radius: 0.0,
         }
-    }
-
-    pub fn bg(mut self, base: u32, hover: u32) -> Self {
-        self.bg = Some((base, hover));
-        self
     }
 
     pub fn fg(mut self, base: u32, hover: u32) -> Self {
@@ -63,7 +56,6 @@ impl Shell {
         let id = id.into();
         let state = self.hover_states.get(&id).copied().unwrap_or_default();
         let hovered = state.hovered;
-        let key = state.key;
         let event_id = id.clone();
 
         let mut root =
@@ -81,44 +73,6 @@ impl Shell {
 
         if let Some((base, hover)) = config.fg {
             root = root.text_color(rgba(if hovered { hover } else { base }));
-        }
-
-        if let Some((base, hover)) = config.bg {
-            root = root.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .rounded(px(config.radius))
-                    .cursor_pointer()
-                    .bg(rgba(base))
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right_0()
-                            .bottom_0()
-                            .rounded(px(config.radius))
-                            .bg(rgba(hover))
-                            .with_animation(
-                                SharedString::from(format!("hover-bg-{key}")),
-                                Animation::new(motion::FAST).with_easing(motion::ease),
-                                move |el, delta| {
-                                    let opacity = if key == 0 {
-                                        0.0
-                                    } else if hovered {
-                                        delta
-                                    } else {
-                                        1.0 - delta
-                                    };
-                                    el.opacity(opacity)
-                                },
-                            ),
-                    ),
-            );
         }
 
         root

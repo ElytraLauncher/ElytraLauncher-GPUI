@@ -3,6 +3,7 @@
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::theme::{ElytraTheme, color, radius};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -116,38 +117,11 @@ impl RenderOnce for Surface {
 }
 
 pub(crate) fn interactive_card(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
-    let palette = ElytraTheme::global(cx).palette;
-    div()
-        .id(id)
-        .bg(rgba(palette.surface_card))
-        .border_1()
-        .border_color(rgba(palette.border_default))
-        .rounded(px(radius::SM))
-        .hover(move |style| {
-            style
-                .bg(rgba(palette.surface_hover))
-                .border_color(rgba(palette.brand))
-        })
+    hover::root(id, HoverStyle::card(cx), cx)
 }
 
 pub(crate) fn selectable_card(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
-    let palette = ElytraTheme::global(cx).palette;
-    let (bg, border) = if active {
-        (palette.brand_bg, palette.brand)
-    } else {
-        (palette.surface_page, palette.border_default)
-    };
-    div()
-        .id(id)
-        .bg(rgba(bg))
-        .border_1()
-        .border_color(rgba(border))
-        .rounded(px(radius::SM))
-        .hover(move |style| {
-            style
-                .bg(rgba(palette.surface_hover))
-                .border_color(rgba(palette.brand))
-        })
+    hover::root(id, HoverStyle::selectable(active, cx), cx)
 }
 
 pub(crate) fn color_swatch(color: u32, size: f32, cx: &App) -> AnyElement {
@@ -177,9 +151,5 @@ pub(crate) fn card_container(id: impl Into<ElementId>, cx: &App) -> Stateful<Div
 }
 
 pub(crate) fn hover_row(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
-    let palette = ElytraTheme::global(cx).palette;
-    div()
-        .id(id)
-        .rounded(px(radius::SM))
-        .hover(move |style| style.bg(rgba(palette.surface_hover)))
+    hover::root(id, HoverStyle::row(cx), cx)
 }

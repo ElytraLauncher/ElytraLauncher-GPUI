@@ -1,5 +1,6 @@
 //! 通用按钮：统一高度、圆角、间距和 hover/disabled 状态。
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::{Surface, hover_row, interactive_card};
 use crate::ui::ds::text::TextTone;
@@ -86,12 +87,9 @@ pub(crate) fn button_sized(
     let id: SharedString = id.into();
 
     let mut button = match tone {
-        ButtonTone::Primary => div()
-            .id(id)
-            .bg(rgba(brand))
-            .border_1()
-            .border_color(rgba(brand))
-            .text_color(rgba(on_brand(brand))),
+        ButtonTone::Primary => {
+            hover::root(id, HoverStyle::primary(cx), cx).text_color(rgba(on_brand(brand)))
+        }
         ButtonTone::Secondary if disabled => div()
             .id(id)
             .relative()
@@ -128,9 +126,6 @@ pub(crate) fn button_sized(
             .focusable()
             .tab_stop(true)
             .focus_visible(move |style| style.border_color(rgba(brand)));
-        if tone == ButtonTone::Primary {
-            button = button.hover(|style| style.opacity(0.92));
-        }
         button
     }
 }

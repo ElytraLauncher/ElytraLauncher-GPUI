@@ -5,8 +5,9 @@ use std::rc::Rc;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use crate::ui::theme::{ElytraTheme, color, radius, spacing};
+use crate::ui::theme::{ElytraTheme, radius, spacing};
 
 pub(crate) struct SegmentedItem {
     pub label: SharedString,
@@ -57,22 +58,16 @@ impl RenderOnce for Segmented {
             let active = item.active;
             let handler = on_select.clone();
             let item_id = (id.clone(), SharedString::from(format!("seg-{index}")));
-            div()
-                .id(item_id)
+            let mut hover_style = HoverStyle::selectable(active, cx);
+            hover_style.radius = radius::XS;
+            hover::root(item_id, hover_style, cx)
                 .flex_none()
                 .flex()
                 .items_center()
                 .justify_center()
                 .px(px(spacing::N12))
                 .py(px(spacing::N5))
-                .rounded(px(radius::XS))
-                .bg(rgba(if active {
-                    palette.brand_bg
-                } else {
-                    color::TRANSPARENT
-                }))
                 .cursor_pointer()
-                .hover(move |style| style.bg(rgba(palette.surface_hover)))
                 .on_click(move |_, window, cx| {
                     if let Some(handler) = handler.as_ref() {
                         handler(index, window, cx);

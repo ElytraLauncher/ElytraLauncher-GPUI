@@ -6,6 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::{ElementExt as _, Selectable};
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::{Input, InputState};
 use crate::ui::ds::popover::Popover as AnimatedPopover;
@@ -119,9 +120,15 @@ impl RenderOnce for Trigger {
         let palette = ElytraTheme::global(cx).palette;
         let width = self.width.clone();
         let parent_view = self.parent_view;
+        let id = self.id.clone();
+        let style = HoverStyle::input_frame(self.open, cx);
+        let (hovered, _) = hover::status(id.clone(), cx);
+        let (bg, _) = style.bg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let (border, hover_border) = style
+            .border
+            .unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
 
-        div()
-            .id(self.id)
+        hover::track(div().id(id.clone()), id.clone(), cx)
             .on_prepaint(move |bounds, _, cx| {
                 let changed = width.update(cx, |state, cx| {
                     let next = bounds.size.width;
@@ -144,13 +151,9 @@ impl RenderOnce for Trigger {
             .px(px(spacing::N10))
             .rounded(px(radius::SM))
             .border_1()
-            .border_color(rgba(if self.open {
-                palette.brand
-            } else {
-                palette.border_default
-            }))
-            .bg(rgba(palette.surface_page))
-            .hover(move |style| style.border_color(rgba(palette.brand)))
+            .border_color(rgba(if hovered { hover_border } else { border }))
+            .bg(rgba(bg))
+            .child(hover::fx(id, style, cx))
             .child(
                 Icon::new(IconName::Search)
                     .size(px(size::ICON_SM))

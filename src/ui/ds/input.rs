@@ -5,8 +5,9 @@ use gpui_kit::base::InputBase;
 use gpui_kit::base::input::{Input as BaseInput, InputEditorStyle, Textarea as BaseTextarea};
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
-use crate::ui::theme::{ElytraTheme, font, radius};
+use crate::ui::theme::{ElytraTheme, color, font, radius};
 
 pub(crate) use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 
@@ -132,9 +133,12 @@ impl RenderOnce for Input {
 
         if self.cleanable && !empty {
             let clear = state.clone();
+            let id = ("ds-input-clear", state.entity_id());
+            let style = HoverStyle::icon_neutral(false, cx);
+            let (hovered, _) = hover::status(id, cx);
+            let (_, hover_fg) = style.fg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
             frame = frame.child(
-                div()
-                    .id(("ds-input-clear", state.entity_id()))
+                hover::root(id, style, cx)
                     .flex_shrink_0()
                     .size(px(16.0))
                     .flex()
@@ -142,15 +146,15 @@ impl RenderOnce for Input {
                     .justify_center()
                     .rounded(px(4.0))
                     .cursor_pointer()
-                    .hover(move |style| style.bg(rgba(palette.surface_hover)))
+                    .text_color(rgba(if hovered {
+                        hover_fg
+                    } else {
+                        palette.text_tertiary
+                    }))
                     .on_click(move |_, window, cx| {
                         clear.update(cx, |state, cx| state.set_value("", window, cx));
                     })
-                    .child(
-                        Icon::new(IconName::X)
-                            .size(px(12.0))
-                            .text_color(rgba(palette.text_tertiary)),
-                    ),
+                    .child(Icon::new(IconName::X).size(px(12.0))),
             );
         }
 
@@ -161,9 +165,12 @@ impl RenderOnce for Input {
             } else {
                 IconName::EyeOff
             };
+            let id = ("ds-input-mask", state.entity_id());
+            let style = HoverStyle::icon_neutral(false, cx);
+            let (hovered, _) = hover::status(id, cx);
+            let (_, hover_fg) = style.fg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
             frame = frame.child(
-                div()
-                    .id(("ds-input-mask", state.entity_id()))
+                hover::root(id, style, cx)
                     .flex_shrink_0()
                     .size(px(16.0))
                     .flex()
@@ -171,15 +178,15 @@ impl RenderOnce for Input {
                     .justify_center()
                     .rounded(px(4.0))
                     .cursor_pointer()
-                    .hover(move |style| style.bg(rgba(palette.surface_hover)))
+                    .text_color(rgba(if hovered {
+                        hover_fg
+                    } else {
+                        palette.text_tertiary
+                    }))
                     .on_click(move |_, window, cx| {
                         toggle.update(cx, |state, cx| state.toggle_masked(window, cx));
                     })
-                    .child(
-                        Icon::new(icon)
-                            .size(px(12.0))
-                            .text_color(rgba(palette.text_tertiary)),
-                    ),
+                    .child(Icon::new(icon).size(px(12.0))),
             );
         }
 

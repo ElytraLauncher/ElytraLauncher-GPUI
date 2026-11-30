@@ -7,6 +7,7 @@ use gpui_kit::base::{ElementExt as _, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement as _;
@@ -109,9 +110,15 @@ impl Selectable for Trigger {
 impl RenderOnce for Trigger {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
+        let id = self.id.clone();
+        let style = HoverStyle::select_trigger(self.open, cx);
+        let (hovered, _) = hover::status(id.clone(), cx);
+        let (bg, _) = style.bg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let (border, hover_border) = style
+            .border
+            .unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
 
-        div()
-            .id(self.id)
+        hover::track(div().id(id.clone()), id.clone(), cx)
             .track_focus(&self.focus)
             .tab_stop(true)
             .focusable()
@@ -123,16 +130,11 @@ impl RenderOnce for Trigger {
             .px(px(spacing::N10))
             .rounded(px(radius::SM))
             .border_1()
-            .border_color(rgba(if self.open {
-                palette.brand
-            } else {
-                palette.border_strong
-            }))
-            .bg(rgba(palette.surface_card))
+            .border_color(rgba(if hovered { hover_border } else { border }))
+            .bg(rgba(bg))
             .text_size(px(font::BASE))
             .text_color(rgba(palette.text_primary))
             .cursor_pointer()
-            .hover(move |style| style.border_color(rgba(palette.brand)))
             .focus_visible(move |style| style.border_color(rgba(palette.brand)))
             .on_prepaint({
                 let width = self.width.clone();
@@ -154,6 +156,7 @@ impl RenderOnce for Trigger {
                 }
             })
             .on_key_down(move |event, window, cx| (self.on_key)(event, window, cx))
+            .child(hover::fx(id, style, cx))
             .child(self.label)
             .child(
                 Icon::new(IconName::ChevronDown)
@@ -264,24 +267,17 @@ impl RenderOnce for Select {
                     let desc = option.desc.clone();
                     let id = id.clone();
 
-                    div()
-                        .id(SharedString::from(format!("{id}-{index}")))
+                    let row_id = SharedString::from(format!("{id}-{index}"));
+                    let mut hover_style = HoverStyle::menu_item(active, cx);
+                    hover_style.radius = radius::SM;
+                    hover::root(row_id, hover_style, cx)
                         .flex()
                         .items_center()
                         .justify_between()
                         .gap(px(spacing::N8))
                         .px(px(spacing::N10))
                         .py(px(spacing::N8))
-                        .rounded(px(radius::SM))
                         .cursor_pointer()
-                        .bg(rgba(if active {
-                            palette.brand_bg
-                        } else {
-                            color::TRANSPARENT
-                        }))
-                        .when(!active, |el| {
-                            el.hover(move |style| style.bg(rgba(palette.surface_hover)))
-                        })
                         .on_mouse_move(move |_, _, cx| {
                             let changed = move_state.update(cx, |state, cx| {
                                 if state.highlight == index {

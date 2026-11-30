@@ -2,22 +2,17 @@ use crate::app::settings::update::UpdateState;
 use crate::app::{Nav, Shell};
 use crate::ui::components::nav::nav_alert_dot;
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
 /// 标题栏坐在品牌色背景上，前景固定为白色系，不随正文色在明暗主题间翻转。
-const CHROME_FG: u32 = 0xFFFFFFFF;
-const CHROME_FG_DIM: u32 = 0xFFFFFFB3;
-const CHROME_HOVER: u32 = 0xFFFFFF24;
-const CHROME_ACTIVE: u32 = 0xFFFFFF38;
-
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let community_detail = self.active == Nav::Download && self.community_detail.is_some();
@@ -42,43 +37,37 @@ impl Shell {
             self.active.label()
         };
         let left: AnyElement = if detail {
-            self.hoverable(
-                "titlebar-back",
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, CHROME_HOVER)
-                    .radius(radius::SM),
-                cx,
-            )
-            .flex()
-            .items_center()
-            .gap(px(spacing::N6))
-            .px(px(spacing::N10))
-            .py(px(spacing::N4))
-            .text_color(rgba(CHROME_FG_DIM))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if theme_page {
-                    this.navigate_back(cx);
-                } else if community_detail {
-                    this.community_detail_back(cx);
-                } else {
-                    this.active = Nav::Launch;
-                    this.instance_detail = false;
-                    this.hover_states.clear();
-                    this.refresh_launch_items();
-                    cx.notify();
-                }
-            }))
-            .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_XL)))
-            .child(
-                Text::new(detail_title)
-                    .size(TextSize::Md)
-                    .weight(FontWeight::MEDIUM)
-                    .text_color(rgba(CHROME_FG_DIM))
-                    .max_w(px(420.))
-                    .truncate(),
-            )
-            .into_any_element()
+            hover::root("titlebar-back", HoverStyle::titlebar(false, cx), cx)
+                .flex()
+                .items_center()
+                .gap(px(spacing::N6))
+                .px(px(spacing::N10))
+                .py(px(spacing::N4))
+                .text_color(rgba(hover::titlebar_fg_dim(cx)))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if theme_page {
+                        this.navigate_back(cx);
+                    } else if community_detail {
+                        this.community_detail_back(cx);
+                    } else {
+                        this.active = Nav::Launch;
+                        this.instance_detail = false;
+                        this.hover_states.clear();
+                        this.refresh_launch_items();
+                        cx.notify();
+                    }
+                }))
+                .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_XL)))
+                .child(
+                    Text::new(detail_title)
+                        .size(TextSize::Md)
+                        .weight(FontWeight::MEDIUM)
+                        .text_color(rgba(hover::titlebar_fg_dim(cx)))
+                        .max_w(px(420.))
+                        .truncate(),
+                )
+                .into_any_element()
         } else {
             Surface::card()
                 .flex()
@@ -86,6 +75,7 @@ impl Shell {
                 .px(px(spacing::N10))
                 .h(px(size::LOGO_H))
                 .rounded(px(radius::SM))
+                .bg(rgba(hover::logo_bg(cx)))
                 .border_color(rgba(color::TRANSPARENT))
                 .child(
                     div()
@@ -95,11 +85,11 @@ impl Shell {
                         .child(
                             Icon::new(IconName::Feather)
                                 .size(px(size::LOGO_ICON))
-                                .text_color(rgba(Tone::Brand.color(cx))),
+                                .text_color(rgba(hover::logo_fg(cx))),
                         )
                         .child(
                             Text::new("Elytra")
-                                .tone(TextTone::Brand)
+                                .text_color(rgba(hover::logo_fg(cx)))
                                 .text_size(px(font::XXL))
                                 .weight(FontWeight::BOLD),
                         ),
@@ -192,19 +182,9 @@ impl Shell {
         } else {
             0
         };
-        self.hoverable(
+        hover::root(
             SharedString::from(format!("nav-{}", nav as u8)),
-            HoverConfig::new()
-                .bg(
-                    if active {
-                        CHROME_ACTIVE
-                    } else {
-                        color::TRANSPARENT
-                    },
-                    CHROME_HOVER,
-                )
-                .fg(if active { CHROME_FG } else { CHROME_FG_DIM }, CHROME_FG)
-                .radius(radius::SM),
+            HoverStyle::titlebar(active, cx),
             cx,
         )
         .flex()
@@ -272,14 +252,13 @@ impl Shell {
         close: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        self.hoverable(
+        hover::root(
             if close { "win-close" } else { "win-min" },
-            HoverConfig::new()
-                .bg(
-                    color::TRANSPARENT,
-                    if close { CHROME_ACTIVE } else { CHROME_HOVER },
-                )
-                .radius(radius::SM),
+            if close {
+                HoverStyle::titlebar_close(cx)
+            } else {
+                HoverStyle::titlebar(false, cx)
+            },
             cx,
         )
         .flex()
@@ -289,7 +268,7 @@ impl Shell {
         .rounded(px(radius::SM))
         .cursor_pointer()
         .text_size(px(font::BASE))
-        .text_color(rgba(CHROME_FG_DIM))
+        .text_color(rgba(hover::titlebar_fg_dim(cx)))
         .tip(if close {
             t!("common.tooltip.close")
         } else {
@@ -312,30 +291,24 @@ impl Shell {
         } else {
             IconName::Square
         };
-        self.hoverable(
-            "win-max",
-            HoverConfig::new()
-                .bg(color::TRANSPARENT, CHROME_HOVER)
-                .radius(radius::SM),
-            cx,
-        )
-        .flex()
-        .items_center()
-        .justify_center()
-        .size(px(size::WINDOW_CONTROL))
-        .rounded(px(radius::SM))
-        .cursor_pointer()
-        .text_color(rgba(CHROME_FG_DIM))
-        .tip(if window.is_maximized() {
-            t!("common.tooltip.restore")
-        } else {
-            t!("common.tooltip.maximize")
-        })
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(cx.listener(|_, _, window, cx| {
-            window.zoom_window();
-            cx.notify();
-        }))
-        .child(Icon::new(icon).size(px(size::ICON_XS)))
+        hover::root("win-max", HoverStyle::titlebar(false, cx), cx)
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(size::WINDOW_CONTROL))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .text_color(rgba(hover::titlebar_fg_dim(cx)))
+            .tip(if window.is_maximized() {
+                t!("common.tooltip.restore")
+            } else {
+                t!("common.tooltip.maximize")
+            })
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|_, _, window, cx| {
+                window.zoom_window();
+                cx.notify();
+            }))
+            .child(Icon::new(icon).size(px(size::ICON_XS)))
     }
 }

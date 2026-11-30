@@ -6,7 +6,8 @@ use gpui_kit::base::Button as BaseButton;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
-use crate::ui::theme::{ElytraTheme, font, radius, size, spacing};
+use crate::ui::ds::hover::{self, HoverStyle};
+use crate::ui::theme::{color, font, radius, size, spacing};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ButtonTone {
@@ -83,27 +84,23 @@ impl ParentElement for Button {
 
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = ElytraTheme::global(cx).palette;
-        let (bg, hover_bg, border, hover_border, fg, hover_fg) = match self.tone {
-            ButtonTone::Primary => (
-                palette.brand,
-                palette.brand_dark,
-                palette.brand,
-                palette.brand_dark,
-                palette.text_inverse,
-                palette.text_inverse,
-            ),
-            ButtonTone::Secondary => (
-                palette.surface_card,
-                palette.surface_hover,
-                palette.border_default,
-                palette.brand,
-                palette.text_secondary,
-                palette.brand,
-            ),
+        let style = match self.tone {
+            ButtonTone::Primary => HoverStyle::primary(cx),
+            ButtonTone::Secondary => HoverStyle::secondary(cx),
         };
+        let (hovered, _) = if self.disabled {
+            (false, 0)
+        } else {
+            hover::status(self.id.clone(), cx)
+        };
+        let (bg, _) = style.bg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let (border, hover_border) = style
+            .border
+            .unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let (fg, hover_fg) = style.fg.unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
+        let id = self.id.clone();
 
-        let mut button = BaseButton::new(self.id)
+        let base = BaseButton::new(id.clone())
             .disabled(self.disabled)
             .flex()
             .items_center()
@@ -113,19 +110,19 @@ impl RenderOnce for Button {
             .px(px(spacing::N14))
             .rounded(px(radius::SM))
             .border_1()
-            .border_color(rgba(border))
+            .border_color(rgba(if hovered { hover_border } else { border }))
             .bg(rgba(bg))
-            .text_color(rgba(fg))
+            .text_color(rgba(if hovered { hover_fg } else { fg }))
             .text_size(px(font::SM))
             .font_weight(FontWeight::MEDIUM)
-            .hover(move |style| {
-                style
-                    .bg(rgba(hover_bg))
-                    .border_color(rgba(hover_border))
-                    .text_color(rgba(hover_fg))
-            })
             .active(|style| style.opacity(0.92))
-            .focus_visible(|style| style.border_color(rgba(palette.brand)));
+            .focus_visible(move |style| style.border_color(rgba(hover_border)));
+
+        let mut button = if self.disabled {
+            base
+        } else {
+            hover::track(base, id.clone(), cx).child(hover::fx(id, style, cx))
+        };
 
         if self.disabled {
             button = button.opacity(0.5).cursor_not_allowed();
