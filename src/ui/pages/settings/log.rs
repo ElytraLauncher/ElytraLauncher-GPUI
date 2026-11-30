@@ -84,6 +84,9 @@ impl Shell {
             .child(refresh)
             .into_any_element();
         let log_view = Surface::page()
+            .w_full()
+            .min_w(px(0.))
+            .max_w(relative(1.0))
             .flex_1()
             .min_h(px(size::LOG_VIEW_MIN_H))
             .min_w(px(0.))
@@ -92,11 +95,13 @@ impl Shell {
                 div()
                     .id("slog-pre")
                     .size_full()
+                    .w_full()
+                    .min_w(px(0.))
                     .p(px(spacing::N12))
                     .overflow_x_hidden()
                     .overflow_y_scrollbar()
                     .child(
-                        Text::new(wrap_log_text(&text))
+                        Text::new(text)
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .line_height(font::LH_CODE)
@@ -114,6 +119,8 @@ impl Shell {
                 div()
                     .flex()
                     .flex_col()
+                    .w_full()
+                    .min_w(px(0.))
                     .flex_1()
                     .min_h(px(0.))
                     .child(log_view)
@@ -156,26 +163,6 @@ impl Shell {
         })
         .detach();
     }
-}
-
-/// 为超长路径/堆栈插入软换行点，避免单行撑开日志面板。
-fn wrap_log_text(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + text.len() / 80);
-    for (line_index, line) in text.lines().enumerate() {
-        if line_index > 0 {
-            out.push('\n');
-        }
-        let mut width = 0;
-        for ch in line.chars() {
-            if width >= 100 && !ch.is_whitespace() {
-                out.push('\n');
-                width = 0;
-            }
-            out.push(ch);
-            width += 1;
-        }
-    }
-    out
 }
 
 /// 读取文件尾部并裁到最近 `LOG_TAIL_LINES` 行；路径缺失/不可读返回 None。
