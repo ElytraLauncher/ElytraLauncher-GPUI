@@ -559,15 +559,11 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
                                 .child(tab(false, t!("tools.online.joinSection").to_string(), cx)),
                         )
                         .child(Divider::horizontal())
-                        .child(shell.switch_in_horizontal(
-                            SharedString::from(format!("online-tab-{host_tab}")),
-                            div().w_full().child(if host_tab {
-                                host_section.into_any_element()
-                            } else {
-                                join_section.into_any_element()
-                            }),
-                            host_tab,
-                        ))
+                        .child(div().w_full().child(if host_tab {
+                            host_section.into_any_element()
+                        } else {
+                            join_section.into_any_element()
+                        }))
                         .child(players),
                 )
                 .with_animation(

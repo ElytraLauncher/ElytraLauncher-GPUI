@@ -88,16 +88,6 @@ impl Shell {
         self.switch_in_axis(id, element, 0.0, 6.0)
     }
 
-    /// 左右切换：from_left=true 时新内容从左侧滑入，否则从右侧滑入。
-    pub(crate) fn switch_in_horizontal(
-        &self,
-        id: impl Into<SharedString>,
-        element: impl Styled + IntoElement + 'static,
-        from_left: bool,
-    ) -> impl IntoElement {
-        self.switch_in_axis(id, element, if from_left { -12.0 } else { 12.0 }, 0.0)
-    }
-
     fn switch_in_axis(
         &self,
         id: impl Into<SharedString>,

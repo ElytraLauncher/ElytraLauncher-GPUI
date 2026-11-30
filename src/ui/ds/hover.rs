@@ -505,3 +505,12 @@ pub(crate) fn reset(id: impl Into<ElementId>, cx: &mut App) {
         cx.refresh_windows();
     }
 }
+
+impl HoverStyle {
+    pub(crate) fn avatar(cx: &App) -> Self {
+        let palette = palette(cx);
+        Self::new(radius::MD)
+            .bg(color::TRANSPARENT, palette.surface_hover)
+            .fg(palette.text_secondary, palette.brand)
+    }
+}

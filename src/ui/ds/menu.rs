@@ -3,12 +3,13 @@
 use std::rc::Rc;
 
 use gpui_kit::base::Selectable;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::popover::Popover as AnimatedPopover;
+use crate::ui::ds::surface::Surface;
 
-use crate::ui::theme::{ElytraTheme, radius, spacing};
+use crate::ui::theme::{radius, spacing};
 
 type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 type KeyHandler = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
@@ -116,7 +117,6 @@ fn notify_open(handler: &Option<OpenHandler>, open: bool, window: &mut Window, c
 
 impl RenderOnce for Menu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = ElytraTheme::global(cx).palette;
         let parent_view = window.current_view();
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| MenuState {
             open: false,
@@ -212,14 +212,24 @@ impl RenderOnce for Menu {
                     let action = item.on_click.clone();
                     let id = id.clone();
 
-                    div()
-                        .id(SharedString::from(format!("{id}-{index}")))
+                    let row_id = SharedString::from(format!("{id}-{index}"));
+                    let mut hover_style = HoverStyle::menu_item(index == highlighted, cx);
+                    hover_style.radius = radius::XS;
+                    hover::root(row_id, hover_style, cx)
                         .px(px(spacing::N10))
                         .py(px(spacing::N6))
-                        .rounded(px(radius::XS))
                         .cursor_pointer()
-                        .when(index == highlighted, |el| {
-                            el.bg(rgba(palette.surface_hover))
+                        .on_mouse_move({
+                            let state = state.clone();
+                            move |_, _, cx| {
+                                state.update(cx, |state, cx| {
+                                    if state.highlight != index {
+                                        state.highlight = index;
+                                        cx.notify();
+                                    }
+                                });
+                                cx.notify(parent_view);
+                            }
                         })
                         .on_click(move |_, window, cx| {
                             if let Some(action) = action.as_ref() {
@@ -241,13 +251,10 @@ impl RenderOnce for Menu {
                     .p(px(spacing::N4))
                     .children(rows);
 
-                div()
-                    .min_w(px(180.0))
-                    .max_w(px(280.0))
+                Surface::card()
+                    .min_w(px(160.0))
+                    .max_w(px(240.0))
                     .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
-                    .bg(rgba(palette.surface_card))
                     .shadow_lg()
                     .child(list)
                     .into_any_element()

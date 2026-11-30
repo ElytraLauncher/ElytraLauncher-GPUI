@@ -1,4 +1,5 @@
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::input::Input;
@@ -351,7 +352,7 @@ impl Shell {
             }))
             .child(avatar_content);
         let avatar = if let Some(tip) = avatar_tip {
-            hover_row("avatar-open-skins", cx)
+            hover::root("avatar-open-skins", HoverStyle::avatar(cx), cx)
                 .size(px(size::AVATAR + 6.0))
                 .flex()
                 .items_center()

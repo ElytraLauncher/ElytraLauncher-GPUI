@@ -16,6 +16,7 @@ use crate::ui::components::button::{
 use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::collapsible::Collapsible;
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::tag::Tag;
@@ -246,8 +247,9 @@ impl Shell {
                 .child(div().flex_1().child(Divider::horizontal()));
             login_body_children.push(toggle.into_any_element());
         }
-        if show_form {
-            login_body_children.push(
+        let mut form_children: Vec<AnyElement> = Vec::new();
+        {
+            form_children.push(
                 div()
                     .flex()
                     .items_center()
@@ -262,7 +264,7 @@ impl Shell {
                     .child(open_site)
                     .into_any_element(),
             );
-            login_body_children.push(
+            form_children.push(
                 div()
                     .flex()
                     .items_center()
@@ -290,7 +292,7 @@ impl Shell {
                     .into_any_element(),
             );
             if let Some(error) = self.accounts.external_error.clone() {
-                login_body_children.push(
+                form_children.push(
                     Text::new(error)
                         .tone(TextTone::Danger)
                         .size(TextSize::Sm)
@@ -299,6 +301,17 @@ impl Shell {
                 );
             }
         }
+        let form = div()
+            .flex()
+            .flex_col()
+            .gap(px(spacing::N8))
+            .children(form_children);
+        login_body_children.push(
+            Collapsible::new()
+                .open(show_form)
+                .content(form)
+                .into_any_element(),
+        );
         let login_body = div()
             .flex()
             .flex_col()
