@@ -19,6 +19,7 @@ pub(crate) mod segmented;
 pub(crate) mod select;
 pub(crate) mod slider;
 pub(crate) mod spinner;
+pub(crate) mod state;
 pub(crate) mod surface;
 pub(crate) mod tag;
 pub(crate) mod text;

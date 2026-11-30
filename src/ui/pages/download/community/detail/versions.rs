@@ -21,10 +21,11 @@ use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, button_sized, icon_action,
 };
 use crate::ui::components::controls;
-use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
+use crate::ui::components::feedback::{Alert, AlertTone, alert};
 use crate::ui::components::loader_badge::{loader_badge, loader_label};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::state::StateView;
 use crate::ui::ds::surface::{Surface, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
@@ -174,7 +175,7 @@ pub(super) fn card(
     .to_string();
 
     let body: AnyElement = if detail.versions_loading {
-        loading_line(shell, t!("download.detail.loadingVersions").to_string())
+        StateView::loading(t!("download.detail.loadingVersions").to_string()).into_any_element()
     } else if let Some(error) = &detail.versions_error {
         let message = format_community_error(error);
         div()

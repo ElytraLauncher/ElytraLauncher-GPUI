@@ -12,8 +12,8 @@ use crate::app::community_detail::format_community_error;
 use crate::app::model::community::{CommunityDetailState, required_project_ids};
 use crate::ui::components::button::{IconActionTone, icon_action};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar};
-use crate::ui::components::feedback::loading_line;
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::state::StateView;
 use crate::ui::ds::surface::{Surface, hover_row};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
@@ -55,7 +55,9 @@ pub(super) fn card(
         .gap(px(spacing::N8))
         .flex_1()
         .min_h(px(0.));
-    if let Some(report) = &detail.conflicts {
+    if !detail.conflicts_loading
+        && let Some(report) = &detail.conflicts
+    {
         if !report.conflicts.is_empty() {
             let mut warning = Surface::warning()
                 .flex()
@@ -124,7 +126,7 @@ pub(super) fn card(
                 .tone(TextTone::Danger),
         );
     }
-    if missing > 0 {
+    if missing > 0 && !detail.deps_loading {
         body = body.child(
             div()
                 .id("cd-deps-missing")
@@ -151,53 +153,21 @@ pub(super) fn card(
     }
 
     let content: AnyElement = if detail.conflicts_loading || detail.deps_loading {
-        loading_line(shell, t!("download.detail.loadingDependencies").to_string())
+        StateView::loading(t!("download.detail.loadingDependencies").to_string()).into_any_element()
     } else if let Some(error) = &detail.deps_error {
         div()
             .id("cd-deps-error")
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(spacing::N4))
-            .p(px(spacing::N12))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.load_community_detail_deps(true, cx);
             }))
             .child(
-                Icon::new(IconName::CircleAlert)
-                    .size(px(size::ICON_LG))
-                    .text_color(rgba(Tone::Danger.color(cx))),
-            )
-            .child(
-                Text::new(t!("download.detail.depsLoadFailed").to_string())
-                    .size(TextSize::Xs)
-                    .weight(FontWeight::SEMIBOLD)
-                    .tone(TextTone::Primary),
-            )
-            .child(
-                Text::new(format_community_error(error))
-                    .size(TextSize::Xxs)
-                    .tone(TextTone::Danger)
-                    .text_align(TextAlign::Center),
-            )
-            .child(
-                Text::new(t!("download.detail.clickToRetry").to_string())
-                    .size(TextSize::Xxs)
-                    .tone(TextTone::Tertiary),
+                StateView::error(t!("download.detail.depsLoadFailed").to_string())
+                    .detail(format_community_error(error)),
             )
             .into_any_element()
     } else if required.is_empty() {
-        Text::new(t!("download.detail.noDependencies").to_string())
-            .size(TextSize::Xs)
-            .tone(TextTone::Tertiary)
-            .flex()
-            .flex_1()
-            .items_center()
-            .justify_center()
-            .py(px(spacing::N20))
-            .into_any_element()
+        StateView::empty(t!("download.detail.noDependencies").to_string()).into_any_element()
     } else {
         let rows: Vec<AnyElement> = required
             .iter()

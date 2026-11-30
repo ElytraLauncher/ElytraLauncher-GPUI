@@ -9,8 +9,9 @@ use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::community_item::community_item;
 use crate::ui::components::controls;
 use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
+use crate::ui::components::feedback::{Alert, AlertTone, alert};
 use crate::ui::components::field::{FieldRow, field_row};
+use crate::ui::ds::state::StateView;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::format_error_text;
@@ -412,10 +413,8 @@ pub(crate) fn page(
             Alert::banner(AlertTone::Danger, format_error_text(error)),
         )
     } else if state.searching {
-        loading_line(
-            shell,
-            t!("download.search.searchingHint", category = tab.label()).to_string(),
-        )
+        StateView::loading(t!("download.search.searchingHint", category = tab.label()).to_string())
+            .into_any_element()
     } else if !state.searched {
         empty_state(
             shell,
