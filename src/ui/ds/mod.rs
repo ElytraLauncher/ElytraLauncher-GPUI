@@ -16,5 +16,6 @@ pub(crate) mod select;
 pub(crate) mod slider;
 pub(crate) mod spinner;
 pub(crate) mod surface;
+pub(crate) mod tag;
 pub(crate) mod text;
 pub(crate) mod tooltip;

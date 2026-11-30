@@ -10,6 +10,8 @@ pub(crate) enum TextTone {
     Primary,
     Secondary,
     Tertiary,
+    Brand,
+    Danger,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,6 +39,8 @@ impl TextTone {
             TextTone::Primary => palette.text_primary,
             TextTone::Secondary => palette.text_secondary,
             TextTone::Tertiary => palette.text_tertiary,
+            TextTone::Brand => palette.brand,
+            TextTone::Danger => palette.danger,
         }
     }
 }

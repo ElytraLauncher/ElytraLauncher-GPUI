@@ -13,13 +13,15 @@ use crate::ui::components::card::{SectionLevel, section_heading};
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::link::text_link;
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
 
 impl Shell {
     pub(crate) fn settings_online_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let online_btn = |id: &'static str,
                           icon: Option<IconName>,
                           label: String,
@@ -48,31 +50,28 @@ impl Shell {
             .iter()
             .enumerate()
             .map(|(index, node)| {
-                div()
+                Surface::card()
                     .flex()
                     .items_center()
                     .gap(px(spacing::N8))
                     .pl(px(spacing::N10))
                     .pr(px(spacing::N8))
                     .py(px(spacing::N6))
-                    .bg(rgba(palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
                     .rounded(px(radius::SM))
                     .child(
-                        div()
+                        Text::new(node.clone())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm)
+                            .font_family("Consolas")
                             .flex_1()
                             .min_w(px(0.))
-                            .font_family("Consolas")
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(node.clone()),
+                            .truncate(),
                     )
                     .child(
                         if let Some(check) =
                             self.online_checks.iter().find(|check| &check.node == node)
                         {
-                            let (label, color) = match check.status {
+                            let (label, tone) = match check.status {
                                 "ok" => (
                                     check.latency_ms.map_or_else(
                                         || t!("settings.online.nodeOk").to_string(),
@@ -81,30 +80,29 @@ impl Shell {
                                                 .to_string()
                                         },
                                     ),
-                                    palette.brand,
+                                    TextTone::Brand,
                                 ),
                                 "unreachable" => (
                                     t!("settings.online.nodeUnreachable").to_string(),
-                                    palette.danger,
+                                    TextTone::Danger,
                                 ),
                                 "invalid" => (
                                     t!("settings.online.nodeInvalid").to_string(),
-                                    palette.danger,
+                                    TextTone::Danger,
                                 ),
                                 "not_node" => (
                                     t!("settings.online.nodeNotNode").to_string(),
-                                    palette.danger,
+                                    TextTone::Danger,
                                 ),
                                 _ => (
                                     t!("settings.online.nodeUnchecked").to_string(),
-                                    palette.text_tertiary,
+                                    TextTone::Tertiary,
                                 ),
                             };
-                            div()
+                            Text::new(label)
+                                .tone(tone)
+                                .size(TextSize::Sm)
                                 .flex_none()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(color))
-                                .child(label)
                                 .into_any_element()
                         } else {
                             div().into_any_element()
@@ -263,14 +261,13 @@ impl Shell {
                     .child(save_nodes),
             )
             .child(
-                div()
+                Text::new(t!("settings.online.nodeHint"))
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Sm)
+                    .line_height(font::LH_NORMAL)
                     .w_full()
                     .min_w(px(0.))
-                    .mt(px(spacing::N8))
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("settings.online.nodeHint").to_string()),
+                    .mt(px(spacing::N8)),
             );
 
         let relay = controls::check_toggle(
@@ -295,8 +292,7 @@ impl Shell {
             .flex()
             .flex_col()
             .py(px(spacing::N12))
-            .border_t_1()
-            .border_color(rgba(palette.border_default))
+            .child(Divider::horizontal())
             .child(section_heading(
                 self,
                 t!("settings.online.relayTitle").to_string(),
@@ -330,8 +326,7 @@ impl Shell {
             .flex()
             .flex_col()
             .py(px(spacing::N12))
-            .border_t_1()
-            .border_color(rgba(palette.border_default))
+            .child(Divider::horizontal())
             .child(section_heading(
                 self,
                 t!("settings.online.motdTitle").to_string(),
@@ -382,8 +377,7 @@ impl Shell {
             .flex()
             .flex_col()
             .py(px(spacing::N12))
-            .border_t_1()
-            .border_color(rgba(palette.border_default))
+            .child(Divider::horizontal())
             .child(section_heading(
                 self,
                 t!("settings.online.nicknameTitle").to_string(),

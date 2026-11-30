@@ -16,6 +16,10 @@ use crate::ui::components::button::{
 use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::tag::Tag;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 
 fn site_root(url: &str) -> String {
     let trimmed = url.trim();
@@ -36,7 +40,6 @@ fn site_root(url: &str) -> String {
 
 impl Shell {
     pub(crate) fn settings_external_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let presets = self.settings.external.presets.clone();
         let current = self.settings.external.server.clone();
         let server_label = presets
@@ -167,43 +170,31 @@ impl Shell {
                 .rounded(px(radius::SM))
                 .cursor_pointer()
                 .child(
-                    div()
-                        .flex_none()
+                    Text::new(if is_active { "✓" } else { "" })
+                        .tone(TextTone::Brand)
+                        .size(TextSize::Base)
                         .w(px(14.))
-                        .text_color(rgba(palette.brand))
-                        .child(if is_active { "✓" } else { "" }),
+                        .flex_none(),
                 )
                 .child(
-                    div()
-                        .flex_none()
+                    Text::new(display_name)
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Base)
+                        .weight(FontWeight::SEMIBOLD)
                         .max_w(px(150.))
                         .truncate()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(display_name),
+                        .flex_none(),
                 )
                 .child(
-                    div()
+                    Text::new(server_text)
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs)
                         .flex_1()
                         .min_w(px(0.))
-                        .truncate()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(server_text),
+                        .truncate(),
                 );
             if is_active {
-                row = row.child(
-                    div()
-                        .flex_none()
-                        .rounded(px(radius::SM))
-                        .bg(rgba(palette.brand_bg))
-                        .px(px(spacing::N6))
-                        .py(px(spacing::N2))
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.brand))
-                        .child(t!("settings.external.current").to_string()),
-                );
+                row = row.child(Tag::brand(t!("settings.external.current")));
             }
             account_rows.push(
                 row.id(SharedString::from(format!("ext-account-{index}")))
@@ -241,19 +232,18 @@ impl Shell {
                     this.accounts.external_error = None;
                     cx.notify();
                 }))
-                .child(div().flex_1().h(px(1.)).bg(rgba(palette.border_default)))
+                .child(div().flex_1().child(Divider::horizontal()))
                 .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(if self.accounts.external_form_open {
-                            t!("settings.external.collapse").to_string()
-                        } else {
-                            t!("settings.external.loginNew").to_string()
-                        }),
+                    Text::new(if self.accounts.external_form_open {
+                        t!("settings.external.collapse")
+                    } else {
+                        t!("settings.external.loginNew")
+                    })
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Sm)
+                    .flex_none(),
                 )
-                .child(div().flex_1().h(px(1.)).bg(rgba(palette.border_default)));
+                .child(div().flex_1().child(Divider::horizontal()));
             login_body_children.push(toggle.into_any_element());
         }
         if show_form {
@@ -263,11 +253,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N8))
                     .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(t!("settings.external.server").to_string()),
+                        Text::new(t!("settings.external.server"))
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Base)
+                            .flex_none(),
                     )
                     .child(div().w(px(size::SERVER_SELECT_W)).child(server_select))
                     .child(open_site)
@@ -302,11 +291,10 @@ impl Shell {
             );
             if let Some(error) = self.accounts.external_error.clone() {
                 login_body_children.push(
-                    div()
-                        .text_size(px(font::SM))
-                        .line_height(relative(font::LH_NORMAL))
-                        .text_color(rgba(palette.danger))
-                        .child(error)
+                    Text::new(error)
+                        .tone(TextTone::Danger)
+                        .size(TextSize::Sm)
+                        .line_height(font::LH_NORMAL)
                         .into_any_element(),
                 );
             }
@@ -323,16 +311,13 @@ impl Shell {
             login_body,
         );
 
-        let compat = div()
-            .flex()
-            .flex_col()
+        let compat = Text::new(t!("settings.external.compatYggdrasil"))
+            .tone(TextTone::Tertiary)
+            .size(TextSize::Sm)
+            .line_height(font::LH_RELAXED)
             .mb(px(spacing::N10))
-            .text_size(px(font::SM))
-            .line_height(relative(font::LH_RELAXED))
-            .text_color(rgba(palette.text_tertiary))
-            .child(t!("settings.external.compatYggdrasil").to_string())
-            .child(t!("settings.external.compatElyby").to_string())
-            .child(t!("settings.external.compatCustom").to_string());
+            .child(t!("settings.external.compatElyby"))
+            .child(t!("settings.external.compatCustom"));
         let preset_rows: Vec<AnyElement> = presets
             .iter()
             .enumerate()
@@ -342,23 +327,21 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N8))
                     .child(
-                        div()
-                            .flex_none()
+                        Text::new(preset.label.clone())
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Base)
+                            .weight(FontWeight::SEMIBOLD)
                             .max_w(px(size::PRESET_LABEL_MAX_W))
                             .overflow_hidden()
-                            .text_size(px(font::BASE))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(palette.text_primary))
-                            .child(preset.label.clone()),
+                            .flex_none(),
                     )
                     .child(
-                        div()
+                        Text::new(preset.value.clone())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Sm)
                             .flex_1()
                             .min_w(px(0.))
-                            .overflow_hidden()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(preset.value.clone()),
+                            .overflow_hidden(),
                     )
                     .child(
                         icon_action(
@@ -486,16 +469,14 @@ impl Shell {
                 .update(cx, |state, cx| state.set_value("", window, cx));
             cx.notify();
         });
-        let add_row = div()
+        let add_row = Surface::outline()
             .flex()
             .items_center()
             .gap(px(spacing::N8))
             .px(px(spacing::N10))
             .py(px(spacing::N6))
             .rounded(px(radius::SM))
-            .border_1()
             .border_dashed()
-            .border_color(rgba(palette.border_strong))
             .child(
                 div()
                     .flex_none()
