@@ -6,7 +6,30 @@
 
 pub(crate) mod kit;
 
+use gpui_kit::{App, Global};
 use serde::{Deserialize, Serialize};
+
+/// 运行时主题：Palette 的写路径仍在 Shell，组件通过这个全局读取当前颜色。
+#[derive(Clone, Copy, Debug)]
+pub struct ElytraTheme {
+    pub palette: Palette,
+    pub mode: ThemeMode,
+}
+
+impl Global for ElytraTheme {}
+
+impl ElytraTheme {
+    pub(crate) fn global(cx: &App) -> Self {
+        cx.try_global::<Self>().copied().unwrap_or(Self {
+            palette: GRASS,
+            mode: ThemeMode::Light,
+        })
+    }
+
+    pub(crate) fn set(cx: &mut App, palette: Palette, mode: ThemeMode) {
+        cx.set_global(Self { palette, mode });
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Palette {
@@ -270,7 +293,7 @@ pub const ICE_DARK: Palette = Palette {
     logo_fg: 0xF8FAF9FF,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThemeMode {
     Light,
     Dark,

@@ -31,12 +31,15 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 ## 主题
 
 - `Palette` 仍是持久化/自定义主题的唯一颜色格式（Grass / End / Nether / Ice）。
+- `Shell.palette` 是主题动画的写路径；`ElytraTheme` 是只读全局投影，`ds` 组件从这里读取当前 palette。
 - `theme/kit.rs` 把 `Palette` 投影为 `gpui_base::Theme`：`tokens`、scrollbar、resizable。
 - 主题切换对 palette 做 200ms 插值，每帧同步 Base；Base 的默认颜色、滚动条、选择色都必须在投影里显式覆盖。
 - Base 的 `SemanticThemeTokens` 只承载它支持的子集；完整 spacing/字号/控件尺寸以 `src/ui/theme` 为准。
 
 ## 原语约定
 
+- `ds::Button`：Base `Button` + 本项目 tone 映射；`primary()` / `secondary()`、`.label()`、`.on_click()`。
+- `ds::Field`：标签宽度、控件伸缩、行密度；旧 `FieldRow` 作为兼容入口转调它。
 - `ds::Icon`：接收 `IconName`，`.size(px)`、`.text_color(...)`、`.rotate(...)`，其余通过 `Styled`。
 - `ds::Input` / `ds::Textarea`：Base 编辑状态 + 本项目外框；支持 `.h()`、`.appearance(false)`、`.cleanable()`、`.mask_toggle()`、`.text_align()`。
 - `ds::ScrollArea`：`.overflow_y_scrollbar()` 组合 Base `Scrollbar`；滚动内容与滚动条分层。

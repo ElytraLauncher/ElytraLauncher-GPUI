@@ -1,5 +1,6 @@
-//! 表单行：统一标签宽度、控件伸缩和不同页面密度。
+//! 表单行兼容层：保留旧调用入口，内部使用 `ui::ds::Field`。
 
+use crate::ui::ds::field::{Field as DsField, FieldStyle};
 use crate::ui::ds::input::{Input, InputState};
 use gpui_kit::*;
 
@@ -64,65 +65,21 @@ impl FieldRow {
     }
 }
 
-pub(crate) fn field_row(shell: &Shell, spec: FieldRow) -> AnyElement {
-    let (width, label_size, label_weight, label_color, gap, row_padding) = match spec.style {
-        FieldRowStyle::Setting => (
-            spec.label_width.unwrap_or(size::FORM_LABEL_W),
-            font::BASE,
-            FontWeight::NORMAL,
-            shell.palette.text_secondary,
-            spacing::N12,
-            (0., 0.),
-        ),
-        FieldRowStyle::Download => (
-            spec.label_width.unwrap_or(size::LABEL_W),
-            font::MD,
-            FontWeight::SEMIBOLD,
-            shell.palette.text_primary,
-            spacing::N14,
-            (0., spacing::N9),
-        ),
-        FieldRowStyle::DownloadDetail => (
-            spec.label_width.unwrap_or(size::LABEL_W_SM),
-            font::BASE,
-            FontWeight::NORMAL,
-            shell.palette.text_secondary,
-            spacing::N14,
-            (0., spacing::N6),
-        ),
-        FieldRowStyle::Tool => (
-            spec.label_width.unwrap_or(80.),
-            font::BASE,
-            FontWeight::NORMAL,
-            shell.palette.text_secondary,
-            spacing::N8,
-            (0., 0.),
-        ),
+pub(crate) fn field_row(_shell: &Shell, spec: FieldRow) -> AnyElement {
+    let style = match spec.style {
+        FieldRowStyle::Setting => FieldStyle::Setting,
+        FieldRowStyle::Download => FieldStyle::Download,
+        FieldRowStyle::DownloadDetail => FieldStyle::DownloadDetail,
+        FieldRowStyle::Tool => FieldStyle::Tool,
     };
-    let label = div()
-        .flex_none()
-        .text_size(px(label_size))
-        .font_weight(label_weight)
-        .text_color(rgba(label_color))
-        .child(spec.label);
-    let label = if spec.label_auto {
-        label
-    } else {
-        label.w(px(width))
-    };
-    let mut row = div()
-        .flex()
-        .items_center()
-        .gap(px(gap))
-        .py(px(row_padding.1))
-        .child(label)
-        .child(div().flex_1().min_w(px(0.)).child(spec.control));
-    if spec.style == FieldRowStyle::Tool {
-        row = row.mb(px(spacing::N8)).flex_wrap();
-    } else {
-        row = row.min_h(px(32.));
+    let mut field = DsField::new(spec.label, spec.control).style(style);
+    if let Some(width) = spec.label_width {
+        field = field.label_width(width);
     }
-    row.into_any_element()
+    if spec.label_auto {
+        field = field.auto_label();
+    }
+    field.into_any_element()
 }
 
 /// 定宽数字输入：工具页大量重复的 `div().w(...).child(Input...)`。

@@ -9,13 +9,12 @@ use crate::app::Shell;
 use crate::app::settings::download as download_settings;
 use crate::ui::theme::*;
 
-use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, status_line};
 use crate::ui::components::field::{FieldRow, FieldRowStyle, field_row};
 use crate::ui::components::link::text_link;
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::Button as DsButton;
 use crate::ui::format::format_error_text;
 use crate::ui::motion::HoverConfig;
 use elytra_domain::game::community::CurseForgeKeySource;
@@ -284,11 +283,13 @@ impl Shell {
                 t!("settings.download.curseforgeKey.sourceNone").to_string()
             }
         };
-        let save_key = ui_button(self, "cf-save", ButtonTone::Primary, !key_ready, cx)
+        let save_key = DsButton::new("cf-save")
+            .primary()
+            .disabled(!key_ready)
             .h(px(size::INPUT_H))
             .px(px(spacing::N12))
             .flex_none()
-            .activate(cx, |this, window, cx| {
+            .on_click(cx.listener(|this, _, window, cx| {
                 let key = this.cf_key_input.read(cx).value().trim().to_string();
                 if key.is_empty() {
                     return;
@@ -313,15 +314,16 @@ impl Shell {
                     }
                 }
                 cx.notify();
-            })
-            .child(t!("settings.download.curseforgeKey.save").to_string());
+            }))
+            .label(t!("settings.download.curseforgeKey.save").to_string());
         let clear_key = if key_source == CurseForgeKeySource::User {
             Some(
-                ui_button(self, "cf-clear", ButtonTone::Secondary, false, cx)
+                DsButton::new("cf-clear")
+                    .secondary()
                     .h(px(size::INPUT_H))
                     .px(px(spacing::N12))
                     .flex_none()
-                    .activate(cx, |this, _, cx| {
+                    .on_click(cx.listener(|this, _, _, cx| {
                         match elytra_domain::game::community::clear_curseforge_key() {
                             Ok(()) => {
                                 this.download_error = None;
@@ -340,8 +342,8 @@ impl Shell {
                             }
                         }
                         cx.notify();
-                    })
-                    .child(t!("settings.download.curseforgeKey.clear").to_string())
+                    }))
+                    .label(t!("settings.download.curseforgeKey.clear").to_string())
                     .into_any_element(),
             )
         } else {

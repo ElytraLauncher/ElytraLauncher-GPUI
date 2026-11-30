@@ -6,20 +6,20 @@ use gpui_kit::base::input::{Input as BaseInput, InputEditorStyle, Textarea as Ba
 use gpui_kit::*;
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::theme::{ElytraTheme, font, radius};
 
 pub(crate) use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 
 fn editor_style(cx: &App) -> InputEditorStyle {
-    let theme = gpui_kit::base::Theme::global(cx);
-    let colors = theme.tokens.colors;
+    let palette = ElytraTheme::global(cx).palette;
 
     InputEditorStyle {
-        foreground: colors.foreground,
-        muted_foreground: colors.muted_foreground,
-        background: colors.surface,
-        border: colors.border,
-        selection: colors.accent,
-        caret: colors.primary,
+        foreground: rgba(palette.text_primary).into(),
+        muted_foreground: rgba(palette.text_tertiary).into(),
+        background: rgba(palette.surface_card).into(),
+        border: rgba(palette.border_default).into(),
+        selection: rgba(palette.brand_bg).into(),
+        caret: rgba(palette.brand).into(),
         ..Default::default()
     }
 }
@@ -78,8 +78,7 @@ impl Input {
 
 impl RenderOnce for Input {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = gpui_kit::base::Theme::global(cx);
-        let colors = theme.tokens.colors;
+        let palette = ElytraTheme::global(cx).palette;
         let style = editor_style(cx);
         let align = self.align;
         let disabled = self.disabled;
@@ -106,19 +105,19 @@ impl RenderOnce for Input {
             .size_full()
             .items_center()
             .gap(px(4.0))
-            .text_size(theme.tokens.typography.sm.size)
-            .text_color(colors.foreground)
-            .styles(|styles| styles.focused(|style| style.border_color(colors.ring)));
+            .text_size(px(font::SM))
+            .text_color(rgba(palette.text_primary))
+            .styles(|styles| styles.focused(|style| style.border_color(rgba(palette.brand))));
         if framed {
-            frame = frame.rounded(theme.tokens.radius.md);
+            frame = frame.rounded(px(radius::MD));
             if self.appearance {
-                frame = frame.bg(colors.surface).px(px(8.0));
+                frame = frame.bg(rgba(palette.surface_card)).px(px(8.0));
             }
             if self.bordered {
                 frame = frame.border_1().border_color(if focused {
-                    colors.ring
+                    rgba(palette.brand)
                 } else {
-                    colors.border
+                    rgba(palette.border_default)
                 });
             }
         }
@@ -143,14 +142,14 @@ impl RenderOnce for Input {
                     .justify_center()
                     .rounded(px(4.0))
                     .cursor_pointer()
-                    .hover(move |style| style.bg(colors.muted))
+                    .hover(move |style| style.bg(rgba(palette.surface_hover)))
                     .on_click(move |_, window, cx| {
                         clear.update(cx, |state, cx| state.set_value("", window, cx));
                     })
                     .child(
                         Icon::new(IconName::X)
                             .size(px(12.0))
-                            .text_color(colors.muted_foreground),
+                            .text_color(rgba(palette.text_tertiary)),
                     ),
             );
         }
@@ -172,14 +171,14 @@ impl RenderOnce for Input {
                     .justify_center()
                     .rounded(px(4.0))
                     .cursor_pointer()
-                    .hover(move |style| style.bg(colors.muted))
+                    .hover(move |style| style.bg(rgba(palette.surface_hover)))
                     .on_click(move |_, window, cx| {
                         toggle.update(cx, |state, cx| state.toggle_masked(window, cx));
                     })
                     .child(
                         Icon::new(icon)
                             .size(px(12.0))
-                            .text_color(colors.muted_foreground),
+                            .text_color(rgba(palette.text_tertiary)),
                     ),
             );
         }
@@ -219,8 +218,7 @@ impl Textarea {
 
 impl RenderOnce for Textarea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = gpui_kit::base::Theme::global(cx);
-        let colors = theme.tokens.colors;
+        let palette = ElytraTheme::global(cx).palette;
         let style = editor_style(cx);
         let disabled = self.disabled;
 
@@ -243,17 +241,17 @@ impl RenderOnce for Textarea {
 
         if framed {
             frame = frame
-                .rounded(theme.tokens.radius.md)
+                .rounded(px(radius::MD))
                 .p(px(8.0))
-                .styles(|styles| styles.focused(|style| style.border_color(colors.ring)));
+                .styles(|styles| styles.focused(|style| style.border_color(rgba(palette.brand))));
             if self.appearance {
-                frame = frame.bg(colors.surface);
+                frame = frame.bg(rgba(palette.surface_card));
             }
             if self.bordered {
                 frame = frame.border_1().border_color(if focused {
-                    colors.ring
+                    rgba(palette.brand)
                 } else {
-                    colors.border
+                    rgba(palette.border_default)
                 });
             }
         }

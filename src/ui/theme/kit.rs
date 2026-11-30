@@ -10,6 +10,8 @@ use gpui_kit::*;
 use crate::ui::theme::*;
 
 pub(crate) fn sync(palette: &Palette, mode: ThemeMode, cx: &mut App) {
+    ElytraTheme::set(cx, *palette, mode);
+
     let appearance = match mode {
         ThemeMode::Dark => ThemeAppearance::Dark,
         ThemeMode::Light | ThemeMode::System => ThemeAppearance::Light,
