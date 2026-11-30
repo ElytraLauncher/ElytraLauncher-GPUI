@@ -129,42 +129,10 @@ impl Shell {
         }
 
         if let Some((base, hover)) = config.border {
-            root = root.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .rounded(px(config.radius))
-                    .border_1()
-                    .border_color(rgba(base))
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right_0()
-                            .bottom_0()
-                            .rounded(px(config.radius))
-                            .border_1()
-                            .border_color(rgba(hover))
-                            .with_animation(
-                                SharedString::from(format!("hover-border-{key}")),
-                                Animation::new(motion::FAST).with_easing(motion::ease),
-                                move |el, delta| {
-                                    let opacity = if key == 0 {
-                                        0.0
-                                    } else if hovered {
-                                        delta
-                                    } else {
-                                        1.0 - delta
-                                    };
-                                    el.opacity(opacity)
-                                },
-                            ),
-                    ),
-            );
+            // 只保留一层边框：由 hoverable 根节点拥有，避免叠加边框层。
+            root = root
+                .border_1()
+                .border_color(rgba(if hovered { hover } else { base }));
         }
 
         root

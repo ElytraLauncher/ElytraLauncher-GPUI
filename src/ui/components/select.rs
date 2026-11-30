@@ -67,7 +67,14 @@ pub(crate) fn drop_select(
             SharedString::from(format!("select-{id}")),
             HoverConfig::new()
                 .bg(shell.palette.surface_card, shell.palette.surface_card)
-                .border(shell.palette.border_strong, shell.palette.brand)
+                .border(
+                    if open {
+                        shell.palette.brand
+                    } else {
+                        shell.palette.border_strong
+                    },
+                    shell.palette.brand,
+                )
                 .radius(radius::SM),
             cx,
         )
@@ -78,12 +85,6 @@ pub(crate) fn drop_select(
         .h(px(size::CONTROL_H))
         .px(px(spacing::N10))
         .rounded(px(radius::SM))
-        .border_1()
-        .border_color(if open {
-            rgba(shell.palette.brand)
-        } else {
-            rgba(shell.palette.border_strong)
-        })
         .cursor_pointer()
         .text_size(px(font::BASE))
         .font_weight(FontWeight::NORMAL)

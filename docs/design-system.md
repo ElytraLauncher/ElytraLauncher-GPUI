@@ -60,6 +60,7 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 - Tooltip：短解释；HoverCard：只读补充预览；Popover：可交互上下文；Menu：命令列表；Dialog/Sheet：决策与补充工作区。
 - Escape 关闭最上层，点击遮罩关闭，焦点回到触发器。
 - 浮层不得依赖 hover 才能完成必要操作；键盘路径必须存在。
+- 边框只由元素根节点绘制；不要在 `hoverable` 外再叠加绝对定位边框层。
 
 ## 验证
 

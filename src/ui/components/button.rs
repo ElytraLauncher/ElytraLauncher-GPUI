@@ -108,8 +108,6 @@ pub(crate) fn button_sized(
         .h(px(size.height()))
         .px(px(size.padding()))
         .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(border))
         .text_size(px(font::SM))
         .font_weight(FontWeight::MEDIUM);
 
