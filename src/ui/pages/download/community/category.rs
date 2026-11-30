@@ -113,9 +113,10 @@ pub(crate) fn page(
     let Some(state) = shell.community_state(tab) else {
         return shell.download_placeholder(tab);
     };
-    let available =
-        (f32::from(window.viewport_size().width) - size::DOWNLOAD_NAV_W - spacing::N24 * 2.0)
-            .max(320.);
+    let viewport_w = f32::from(window.viewport_size().width);
+    let nav_w =
+        (viewport_w * size::PAGE_NAV_RATIO).clamp(size::PAGE_NAV_MIN_W, size::PAGE_NAV_MAX_W);
+    let available = (viewport_w - nav_w - spacing::N24 * 2.0).max(320.);
     let label = tab.label();
     let title = t!("download.search.title", category = label).to_string();
 

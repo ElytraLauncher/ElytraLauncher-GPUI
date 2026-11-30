@@ -43,7 +43,7 @@ impl Shell {
             .min_h_0()
             .child(
                 card_container("launch-sidebar", cx)
-                    .w(px(size::WINDOW_W * size::LAUNCH_SIDEBAR_RATIO))
+                    .w(relative(size::LAUNCH_SIDEBAR_RATIO))
                     .min_w(px(size::LAUNCH_SIDEBAR_MIN_W))
                     .max_w(px(size::LAUNCH_SIDEBAR_MAX_W))
                     .h_full()

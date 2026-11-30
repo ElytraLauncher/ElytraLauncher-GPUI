@@ -170,16 +170,16 @@ pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
         .px(px(spec.padding_x))
         .py(px(spec.padding_y))
         .children(spec.children);
-    let mut column = div()
-        .w(px(spec.width))
+    let min_width = spec.min_width.unwrap_or(size::DETAIL_NAV_MIN_W);
+    let column = div()
+        .w(relative(size::DETAIL_NAV_RATIO))
+        .min_w(px(min_width))
+        .max_w(px(spec.width))
         .h_full()
         .flex_none()
         .flex()
         .flex_col()
         .min_h(px(0.));
-    if let Some(min_width) = spec.min_width {
-        column = column.min_w(px(min_width));
-    }
     if spec.scroll {
         column
             .overflow_y_scrollbar()

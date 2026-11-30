@@ -505,7 +505,9 @@ impl Shell {
         let open_dir = version_dir.clone();
         let open_kind = tab.dir_name().to_string();
         let rail = Surface::card()
-            .w(px(size::DETAIL_RAIL_W))
+            .w(relative(size::DETAIL_RAIL_RATIO))
+            .min_w(px(size::DETAIL_RAIL_MIN_W))
+            .max_w(px(size::DETAIL_RAIL_MAX_W))
             .flex_none()
             .flex()
             .flex_col()

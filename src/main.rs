@@ -163,7 +163,7 @@ fn main() {
             // Linux 桌面环境按 app_id 关联 desktop 文件与任务栏图标（X11 同时作为 WM_CLASS）。
             app_id: Some("xyz.bridgefish.elytra".into()),
             is_resizable: true,
-            window_min_size: Some(size(px(900.0), px(560.0))),
+            window_min_size: Some(size(px(size::WINDOW_MIN_W), px(size::WINDOW_MIN_H))),
             is_movable: true,
             is_minimizable: true,
             app_owns_titlebar_drag: true,
