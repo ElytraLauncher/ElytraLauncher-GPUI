@@ -14,6 +14,7 @@ use crate::ui::components::controls;
 use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::surface::{Surface, color_swatch};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -1011,7 +1012,7 @@ impl Shell {
                     icon: IconName,
                     tip: &'static str,
                     cx: &Context<Shell>|
-         -> Stateful<Div> {
+         -> HoverRoot {
             ui_button(
                 self,
                 SharedString::from(format!("paint-flat-{id}")),

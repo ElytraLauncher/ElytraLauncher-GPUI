@@ -128,7 +128,7 @@ impl RenderOnce for Trigger {
             .border
             .unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
 
-        hover::track(div().id(id.clone()), id.clone(), cx)
+        let trigger = hover::track(div().id(id.clone()), id.clone(), cx)
             .on_prepaint(move |bounds, _, cx| {
                 let changed = width.update(cx, |state, cx| {
                     let next = bounds.size.width;
@@ -153,7 +153,7 @@ impl RenderOnce for Trigger {
             .border_1()
             .border_color(rgba(if hovered { hover_border } else { border }))
             .bg(rgba(bg))
-            .child(hover::fx(id, style, cx))
+            .child(hover::fx(id.clone(), style, cx))
             .child(
                 Icon::new(IconName::Search)
                     .size(px(size::ICON_SM))
@@ -170,7 +170,9 @@ impl RenderOnce for Trigger {
                         .h(px(size::INPUT_H)),
                 ),
             )
-            .on_key_down(move |event, window, cx| (self.on_key)(event, window, cx))
+            .on_key_down(move |event, window, cx| (self.on_key)(event, window, cx));
+
+        hover::animate(trigger, id, style, cx)
     }
 }
 

@@ -118,7 +118,7 @@ impl RenderOnce for Trigger {
             .border
             .unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
 
-        hover::track(div().id(id.clone()), id.clone(), cx)
+        let trigger = hover::track(div().id(id.clone()), id.clone(), cx)
             .track_focus(&self.focus)
             .tab_stop(true)
             .focusable()
@@ -156,13 +156,15 @@ impl RenderOnce for Trigger {
                 }
             })
             .on_key_down(move |event, window, cx| (self.on_key)(event, window, cx))
-            .child(hover::fx(id, style, cx))
+            .child(hover::fx(id.clone(), style, cx))
             .child(self.label)
             .child(
                 Icon::new(IconName::ChevronDown)
                     .size(px(font::SM))
                     .text_color(rgba(palette.text_tertiary)),
-            )
+            );
+
+        hover::animate(trigger, id, style, cx)
     }
 }
 
@@ -315,11 +317,6 @@ impl RenderOnce for Select {
                                         } else {
                                             FontWeight::NORMAL
                                         })
-                                        .text_color(rgba(if active {
-                                            palette.brand
-                                        } else {
-                                            palette.text_primary
-                                        }))
                                         .truncate()
                                         .child(label),
                                 )

@@ -108,7 +108,7 @@ impl RenderOnce for IconButton {
                 .focus_visible(move |style| style.border_color(rgba(hover_fg)))
                 .child(hover::fx(id.clone(), style, cx))
                 .child(Icon::new(icon).size(px(size::ICON_SM))),
-            id,
+            id.clone(),
             cx,
         );
         if let Some(tooltip) = self.tooltip {
@@ -118,6 +118,6 @@ impl RenderOnce for IconButton {
             button = button.on_click(move |event, window, cx| handler(event, window, cx));
         }
         button = button.cursor_pointer();
-        button.refine_style(&self.style)
+        hover::animate(button.refine_style(&self.style), id, style, cx)
     }
 }

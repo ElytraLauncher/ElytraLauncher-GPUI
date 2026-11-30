@@ -1,8 +1,8 @@
 //! 通用按钮：统一高度、圆角、间距和 hover/disabled 状态。
 
-use crate::ui::ds::hover::{self, HoverStyle};
+use crate::ui::ds::hover::{self, HoverRoot, HoverStyle};
 use crate::ui::ds::icon::Icon;
-use crate::ui::ds::surface::{Surface, hover_row, interactive_card};
+use crate::ui::ds::surface::{hover_row, interactive_card};
 use crate::ui::ds::text::TextTone;
 use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
@@ -70,7 +70,7 @@ pub(crate) fn button(
     tone: ButtonTone,
     disabled: bool,
     cx: &Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     button_sized(shell, id, tone, ButtonSize::Md, disabled, cx)
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn button_sized(
     size: ButtonSize,
     disabled: bool,
     cx: &Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     let brand = Tone::Brand.color(cx);
     let neutral = Tone::Neutral.color(cx);
     let id: SharedString = id.into();
@@ -90,17 +90,13 @@ pub(crate) fn button_sized(
         ButtonTone::Primary => {
             hover::root(id, HoverStyle::primary(cx), cx).text_color(rgba(on_brand(brand)))
         }
-        ButtonTone::Secondary if disabled => div()
-            .id(id)
-            .relative()
-            .text_color(rgba(neutral))
-            .child(Surface::card().absolute().inset_0().rounded(px(radius::SM))),
+        ButtonTone::Secondary if disabled => {
+            hover::root(id, HoverStyle::static_card(cx), cx).text_color(rgba(neutral))
+        }
         ButtonTone::Secondary => interactive_card(id, cx).text_color(rgba(neutral)),
-        ButtonTone::Ghost if disabled => div()
-            .id(id)
-            .border_1()
-            .border_color(rgba(color::TRANSPARENT))
-            .text_color(rgba(neutral)),
+        ButtonTone::Ghost if disabled => {
+            hover::root(id, HoverStyle::static_ghost(cx), cx).text_color(rgba(neutral))
+        }
         ButtonTone::Ghost => hover_row(id, cx)
             .border_1()
             .border_color(rgba(color::TRANSPARENT))
@@ -141,7 +137,7 @@ pub(crate) fn action_button(
     size: ButtonSize,
     disabled: bool,
     cx: &Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     let icon_size = match size {
         ButtonSize::Sm => size::ICON_SM,
         ButtonSize::Md => size::ICON_MD,
@@ -168,7 +164,7 @@ pub(crate) fn icon_action(
     tone: IconActionTone,
     box_size: f32,
     cx: &Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     let icon_tone = match tone {
         IconActionTone::Neutral => TextTone::Tertiary,
         IconActionTone::Brand => TextTone::Brand,

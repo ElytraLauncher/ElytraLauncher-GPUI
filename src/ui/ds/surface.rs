@@ -3,7 +3,7 @@
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
-use crate::ui::ds::hover::{self, HoverStyle};
+use crate::ui::ds::hover::{self, HoverRoot, HoverStyle};
 use crate::ui::theme::{ElytraTheme, color, radius};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -116,11 +116,11 @@ impl RenderOnce for Surface {
     }
 }
 
-pub(crate) fn interactive_card(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+pub(crate) fn interactive_card(id: impl Into<ElementId>, cx: &App) -> HoverRoot {
     hover::root(id, HoverStyle::card(cx), cx)
 }
 
-pub(crate) fn selectable_card(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
+pub(crate) fn selectable_card(id: impl Into<ElementId>, active: bool, cx: &App) -> HoverRoot {
     hover::root(id, HoverStyle::selectable(active, cx), cx)
 }
 
@@ -150,6 +150,6 @@ pub(crate) fn card_container(id: impl Into<ElementId>, cx: &App) -> Stateful<Div
         .border_color(rgba(palette.border_default))
 }
 
-pub(crate) fn hover_row(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+pub(crate) fn hover_row(id: impl Into<ElementId>, cx: &App) -> HoverRoot {
     hover::root(id, HoverStyle::row(cx), cx)
 }

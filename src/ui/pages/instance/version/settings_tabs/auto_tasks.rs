@@ -1,5 +1,6 @@
 //! 实例自动任务：跟随全局或单独配置（保存后写入 `.elytra-instance.toml`）。
 
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::input::Input;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, selectable_card};
@@ -607,12 +608,7 @@ fn auto_task_readonly_row(shell: &Shell, step: &AutoTaskStep) -> AnyElement {
         .into_any_element()
 }
 
-fn mode_button(
-    id: &'static str,
-    label: String,
-    active: bool,
-    cx: &Context<Shell>,
-) -> Stateful<Div> {
+fn mode_button(id: &'static str, label: String, active: bool, cx: &Context<Shell>) -> HoverRoot {
     selectable_card(id, active, cx)
         .px(px(spacing::N12))
         .py(px(spacing::N6))

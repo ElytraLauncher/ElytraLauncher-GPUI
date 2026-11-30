@@ -7,6 +7,7 @@ use crate::ui::theme::{ElytraTheme, Palette, font};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TextTone {
+    Inherit,
     Primary,
     Secondary,
     Tertiary,
@@ -46,7 +47,7 @@ impl TextSize {
 impl TextTone {
     pub(crate) fn color(self, palette: &Palette) -> u32 {
         match self {
-            TextTone::Primary => palette.text_primary,
+            TextTone::Inherit | TextTone::Primary => palette.text_primary,
             TextTone::Secondary => palette.text_secondary,
             TextTone::Tertiary => palette.text_tertiary,
             TextTone::Brand => palette.brand,
@@ -113,12 +114,16 @@ impl ParentElement for Text {
 }
 
 impl RenderOnce for Text {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
         let mut text = div()
             .text_size(px(self.size.value()))
-            .text_color(rgba(self.tone.color(&palette)))
             .children(self.children);
+        if self.tone == TextTone::Inherit {
+            text = text.text_color(window.text_style().color);
+        } else {
+            text = text.text_color(rgba(self.tone.color(&palette)));
+        }
         if let Some(line_height) = self.line_height {
             text = text.line_height(relative(line_height));
         }

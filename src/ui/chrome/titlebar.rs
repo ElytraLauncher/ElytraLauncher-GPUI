@@ -2,7 +2,7 @@ use crate::app::settings::update::UpdateState;
 use crate::app::{Nav, Shell};
 use crate::ui::components::nav::nav_alert_dot;
 use crate::ui::components::tooltip::TooltipExt;
-use crate::ui::ds::hover::{self, HoverStyle};
+use crate::ui::ds::hover::{self, HoverRoot, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -166,7 +166,7 @@ impl Shell {
             )
     }
 
-    pub(crate) fn nav_item(&self, nav: Nav, active: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(crate) fn nav_item(&self, nav: Nav, active: bool, cx: &mut Context<Self>) -> HoverRoot {
         let active_tasks = if nav == Nav::Tasks {
             self.install
                 .tasks
@@ -251,7 +251,7 @@ impl Shell {
         icon: IconName,
         close: bool,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> HoverRoot {
         hover::root(
             if close { "win-close" } else { "win-min" },
             if close {
@@ -285,7 +285,7 @@ impl Shell {
         .child(Icon::new(icon).size(px(size::ICON_XS)))
     }
 
-    fn maximize_button(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn maximize_button(&self, window: &Window, cx: &mut Context<Self>) -> HoverRoot {
         let icon = if window.is_maximized() {
             IconName::Copy
         } else {
@@ -298,7 +298,6 @@ impl Shell {
             .size(px(size::WINDOW_CONTROL))
             .rounded(px(radius::SM))
             .cursor_pointer()
-            .text_color(rgba(hover::titlebar_fg_dim(cx)))
             .tip(if window.is_maximized() {
                 t!("common.tooltip.restore")
             } else {

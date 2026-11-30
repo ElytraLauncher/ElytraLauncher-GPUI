@@ -6,8 +6,7 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
 use crate::ui::ds::hover::{self, HoverStyle};
-use crate::ui::ds::text::{Text, TextSize, TextTone};
-use crate::ui::theme::{ElytraTheme, radius, spacing};
+use crate::ui::theme::{ElytraTheme, font, radius, spacing};
 
 pub(crate) struct SegmentedItem {
     pub label: SharedString,
@@ -74,14 +73,10 @@ impl RenderOnce for Segmented {
                     }
                 })
                 .child(
-                    Text::new(item.label)
-                        .tone(if active {
-                            TextTone::Brand
-                        } else {
-                            TextTone::Secondary
-                        })
-                        .size(TextSize::Sm)
-                        .weight(FontWeight::SEMIBOLD),
+                    div()
+                        .text_size(px(font::SM))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(item.label),
                 )
         });
         div()

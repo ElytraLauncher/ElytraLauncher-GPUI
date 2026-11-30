@@ -2,10 +2,12 @@
 //! 组件不再直接写 `.hover(...)`，避免颜色散落和瞬间跳变。
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 
+use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
-use crate::ui::theme::{ElytraTheme, Palette, color, motion, radius};
+use crate::ui::theme::{ElytraTheme, Palette, color, lerp_color, motion, radius};
 
 #[derive(Clone, Copy, Default)]
 struct HoverState {
@@ -219,8 +221,16 @@ pub(crate) fn track<E: StatefulInteractiveElement>(
     })
 }
 
+pub(crate) fn element_key(id: &ElementId) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    id.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// 绘制背景过渡层；调用方负责底色的 base/hover 边框与文字色。
 pub(crate) fn fx(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> AnyElement {
+    let id = id.into();
+    let element = element_key(&id);
     let (hovered, key) = status(id, cx);
     let Some((_, hover)) = style.bg else {
         return div().into_any_element();
@@ -234,7 +244,7 @@ pub(crate) fn fx(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> AnyEl
         .rounded(px(style.radius))
         .bg(rgba(hover))
         .with_animation(
-            SharedString::from(format!("hover-{key}")),
+            SharedString::from(format!("hover-{element}-{key}")),
             Animation::new(motion::FAST).with_easing(motion::ease),
             move |el, delta| {
                 let opacity = if key == 0 {
@@ -251,24 +261,115 @@ pub(crate) fn fx(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> AnyEl
 }
 
 /// 生成带主题 hover 动画的容器；调用方继续 `.child(...)`、`.on_click(...)`。
-pub(crate) fn root(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> Stateful<Div> {
-    let id = id.into();
-    let (hovered, _) = status(id.clone(), cx);
-    let mut root = track(div().relative().id(id.clone()), id.clone(), cx).rounded(px(style.radius));
+#[derive(IntoElement)]
+pub(crate) struct HoverRoot {
+    id: ElementId,
+    style: HoverStyle,
+    visual: StyleRefinement,
+    children: Vec<AnyElement>,
+    interactivity: Interactivity,
+}
 
-    if let Some((base, _)) = style.bg {
-        root = root.bg(rgba(base));
+impl Styled for HoverRoot {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.visual
     }
-    if let Some((base, hover)) = style.border {
+}
+
+impl ParentElement for HoverRoot {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl InteractiveElement for HoverRoot {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        &mut self.interactivity
+    }
+}
+
+impl StatefulInteractiveElement for HoverRoot {}
+
+impl RenderOnce for HoverRoot {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let id = self.id.clone();
+        let element = element_key(&id);
+        let event_id = id.clone();
+        let (hovered, key) = status(id.clone(), cx);
+        let mut root = div().relative().id(id.clone());
+        let mut interactivity = std::mem::take(&mut self.interactivity);
+        interactivity.element_id = Some(id.clone());
+        *root.interactivity() = interactivity;
         root = root
-            .border_1()
-            .border_color(rgba(if hovered { hover } else { base }));
-    }
-    if let Some((base, hover)) = style.fg {
-        root = root.text_color(rgba(if hovered { hover } else { base }));
-    }
+            .on_hover(move |is_hovered: &bool, _, cx| update(event_id.clone(), *is_hovered, cx));
 
-    root.child(fx(id, style, cx))
+        if let Some((base, _)) = self.style.bg {
+            root = root.bg(rgba(base));
+        }
+        if let Some((base, _)) = self.style.border {
+            root = root.border_1().border_color(rgba(base));
+        }
+        if let Some((base, _)) = self.style.fg {
+            root = root.text_color(rgba(base));
+        }
+
+        root = root
+            .rounded(px(self.style.radius))
+            .child(fx(id, self.style, cx))
+            .children(std::mem::take(&mut self.children))
+            .refine_style(&self.visual);
+
+        let style = self.style;
+        root.with_animation(
+            SharedString::from(format!("hover-root-{element}-{key}")),
+            Animation::new(motion::FAST).with_easing(motion::ease),
+            move |el, delta| {
+                let progress = if key == 0 {
+                    0.0
+                } else if hovered {
+                    delta
+                } else {
+                    1.0 - delta
+                };
+                let mut el = el;
+                if let Some((base, hover)) = style.fg {
+                    el = el.text_color(rgba(lerp_color(base, hover, progress)));
+                }
+                if let Some((base, hover)) = style.border {
+                    el = el.border_color(rgba(lerp_color(base, hover, progress)));
+                }
+                el
+            },
+        )
+    }
+}
+
+pub(crate) fn root(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> HoverRoot {
+    let _ = cx;
+    HoverRoot {
+        id: id.into(),
+        style,
+        visual: StyleRefinement::default(),
+        children: Vec::new(),
+        interactivity: Interactivity::default(),
+    }
+}
+
+fn update(id: ElementId, is_hovered: bool, cx: &mut App) {
+    let changed = {
+        let registry = cx.global_mut::<HoverRegistry>();
+        let entry = registry.states.entry(id).or_default();
+        if entry.hovered == is_hovered {
+            false
+        } else {
+            entry.hovered = is_hovered;
+            entry.key += 1;
+            true
+        }
+    };
+    if changed {
+        cx.refresh_windows();
+    }
 }
 
 pub(crate) fn titlebar_fg_dim(cx: &App) -> u32 {
@@ -333,4 +434,84 @@ impl HoverStyle {
                 .fg(palette.text_primary, palette.brand)
         }
     }
+}
+
+impl HoverStyle {
+    pub(crate) fn static_card(cx: &App) -> Self {
+        let palette = palette(cx);
+        Self::new(radius::SM)
+            .bg(palette.surface_card, palette.surface_card)
+            .border(palette.border_default, palette.border_default)
+    }
+
+    pub(crate) fn static_ghost(cx: &App) -> Self {
+        let palette = palette(cx);
+        Self::new(radius::SM)
+            .bg(color::TRANSPARENT, color::TRANSPARENT)
+            .fg(palette.text_secondary, palette.text_secondary)
+    }
+}
+
+/// 给已有交互元素补文字色/边框色过渡；调用方负责 track 与背景层。
+pub(crate) fn animate<E: Styled + IntoElement + 'static>(
+    element: E,
+    id: impl Into<ElementId>,
+    style: HoverStyle,
+    cx: &App,
+) -> AnimationElement<E> {
+    let id = id.into();
+    let element_key = element_key(&id);
+    let (hovered, key) = status(id, cx);
+    element.with_animation(
+        SharedString::from(format!("hover-fg-{element_key}-{key}")),
+        Animation::new(motion::FAST).with_easing(motion::ease),
+        move |el, delta| {
+            let progress = if key == 0 {
+                0.0
+            } else if hovered {
+                delta
+            } else {
+                1.0 - delta
+            };
+            let mut el = el;
+            if let Some((base, hover)) = style.fg {
+                el = el.text_color(rgba(lerp_color(base, hover, progress)));
+            }
+            if let Some((base, hover)) = style.border {
+                el = el.border_color(rgba(lerp_color(base, hover, progress)));
+            }
+            el
+        },
+    )
+}
+
+/// 双色文字交叉淡入：不依赖父级 text_color 继承，保证 hover 文字确实过渡。
+pub(crate) fn text_fade(
+    id: impl Into<ElementId>,
+    text: SharedString,
+    style: HoverStyle,
+    size: f32,
+    weight: FontWeight,
+    cx: &App,
+) -> impl IntoElement {
+    let id = id.into();
+    let element = element_key(&id);
+    let (hovered, key) = status(id, cx);
+    let (base, hover) = style.fg.unwrap_or_else(|| {
+        let palette = palette(cx);
+        (palette.text_primary, palette.text_primary)
+    });
+    div()
+        .text_size(px(size))
+        .font_weight(weight)
+        .text_color(rgba(if hovered { hover } else { base }))
+        .child(text)
+        .with_animation(
+            SharedString::from(format!("hover-text-{element}-{key}")),
+            Animation::new(motion::FAST).with_easing(motion::ease),
+            move |el, delta| {
+                let opacity = if key == 0 { 1.0 } else { delta };
+                el.opacity(opacity)
+            },
+        )
 }

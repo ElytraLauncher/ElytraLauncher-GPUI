@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::slider::{Slider, SliderState};
 use crate::ui::ds::surface::{Surface, hover_row};
@@ -60,7 +61,7 @@ pub(crate) fn check_toggle(
     checked: bool,
     label: String,
     cx: &mut Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     let mark = if checked {
         Surface::brand()
             .size(px(size::ICON_MD))

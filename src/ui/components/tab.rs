@@ -1,5 +1,6 @@
 //! 标签/分段项：统一选中态、hover 和尺寸。
 
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::{Surface, interactive_card, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -15,7 +16,7 @@ fn tab_base(
     id: impl Into<SharedString>,
     active: bool,
     cx: &Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     let id: SharedString = id.into();
     let mut tab = selectable_card(id, active, cx)
         .flex_1()
@@ -43,20 +44,15 @@ pub(crate) fn tab_with_icon(
     label: String,
     active: bool,
     cx: &Context<Shell>,
-) -> Stateful<Div> {
-    let label_tone = if active {
-        TextTone::Brand
-    } else {
-        TextTone::Secondary
-    };
+) -> HoverRoot {
     tab_base(shell, id, active, cx)
         .gap(px(spacing::N5))
-        .child(Icon::new(icon).size(px(size::ICON_MD)).tone(label_tone))
+        .child(Icon::new(icon).size(px(size::ICON_MD)))
         .child(
-            Text::new(label)
-                .size(TextSize::Sm)
-                .weight(FontWeight::MEDIUM)
-                .tone(label_tone),
+            div()
+                .text_size(px(font::SM))
+                .font_weight(FontWeight::MEDIUM)
+                .child(label),
         )
 }
 

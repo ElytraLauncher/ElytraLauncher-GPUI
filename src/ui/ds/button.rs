@@ -121,7 +121,7 @@ impl RenderOnce for Button {
         let mut button = if self.disabled {
             base
         } else {
-            hover::track(base, id.clone(), cx).child(hover::fx(id, style, cx))
+            hover::track(base, id.clone(), cx).child(hover::fx(id.clone(), style, cx))
         };
 
         if self.disabled {
@@ -139,6 +139,6 @@ impl RenderOnce for Button {
             button = button.on_click(move |event, window, cx| handler(event, window, cx));
         }
 
-        button.refine_style(&self.style)
+        hover::animate(button.refine_style(&self.style), id, style, cx)
     }
 }

@@ -1,6 +1,7 @@
 //! 实例设置底部联机面板：EasyTier 主机/加入与状态快照。
 
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::{Surface, hover_row};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -106,7 +107,7 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
                     cx,
                 )
             };
-        let tab = |host: bool, label: String, cx: &mut Context<Shell>| -> Stateful<Div> {
+        let tab = |host: bool, label: String, cx: &mut Context<Shell>| -> HoverRoot {
             let active = host_tab == host;
             let mut row = hover_row(
                 if host {

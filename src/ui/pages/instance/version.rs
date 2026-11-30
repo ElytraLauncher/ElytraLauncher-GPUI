@@ -1,5 +1,6 @@
 use crate::ui::ds::button::Button as DsButton;
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
 use crate::ui::ds::scroll::ScrollableElement;
@@ -860,7 +861,7 @@ impl Shell {
         id: &'static str,
         icon: IconName,
         cx: &Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> HoverRoot {
         icon_action(self, id, icon, IconActionTone::Brand, size::ICON_BOX_MD, cx)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }

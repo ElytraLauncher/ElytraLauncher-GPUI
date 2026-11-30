@@ -3,6 +3,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::selectable_card;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -18,7 +19,7 @@ pub(crate) struct ThemeTileSpec {
     pub ops: Option<AnyElement>,
 }
 
-pub(crate) fn theme_tile(spec: ThemeTileSpec, cx: &App) -> Stateful<Div> {
+pub(crate) fn theme_tile(spec: ThemeTileSpec, cx: &App) -> HoverRoot {
     let ThemeTileSpec {
         id,
         label,

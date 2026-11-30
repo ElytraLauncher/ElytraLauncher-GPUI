@@ -1,6 +1,7 @@
 //! 实例设置页各 tab：Mods / 存档 / 资源包 / 图标 / 服务器 / 日志。
 
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::Input;
 use crate::ui::ds::scroll::ScrollableElement;
@@ -80,7 +81,7 @@ fn setup_action(
     label: String,
     disabled: bool,
     cx: &mut Context<Shell>,
-) -> Stateful<Div> {
+) -> HoverRoot {
     action_button(
         shell,
         id,
@@ -979,7 +980,7 @@ impl Shell {
                 this.reset_version_icon(&id, cx);
             }
         }));
-        let button_row = |button: Stateful<Div>| {
+        let button_row = |button: HoverRoot| {
             div()
                 .flex()
                 .justify_end()
