@@ -6,6 +6,7 @@ use crate::ui::ds::scroll::{Scrollbar, ScrollbarAxis};
 use crate::ui::ds::surface::{card_container, page_container, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -56,7 +57,7 @@ impl Shell {
             tab => community::page(self, tab, window, cx),
         };
         let tab = self.dl_tab;
-        let content = self.switch_in(
+        let content = transition::switch_in(
             SharedString::from(format!("download-tab-{}", tab as u8)),
             div().min_w(px(0.)).flex().flex_col().child(content),
         );

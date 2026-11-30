@@ -9,6 +9,7 @@ use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, interactive_card, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -362,12 +363,11 @@ impl Shell {
             list_children.extend(rows);
             list_scroll("settings-mods-list", list_children)
         };
-        let body = self
-            .switch_in(
-                SharedString::from(format!("mods-tab-{}", updatable as u8)),
-                div().flex().flex_col().flex_1().min_h_0().child(body),
-            )
-            .into_any_element();
+        let body = transition::switch_in(
+            SharedString::from(format!("mods-tab-{}", updatable as u8)),
+            div().flex().flex_col().flex_1().min_h_0().child(body),
+        )
+        .into_any_element();
 
         let footer = if self.instance_selected.is_empty() {
             None

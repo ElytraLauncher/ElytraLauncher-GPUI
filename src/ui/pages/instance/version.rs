@@ -8,6 +8,7 @@ use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, page_container};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -292,7 +293,7 @@ impl Shell {
             DetailTab::AutoTasks => self.settings_auto_tasks_page(version, cx),
             DetailTab::Upgrade => self.settings_upgrade_page(version, cx),
         };
-        self.switch_in(
+        transition::switch_in(
             SharedString::from(format!("instance-settings-{}", self.detail_tab as u8)),
             page_container("instance-settings-body", cx)
                 .flex_1()
@@ -837,18 +838,16 @@ impl Shell {
                     .min_h_0()
                     .child(rail)
                     .child(Divider::vertical())
-                    .child(
-                        self.switch_in(
-                            SharedString::from(format!("detail-{}", tab as u8)),
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w(px(0.))
-                                .min_h_0()
-                                .child(content),
-                        ),
-                    ),
+                    .child(transition::switch_in(
+                        SharedString::from(format!("detail-{}", tab as u8)),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .min_h_0()
+                            .child(content),
+                    )),
             )
             .child(super::online::online_panel(self, cx))
             .child(Divider::horizontal())

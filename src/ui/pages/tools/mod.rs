@@ -9,6 +9,7 @@ mod tool_skinpaint;
 mod tool_worldpreview;
 
 use crate::ui::ds::icon::IconName;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -76,9 +77,9 @@ impl Shell {
     pub(crate) fn tools_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let index = self.tools_tab.min(TOOLS.len() - 1);
         let body = self.tool_page_body(index, cx);
-        let detail = self
-            .switch_in(SharedString::from(format!("tool-detail-{index}")), body)
-            .into_any_element();
+        let detail =
+            transition::switch_in(SharedString::from(format!("tool-detail-{index}")), body)
+                .into_any_element();
 
         let previous = self
             .tool_prev

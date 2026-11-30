@@ -13,6 +13,7 @@ use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
 use crate::ui::components::toast::toast_stack;
 use crate::ui::ds::input::{InputEvent, InputState, TextareaState};
 use crate::ui::ds::slider::{SliderEvent, SliderState};
+use crate::ui::ds::transition;
 use crate::ui::skin::skin3d::render_skin_preview_animated;
 use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
 use elytra_domain::game::version::upgrade::InstanceUpgradeInfo;
@@ -550,7 +551,7 @@ impl Shell {
         } else {
             0
         };
-        let page = self.switch_in(
+        let page = transition::switch_in(
             SharedString::from(format!("page-{}-{view}", self.active as u8)),
             div().flex().flex_1().min_h_0().child(page),
         );

@@ -5,6 +5,7 @@ use std::rc::Rc;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::transition;
 use elytra_domain::game::community::CommunityVersion;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -302,7 +303,7 @@ pub(super) fn card(
                 .child(Divider::horizontal()),
         )
         .children(warning)
-        .child(shell.switch_in(
+        .child(transition::switch_in(
             SharedString::from(format!(
                 "cd-versions-{}-{}-{}",
                 detail.loader_filter, detail.game_filter, release_only as u8

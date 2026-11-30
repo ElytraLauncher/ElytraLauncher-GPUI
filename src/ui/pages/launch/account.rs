@@ -4,13 +4,14 @@ use crate::ui::ds::icon::Icon;
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::input::Input;
+use crate::ui::ds::panel::{PanelSize, PopoverPanel};
 use crate::ui::ds::popover::Popover as AnimatedPopover;
-use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
-use crate::ui::ds::surface::{Surface, card_container, hover_row};
+use crate::ui::ds::surface::{Surface, hover_row};
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -28,21 +29,12 @@ use crate::ui::theme::*;
 fn account_menu_surface(
     id: &'static str,
     rows: Vec<AnyElement>,
-    width: f32,
+    size: PanelSize,
     max_height: f32,
-    cx: &App,
+    _cx: &App,
 ) -> AnyElement {
-    card_container(id, cx)
-        .border_1()
-        .rounded(px(radius::MD))
-        .w(px(width))
-        .max_h(px(max_height))
-        .overflow_y_scrollbar()
-        .p(px(spacing::N4))
-        .shadow_lg()
-        .flex()
-        .flex_col()
-        .gap(px(spacing::N2))
+    PopoverPanel::new(id, size)
+        .max_height(max_height)
         .children(rows)
         .into_any_element()
 }
@@ -632,7 +624,13 @@ impl Shell {
                         });
                     })
                     .content(move |_, cx| {
-                        account_menu_surface("ms-accounts-panel", account_rows, 234., 220., cx)
+                        account_menu_surface(
+                            "ms-accounts-panel",
+                            account_rows,
+                            PanelSize::Md,
+                            220.,
+                            cx,
+                        )
                     })
                 })
                 .child({
@@ -658,7 +656,7 @@ impl Shell {
                         });
                     })
                     .content(move |_, cx| {
-                        account_menu_surface("ms-edit-panel", edit_rows, 180., 320., cx)
+                        account_menu_surface("ms-edit-panel", edit_rows, PanelSize::Sm, 320., cx)
                     })
                 })
                 .child(
@@ -703,7 +701,7 @@ impl Shell {
                         });
                     })
                     .content(move |_, cx| {
-                        account_menu_surface("ext-roles-panel", role_rows, 210., 260., cx)
+                        account_menu_surface("ext-roles-panel", role_rows, PanelSize::Md, 260., cx)
                     })
                 })
                 .child(
@@ -758,7 +756,7 @@ impl Shell {
                             .flex()
                             .flex_col()
                             .justify_center()
-                            .child(self.transition(mode_key, motion::NORMAL, mode_body)),
+                            .child(transition::fade(mode_key, motion::NORMAL, mode_body)),
                     )
                     .child(action_slot),
             )
@@ -967,17 +965,9 @@ impl Shell {
                     cx.notify();
                 });
             })
-            .content(move |_, cx| {
-                card_container("offline-history-panel", cx)
-                    .border_1()
-                    .rounded(px(radius::MD))
-                    .w(px(size::INPUT_ROW_W))
-                    .max_h(px(320.))
-                    .overflow_y_scrollbar()
-                    .p(px(spacing::N4))
-                    .shadow_lg()
-                    .flex()
-                    .flex_col()
+            .content(move |_, _cx| {
+                PopoverPanel::new("offline-history-panel", PanelSize::Md)
+                    .max_height(320.)
                     .child(
                         div()
                             .flex()

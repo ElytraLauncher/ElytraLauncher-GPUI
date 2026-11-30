@@ -11,6 +11,7 @@ use crate::ui::ds::surface::{Surface, interactive_card, page_container, selectab
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::sync::Arc;
@@ -670,18 +671,16 @@ impl Shell {
             .flex()
             .flex_col()
             .child(header)
-            .child(
-                self.switch_in(
-                    SharedString::from(format!("skin-studio-tab-{}", studio.tab)),
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scrollbar()
-                        .child(body),
-                ),
-            )
+            .child(transition::switch_in(
+                SharedString::from(format!("skin-studio-tab-{}", studio.tab)),
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .child(body),
+            ))
             .children(footer)
             .into_any_element()
     }

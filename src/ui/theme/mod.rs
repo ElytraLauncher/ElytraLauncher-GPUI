@@ -503,6 +503,8 @@ pub mod size {
     pub const ONLINE_HEADER_H: f32 = 38.0;
     pub const ONLINE_POP_MAX_H: f32 = 430.0;
     pub const ROOM_LABEL_W: f32 = 64.0;
+    pub const PANEL_SM_W: f32 = 180.0;
+    pub const PANEL_MD_W: f32 = 220.0;
     pub const SERVER_SELECT_W: f32 = 220.0;
     pub const PRESET_LABEL_MAX_W: f32 = 160.0;
     pub const PRESET_LABEL_W: f32 = 140.0;

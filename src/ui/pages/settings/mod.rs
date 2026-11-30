@@ -1,6 +1,7 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
 use crate::ui::ds::icon::IconName;
+use crate::ui::ds::transition;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -129,7 +130,7 @@ impl Shell {
             .min_h_0()
             .h_full()
             .child(self.settings_nav(cx))
-            .child(body.child(self.switch_in(
+            .child(body.child(transition::switch_in(
                 SharedString::from(format!("settings-panel-{}", self.settings_tab.key())),
                 panel_wrap,
             )))
