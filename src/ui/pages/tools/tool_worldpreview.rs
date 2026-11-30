@@ -491,17 +491,11 @@ impl Shell {
                 })
                 .size(px(size::ICON_XS)),
             );
-        let mut card = div()
-            .absolute()
-            .top(px(spacing::N12))
-            .left(px(spacing::N14))
+        let mut card = Surface::card()
             .flex()
             .flex_col()
             .shadow_md()
-            .overflow_hidden()
-            // 配置内滚动到边界时不要把滚轮继续传给页面/地图。
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+            .overflow_hidden();
 
         let mut body = div()
             .id("world-config-body")
@@ -522,11 +516,11 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N16))
                     .child(
-                        div().flex_1().min_w(px(120.)).pr(px(spacing::N4)).child(
-                            Slider::new(slider)
-                                .w_full()
-                                .text_color(rgba(palette.text_primary)),
-                        ),
+                        div()
+                            .flex_1()
+                            .min_w(px(120.))
+                            .pr(px(spacing::N4))
+                            .child(Slider::new(slider).w_full()),
                     )
                     .child(
                         Surface::page()
@@ -1040,12 +1034,7 @@ fn field_labeled(label: String, control: AnyElement) -> AnyElement {
         .flex_col()
         .gap(px(spacing::N4))
         .w_full()
-        .child(
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(label),
-        )
+        .child(Text::new(label).size(TextSize::Xs).tone(TextTone::Tertiary))
         .child(control)
         .into_any_element()
 }

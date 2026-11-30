@@ -142,28 +142,25 @@ pub(super) fn card(
                 ),
         )
         .child(
-            div()
-                .w_full()
-                .pt(px(spacing::N12))
-                .border_t_1()
-                .border_color(rgba(palette.border_default))
-                .text_size(px(font::SM))
-                .line_height(relative(font::LH_RELAXED))
-                .text_color(rgba(palette.text_secondary))
-                .child(description),
+            div().w_full().child(Divider::horizontal()).child(
+                Text::new(description)
+                    .size(TextSize::Sm)
+                    .tone(TextTone::Secondary)
+                    .line_height(font::LH_RELAXED)
+                    .pt(px(spacing::N12)),
+            ),
         )
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .w_full()
-                .pt(px(spacing::N12))
-                .border_t_1()
-                .border_color(rgba(palette.border_default))
-                .children(source_button)
-                .children(mcmod_button)
-                .child(copy_button),
+            div().w_full().child(Divider::horizontal()).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N8))
+                    .pt(px(spacing::N12))
+                    .children(source_button)
+                    .children(mcmod_button)
+                    .child(copy_button),
+            ),
         )
         .into_any_element()
 }

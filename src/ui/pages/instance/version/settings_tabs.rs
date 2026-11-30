@@ -46,13 +46,8 @@ fn page_container() -> Div {
         .p(px(spacing::N20))
 }
 
-fn head_card(
-    shell: &Shell,
-    icon: IconName,
-    title: String,
-    actions: Option<AnyElement>,
-) -> AnyElement {
-    div()
+fn head_card(icon: IconName, title: String, actions: Option<AnyElement>, cx: &App) -> AnyElement {
+    Surface::card()
         .flex_none()
         .flex()
         .items_center()
@@ -401,7 +396,11 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_selected_mods(cx);
                     }))
-                    .child(enable_label)
+                    .child(
+                        Text::new(enable_label)
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm),
+                    )
                     .into_any_element(),
             ];
             if !update_names.is_empty() {
@@ -1160,17 +1159,24 @@ impl Shell {
                     .min_w(px(0.))
                     .p(px(spacing::N12))
                     .rounded(px(radius::MD))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .bg(rgba(self.palette.surface_page))
-                    .overflow_x_hidden()
-                    .overflow_y_scrollbar()
-                    .whitespace_normal()
-                    .font_family("Consolas")
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_CODE))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(log_text),
+                    .child(
+                        div()
+                            .id("instance-log-view")
+                            .flex_1()
+                            .min_h(px(0.))
+                            .min_w(px(0.))
+                            .overflow_x_hidden()
+                            .overflow_y_scrollbar()
+                            .whitespace_normal()
+                            .font_family("Consolas")
+                            .text_size(px(font::SM))
+                            .line_height(relative(font::LH_CODE))
+                            .child(
+                                Text::new(log_text)
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm),
+                            ),
+                    ),
             )
             .into_any_element();
         page_container()

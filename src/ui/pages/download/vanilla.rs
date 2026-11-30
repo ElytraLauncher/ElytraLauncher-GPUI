@@ -491,9 +491,19 @@ impl Shell {
                 div()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
-                        Icon::new(IconName::X)
-                            .size(px(12.))
-                            .text_color(rgba(self.palette.text_tertiary)),
+                        IconButton::new(
+                            SharedString::from(format!("vd-loader-clear-{index}")),
+                            IconName::X,
+                        )
+                        .size(24.)
+                        .tooltip(t!("download.vanilla.remove"))
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.install.vd_loader_selected[index] = None;
+                                this.update_vd_dir_name(window, cx);
+                            },
+                        )),
                     )
                     .into_any_element()
             });
@@ -603,14 +613,10 @@ impl Shell {
             .gap(px(spacing::N12))
             .child(header)
             .children(error.map(|error| {
-                div()
-                    .px(px(spacing::N12))
-                    .py(px(spacing::N8))
-                    .rounded(px(radius::SM))
-                    .bg(rgba(self.palette.danger_bg))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.danger))
-                    .child(format_error_text(&error))
+                div().rounded(px(radius::SM)).overflow_hidden().child(alert(
+                    self,
+                    Alert::banner(AlertTone::Danger, format_error_text(&error)),
+                ))
             }))
             .children(no_loaders.then(|| {
                 Surface::card()

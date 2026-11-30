@@ -358,13 +358,14 @@ impl Shell {
                             .px(px(spacing::N8))
                             .py(px(spacing::N4))
                             .rounded(px(radius::SM))
-                            .bg(rgba(palette.surface_page))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(format!(
-                                "{} ×{} → {} ×{}",
-                                trade.buy_id, trade.buy_count, trade.sell_id, trade.sell_count
-                            ))
+                            .child(
+                                Text::new(format!(
+                                    "{} ×{} → {} ×{}",
+                                    trade.buy_id, trade.buy_count, trade.sell_id, trade.sell_count
+                                ))
+                                .size(TextSize::Sm)
+                                .tone(TextTone::Secondary),
+                            )
                             .child(div().flex_1())
                             .child(
                                 icon_action(

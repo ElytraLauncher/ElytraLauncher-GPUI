@@ -485,13 +485,12 @@ fn seed_results_panel(
             .flex_col()
             .gap(px(spacing::N2))
             .child(
-                div()
+                Text::new(t!("tools.seedmap.results", n = results.len().to_string()).to_string())
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Xs)
+                    .weight(FontWeight::SEMIBOLD)
                     .px(px(spacing::N6))
-                    .py(px(spacing::N4))
-                    .text_size(px(font::XS))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(palette.text_secondary))
-                    .child(t!("tools.seedmap.results", n = results.len().to_string()).to_string()),
+                    .py(px(spacing::N4)),
             )
             .child(
                 div()
@@ -512,12 +511,7 @@ fn labelled(_shell: &Shell, label: String, width: Pixels, control: AnyElement) -
         .gap(px(spacing::N4))
         .w(width)
         .flex_none()
-        .child(
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(label),
-        )
+        .child(Text::new(label).tone(TextTone::Tertiary).size(TextSize::Xs))
         .child(control)
         .into_any_element()
 }

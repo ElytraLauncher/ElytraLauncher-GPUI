@@ -153,45 +153,49 @@ impl Shell {
                 .rounded(px(radius::SM))
                 .cursor_pointer()
                 .on_click(cx.listener(|_this, _, window, cx| {
-                let rx = cx.prompt_for_paths(PathPromptOptions {
-                    files: false,
-                    directories: true,
-                    multiple: false,
-                    prompt: None,
-                });
-                cx.spawn_in(window, async move |this, cx| {
-                    let result = rx.await;
-                    this.update_in(cx, |this, window, cx| {
-                        match result {
-                            Ok(Ok(Some(paths))) => {
-                                let Some(path) = paths.first() else {
-                                    return;
-                                };
-                                let path = path.clone();
-                                let name = path
-                                    .file_name()
-                                    .map(|name| name.to_string_lossy().into_owned())
-                                    .unwrap_or_else(|| path.display().to_string());
-                                this.add_path = path.display().to_string();
-                                this.add_error = None;
-                                this.dir_error = None;
-                                this.add_state
-                                    .update(cx, |state, cx| state.set_value(name, window, cx));
-                                this.add_open = true;
+                    let rx = cx.prompt_for_paths(PathPromptOptions {
+                        files: false,
+                        directories: true,
+                        multiple: false,
+                        prompt: None,
+                    });
+                    cx.spawn_in(window, async move |this, cx| {
+                        let result = rx.await;
+                        this.update_in(cx, |this, window, cx| {
+                            match result {
+                                Ok(Ok(Some(paths))) => {
+                                    let Some(path) = paths.first() else {
+                                        return;
+                                    };
+                                    let path = path.clone();
+                                    let name = path
+                                        .file_name()
+                                        .map(|name| name.to_string_lossy().into_owned())
+                                        .unwrap_or_else(|| path.display().to_string());
+                                    this.add_path = path.display().to_string();
+                                    this.add_error = None;
+                                    this.dir_error = None;
+                                    this.add_state
+                                        .update(cx, |state, cx| state.set_value(name, window, cx));
+                                    this.add_open = true;
+                                }
+                                Ok(Ok(None)) => {}
+                                Ok(Err(error)) => this.dir_error = Some(error.to_string()),
+                                Err(error) => this.dir_error = Some(error.to_string()),
                             }
-                            Ok(Ok(None)) => {}
-                            Ok(Err(error)) => this.dir_error = Some(error.to_string()),
-                            Err(error) => this.dir_error = Some(error.to_string()),
-                        }
-                        cx.notify();
+                            cx.notify();
+                        })
+                        .ok();
                     })
-                    .ok();
-                })
-                .detach();
-            }))
-            .child(Icon::new(IconName::FolderPlus).size(px(size::ICON_SM)))
-            .child(t!("settings.version.select.addExistingDir").to_string())
-            .into_any_element(),
+                    .detach();
+                }))
+                .child(Icon::new(IconName::FolderPlus).size(px(size::ICON_SM)))
+                .child(
+                    Text::new(t!("settings.version.select.addExistingDir").to_string())
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Base),
+                )
+                .into_any_element(),
         );
         if let Some(error) = self.dir_error.clone() {
             children.push(

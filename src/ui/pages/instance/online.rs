@@ -504,9 +504,82 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
                 .mb(px(spacing::N8))
                 .rounded(px(radius::LG))
                 .shadow_lg()
-                .flex()
-                .flex_col()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .overflow_hidden()
+                .child(
+                    div()
+                        .id("online-pop")
+                        .max_h(px(size::ONLINE_POP_MAX_H))
+                        .overflow_y_scroll()
+                        .on_scroll(|_, _, cx| cx.stop_propagation())
+                        .px(px(spacing::N14))
+                        .py(px(spacing::N12))
+                        .flex()
+                        .flex_col()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .pb(px(spacing::N8))
+                                .child(
+                                    Text::new(t!("tools.online.title").to_string())
+                                        .tone(TextTone::Primary)
+                                        .size(TextSize::Sm)
+                                        .weight(FontWeight::SEMIBOLD),
+                                )
+                                .child(
+                                    icon_action(
+                                        shell,
+                                        "online-close",
+                                        IconName::X,
+                                        IconActionTone::Neutral,
+                                        size::ICON_BOX_LG,
+                                        cx,
+                                    )
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.start_online_close(cx)),
+                                    ),
+                                ),
+                        )
+                        .child(Divider::horizontal())
+                        .child(status_area)
+                        .child(
+                            Text::new(t!("tools.online.protocol").to_string())
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Xs)
+                                .text_align(TextAlign::Right)
+                                .mb(px(spacing::N6)),
+                        )
+                        .children((view.path.as_deref() == Some("relay")).then(|| {
+                            Text::new(t!("tools.online.relayWarning").to_string())
+                                .tone(TextTone::Warning)
+                                .size(TextSize::Xs)
+                                .mb(px(spacing::N6))
+                        }))
+                        .child(
+                            Surface::muted()
+                                .flex()
+                                .gap(px(spacing::N4))
+                                .p(px(spacing::N4))
+                                .mb(px(spacing::N2))
+                                .rounded(px(radius::MD))
+                                .border_0()
+                                .child(tab(true, t!("tools.online.hostSection").to_string(), cx))
+                                .child(tab(false, t!("tools.online.joinSection").to_string(), cx)),
+                        )
+                        .child(Divider::horizontal())
+                        .child(shell.switch_in_horizontal(
+                            SharedString::from(format!("online-tab-{host_tab}")),
+                            div().w_full().child(if host_tab {
+                                host_section.into_any_element()
+                            } else {
+                                join_section.into_any_element()
+                            }),
+                            host_tab,
+                        ))
+                        .child(players),
+                )
                 .with_animation(
                     SharedString::from(if closing {
                         "online-pop-out"

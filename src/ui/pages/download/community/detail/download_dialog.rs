@@ -178,15 +178,25 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                         )
                         .child(
                             div()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(palette.danger))
-                                .child(format_community_error(error)),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(font::XXS))
-                                .text_color(rgba(palette.text_tertiary))
-                                .child(t!("download.detail.clickToRetry").to_string()),
+                                .flex()
+                                .flex_col()
+                                .gap(px(spacing::N2))
+                                .min_w(px(0.))
+                                .child(
+                                    Text::new(t!("download.detail.depsLoadFailed").to_string())
+                                        .size(TextSize::Base)
+                                        .weight(FontWeight::SEMIBOLD),
+                                )
+                                .child(
+                                    Text::new(format_community_error(error))
+                                        .size(TextSize::Sm)
+                                        .tone(TextTone::Danger),
+                                )
+                                .child(
+                                    Text::new(t!("download.detail.clickToRetry").to_string())
+                                        .size(TextSize::Xxs)
+                                        .tone(TextTone::Tertiary),
+                                ),
                         ),
                 ),
         );
@@ -353,17 +363,15 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 .pt(px(spacing::N16))
                 .pb(px(spacing::N14))
                 .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .truncate()
-                        .text_size(px(font::XL))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgba(palette.brand))
-                        .child(
-                            t!("download.detail.modDepsTitle", name = project_name.clone())
-                                .to_string(),
-                        ),
+                    Text::new(
+                        t!("download.detail.modDepsTitle", name = project_name.clone()).to_string(),
+                    )
+                    .size(TextSize::Lg)
+                    .weight(FontWeight::BOLD)
+                    .tone(TextTone::Brand)
+                    .flex_1()
+                    .min_w(px(0.))
+                    .truncate(),
                 )
                 .children(updating.then(|| {
                     Icon::new(IconName::RefreshCw)
@@ -530,15 +538,7 @@ fn dependency_list(
     optional: bool,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
-    let mut list = div()
-        .flex()
-        .flex_col()
-        .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(palette.border_default))
-        .bg(rgba(palette.surface_page))
-        .overflow_hidden();
+    let mut list = Surface::page().flex().flex_col().overflow_hidden();
     for (index, item) in rows.iter().take(RENDER_CAP).enumerate() {
         if index > 0 {
             list = list.child(Divider::horizontal());
@@ -546,23 +546,20 @@ fn dependency_list(
         list = list.child(dependency_row(shell, item, optional, cx));
     }
     if rows.len() > RENDER_CAP {
-        list = list
-            .child(div().w_full().h(px(1.)).bg(rgba(palette.border_default)))
-            .child(
-                div()
-                    .px(px(spacing::N10))
-                    .py(px(spacing::N8))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(
-                        t!(
-                            "download.detail.modDepsHidden",
-                            shown = RENDER_CAP.to_string(),
-                            total = rows.len().to_string()
-                        )
-                        .to_string(),
-                    ),
-            );
+        list = list.child(Divider::horizontal()).child(
+            div().px(px(spacing::N10)).py(px(spacing::N8)).child(
+                Text::new(
+                    t!(
+                        "download.detail.modDepsHidden",
+                        shown = RENDER_CAP.to_string(),
+                        total = rows.len().to_string()
+                    )
+                    .to_string(),
+                )
+                .size(TextSize::Sm)
+                .tone(TextTone::Tertiary),
+            ),
+        );
     }
     list.into_any_element()
 }
@@ -629,11 +626,7 @@ fn dependency_row(
                         this.toggle_community_optional(project_id.clone(), cx);
                     }
                 }))
-                .children(selected.then(|| {
-                    Icon::new(IconName::Check)
-                        .size(px(size::ICON_XS))
-                        .text_color(rgba(palette.text_inverse))
-                })),
+                .child(marker(selected, size::ICON_MD, MarkerStyle::Check, cx)),
         );
     } else if optional {
         row = row.child(

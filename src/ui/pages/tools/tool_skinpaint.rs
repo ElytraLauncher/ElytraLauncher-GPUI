@@ -920,24 +920,17 @@ impl Shell {
                     .child(alpha_picker)
                     .child(
                         div()
-                            .size(px(18.))
-                            .rounded(px(radius::XXS))
-                            .bg(rgba(rgb | u32::from(self.skin.alpha)))
-                            .border_1()
-                            .border_color(rgba(palette.border_default)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(hex),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(format!("A {}", self.skin.alpha)),
+                            .flex()
+                            .items_center()
+                            .gap(px(spacing::N8))
+                            .child(color_swatch(rgb | u32::from(self.skin.alpha), 18., cx))
+                            .child(Text::new(hex).tone(TextTone::Secondary).size(TextSize::Sm))
+                            .child(div().flex_1())
+                            .child(
+                                Text::new(format!("A {}", self.skin.alpha))
+                                    .tone(TextTone::Tertiary)
+                                    .size(TextSize::Xs),
+                            ),
                     ),
             );
         let current_color = div().relative().child(

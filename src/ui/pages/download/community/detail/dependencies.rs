@@ -230,11 +230,28 @@ pub(super) fn card(
                 .w_full()
                 .child(
                     div()
-                        .flex_none()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(t!("download.detail.dependencies").to_string()),
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .w_full()
+                        .pb(px(spacing::N8))
+                        .child(
+                            Text::new(t!("download.detail.dependencies").to_string())
+                                .size(TextSize::Base)
+                                .weight(FontWeight::SEMIBOLD)
+                                .flex_none(),
+                        )
+                        .child(
+                            Text::new(format!(
+                                "| {}",
+                                t!("download.detail.dependencyCount", count = count.to_string())
+                            ))
+                            .size(TextSize::Xs)
+                            .tone(TextTone::Tertiary)
+                            .flex_none(),
+                        )
+                        .child(div().flex_1())
+                        .child(refresh),
                 )
                 .child(Divider::horizontal()),
         )

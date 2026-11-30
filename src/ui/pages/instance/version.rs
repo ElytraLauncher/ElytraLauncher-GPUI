@@ -830,16 +830,23 @@ impl Shell {
             .overflow_hidden()
             .child(header)
             .child(
-                div().flex().flex_1().min_h_0().child(rail).child(
-                    self.switch_in(
-                        SharedString::from(format!("detail-{}", tab as u8)),
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .min_h_0()
-                            .child(content),
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(rail)
+                    .child(Divider::vertical())
+                    .child(
+                        self.switch_in(
+                            SharedString::from(format!("detail-{}", tab as u8)),
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .min_h_0()
+                                .child(content),
+                        ),
                     ),
             )
             .child(super::online::online_panel(self, cx))

@@ -504,12 +504,7 @@ impl Shell {
                         AuxColorTarget::MotdGradFrom,
                         cx,
                     ))
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child("→"),
-                    )
+                    .child(Text::new("→").tone(TextTone::Tertiary).size(TextSize::Sm))
                     .child(grad_swatch(
                         "motd-grad-to",
                         grad_to,
@@ -888,13 +883,8 @@ pub(crate) fn map_empty(_shell: &Shell, icon: IconName, title: String, hint: Str
                 .tone(TextTone::Secondary)
                 .size(TextSize::Base),
         )
-        .child(
-            div()
-                .text_size(px(font::BASE))
-                .text_color(rgba(palette.text_secondary))
-                .child(title),
+        .children(
+            (!hint.is_empty()).then(|| Text::new(hint).tone(TextTone::Tertiary).size(TextSize::Xs)),
         )
-        .children((!hint.is_empty()).then(|| {
-        }))
         .into_any_element()
 }

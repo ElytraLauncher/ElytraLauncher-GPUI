@@ -375,13 +375,11 @@ pub(crate) fn page(
         .min_w(px(0.))
         .overflow_hidden()
         .child(
-            div()
-                .px(px(spacing::N16))
-                .py(px(spacing::N12))
-                .text_size(px(font::MD))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(palette.text_primary))
-                .child(title),
+            div().px(px(spacing::N16)).py(px(spacing::N12)).child(
+                Text::new(title)
+                    .size(TextSize::Md)
+                    .weight(FontWeight::SEMIBOLD),
+            ),
         )
         .child(
             div()
@@ -501,12 +499,11 @@ pub(crate) fn page(
             .py(px(spacing::N8))
             .child(pager_el)
             .child(
-                div()
-                    .absolute()
-                    .right(px(spacing::N16))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(count_label),
+                div().absolute().right(px(spacing::N16)).child(
+                    Text::new(count_label)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Tertiary),
+                ),
             );
         div()
             .flex()
