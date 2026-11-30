@@ -171,8 +171,6 @@ impl InitData {
             pending_delete: None,
             settings_tab: SettingsTab::Launch,
             popup: Default::default(),
-            popup_anchor: HashMap::new(),
-            popup_anchor_visible: HashMap::new(),
             cf_key_input,
             dl_urls_focused: false,
             threads_slider,

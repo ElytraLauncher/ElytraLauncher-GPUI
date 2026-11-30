@@ -357,8 +357,6 @@ pub(crate) struct Shell {
     pub(crate) pending_delete: Option<(String, String)>,
     pub(crate) settings_tab: SettingsTab,
     pub(crate) popup: shell::popups::PopupState,
-    pub(crate) popup_anchor: HashMap<SharedString, Bounds<Pixels>>,
-    pub(crate) popup_anchor_visible: HashMap<SharedString, bool>,
     pub(crate) cf_key_input: Entity<InputState>,
     pub(crate) dl_urls_focused: bool,
     pub(crate) threads_slider: Entity<SliderState>,

@@ -3,7 +3,7 @@ use crate::ui::ds::input::Input;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{ElementExt as _, Popover, Selectable};
+use gpui_kit::base::{Popover, Selectable};
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -12,7 +12,6 @@ use crate::ui::components::activation::on_activate;
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
-use crate::ui::components::popover::{Popover as LegacyPopover, popover, track_popup_anchor};
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
@@ -39,6 +38,29 @@ impl RenderOnce for AccountTrigger {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         self.child
     }
+}
+
+fn account_menu_surface(
+    palette: Palette,
+    rows: Vec<AnyElement>,
+    width: f32,
+    max_height: f32,
+) -> AnyElement {
+    div()
+        .w(px(width))
+        .max_h(px(max_height))
+        .overflow_y_scrollbar()
+        .p(px(spacing::N4))
+        .rounded(px(radius::MD))
+        .bg(rgba(palette.surface_card))
+        .border_1()
+        .border_color(rgba(palette.border_default))
+        .shadow_lg()
+        .flex()
+        .flex_col()
+        .gap(px(spacing::N2))
+        .children(rows)
+        .into_any_element()
 }
 
 impl Shell {
@@ -346,96 +368,6 @@ impl Shell {
             avatar_base.into_any_element()
         };
 
-        let action_icon = |id: &'static str, icon: IconName, cx: &mut Context<Self>| {
-            self.hoverable(
-                id,
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.surface_hover)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .fg(self.palette.text_secondary, self.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .size(px(30.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .cursor_pointer()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(Icon::new(icon).size(px(size::ICON_SM)))
-        };
-
-        let has_actions = !self.accounts.ms_logging_in
-            && match self.accounts.auth_mode {
-                AuthMode::Premium => premium_account.is_some(),
-                AuthMode::External => external_account.is_some(),
-                AuthMode::Offline => false,
-            };
-        let actions_visible = self.accounts.user_hovered
-            || self.accounts.accounts_open
-            || self.accounts.edit_open
-            || self.accounts.ext_roles_open;
-        let actions: AnyElement = if !has_actions {
-            div().into_any_element()
-        } else if !actions_visible {
-            div().h(px(30.0)).into_any_element()
-        } else if self.accounts.auth_mode == AuthMode::Premium {
-            div()
-                .h(px(30.0))
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .child(
-                    action_icon("ms-accounts", IconName::Users, cx)
-                        .tip(t!("launch.auth.accountList"))
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_accounts_menu(cx))),
-                )
-                .child(
-                    action_icon("ms-edit", IconName::Pencil, cx)
-                        .tip(t!("launch.auth.editInfo"))
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_edit_menu(cx))),
-                )
-                .child(
-                    action_icon("ms-logout", IconName::LogOut, cx)
-                        .tip(t!("launch.auth.removeCurrent"))
-                        .on_click(cx.listener(|this, _, _, cx| this.remove_ms_account(cx))),
-                )
-                .into_any_element()
-        } else {
-            div()
-                .h(px(30.0))
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .child(
-                    action_icon("ext-roles", IconName::RotateCcw, cx)
-                        .tip(t!("launch.auth.switchRole"))
-                        .opacity(if self.accounts.external_busy {
-                            0.5
-                        } else {
-                            1.0
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_ext_roles(cx))),
-                )
-                .child(
-                    action_icon("ext-refresh", IconName::RefreshCw, cx)
-                        .tip(t!("launch.auth.refreshRole"))
-                        .opacity(if self.accounts.external_busy {
-                            0.5
-                        } else {
-                            1.0
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.refresh_external_account(cx);
-                        })),
-                )
-                .into_any_element()
-        };
-
         let menu_sep = || {
             div()
                 .h(px(1.0))
@@ -695,83 +627,174 @@ impl Shell {
             }
         }
 
-        let accounts_menu = popover(
-            self,
-            LegacyPopover {
-                id: SharedString::from("ms-accounts-menu"),
-                open: self.accounts.accounts_open,
-                closing: false,
-                width: Some(234.),
-                max_height: Some(220.),
-                body: div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .children(account_rows)
-                    .into_any_element(),
-            },
-        );
-        let edit_menu = popover(
-            self,
-            LegacyPopover {
-                id: SharedString::from("ms-edit-menu"),
-                open: self.accounts.edit_open,
-                closing: false,
-                width: Some(180.),
-                max_height: None,
-                body: div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .children(edit_rows)
-                    .into_any_element(),
-            },
-        );
-        let roles_menu = popover(
-            self,
-            LegacyPopover {
-                id: SharedString::from("ext-roles-menu"),
-                open: self.accounts.ext_roles_open,
-                closing: false,
-                width: Some(210.),
-                max_height: Some(260.),
-                body: div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .children(role_rows)
-                    .into_any_element(),
-            },
-        );
+        let action_icon = |id: &'static str, icon: IconName, cx: &mut Context<Self>| {
+            self.hoverable(
+                id,
+                HoverConfig::new()
+                    .bg(color::TRANSPARENT, self.palette.surface_hover)
+                    .border(self.palette.border_default, self.palette.brand)
+                    .fg(self.palette.text_secondary, self.palette.brand)
+                    .radius(radius::SM),
+                cx,
+            )
+            .size(px(30.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(radius::SM))
+            .border_1()
+            .border_color(rgba(self.palette.border_default))
+            .cursor_pointer()
+            .child(Icon::new(icon).size(px(size::ICON_SM)))
+        };
+
+        let has_actions = !self.accounts.ms_logging_in
+            && match self.accounts.auth_mode {
+                AuthMode::Premium => premium_account.is_some(),
+                AuthMode::External => external_account.is_some(),
+                AuthMode::Offline => false,
+            };
+        let palette = self.palette;
+        let actions_visible = self.accounts.user_hovered
+            || self.accounts.accounts_open
+            || self.accounts.edit_open
+            || self.accounts.ext_roles_open;
+        let actions: AnyElement = if !has_actions {
+            div().into_any_element()
+        } else if !actions_visible {
+            div().h(px(30.0)).into_any_element()
+        } else if self.accounts.auth_mode == AuthMode::Premium {
+            div()
+                .h(px(30.0))
+                .flex()
+                .items_center()
+                .gap(px(spacing::N8))
+                .child({
+                    let shell = cx.entity();
+                    Popover::new(SharedString::from("ms-accounts-menu"))
+                        .anchor(Anchor::TopLeft)
+                        .offset(px(spacing::N4))
+                        .open(self.accounts.accounts_open)
+                        .on_open_change(move |open, _, cx| {
+                            let open = *open;
+                            shell.update(cx, |this, cx| {
+                                if open {
+                                    this.accounts.ms_accounts =
+                                        elytra_domain::auth::model::read_all();
+                                    this.accounts.ms_account =
+                                        this.accounts.ms_accounts.last().cloned();
+                                    this.accounts.edit_open = false;
+                                    this.accounts.ext_roles_open = false;
+                                    this.accounts.accounts_open = true;
+                                    this.ensure_account_heads(cx);
+                                } else {
+                                    this.accounts.accounts_open = false;
+                                }
+                                cx.notify();
+                            });
+                        })
+                        .trigger(AccountTrigger {
+                            child: action_icon("ms-accounts", IconName::Users, cx)
+                                .tip(t!("launch.auth.accountList"))
+                                .into_any_element(),
+                        })
+                        .content(move |_, _, _| {
+                            account_menu_surface(palette, account_rows, 234., 220.)
+                        })
+                })
+                .child({
+                    let shell = cx.entity();
+                    Popover::new(SharedString::from("ms-edit-menu"))
+                        .anchor(Anchor::TopLeft)
+                        .offset(px(spacing::N4))
+                        .open(self.accounts.edit_open)
+                        .on_open_change(move |open, _, cx| {
+                            let open = *open;
+                            shell.update(cx, |this, cx| {
+                                this.accounts.edit_open = open;
+                                if open {
+                                    this.accounts.accounts_open = false;
+                                    this.accounts.ext_roles_open = false;
+                                }
+                                cx.notify();
+                            });
+                        })
+                        .trigger(AccountTrigger {
+                            child: action_icon("ms-edit", IconName::Pencil, cx)
+                                .tip(t!("launch.auth.editInfo"))
+                                .into_any_element(),
+                        })
+                        .content(move |_, _, _| {
+                            account_menu_surface(palette, edit_rows, 180., 320.)
+                        })
+                })
+                .child(
+                    action_icon("ms-logout", IconName::LogOut, cx)
+                        .tip(t!("launch.auth.removeCurrent"))
+                        .on_click(cx.listener(|this, _, _, cx| this.remove_ms_account(cx))),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .h(px(30.0))
+                .flex()
+                .items_center()
+                .gap(px(spacing::N8))
+                .child({
+                    let shell = cx.entity();
+                    Popover::new(SharedString::from("ext-roles-menu"))
+                        .anchor(Anchor::TopLeft)
+                        .offset(px(spacing::N4))
+                        .open(self.accounts.ext_roles_open)
+                        .on_open_change(move |open, _, cx| {
+                            let open = *open;
+                            shell.update(cx, |this, cx| {
+                                this.accounts.ext_roles_open = open;
+                                if open {
+                                    this.accounts.accounts_open = false;
+                                    this.accounts.edit_open = false;
+                                    this.ensure_external_role_heads(cx);
+                                    this.refresh_external_account(cx);
+                                }
+                                cx.notify();
+                            });
+                        })
+                        .trigger(AccountTrigger {
+                            child: action_icon("ext-roles", IconName::RotateCcw, cx)
+                                .tip(t!("launch.auth.switchRole"))
+                                .opacity(if self.accounts.external_busy {
+                                    0.5
+                                } else {
+                                    1.0
+                                })
+                                .into_any_element(),
+                        })
+                        .content(move |_, _, _| {
+                            account_menu_surface(palette, role_rows, 210., 260.)
+                        })
+                })
+                .child(
+                    action_icon("ext-refresh", IconName::RefreshCw, cx)
+                        .tip(t!("launch.auth.refreshRole"))
+                        .opacity(if self.accounts.external_busy {
+                            0.5
+                        } else {
+                            1.0
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.refresh_external_account(cx);
+                        })),
+                )
+                .into_any_element()
+        };
 
         let action_slot = div()
-            .relative()
             .w_full()
             .h(px(if has_actions { 30.0 } else { 0.0 }))
             .flex()
             .justify_center()
-            .on_prepaint(track_popup_anchor(
-                "ms-accounts-menu".into(),
-                self.accounts.accounts_open,
-                cx,
-            ))
-            .on_prepaint(track_popup_anchor(
-                "ms-edit-menu".into(),
-                self.accounts.edit_open,
-                cx,
-            ))
-            .on_prepaint(track_popup_anchor(
-                "ext-roles-menu".into(),
-                self.accounts.ext_roles_open,
-                cx,
-            ))
-            .child(actions)
-            .child(accounts_menu)
-            .child(edit_menu)
-            .child(roles_menu);
+            .child(actions);
 
         div()
             .flex()

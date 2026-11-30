@@ -320,40 +320,6 @@ impl Shell {
         }
     }
 
-    pub(crate) fn toggle_accounts_menu(&mut self, cx: &mut Context<Self>) {
-        if self.accounts.accounts_open {
-            self.accounts.accounts_open = false;
-        } else {
-            self.accounts.ms_accounts = elytra_domain::auth::model::read_all();
-            self.accounts.ms_account = self.accounts.ms_accounts.last().cloned();
-            self.accounts.edit_open = false;
-            self.accounts.ext_roles_open = false;
-            self.accounts.accounts_open = true;
-            self.ensure_account_heads(cx);
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_edit_menu(&mut self, cx: &mut Context<Self>) {
-        self.accounts.edit_open = !self.accounts.edit_open;
-        if self.accounts.edit_open {
-            self.accounts.accounts_open = false;
-            self.accounts.ext_roles_open = false;
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_ext_roles(&mut self, cx: &mut Context<Self>) {
-        self.accounts.ext_roles_open = !self.accounts.ext_roles_open;
-        if self.accounts.ext_roles_open {
-            self.accounts.accounts_open = false;
-            self.accounts.edit_open = false;
-            self.ensure_external_role_heads(cx);
-            self.refresh_external_account(cx);
-        }
-        cx.notify();
-    }
-
     pub(crate) fn switch_ms_account(&mut self, uuid: String, cx: &mut Context<Self>) {
         if self.accounts.accounts_busy {
             return;
