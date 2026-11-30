@@ -252,6 +252,7 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
+                    .w_full()
                     .gap(px(spacing::N8))
                     .child(
                         Text::new(t!("settings.external.server"))
@@ -259,7 +260,12 @@ impl Shell {
                             .size(TextSize::Base)
                             .flex_none(),
                     )
-                    .child(div().w(px(size::SERVER_SELECT_W)).child(server_select))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::SERVER_SELECT_W))
+                            .child(server_select),
+                    )
                     .child(open_site)
                     .into_any_element(),
             );
@@ -267,6 +273,7 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
+                    .w_full()
                     .gap(px(spacing::N8))
                     .child(
                         div()
@@ -303,10 +310,13 @@ impl Shell {
         let form = div()
             .flex()
             .flex_col()
+            .w_full()
+            .items_stretch()
             .gap(px(spacing::N8))
             .children(form_children);
         login_body_children.push(
             Collapsible::new()
+                .w_full()
                 .motion_id("ext-login-form")
                 .open(show_form)
                 .content(form)
@@ -315,6 +325,7 @@ impl Shell {
         let login_body = div()
             .flex()
             .flex_col()
+            .w_full()
             .gap(px(spacing::N8))
             .children(login_body_children)
             .into_any_element();
