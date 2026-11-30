@@ -39,6 +39,8 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 ## 原语约定
 
 - `ds::Button`：Base `Button` + 本项目 tone 映射；`primary()` / `secondary()`、`.label()`、`.on_click()`。
+- `ds::Select`：Base `Popover` 管理开合、外部关闭和焦点；选项面板匹配触发器宽度。
+- `ds::Menu`：Base `Popover` + 数据驱动菜单项；点击或 Enter 执行并关闭。
 - `ds::Field`：标签宽度、控件伸缩、行密度；旧 `FieldRow` 作为兼容入口转调它。
 - `ds::Icon`：接收 `IconName`，`.size(px)`、`.text_color(...)`、`.rotate(...)`，其余通过 `Styled`。
 - `ds::Input` / `ds::Textarea`：Base 编辑状态 + 本项目外框；支持 `.h()`、`.appearance(false)`、`.cleanable()`、`.mask_toggle()`、`.text_align()`。
@@ -63,6 +65,7 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 - Tooltip：短解释；HoverCard：只读补充预览；Popover：可交互上下文；Menu：命令列表；Dialog/Sheet：决策与补充工作区。
 - Escape 关闭最上层，点击遮罩关闭，焦点回到触发器。
 - 浮层不得依赖 hover 才能完成必要操作；键盘路径必须存在。
+- 标准下拉/菜单使用 `ds::Select` / `ds::Menu`，不再写入 `Shell` 的开合状态；搜索型选择器仍在迁移中。
 - 边框只由元素根节点绘制；不要在 `hoverable` 外再叠加绝对定位边框层。
 
 ## 验证

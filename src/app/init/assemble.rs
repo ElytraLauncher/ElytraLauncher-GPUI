@@ -177,7 +177,6 @@ impl InitData {
             popup_anchor: HashMap::new(),
             popup_anchor_visible: HashMap::new(),
             select_highlight: HashMap::new(),
-            auto_menu_closing: None,
             cf_key_input,
             dl_urls_focused: false,
             threads_slider,
@@ -193,7 +192,6 @@ impl InitData {
             auto_cmd_inputs,
             auto_timeout_inputs,
             auto_worlds,
-            auto_add_menu: None,
             auto_next_step_id,
             tools_tab: match std::env::var("ELY_TOOL").as_deref() {
                 Ok("status") => 0,

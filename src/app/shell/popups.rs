@@ -12,7 +12,6 @@ pub(crate) enum PopupId {
     ColorPicker(AuxColorTarget),
     SkinPalette,
     DirMenu,
-    AutoMenu,
     OfflineAccount,
     InstanceList,
 }
@@ -113,7 +112,6 @@ impl Shell {
         self.close_aux_color_picker(cx);
         self.close_skin_palette(cx);
         self.close_dir_menu(cx);
-        self.close_auto_menu(cx);
         self.close_offline(cx);
     }
 }

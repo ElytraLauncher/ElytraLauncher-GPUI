@@ -235,29 +235,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// 收起自动任务添加菜单（同收起动画）。
-    pub(crate) fn close_auto_menu(&mut self, cx: &mut Context<Self>) {
-        let Some(phase) = self.auto_add_menu.take() else {
-            return;
-        };
-        self.auto_menu_closing = Some(phase);
-        self.popup_closed(PopupId::AutoMenu);
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(160))
-                .await;
-            this.update(cx, |this, cx| {
-                if this.auto_menu_closing == Some(phase) {
-                    this.auto_menu_closing = None;
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     /// 启动当前实例（离线账号 + 本地已装配版本）。
     pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
         self.close_all_transient_popups(cx);

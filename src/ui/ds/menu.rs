@@ -1,0 +1,253 @@
+//! 下拉菜单：Base Popover 负责开合与关闭，菜单项由这里组合。
+
+use std::rc::Rc;
+
+use gpui_kit::base::{Popover, PopoverState, Selectable};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::ui::theme::{ElytraTheme, radius, spacing};
+
+type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
+type KeyHandler = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
+
+pub(crate) struct MenuItem {
+    label: SharedString,
+    on_click: Option<MenuAction>,
+}
+
+impl MenuItem {
+    pub(crate) fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            on_click: None,
+        }
+    }
+
+    pub(crate) fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+}
+
+struct MenuState {
+    open: bool,
+    highlight: usize,
+}
+
+#[derive(IntoElement)]
+pub(crate) struct Menu {
+    id: ElementId,
+    trigger: AnyElement,
+    items: Vec<MenuItem>,
+}
+
+impl Menu {
+    pub(crate) fn new(
+        id: impl Into<ElementId>,
+        trigger: impl IntoElement,
+        items: Vec<MenuItem>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            trigger: trigger.into_any_element(),
+            items,
+        }
+    }
+}
+
+#[derive(IntoElement)]
+struct Trigger {
+    id: ElementId,
+    child: AnyElement,
+    open: bool,
+    focus: FocusHandle,
+    on_key: KeyHandler,
+}
+
+impl Selectable for Trigger {
+    fn selected(mut self, selected: bool) -> Self {
+        self.open = selected;
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.open
+    }
+}
+
+impl RenderOnce for Trigger {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        div()
+            .id(self.id)
+            .track_focus(&self.focus)
+            .tab_stop(true)
+            .focusable()
+            .child(self.child)
+            .on_key_down(move |event, window, cx| (self.on_key)(event, window, cx))
+    }
+}
+
+impl RenderOnce for Menu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let palette = ElytraTheme::global(cx).palette;
+        let parent_view = window.current_view();
+        let popover_id = (self.id.clone(), "popover");
+        let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| MenuState {
+            open: false,
+            highlight: 0,
+        });
+        let trigger_focus = window
+            .use_keyed_state((self.id.clone(), "trigger-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
+
+        let open = state.read(cx).open;
+        let items = Rc::new(self.items);
+        let item_count = items.len();
+
+        let key_state = state.clone();
+        let key_items = items.clone();
+        let key_handler = move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+            let key = event.keystroke.key.as_str();
+            let open = key_state.read(cx).open;
+            match key {
+                "enter" | "space" => {
+                    if open {
+                        let index = key_state
+                            .read(cx)
+                            .highlight
+                            .min(item_count.saturating_sub(1));
+                        if let Some(action) =
+                            key_items.get(index).and_then(|item| item.on_click.as_ref())
+                        {
+                            action(window, cx);
+                        }
+                        key_state.update(cx, |state, cx| {
+                            state.open = false;
+                            cx.notify();
+                        });
+                    } else {
+                        key_state.update(cx, |state, cx| {
+                            state.open = true;
+                            state.highlight = 0;
+                            cx.notify();
+                        });
+                    }
+                    cx.notify(parent_view);
+                    cx.stop_propagation();
+                }
+                "down" => {
+                    key_state.update(cx, |state, cx| {
+                        state.open = true;
+                        state.highlight = (state.highlight + 1).min(item_count.saturating_sub(1));
+                        cx.notify();
+                    });
+                    cx.notify(parent_view);
+                    cx.stop_propagation();
+                }
+                "up" => {
+                    key_state.update(cx, |state, cx| {
+                        state.open = true;
+                        state.highlight = state.highlight.saturating_sub(1);
+                        cx.notify();
+                    });
+                    cx.notify(parent_view);
+                    cx.stop_propagation();
+                }
+                "escape" if open => {
+                    key_state.update(cx, |state, cx| {
+                        state.open = false;
+                        cx.notify();
+                    });
+                    cx.notify(parent_view);
+                    cx.stop_propagation();
+                }
+                _ => {}
+            }
+        };
+
+        let content = {
+            let items = items.clone();
+            let state = state.clone();
+            let id = self.id.clone();
+            move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
+                let highlighted = state.read(cx).highlight;
+                let rows = items.iter().enumerate().map(|(index, item)| {
+                    let state = state.clone();
+                    let label = item.label.clone();
+                    let action = item.on_click.clone();
+                    let id = id.clone();
+
+                    div()
+                        .id(SharedString::from(format!("{id}-{index}")))
+                        .px(px(spacing::N10))
+                        .py(px(spacing::N6))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .when(index == highlighted, |el| {
+                            el.bg(rgba(palette.surface_hover))
+                        })
+                        .on_click(move |_, window, cx| {
+                            if let Some(action) = action.as_ref() {
+                                action(window, cx);
+                            }
+                            state.update(cx, |state, cx| {
+                                state.open = false;
+                                cx.notify();
+                            });
+                            cx.notify(parent_view);
+                        })
+                        .child(label)
+                });
+
+                let list = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(spacing::N2))
+                    .p(px(spacing::N4))
+                    .children(rows);
+
+                div()
+                    .min_w(px(180.0))
+                    .max_w(px(280.0))
+                    .rounded(px(radius::SM))
+                    .border_1()
+                    .border_color(rgba(palette.border_default))
+                    .bg(rgba(palette.surface_card))
+                    .shadow_lg()
+                    .child(list)
+            }
+        };
+
+        let trigger = Trigger {
+            id: self.id.clone(),
+            child: self.trigger,
+            open: false,
+            focus: trigger_focus.clone(),
+            on_key: Rc::new(key_handler),
+        };
+
+        Popover::new(popover_id)
+            .anchor(Anchor::TopLeft)
+            .offset(px(spacing::N4))
+            .open(open)
+            .track_focus(&trigger_focus)
+            .trigger(trigger)
+            .on_open_change({
+                let state = state.clone();
+                move |open, _, cx| {
+                    state.update(cx, |state, cx| {
+                        state.open = *open;
+                        if *open {
+                            state.highlight = 0;
+                        }
+                        cx.notify();
+                    });
+                }
+            })
+            .content(content)
+    }
+}

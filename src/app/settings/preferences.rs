@@ -234,7 +234,6 @@ impl Shell {
                 enabled: true,
                 action,
             });
-        self.auto_add_menu = None;
         self.settings.save();
         cx.notify();
     }

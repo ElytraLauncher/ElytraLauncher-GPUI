@@ -6,8 +6,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
+use crate::app::Shell;
 use crate::app::settings::{AutoTaskAction, BackupScope};
-use crate::app::{PopupId, Shell};
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::components::button::{
@@ -15,8 +15,7 @@ use crate::ui::components::button::{
 };
 use crate::ui::components::card::{SectionCard, SectionLevel, section_card, section_heading};
 use crate::ui::components::empty::empty_hint;
-use crate::ui::components::menu::dropdown;
-use crate::ui::motion::HoverConfig;
+use crate::ui::ds::menu::{Menu, MenuItem};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -554,8 +553,7 @@ impl Shell {
             } else {
                 div().into_any_element()
             };
-            let menu_open = self.auto_add_menu == Some(phase);
-            let menu_closing = self.auto_menu_closing == Some(phase);
+            let shell = cx.entity();
             let add_btn = div()
                 .id(SharedString::from(format!("auto-add-{phase}")))
                 .flex()
@@ -570,21 +568,9 @@ impl Shell {
                 .cursor_pointer()
                 .text_size(px(font::SM))
                 .text_color(rgba(palette.text_secondary))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        if this.auto_add_menu == Some(phase) {
-                            this.close_auto_menu(cx);
-                        } else if this.open_popup(PopupId::AutoMenu, cx) {
-                            this.auto_add_menu = Some(phase);
-                            cx.notify();
-                        }
-                    }),
-                )
                 .child(Icon::new(IconName::Plus).size(px(size::ICON_XS)))
                 .child(t!("settings.autoTasks.addAction").to_string());
-            let items: Vec<AnyElement> = [
+            let items: Vec<MenuItem> = [
                 (
                     "backup_saves",
                     t!("settings.autoTasks.builtin.backupSaves.label").to_string(),
@@ -604,39 +590,20 @@ impl Shell {
             ]
             .into_iter()
             .map(|(kind, label)| {
-                self.hoverable(
-                    SharedString::from(format!("auto-add-{phase}-{kind}")),
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, palette.surface_hover)
-                        .radius(radius::XS),
-                    cx,
-                )
-                .px(px(spacing::N8))
-                .py(px(spacing::N6))
-                .rounded(px(radius::XS))
-                .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_primary))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
+                let shell = shell.clone();
+                MenuItem::new(label).on_click(move |window, cx| {
+                    shell.update(cx, |this, cx| {
                         this.add_auto_step(phase, kind, window, cx);
-                    }),
-                )
-                .child(label)
-                .into_any_element()
+                    });
+                })
             })
             .collect();
-            let add_menu = dropdown(
-                self,
+            let add_menu = Menu::new(
                 SharedString::from(format!("auto-add-{phase}")),
-                menu_open,
-                menu_closing,
                 add_btn,
                 items,
-                cx,
-            );
+            )
+            .into_any_element();
             phase_sections.push(
                 div()
                     .flex()

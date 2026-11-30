@@ -47,11 +47,7 @@ impl Shell {
             cx.notify();
             return;
         }
-        if self.open_select.is_some()
-            || self.auto_add_menu.is_some()
-            || self.dir_menu_open
-            || self.accounts.offline_open
-        {
+        if self.open_select.is_some() || self.dir_menu_open || self.accounts.offline_open {
             self.close_all_menus(cx);
             return;
         }
