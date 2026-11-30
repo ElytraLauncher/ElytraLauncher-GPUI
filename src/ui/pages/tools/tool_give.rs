@@ -1,8 +1,8 @@
 //! 工具箱：物品 NBT 生成面板（对照 Tauri GiveGeneratorTool）。
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::input::Textarea;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

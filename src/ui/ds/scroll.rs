@@ -2,7 +2,8 @@
 
 use std::panic::Location;
 
-use gpui_kit::base::{InteractiveElementExt as _, Scrollbar, ScrollbarAxis, StyledExt as _};
+use gpui_kit::base::{InteractiveElementExt as _, StyledExt as _};
+pub(crate) use gpui_kit::base::{Scrollbar, ScrollbarAxis};
 use gpui_kit::*;
 
 pub(crate) trait ScrollableElement:

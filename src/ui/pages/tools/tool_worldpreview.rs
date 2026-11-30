@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use crate::ui::ds::collapsible::Collapsible;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::slider::Slider;
 use crate::ui::ds::surface::{Surface, interactive_card, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::{Tone, dot};
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

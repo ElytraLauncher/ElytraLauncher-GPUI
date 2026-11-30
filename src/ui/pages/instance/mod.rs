@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{hover_row, page_container};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

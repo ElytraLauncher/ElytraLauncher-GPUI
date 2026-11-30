@@ -8,7 +8,7 @@ mod tool_seedmap;
 mod tool_skinpaint;
 mod tool_worldpreview;
 
-use gpui_kit::assets::IconName;
+use crate::ui::ds::icon::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

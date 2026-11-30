@@ -4,13 +4,13 @@ use crate::ui::components::empty::empty_hint;
 use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::ds::button::Button as DsButton;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, hover_row, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
-use gpui_kit::assets::IconName;
 
 fn is_april_fools(version: &VersionMeta) -> bool {
     version.release_time.get(5..10) == Some("04-01")

@@ -1,7 +1,7 @@
 //! 启动选项：实例级启动参数快照（跟随全局或单独配置）。
 
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::ScrollableElement;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

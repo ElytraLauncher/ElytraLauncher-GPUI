@@ -1,8 +1,8 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::input::Input;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

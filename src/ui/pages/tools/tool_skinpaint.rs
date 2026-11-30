@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use crate::ui::ds::icon::Icon;
-use gpui_kit::assets::IconName;
+use crate::ui::ds::icon::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

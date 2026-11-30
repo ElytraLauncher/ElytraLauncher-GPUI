@@ -1,9 +1,9 @@
 //! 详情页右侧前置依赖卡：必装依赖、已安装冲突与部分加载提示。
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::ScrollableElement;
 use elytra_domain::game::community::CommunityDependencyItem;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

@@ -2,6 +2,7 @@
 
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
@@ -9,7 +10,6 @@ use crate::ui::ds::surface::{Surface, interactive_card, page_container, selectab
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::sync::Arc;

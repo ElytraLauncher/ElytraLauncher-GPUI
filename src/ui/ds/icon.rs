@@ -1,6 +1,6 @@
 //! 图标：只负责给资产里的 Lucide SVG 套尺寸与颜色。
 
-use gpui_kit::assets::IconName;
+pub(crate) use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::ui::ds::text::TextTone;

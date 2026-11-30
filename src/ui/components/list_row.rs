@@ -3,6 +3,7 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::ds::hover;
 use crate::ui::ds::surface::{self, Surface};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -65,26 +66,13 @@ impl ResourceRow {
 }
 
 pub(crate) fn resource_row(
-    shell: &Shell,
+    _shell: &Shell,
     spec: ResourceRow,
     on_click: Option<RowClick>,
     cx: &Context<Shell>,
 ) -> AnyElement {
-    let hovered = shell
-        .hover_states
-        .get(&spec.id)
-        .map(|state| state.hovered)
-        .unwrap_or(false);
-    let event_id = spec.id.clone();
+    let (hovered, _) = hover::status(spec.id.clone(), cx);
     let mut row = surface::hover_row(spec.id, cx)
-        .on_hover(cx.listener(move |this, is_hovered: &bool, _, cx| {
-            let entry = this.hover_states.entry(event_id.clone()).or_default();
-            if entry.hovered != *is_hovered {
-                entry.hovered = *is_hovered;
-                entry.key += 1;
-                cx.notify();
-            }
-        }))
         .relative()
         .flex()
         .items_center()

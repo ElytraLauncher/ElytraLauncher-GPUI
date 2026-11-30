@@ -3,10 +3,10 @@
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::surface::{Surface, hover_row};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::{Tone, dot};
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

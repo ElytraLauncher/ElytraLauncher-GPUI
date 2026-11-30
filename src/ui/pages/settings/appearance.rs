@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::ScrollableElement;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

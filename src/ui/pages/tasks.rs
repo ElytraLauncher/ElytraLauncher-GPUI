@@ -2,12 +2,12 @@
 
 use std::sync::atomic::Ordering;
 
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::progress::{ProgressBar, ProgressTone};
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

@@ -1,4 +1,4 @@
-use gpui_kit::assets::IconName;
+use crate::ui::ds::icon::IconName;
 use rust_i18n::t;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

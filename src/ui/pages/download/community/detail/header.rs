@@ -1,6 +1,6 @@
 //! 详情页项目信息卡：图标、名称、来源、简介与外部操作。
 
-use gpui_kit::assets::IconName;
+use crate::ui::ds::icon::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

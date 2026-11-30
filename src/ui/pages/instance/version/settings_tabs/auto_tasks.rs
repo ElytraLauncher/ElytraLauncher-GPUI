@@ -1,11 +1,11 @@
 //! 实例自动任务：跟随全局或单独配置（保存后写入 `.elytra-instance.toml`）。
 
 use crate::ui::ds::hover::HoverRoot;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::input::Input;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

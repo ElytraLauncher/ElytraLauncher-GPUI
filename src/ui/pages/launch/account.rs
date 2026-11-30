@@ -1,6 +1,7 @@
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::input::Input;
 use crate::ui::ds::popover::Popover as AnimatedPopover;
@@ -10,7 +11,6 @@ use crate::ui::ds::surface::{Surface, card_container, hover_row};
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 

@@ -1,10 +1,10 @@
 use crate::ui::ds::button::Button as DsButton;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::surface::{Surface, card_container, page_container};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::time::Duration;
