@@ -514,3 +514,26 @@ impl HoverStyle {
             .fg(palette.text_secondary, palette.brand)
     }
 }
+
+impl HoverStyle {
+    pub(crate) fn segmented(active: bool, cx: &App) -> Self {
+        let palette = palette(cx);
+        Self::new(radius::XS)
+            .bg(
+                if active {
+                    palette.brand_bg
+                } else {
+                    color::TRANSPARENT
+                },
+                palette.surface_hover,
+            )
+            .fg(
+                if active {
+                    palette.brand
+                } else {
+                    palette.text_secondary
+                },
+                palette.brand,
+            )
+    }
+}

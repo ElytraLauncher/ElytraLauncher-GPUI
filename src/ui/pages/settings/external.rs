@@ -308,6 +308,7 @@ impl Shell {
             .children(form_children);
         login_body_children.push(
             Collapsible::new()
+                .motion_id("ext-login-form")
                 .open(show_form)
                 .content(form)
                 .into_any_element(),

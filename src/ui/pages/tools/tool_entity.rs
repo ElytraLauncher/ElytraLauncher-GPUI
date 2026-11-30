@@ -504,8 +504,9 @@ impl Shell {
                     .mb(px(spacing::N8))
                     .child(
                         Text::new(t!("tools.entity.extraNbt").to_string())
-                            .w(px(56.))
+                            .w(px(72.))
                             .flex_none()
+                            .whitespace_nowrap()
                             .size(TextSize::Base)
                             .tone(TextTone::Secondary),
                     )

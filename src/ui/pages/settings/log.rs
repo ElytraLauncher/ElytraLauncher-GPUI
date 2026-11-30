@@ -167,8 +167,8 @@ fn wrap_log_text(text: &str) -> String {
         }
         let mut width = 0;
         for ch in line.chars() {
-            if width >= 80 && !ch.is_whitespace() {
-                out.push('\u{200b}');
+            if width >= 100 && !ch.is_whitespace() {
+                out.push('\n');
                 width = 0;
             }
             out.push(ch);

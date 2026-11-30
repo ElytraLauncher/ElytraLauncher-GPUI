@@ -9,7 +9,7 @@ use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::surface::Surface;
 
-use crate::ui::theme::{radius, spacing};
+use crate::ui::theme::{font, radius, spacing};
 
 type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 type KeyHandler = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
@@ -216,6 +216,7 @@ impl RenderOnce for Menu {
                     let mut hover_style = HoverStyle::menu_item(index == highlighted, cx);
                     hover_style.radius = radius::XS;
                     hover::root(row_id, hover_style, cx)
+                        .text_size(px(font::SM))
                         .px(px(spacing::N10))
                         .py(px(spacing::N6))
                         .cursor_pointer()

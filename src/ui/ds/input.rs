@@ -236,13 +236,17 @@ impl RenderOnce for Textarea {
 
         let focused = self.state.read(cx).focus_handle(cx).is_focused(window);
         let state = self.state.clone();
-        let editor = div().size_full().child(BaseTextarea::new(&state));
+        let editor = div()
+            .size_full()
+            .text_size(px(font::SM))
+            .child(BaseTextarea::new(&state));
         let framed = self.appearance;
 
         let mut frame = InputBase::new(("ds-textarea", state.entity_id()))
             .semantic_owner(state.entity_id())
             .focused(focused)
             .disabled(self.disabled)
+            .text_size(px(font::SM))
             .flex_col()
             .size_full();
 

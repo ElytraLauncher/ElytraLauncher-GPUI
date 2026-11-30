@@ -57,8 +57,7 @@ impl RenderOnce for Segmented {
             let active = item.active;
             let handler = on_select.clone();
             let item_id = (id.clone(), SharedString::from(format!("seg-{index}")));
-            let mut hover_style = HoverStyle::selectable(active, cx);
-            hover_style.radius = radius::XS;
+            let hover_style = HoverStyle::segmented(active, cx);
             hover::root(item_id, hover_style, cx)
                 .flex_none()
                 .flex()
