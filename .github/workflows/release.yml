@@ -71,6 +71,10 @@ jobs:
             pkg-config libxkbcommon-dev libwayland-dev libx11-xcb-dev \
             libfontconfig1-dev libfreetype6-dev libzstd-dev libssl-dev \
             libegl1-mesa-dev libvulkan-dev
+      - name: protoc（prost-wkt-types 构建依赖）
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ github.token }}
       - uses: Swatinem/rust-cache@v2
       - name: Linux 打包工具（cargo-deb）
         if: runner.os == 'Linux'
