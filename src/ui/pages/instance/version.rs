@@ -504,7 +504,7 @@ impl Shell {
 
         let open_dir = version_dir.clone();
         let open_kind = tab.dir_name().to_string();
-        let rail = Surface::muted()
+        let rail = Surface::card()
             .w(px(size::DETAIL_RAIL_W))
             .flex_none()
             .flex()
