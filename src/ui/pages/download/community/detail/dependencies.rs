@@ -23,7 +23,7 @@ pub(super) fn card(
 ) -> AnyElement {
     let palette = shell.palette;
     let selected = detail.selected_file();
-    let required_ids = selected.map(required_project_ids).unwrap_or_default();
+    let required_ids = selected.map_or_default(required_project_ids);
     let missing = required_ids.len().saturating_sub(detail.deps.len());
     let count = if detail.deps_loading {
         required_ids.len()

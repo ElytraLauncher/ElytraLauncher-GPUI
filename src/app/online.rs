@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use elytra_domain::events::ONLINE_STATE;
 use elytra_domain::task::EventSink;
-use elytra_online::{self as online, OnlineSnapshot, Profile};
+use elytra_online as online;
+use elytra_online::{OnlineSnapshot, Profile};
 use gpui_kit::*;
 use rust_i18n::t;
 use serde::Deserialize;

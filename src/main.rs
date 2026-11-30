@@ -95,11 +95,11 @@ fn main() {
         ..Default::default()
     });
     elytra_domain::logging::init();
-    let _core_runtime = tokio::runtime::Builder::new_multi_thread()
+    let core_runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .expect("core tokio runtime");
-    elytra_domain::util::set_handle(_core_runtime.handle().clone());
+    elytra_domain::util::set_handle(core_runtime.handle().clone());
 
     let settings = Settings::load();
     let locale = settings.locale().to_string();
