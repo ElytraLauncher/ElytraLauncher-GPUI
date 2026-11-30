@@ -645,7 +645,6 @@ impl Render for Shell {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.close_all_menus(cx);
                     this.start_online_close(cx);
                 }),
             )
