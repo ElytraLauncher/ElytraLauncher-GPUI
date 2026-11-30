@@ -3,12 +3,15 @@
 pub(crate) mod button;
 pub(crate) mod collapsible;
 pub(crate) mod combobox;
+pub(crate) mod divider;
 pub(crate) mod field;
 pub(crate) mod icon;
+pub(crate) mod icon_button;
 pub(crate) mod input;
 pub(crate) mod menu;
 pub(crate) mod scroll;
 pub(crate) mod select;
 pub(crate) mod slider;
 pub(crate) mod spinner;
+pub(crate) mod text;
 pub(crate) mod tooltip;

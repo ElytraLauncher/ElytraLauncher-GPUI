@@ -1,6 +1,5 @@
 //! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
 
-use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -13,10 +12,11 @@ use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, status_line};
 use crate::ui::components::field::{FieldRow, FieldRowStyle, field_row};
 use crate::ui::components::link::text_link;
-use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::button::Button as DsButton;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::format_error_text;
-use crate::ui::motion::HoverConfig;
 use elytra_domain::game::community::CurseForgeKeySource;
 
 impl Shell {
@@ -72,48 +72,24 @@ impl Shell {
         );
         let detail_open = self.dl_detail_open;
         let detail_closing = self.dl_detail_closing;
-        let detail_toggle = self
-            .hoverable(
-                "dl-detail-toggle",
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, color::TRANSPARENT)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(size::SMALL_BUTTON))
-            .flex_none()
-            .rounded(px(radius::SM))
-            .tip(t!("settings.download.adjustDetail"))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .cursor_pointer()
-            .text_color(rgba(self.palette.text_tertiary))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    cx.stop_propagation();
-                    if this.dl_detail_open {
-                        this.close_dl_detail(cx);
-                    } else {
-                        this.dl_detail_closing = false;
-                        this.dl_detail_open = true;
-                        cx.notify();
-                    }
-                }),
-            )
-            .child(
-                Icon::new(IconName::SlidersHorizontal)
-                    .size(px(size::ICON_SM))
-                    .text_color(if detail_open {
-                        rgba(self.palette.brand)
-                    } else {
-                        rgba(self.palette.text_tertiary)
-                    }),
-            );
+        let detail_toggle = IconButton::new("dl-detail-toggle", IconName::SlidersHorizontal)
+            .tone(if detail_open {
+                IconButtonTone::Brand
+            } else {
+                IconButtonTone::Neutral
+            })
+            .active(detail_open)
+            .size(size::SMALL_BUTTON)
+            .tooltip(t!("settings.download.adjustDetail"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if this.dl_detail_open {
+                    this.close_dl_detail(cx);
+                } else {
+                    this.dl_detail_closing = false;
+                    this.dl_detail_open = true;
+                    cx.notify();
+                }
+            }));
         let game_select = controls::select_field_desc(
             self,
             "dl-game",
@@ -366,19 +342,18 @@ impl Shell {
             key_field
         }
         .into_any_element();
-        let key_hint = div()
+        let key_hint = Text::new(t!("settings.download.curseforgeKey.hint"))
+            .tone(TextTone::Secondary)
+            .size(TextSize::Xxs)
             .flex()
             .items_center()
             .gap(px(spacing::N8))
             .ml(px(size::LABEL_W + spacing::N14))
             .pb(px(spacing::N4))
-            .text_size(px(font::XXS))
-            .text_color(rgba(self.palette.text_secondary))
-            .child(t!("settings.download.curseforgeKey.hint").to_string())
             .child(
-                div()
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(key_source_label),
+                Text::new(key_source_label)
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Xxs),
             )
             .child(text_link(
                 self,
@@ -388,40 +363,50 @@ impl Shell {
                 false,
                 cx,
             ));
-        let auto_note = div()
+        let auto_note = Text::new(t!("settings.download.autoNote"))
+            .tone(TextTone::Tertiary)
+            .size(TextSize::Xs)
+            .line_height(font::LH_NORMAL)
             .ml(px(size::LABEL_W + spacing::N14))
-            .pb(px(spacing::N4))
-            .text_size(px(font::XS))
-            .line_height(relative(font::LH_NORMAL))
-            .text_color(rgba(self.palette.text_tertiary))
-            .child(t!("settings.download.autoNote").to_string());
+            .pb(px(spacing::N4));
 
         let detail = if detail_open || detail_closing {
             div()
                 .flex()
-                .flex_col()
                 .ml(px(spacing::N12))
-                .pl(px(spacing::N14))
-                .border_l_1()
-                .border_color(rgba(self.palette.border_default))
-                .child(field_row(
-                    self,
-                    FieldRow::new(t!("settings.download.gameSource").to_string(), game_select)
-                        .style(FieldRowStyle::DownloadDetail),
-                ))
-                .child(field_row(
-                    self,
-                    FieldRow::new(
-                        t!("settings.download.communitySource").to_string(),
-                        community_select,
-                    )
-                    .style(FieldRowStyle::DownloadDetail),
-                ))
-                .child(field_row(
-                    self,
-                    FieldRow::new(t!("settings.download.jdkSource").to_string(), jdk_select)
-                        .style(FieldRowStyle::DownloadDetail),
-                ))
+                .gap(px(spacing::N14))
+                .child(Divider::vertical())
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .child(field_row(
+                            self,
+                            FieldRow::new(
+                                t!("settings.download.gameSource").to_string(),
+                                game_select,
+                            )
+                            .style(FieldRowStyle::DownloadDetail),
+                        ))
+                        .child(field_row(
+                            self,
+                            FieldRow::new(
+                                t!("settings.download.communitySource").to_string(),
+                                community_select,
+                            )
+                            .style(FieldRowStyle::DownloadDetail),
+                        ))
+                        .child(field_row(
+                            self,
+                            FieldRow::new(
+                                t!("settings.download.jdkSource").to_string(),
+                                jdk_select,
+                            )
+                            .style(FieldRowStyle::DownloadDetail),
+                        )),
+                )
                 .with_animation(
                     SharedString::from(if detail_open {
                         "dl-detail"
@@ -506,13 +491,12 @@ impl Shell {
                                 .gap(px(spacing::N8))
                                 .child(threads_slider)
                                 .child(
-                                    div()
+                                    Text::new(format!("{} / 256", dl.concurrency))
+                                        .tone(TextTone::Secondary)
+                                        .size(TextSize::Sm)
                                         .w(px(size::VALUE_W))
                                         .flex_none()
-                                        .text_size(px(font::SM))
-                                        .text_color(rgba(self.palette.text_secondary))
-                                        .text_align(gpui_kit::TextAlign::Right)
-                                        .child(format!("{} / 256", dl.concurrency)),
+                                        .text_align(gpui_kit::TextAlign::Right),
                                 )
                                 .into_any_element(),
                         )
@@ -529,13 +513,12 @@ impl Shell {
                             .gap(px(spacing::N8))
                             .child(speed_slider)
                             .child(
-                                div()
+                                Text::new(speed_label)
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm)
                                     .w(px(size::VALUE_W))
                                     .flex_none()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .text_align(gpui_kit::TextAlign::Right)
-                                    .child(speed_label),
+                                    .text_align(gpui_kit::TextAlign::Right),
                             )
                             .into_any_element(),
                     )

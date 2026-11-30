@@ -1,0 +1,104 @@
+//! 语义文本：字号、颜色与行高从主题读取，页面只选择语义。
+
+use gpui_kit::base::StyledExt as _;
+use gpui_kit::*;
+
+use crate::ui::theme::{ElytraTheme, Palette, font};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextTone {
+    Primary,
+    Secondary,
+    Tertiary,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextSize {
+    Xxs,
+    Xs,
+    Sm,
+    Base,
+}
+
+impl TextSize {
+    fn value(self) -> f32 {
+        match self {
+            TextSize::Xxs => font::XXS,
+            TextSize::Xs => font::XS,
+            TextSize::Sm => font::SM,
+            TextSize::Base => font::BASE,
+        }
+    }
+}
+
+impl TextTone {
+    fn color(self, palette: &Palette) -> u32 {
+        match self {
+            TextTone::Primary => palette.text_primary,
+            TextTone::Secondary => palette.text_secondary,
+            TextTone::Tertiary => palette.text_tertiary,
+        }
+    }
+}
+
+#[derive(IntoElement)]
+pub(crate) struct Text {
+    tone: TextTone,
+    size: TextSize,
+    line_height: Option<f32>,
+    children: Vec<AnyElement>,
+    style: StyleRefinement,
+}
+
+impl Text {
+    pub(crate) fn new(text: impl Into<SharedString>) -> Self {
+        Self {
+            tone: TextTone::Primary,
+            size: TextSize::Base,
+            line_height: None,
+            children: vec![text.into().into_any_element()],
+            style: StyleRefinement::default(),
+        }
+    }
+
+    pub(crate) fn tone(mut self, tone: TextTone) -> Self {
+        self.tone = tone;
+        self
+    }
+
+    pub(crate) fn size(mut self, size: TextSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub(crate) fn line_height(mut self, line_height: f32) -> Self {
+        self.line_height = Some(line_height);
+        self
+    }
+}
+
+impl Styled for Text {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl ParentElement for Text {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Text {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let palette = ElytraTheme::global(cx).palette;
+        let mut text = div()
+            .text_size(px(self.size.value()))
+            .text_color(rgba(self.tone.color(&palette)))
+            .children(self.children);
+        if let Some(line_height) = self.line_height {
+            text = text.line_height(relative(line_height));
+        }
+        text.refine_style(&self.style)
+    }
+}
