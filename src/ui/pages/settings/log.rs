@@ -13,6 +13,8 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card::{SectionCard, section_card};
 use crate::ui::components::controls;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 /// 只读日志尾部：大日志不整体载入内存，UI 只展示最近 200 行。
@@ -81,24 +83,28 @@ impl Shell {
             .child(open_dir)
             .child(refresh)
             .into_any_element();
-        let log_view = div()
-            .id("slog-pre")
+        let log_view = Surface::page()
             .flex_1()
             .min_h(px(size::LOG_VIEW_MIN_H))
             .min_w(px(0.))
-            .p(px(spacing::N12))
-            .overflow_x_hidden()
-            .overflow_y_scrollbar()
-            .whitespace_normal()
-            .bg(rgba(self.palette.surface_page))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .rounded(px(radius::MD))
-            .font_family("Consolas")
-            .text_size(px(font::SM))
-            .line_height(relative(font::LH_CODE))
-            .text_color(rgba(self.palette.text_secondary))
-            .child(text)
+            .overflow_hidden()
+            .child(
+                div()
+                    .id("slog-pre")
+                    .size_full()
+                    .p(px(spacing::N12))
+                    .overflow_x_hidden()
+                    .overflow_y_scrollbar()
+                    .child(
+                        Text::new(text)
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm)
+                            .line_height(font::LH_CODE)
+                            .font_family("Consolas")
+                            .whitespace_normal()
+                            .w_full(),
+                    ),
+            )
             .into_any_element();
         section_card(
             self,

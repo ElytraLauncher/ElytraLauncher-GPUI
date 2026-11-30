@@ -10,6 +10,9 @@ use crate::ui::theme::*;
 use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
 use crate::ui::components::controls;
 use crate::ui::components::feedback::{AlertTone, loading_line, status_line};
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::format_error_text;
 
 use super::gc_label;
@@ -216,24 +219,19 @@ impl Shell {
                         .child(custom_dir),
                 )
                 .child(
-                    div()
+                    Surface::page()
                         .flex()
                         .items_center()
                         .justify_between()
                         .gap(px(spacing::N12))
                         .px(px(spacing::N10))
                         .py(px(spacing::N8))
-                        .bg(rgba(self.palette.surface_page))
-                        .border_1()
-                        .border_color(rgba(self.palette.border_default))
-                        .rounded(px(radius::MD))
                         .child(
-                            div()
-                                .flex_1()
-                                .text_size(px(font::SM))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(self.palette.text_secondary))
-                                .child(t!("settings.jdk.downloadMissing").to_string()),
+                            Text::new(t!("settings.jdk.downloadMissing"))
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Sm)
+                                .weight(FontWeight::SEMIBOLD)
+                                .flex_1(),
                         )
                         .child(
                             div()
@@ -245,12 +243,7 @@ impl Shell {
                         ),
                 )
                 .children(status)
-                .child(
-                    div()
-                        .h(px(1.))
-                        .w_full()
-                        .bg(rgba(self.palette.border_default)),
-                )
+                .child(Divider::horizontal())
                 .child(self.settings_field_row(
                     t!("settings.jdk.jvmArgs").to_string(),
                     args_editor(

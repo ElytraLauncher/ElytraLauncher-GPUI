@@ -46,6 +46,7 @@ pub(crate) struct Text {
     tone: TextTone,
     size: TextSize,
     line_height: Option<f32>,
+    weight: Option<FontWeight>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -56,6 +57,7 @@ impl Text {
             tone: TextTone::Primary,
             size: TextSize::Base,
             line_height: None,
+            weight: None,
             children: vec![text.into().into_any_element()],
             style: StyleRefinement::default(),
         }
@@ -73,6 +75,11 @@ impl Text {
 
     pub(crate) fn line_height(mut self, line_height: f32) -> Self {
         self.line_height = Some(line_height);
+        self
+    }
+
+    pub(crate) fn weight(mut self, weight: FontWeight) -> Self {
+        self.weight = Some(weight);
         self
     }
 }
@@ -98,6 +105,9 @@ impl RenderOnce for Text {
             .children(self.children);
         if let Some(line_height) = self.line_height {
             text = text.line_height(relative(line_height));
+        }
+        if let Some(weight) = self.weight {
+            text = text.font_weight(weight);
         }
         text.refine_style(&self.style)
     }
