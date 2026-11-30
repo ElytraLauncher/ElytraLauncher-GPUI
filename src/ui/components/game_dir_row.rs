@@ -1,5 +1,6 @@
 //! 游戏目录行：名称 + 路径 + hover 菜单按钮，供实例管理左侧列表复用。
 
+use crate::ui::ds::hover;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::menu::{Menu, MenuItem, OpenHandler};
 use gpui_kit::assets::IconName;
@@ -22,18 +23,15 @@ pub(crate) struct GameDirRowSpec {
 
 /// 单击选中目录；右侧省略号或右键打开目录菜单。
 pub(crate) fn game_dir_row(
-    shell: &Shell,
+    _shell: &Shell,
     spec: GameDirRowSpec,
     on_select: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_context: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
     cx: &Context<Shell>,
 ) -> AnyElement {
-    let hovered = shell
-        .hover_states
-        .get(&spec.id)
-        .map(|state| state.hovered)
-        .unwrap_or(false);
+    let (hovered, _) = hover::status(spec.id.clone(), cx);
     let row = selectable_card(spec.id.clone(), spec.active, cx)
+        .border_0()
         .relative()
         .flex()
         .items_center()

@@ -571,6 +571,10 @@ impl Shell {
                             .into_any_element(),
                     };
                     let row_id = SharedString::from(format!("detail-world-{}", world.name));
+                    let hovered = self
+                        .hover_states
+                        .get(&row_id)
+                        .is_some_and(|state| state.hovered);
                     let preview_root = self
                         .game_dir
                         .join("versions")
@@ -600,13 +604,15 @@ impl Shell {
                                 )
                                 .to_string(),
                             )
-                            .actions(
+                            .actions(if hovered {
                                 div()
                                     .flex()
                                     .items_center()
                                     .child(preview)
-                                    .into_any_element(),
-                            )
+                                    .into_any_element()
+                            } else {
+                                div().into_any_element()
+                            })
                             .tail_width(40.),
                         None,
                         cx_ref,
@@ -768,12 +774,12 @@ impl Shell {
         let repairing = self.install.tasks.iter().any(|task| {
             task.title == repair_title && !task.done.load(std::sync::atomic::Ordering::Relaxed)
         });
-        let footer = Surface::muted()
+        let footer = Surface::card()
             .flex()
             .flex_none()
             .gap(px(spacing::N8))
             .p(px(spacing::N12))
-            .rounded(px(0.))
+            .rounded_b(px(radius::XL))
             .border_0()
             .child(
                 action_button(

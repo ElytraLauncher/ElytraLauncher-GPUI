@@ -67,18 +67,7 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
             Icon::new(IconName::ChevronDown)
                 .size(px(size::ICON_SM))
                 .text_color(rgba(Tone::Neutral.color(cx)))
-                .with_animation(
-                    SharedString::from(format!("online-chevron-{expanded}")),
-                    Animation::new(motion::FAST).with_easing(motion::ease),
-                    move |icon, delta| {
-                        let angle = if expanded {
-                            std::f32::consts::PI * delta
-                        } else {
-                            std::f32::consts::PI * (1.0 - delta)
-                        };
-                        icon.rotate(radians(angle))
-                    },
-                ),
+                .rotate(radians(if expanded { std::f32::consts::PI } else { 0.0 })),
         );
 
     let popover = if expanded {

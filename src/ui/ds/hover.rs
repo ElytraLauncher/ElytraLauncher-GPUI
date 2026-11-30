@@ -80,8 +80,8 @@ impl HoverStyle {
     pub(crate) fn primary(cx: &App) -> Self {
         let palette = palette(cx);
         Self::new(radius::SM)
-            .bg(palette.brand, palette.brand_dark)
-            .border(palette.brand, palette.brand_dark)
+            .bg(palette.brand, lerp_color(palette.brand, 0xFFFFFFFF, 0.10))
+            .border(palette.brand, lerp_color(palette.brand, 0xFFFFFFFF, 0.10))
             .fg(palette.text_inverse, palette.text_inverse)
     }
 
@@ -127,11 +127,11 @@ impl HoverStyle {
         Self::new(radius::SM)
             .bg(
                 if active {
-                    palette.brand_bg
+                    palette.surface_hover
                 } else {
                     color::TRANSPARENT
                 },
-                palette.brand_bg,
+                palette.surface_hover,
             )
             .fg(
                 if active {
