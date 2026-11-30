@@ -103,28 +103,15 @@ impl Shell {
         cx.notify();
     }
 
-    /// 收起离线账号弹层（带收起动画，160ms 后移除）。
+    /// 收起离线账号弹层。
     pub(crate) fn close_offline(&mut self, cx: &mut Context<Self>) {
         if !self.accounts.offline_open {
             return;
         }
         self.accounts.offline_open = false;
-        self.accounts.offline_closing = true;
-        self.popup_closed(PopupId::OfflineAccount);
         self.chevron_key += 1;
+        self.accounts.offline_focused = false;
         cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(160))
-                .await;
-            this.update(cx, |this, cx| {
-                this.accounts.offline_closing = false;
-                this.accounts.offline_focused = false;
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// 收起皮肤绘画器的 HSV 色板。

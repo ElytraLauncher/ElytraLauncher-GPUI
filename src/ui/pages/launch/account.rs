@@ -1,23 +1,45 @@
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::Input;
+use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::ElementExt as _;
+use gpui_kit::base::{ElementExt as _, Popover, Selectable};
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::{AuthMode, Nav, PopupId, Shell};
+use crate::app::{AuthMode, Nav, Shell};
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
-use crate::ui::components::popover::{Popover, popover, track_popup_anchor};
+use crate::ui::components::popover::{Popover as LegacyPopover, popover, track_popup_anchor};
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::pages::settings::SettingsTab;
 use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
+
+#[derive(IntoElement)]
+struct AccountTrigger {
+    child: AnyElement,
+}
+
+impl Selectable for AccountTrigger {
+    fn selected(self, _: bool) -> Self {
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        false
+    }
+}
+
+impl RenderOnce for AccountTrigger {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        self.child
+    }
+}
 
 impl Shell {
     pub(crate) fn account_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -66,129 +88,38 @@ impl Shell {
                 .gap(px(spacing::N8))
                 .child(
                     div().flex().justify_center().child(
-                        div()
-                            .relative()
-                            .w(px(size::INPUT_ROW_W))
-                            .flex_none()
-                            .on_prepaint(track_popup_anchor(
-                                "offline-history-pop".into(),
-                                self.accounts.offline_open,
-                                cx,
-                            ))
-                            .child(
-                                div()
-                                    .w_full()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(spacing::N8))
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .relative()
-                                            .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                                                cx.stop_propagation()
-                                            })
-                                            .child(
-                                                div()
-                                                    .absolute()
-                                                    .bottom_0()
-                                                    .left_0()
-                                                    .right_0()
-                                                    .child(self.focus_line(
-                                                        self.accounts.offline_focused,
-                                                        self.accounts.offline_focus_key,
-                                                        self.palette.border_default,
-                                                        self.palette.brand,
-                                                    )),
-                                            )
-                                            .child(
-                                                Input::new(&self.accounts.offline_input)
-                                                    .appearance(false)
-                                                    .text_align(TextAlign::Center),
-                                            ),
-                                    )
-                                    .child(
-                                        self.hoverable(
-                                            "offline-history",
-                                            HoverConfig::new()
-                                                .fg(
-                                                    if self.accounts.offline_open {
-                                                        self.palette.brand
-                                                    } else {
-                                                        self.palette.text_tertiary
-                                                    },
-                                                    self.palette.brand,
-                                                )
-                                                .radius(radius::SM),
-                                            &*cx,
-                                        )
-                                        .tip(t!("launch.auth.history"))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(px(size::ICON_BOX_MD))
-                                        .flex_none()
-                                        .rounded(px(radius::SM))
-                                        .cursor_pointer()
+                        div().relative().w(px(size::INPUT_ROW_W)).flex_none().child(
+                            div()
+                                .w_full()
+                                .flex()
+                                .items_center()
+                                .gap(px(spacing::N8))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .relative()
                                         .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                             cx.stop_propagation()
                                         })
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            cx.stop_propagation();
-                                            if this.accounts.offline_open {
-                                                this.close_offline(cx);
-                                            } else if this.open_popup(PopupId::OfflineAccount, cx) {
-                                                this.accounts.offline_closing = false;
-                                                this.accounts.offline_open = true;
-                                                this.chevron_key += 1;
-                                                this.ensure_offline_heads(cx);
-                                                cx.notify();
-                                            }
-                                        }))
                                         .child(
-                                            div()
-                                                .size(px(size::ICON_BOX))
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .child({
-                                                    let chevron = Icon::new(IconName::ChevronDown)
-                                                        .size(px(size::ICON_SM));
-                                                    let key = self.chevron_key;
-                                                    if key == 0 {
-                                                        chevron.into_any_element()
-                                                    } else {
-                                                        let open = self.accounts.offline_open;
-                                                        chevron
-                                                            .with_animation(
-                                                                SharedString::from(format!(
-                                                                    "chevron-{key}"
-                                                                )),
-                                                                Animation::new(motion::FAST),
-                                                                move |icon, delta| {
-                                                                    let angle = if open {
-                                                                        std::f32::consts::PI * delta
-                                                                    } else {
-                                                                        std::f32::consts::PI
-                                                                            * (1.0 - delta)
-                                                                    };
-                                                                    icon.rotate(radians(angle))
-                                                                },
-                                                            )
-                                                            .into_any_element()
-                                                    }
-                                                }),
+                                            div().absolute().bottom_0().left_0().right_0().child(
+                                                self.focus_line(
+                                                    self.accounts.offline_focused,
+                                                    self.accounts.offline_focus_key,
+                                                    self.palette.border_default,
+                                                    self.palette.brand,
+                                                ),
+                                            ),
+                                        )
+                                        .child(
+                                            Input::new(&self.accounts.offline_input)
+                                                .appearance(false)
+                                                .text_align(TextAlign::Center),
                                         ),
-                                    ),
-                            )
-                            .child(
-                                if self.accounts.offline_open || self.accounts.offline_closing {
-                                    self.offline_history(&*cx)
-                                } else {
-                                    div().into_any_element()
-                                },
-                            ),
+                                )
+                                .child(self.offline_history(cx)),
+                        ),
                     ),
                 )
                 .into_any_element()
@@ -766,7 +697,7 @@ impl Shell {
 
         let accounts_menu = popover(
             self,
-            Popover {
+            LegacyPopover {
                 id: SharedString::from("ms-accounts-menu"),
                 open: self.accounts.accounts_open,
                 closing: false,
@@ -783,7 +714,7 @@ impl Shell {
         );
         let edit_menu = popover(
             self,
-            Popover {
+            LegacyPopover {
                 id: SharedString::from("ms-edit-menu"),
                 open: self.accounts.edit_open,
                 closing: false,
@@ -800,7 +731,7 @@ impl Shell {
         );
         let roles_menu = popover(
             self,
-            Popover {
+            LegacyPopover {
                 id: SharedString::from("ext-roles-menu"),
                 open: self.accounts.ext_roles_open,
                 closing: false,
@@ -1021,22 +952,106 @@ impl Shell {
                 .collect()
         };
 
-        popover(
-            self,
-            Popover {
-                id: SharedString::from("offline-history-pop"),
-                open,
-                closing: self.accounts.offline_closing,
-                width: None,
-                max_height: None,
-                body: div()
+        let palette = self.palette;
+        let shell = cx.entity();
+        let chevron = {
+            let chevron = Icon::new(IconName::ChevronDown).size(px(size::ICON_SM));
+            let key = self.chevron_key;
+            if key == 0 {
+                chevron.into_any_element()
+            } else {
+                let open = self.accounts.offline_open;
+                chevron
+                    .with_animation(
+                        SharedString::from(format!("chevron-{key}")),
+                        Animation::new(motion::FAST),
+                        move |icon, delta| {
+                            let angle = if open {
+                                std::f32::consts::PI * delta
+                            } else {
+                                std::f32::consts::PI * (1.0 - delta)
+                            };
+                            icon.rotate(radians(angle))
+                        },
+                    )
+                    .into_any_element()
+            }
+        };
+        let trigger = AccountTrigger {
+            child: self
+                .hoverable(
+                    "offline-history",
+                    HoverConfig::new()
+                        .fg(
+                            if self.accounts.offline_open {
+                                self.palette.brand
+                            } else {
+                                self.palette.text_tertiary
+                            },
+                            self.palette.brand,
+                        )
+                        .radius(radius::SM),
+                    cx,
+                )
+                .tip(t!("launch.auth.history"))
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(size::ICON_BOX_MD))
+                .flex_none()
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .child(
+                    div()
+                        .size(px(size::ICON_BOX))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(chevron),
+                )
+                .into_any_element(),
+        };
+        Popover::new(SharedString::from("offline-history-pop"))
+            .anchor(Anchor::TopRight)
+            .offset(px(spacing::N4))
+            .open(open)
+            .on_open_change(move |open, _, cx| {
+                let open = *open;
+                shell.update(cx, |this, cx| {
+                    if open {
+                        this.close_all_transient_popups(cx);
+                        this.accounts.offline_open = true;
+                        this.chevron_key += 1;
+                        this.ensure_offline_heads(cx);
+                    } else {
+                        this.close_offline(cx);
+                    }
+                    cx.notify();
+                });
+            })
+            .trigger(trigger)
+            .content(move |_, _, _| {
+                div()
+                    .w(px(size::INPUT_ROW_W))
+                    .max_h(px(320.))
+                    .overflow_y_scrollbar()
+                    .p(px(spacing::N4))
+                    .rounded(px(radius::MD))
+                    .bg(rgba(palette.surface_card))
+                    .border_1()
+                    .border_color(rgba(palette.border_default))
+                    .shadow_lg()
                     .flex()
                     .flex_col()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N2))
-                    .children(rows)
-                    .into_any_element(),
-            },
-        )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(spacing::N2))
+                            .p(px(spacing::N2))
+                            .children(rows),
+                    )
+            })
+            .into_any_element()
     }
 }
