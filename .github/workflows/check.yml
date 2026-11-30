@@ -69,7 +69,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config libxkbcommon-dev libwayland-dev libx11-xcb-dev \
+            pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
             libfontconfig1-dev libfreetype6-dev libzstd-dev libssl-dev \
             libegl1-mesa-dev libvulkan-dev
       - name: protoc（prost-wkt-types 构建依赖）
