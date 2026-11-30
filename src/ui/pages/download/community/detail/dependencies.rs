@@ -2,8 +2,8 @@
 
 use elytra_domain::game::community::CommunityDependencyItem;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::scroll::ScrollableElement;
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -23,7 +23,7 @@ pub(super) fn card(
 ) -> AnyElement {
     let palette = shell.palette;
     let selected = detail.selected_file();
-    let required_ids = selected.map_or_default(required_project_ids);
+    let required_ids = selected.map_or_else(Vec::default, required_project_ids);
     let missing = required_ids.len().saturating_sub(detail.deps.len());
     let count = if detail.deps_loading {
         required_ids.len()

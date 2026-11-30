@@ -891,7 +891,8 @@ impl Shell {
                                     this.accounts.ms_account =
                                         this.accounts.ms_accounts.last().cloned();
                                     this.refresh_premium_avatar(cx);
-                                    let name = account.map_or_default(|item| item.name);
+                                    let name =
+                                        account.map_or_else(String::default, |item| item.name);
                                     let message =
                                         t!("launch.auth.loggedIn", name = name).to_string();
                                     this.push_sys_log(message.clone());
