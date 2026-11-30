@@ -532,7 +532,7 @@ impl Shell {
             cx.drop_image(image, None);
         }
         let page = match self.active {
-            Nav::Launch => self.launch_page(cx),
+            Nav::Launch => self.launch_page(window, cx),
             Nav::Download => self.download_page(window, cx),
             Nav::Tasks => self.tasks_page(cx),
             Nav::Settings if self.theme_editor.is_some() => self.custom_theme_page(cx),

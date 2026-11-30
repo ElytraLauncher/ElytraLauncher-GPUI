@@ -18,7 +18,9 @@ use crate::ui::theme::*;
 mod account;
 
 impl Shell {
-    pub(crate) fn launch_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn launch_page(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let sidebar_w = (f32::from(window.viewport_size().width) * size::LAUNCH_SIDEBAR_RATIO)
+            .clamp(size::LAUNCH_SIDEBAR_MIN_W, size::LAUNCH_SIDEBAR_MAX_W);
         let progress = self.launch.phase != LaunchPhase::Idle;
         let left_body: AnyElement = if progress {
             self.launch_progress(cx).into_any_element()
@@ -40,12 +42,13 @@ impl Shell {
         div()
             .flex()
             .flex_1()
+            .w_full()
+            .min_w(px(0.))
             .min_h_0()
             .child(
                 card_container("launch-sidebar", cx)
-                    .w(relative(size::LAUNCH_SIDEBAR_RATIO))
-                    .min_w(px(size::LAUNCH_SIDEBAR_MIN_W))
-                    .max_w(px(size::LAUNCH_SIDEBAR_MAX_W))
+                    .w(px(sidebar_w))
+                    .flex_none()
                     .h_full()
                     .flex()
                     .flex_col()
