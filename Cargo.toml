@@ -3,6 +3,7 @@ name = "elytra-gpui"
 version = "1.0.0"
 edition = "2024"
 publish = false
+description = "Minecraft launcher built with Rust and GPUI"
 
 [[bin]]
 name = "ElytraLauncher"
@@ -62,3 +63,25 @@ ttf-parser = { opt-level = 3 }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1.34"
+
+# Linux 打包元数据：deb（cargo-deb）/ rpm（cargo-generate-rpm）。
+# 二进制由 CI 的 cargo build --release 产出，打包步骤只收集文件。
+# 依赖不写死：cargo-deb 的 $auto 与 cargo-generate-rpm 的 auto-req 会按 ldd 解析 soname。
+[package.metadata.deb]
+maintainer = "nefelibetas <1241142935@qq.com>"
+section = "utils"
+priority = "optional"
+assets = [
+	["target/release/ElytraLauncher", "usr/bin/elytra-launcher", "755"],
+	["packaging/linux/xyz.bridgefish.elytra.desktop", "usr/share/applications/xyz.bridgefish.elytra.desktop", "644"],
+	["packaging/icons/elytra-launcher-256.png", "usr/share/icons/hicolor/256x256/apps/elytra-launcher.png", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "elytra-launcher"
+summary = "Minecraft launcher built with Rust and GPUI"
+assets = [
+	{ source = "target/release/ElytraLauncher", dest = "/usr/bin/elytra-launcher", mode = "755" },
+	{ source = "packaging/linux/xyz.bridgefish.elytra.desktop", dest = "/usr/share/applications/xyz.bridgefish.elytra.desktop", mode = "644" },
+	{ source = "packaging/icons/elytra-launcher-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/elytra-launcher.png", mode = "644" },
+]

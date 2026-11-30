@@ -1,0 +1,21 @@
+name: CI
+
+# develop 推送与 PR 的验证门；check.yml 同时被 release.yml 复用。
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 验证门
+    uses: ./.github/workflows/check.yml

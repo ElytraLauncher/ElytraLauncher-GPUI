@@ -1,0 +1,91 @@
+name: Check
+
+# 平台拆分（被 ci.yml / release.yml 复用）：
+#   format    平台无关格式检查，只跑一次
+#   core-tag  elytra-* git 依赖 tag 一致性（防止四个包版本漂移）
+#   rust      Windows 全量 clippy + test；Linux clippy + test；macOS 只 clippy
+# 前端（pnpm / vue-tsc / CSS / i18n 脚本）与 Tauri 系统包在旧仓库才有，本仓库不适用。
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: 格式
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: cargo fmt --check
+        run: cargo fmt --check
+
+  core-tag:
+    name: 依赖 tag 一致性
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: 校验 elytra-* git 依赖 tag 一致
+        shell: bash
+        run: |
+          tags=$(grep -oE '^elytra-[a-z]+ = \{ git = "[^"]+", tag = "[^"]+" \}' Cargo.toml \
+            | sed -E 's/.*tag = "([^"]+)".*/\1/' | sort -u)
+          if [ "$(printf '%s\n' "$tags" | sed '/^$/d' | wc -l)" -ne 1 ]; then
+            echo "::error::Cargo.toml 的 elytra-* git tag 不一致：$tags"
+            exit 1
+          fi
+          echo "core tag: $tags"
+
+  rust:
+    name: Rust（${{ matrix.name }}）
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            test: true
+          - name: linux-x64
+            os: ubuntu-22.04
+            test: true
+          # macOS 暂不跑 test（沿旧仓库结论：平台差异带来的失败多于收益）
+          - name: macos-arm64
+            os: macos-latest
+            test: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Linux 系统依赖（GPUI 编译期）
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libwayland-dev libx11-xcb-dev \
+            libfontconfig1-dev libfreetype6-dev libzstd-dev libssl-dev \
+            libegl1-mesa-dev libvulkan-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo clippy（零警告）
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: cargo test（串行，避免共享状态抖动）
+        if: matrix.test
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --locked -- --test-threads=1 2>&1 | tee app-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### App test failure"
+              grep -E 'FAILED|panicked at|test result|error\[|error:' app-test.log | tail -80
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"

@@ -1,0 +1,243 @@
+name: Release
+
+# 唯一发布入口：推 v* tag。
+# workflow_dispatch 仅供手动重跑：产物只落 Actions artifacts，不创建/发布 Release。
+#
+#   check   验证门（复用 check.yml）
+#   prepare needs check：tag 上创建草稿 Release（唯一创建点，避免三平台并发竞争）
+#   build   needs prepare；三平台并行 cargo build --release：
+#             Windows  便携 zip
+#             Linux    tar.gz + deb + rpm + AppImage（ubuntu-22.04，锁定 glibc 2.35 下限）
+#             macOS    universal 双架构 lipo → .app + dmg + tar.gz
+#   publish needs [prepare, build]：三平台产物齐了才把草稿转正，任一失败 Release 停在草稿
+#
+# 想重跑同版本：`git tag -f v1.0.0 <新提交> && git push -f origin v1.0.0`
+# （版本校验要求 tag 与 Cargo.toml 的 version 一致）
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # gh release create/upload/edit 需要
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: 验证门
+    uses: ./.github/workflows/check.yml
+
+  prepare:
+    name: 创建草稿 Release
+    needs: check
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 创建草稿 Release（tag）
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft -R "$GITHUB_REPOSITORY" \
+                 --title "Elytra Launcher $GITHUB_REF_NAME" --generate-notes
+
+  build:
+    name: 构建 ${{ matrix.name }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+          - name: linux-x64
+            os: ubuntu-22.04
+          - name: macos-universal
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux 系统依赖（GPUI 编译期）
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libwayland-dev libx11-xcb-dev \
+            libfontconfig1-dev libfreetype6-dev libzstd-dev libssl-dev \
+            libegl1-mesa-dev libvulkan-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux 打包工具（cargo-deb）
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb
+      - name: Linux 打包工具（cargo-generate-rpm）
+        if: runner.os == 'Linux'
+        run: cargo install --locked cargo-generate-rpm
+
+      - name: 写入 .env（构建期密钥）
+        # build.rs 只注入 ELYTRA_CURSEFORGE_API_KEY；缺失不会让构建失败，但 CurseForge 源会静默降级
+        shell: bash
+        env:
+          ELYTRA_CURSEFORGE_API_KEY: ${{ secrets.ELYTRA_CURSEFORGE_API_KEY }}
+        run: |
+          if [ -z "$ELYTRA_CURSEFORGE_API_KEY" ]; then
+            echo "::error::缺少 secrets.ELYTRA_CURSEFORGE_API_KEY —— 发布包会失去 CurseForge 源"
+            exit 1
+          fi
+          printf 'ELYTRA_CURSEFORGE_API_KEY=%s\n' "$ELYTRA_CURSEFORGE_API_KEY" > .env
+
+      - name: 校验版本号（与 tag 一致）
+        id: ver
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 -E '^version = ' Cargo.toml | cut -d'"' -f2)
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME 与 Cargo.toml version $VERSION 不符（应为 v$VERSION）"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: cargo build（release，Windows/Linux）
+        if: runner.os != 'macOS'
+        shell: bash
+        run: cargo build --release --locked
+
+      - name: macOS 双架构构建 + lipo（universal）
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p build artifacts
+          lipo -create \
+            target/aarch64-apple-darwin/release/ElytraLauncher \
+            target/x86_64-apple-darwin/release/ElytraLauncher \
+            -output build/ElytraLauncher
+          # lipo 会破坏链接期 ad-hoc 签名；arm64 上未签名二进制无法启动，必须重签
+          codesign --force --sign - build/ElytraLauncher
+          tar -czf "artifacts/ElytraLauncher-${V}-macos-universal.tar.gz" \
+            -C build ElytraLauncher
+
+      - name: 打包（Windows zip）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Compress-Archive -Path "target/release/ElytraLauncher.exe" `
+            -DestinationPath "artifacts/ElytraLauncher-${{ steps.ver.outputs.version }}-windows-x64.zip"
+
+      - name: 打包（Linux tar.gz / deb / rpm / AppImage）
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          mkdir -p artifacts
+          tar -czf "artifacts/ElytraLauncher-${V}-linux-x86_64.tar.gz" \
+            -C target/release ElytraLauncher
+
+          # deb / rpm：cargo deb 会复用已构建的 release 二进制（增量构建命中缓存）
+          cargo deb
+          cp target/debian/*.deb "artifacts/ElytraLauncher-${V}-linux-x86_64.deb"
+          cargo generate-rpm
+          cp target/generate-rpm/*.rpm "artifacts/ElytraLauncher-${V}-linux-x86_64.rpm"
+
+          # AppImage：AppDir（AppRun + desktop + 图标）交给 appimagetool
+          APPDIR=AppDir
+          rm -rf "$APPDIR"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
+            "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          cp target/release/ElytraLauncher "$APPDIR/usr/bin/elytra-launcher"
+          cp packaging/linux/xyz.bridgefish.elytra.desktop "$APPDIR/"
+          cp packaging/linux/xyz.bridgefish.elytra.desktop "$APPDIR/usr/share/applications/"
+          cp packaging/icons/elytra-launcher-256.png "$APPDIR/elytra-launcher.png"
+          cp packaging/icons/elytra-launcher-256.png \
+            "$APPDIR/usr/share/icons/hicolor/256x256/apps/elytra-launcher.png"
+          printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' \
+            'exec "$HERE/usr/bin/elytra-launcher" "$@"' > "$APPDIR/AppRun"
+          chmod +x "$APPDIR/AppRun"
+
+          curl -fsSL -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run --no-appstream \
+            "$APPDIR" "artifacts/ElytraLauncher-${V}-linux-x86_64.AppImage"
+
+      - name: 打包 .app + dmg（macOS）
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          rm -rf build/Elytra.iconset dist
+          mkdir -p build/Elytra.iconset dist
+
+          # .icns 从 256px 源生成；512/1024 由 sips 放大，后续补高分辨率图标可消除模糊
+          sips -z 16 16 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_16x16.png >/dev/null
+          sips -z 32 32 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_16x16@2x.png >/dev/null
+          sips -z 32 32 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_32x32.png >/dev/null
+          sips -z 64 64 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_32x32@2x.png >/dev/null
+          sips -z 128 128 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_128x128.png >/dev/null
+          sips -z 256 256 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_128x128@2x.png >/dev/null
+          sips -z 256 256 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_256x256.png >/dev/null
+          sips -z 512 512 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_256x256@2x.png >/dev/null
+          sips -z 512 512 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_512x512.png >/dev/null
+          sips -z 1024 1024 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_512x512@2x.png >/dev/null
+          iconutil -c icns build/Elytra.iconset -o build/icon.icns
+
+          APP="dist/Elytra Launcher.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp build/ElytraLauncher "$APP/Contents/MacOS/ElytraLauncher"
+          cp build/icon.icns "$APP/Contents/Resources/icon.icns"
+          sed "s/__VERSION__/${V}/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+
+          mkdir -p dist/dmg
+          cp -R "$APP" dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname "Elytra Launcher" -srcfolder dist/dmg -ov -format UDZO \
+            "artifacts/ElytraLauncher-${V}-macos-universal.dmg"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ElytraLauncher_${{ steps.ver.outputs.version }}_${{ matrix.name }}
+          path: artifacts/*
+          if-no-files-found: error
+
+      - name: 上传产物到草稿 Release（tag）
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber -R "$GITHUB_REPOSITORY"
+
+  publish:
+    name: 发布 Release
+    needs: [prepare, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 草稿转正（三平台产物齐了才对外可见）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false -R "$GITHUB_REPOSITORY"

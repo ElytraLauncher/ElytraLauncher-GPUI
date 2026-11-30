@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Elytra Launcher
+Comment=Minecraft launcher built with Rust and GPUI
+Exec=elytra-launcher
+Icon=elytra-launcher
+Terminal=false
+Categories=Game;Utility;
+StartupWMClass=xyz.bridgefish.elytra
