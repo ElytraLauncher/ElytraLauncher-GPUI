@@ -8,7 +8,8 @@ use crate::tools::minecraft_languages_data;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
-use crate::ui::components::progress::{ProgressSegment, stacked_progress_bar};
+use crate::ui::ds::progress::{ProgressSegment, ProgressTone, StackedProgress};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 
 impl Shell {
     pub(crate) fn settings_launch_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -80,12 +81,7 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N6))
                 .child(controls::text_field(self, &self.launch.width_input))
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child("×"),
-                )
+                .child(Text::new("×").tone(TextTone::Tertiary).size(TextSize::Sm))
                 .child(controls::text_field(self, &self.launch.height_input))
                 .with_animation(
                     SharedString::from("lo-win-custom"),
@@ -296,19 +292,17 @@ impl Shell {
                         .h(px(size::BUTTON_H))
                         .child(auto_mem)
                         .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_secondary))
-                                .child(mem_min_label),
+                            Text::new(mem_min_label)
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Sm)
+                                .flex_none(),
                         )
                         .child(mem_slider)
                         .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_secondary))
-                                .child(mem_value.clone()),
+                            Text::new(mem_value.clone())
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Sm)
+                                .flex_none(),
                         ),
                 )
                 .child(
@@ -321,78 +315,64 @@ impl Shell {
                                 .relative()
                                 .h(px(size::MEM_LABEL_H))
                                 .child(
-                                    div()
-                                        .absolute()
-                                        .left_0()
-                                        .text_size(px(font::XS))
-                                        .text_color(rgba(self.palette.text_tertiary))
-                                        .child(
-                                            t!(
-                                                "settings.launch.memoryUsed",
-                                                size = format!(
-                                                    "{:.1} GB",
-                                                    (mem_total - mem_avail) as f32 / 1024.0
-                                                )
-                                            )
-                                            .to_string(),
-                                        ),
+                                    Text::new(t!(
+                                        "settings.launch.memoryUsed",
+                                        size = format!(
+                                            "{:.1} GB",
+                                            (mem_total - mem_avail) as f32 / 1024.0
+                                        )
+                                    ))
+                                    .tone(TextTone::Tertiary)
+                                    .size(TextSize::Xs)
+                                    .absolute()
+                                    .left_0(),
                                 )
                                 .child(
-                                    div()
-                                        .absolute()
-                                        .left(relative(used_pct.clamp(0.04, 0.96)))
-                                        .text_size(px(font::XS))
-                                        .text_color(rgba(self.palette.text_tertiary))
-                                        .child(
-                                            t!(
-                                                "settings.launch.memoryGame",
-                                                size = mem_value.clone()
-                                            )
-                                            .to_string(),
-                                        ),
+                                    Text::new(t!(
+                                        "settings.launch.memoryGame",
+                                        size = mem_value.clone()
+                                    ))
+                                    .tone(TextTone::Tertiary)
+                                    .size(TextSize::Xs)
+                                    .absolute()
+                                    .left(relative(used_pct.clamp(0.04, 0.96))),
                                 )
                                 .child(
-                                    div()
-                                        .absolute()
-                                        .right_0()
-                                        .text_size(px(font::XS))
-                                        .text_color(rgba(self.palette.text_tertiary))
-                                        .child(
-                                            t!(
-                                                "settings.launch.memoryFree",
-                                                size = format!(
-                                                    "{:.1} GB",
-                                                    mem_avail.saturating_sub(mem_max) as f32
-                                                        / 1024.0
-                                                )
-                                            )
-                                            .to_string(),
-                                        ),
+                                    Text::new(t!(
+                                        "settings.launch.memoryFree",
+                                        size = format!(
+                                            "{:.1} GB",
+                                            mem_avail.saturating_sub(mem_max) as f32 / 1024.0
+                                        )
+                                    ))
+                                    .tone(TextTone::Tertiary)
+                                    .size(TextSize::Xs)
+                                    .absolute()
+                                    .right_0(),
                                 ),
                         )
-                        .child(stacked_progress_bar(
+                        .child(StackedProgress::new(
+                            "launch-mem-bar",
+                            size::MEM_BAR_H,
                             vec![
                                 ProgressSegment {
                                     percent: used_pct,
-                                    color: self.palette.danger,
+                                    tone: ProgressTone::Danger,
                                 },
                                 ProgressSegment {
                                     percent: game_pct,
-                                    color: self.palette.success,
+                                    tone: ProgressTone::Success,
                                 },
                             ],
-                            size::MEM_BAR_H,
-                            self.palette.border_default,
                         ))
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_secondary))
-                                .child(format!(
-                                    "{:.1} GB / {:.1} GB",
-                                    (mem_total - mem_avail) as f32 / 1024.0,
-                                    mem_total as f32 / 1024.0
-                                )),
+                            Text::new(format!(
+                                "{:.1} GB / {:.1} GB",
+                                (mem_total - mem_avail) as f32 / 1024.0,
+                                mem_total as f32 / 1024.0
+                            ))
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm),
                         ),
                 )
                 .into_any_element(),

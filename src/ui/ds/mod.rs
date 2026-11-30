@@ -10,6 +10,7 @@ pub(crate) mod icon_button;
 pub(crate) mod input;
 pub(crate) mod menu;
 pub(crate) mod popover;
+pub(crate) mod progress;
 pub(crate) mod scroll;
 pub(crate) mod select;
 pub(crate) mod slider;

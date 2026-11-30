@@ -11,8 +11,8 @@ use crate::tools::minecraft_languages_data::{MINECRAFT_LANGUAGES, minecraft_lang
 use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
-use crate::ui::components::progress::{ProgressSegment, stacked_progress_bar};
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
+use crate::ui::ds::progress::{ProgressSegment, ProgressTone, StackedProgress};
 use crate::ui::theme::*;
 
 use elytra_domain::jdk::model::JdkSelection;
@@ -613,19 +613,19 @@ impl Shell {
                                             ),
                                     ),
                             )
-                            .child(stacked_progress_bar(
+                            .child(StackedProgress::new(
+                                "launch-options-mem-bar",
+                                size::MEM_BAR_H,
                                 vec![
                                     ProgressSegment {
                                         percent: used_pct,
-                                        color: self.palette.danger,
+                                        tone: ProgressTone::Danger,
                                     },
                                     ProgressSegment {
                                         percent: game_pct,
-                                        color: self.palette.success,
+                                        tone: ProgressTone::Success,
                                     },
                                 ],
-                                size::MEM_BAR_H,
-                                self.palette.border_default,
                             ))
                             .child(
                                 div()
