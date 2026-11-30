@@ -3,6 +3,8 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 pub(crate) struct SetupCardSpec {
@@ -16,15 +18,12 @@ pub(crate) struct SetupCardSpec {
     pub fill: bool,
 }
 
-pub(crate) fn setup_card(shell: &Shell, spec: SetupCardSpec) -> AnyElement {
-    let mut card = div()
+pub(crate) fn setup_card(_shell: &Shell, spec: SetupCardSpec) -> AnyElement {
+    let mut card = Surface::card()
         .flex()
         .flex_col()
         .w_full()
         .min_w(px(0.))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
         .rounded(px(radius::MD))
         .overflow_hidden();
     if spec.fill {
@@ -41,24 +40,22 @@ pub(crate) fn setup_card(shell: &Shell, spec: SetupCardSpec) -> AnyElement {
             .flex_1()
             .min_w(px(0.))
             .child(
-                div()
+                Text::new(spec.title)
+                    .size(TextSize::Sm)
+                    .tone(TextTone::Tertiary)
+                    .weight(FontWeight::SEMIBOLD)
                     .min_w(px(0.))
                     .overflow_hidden()
-                    .text_ellipsis()
-                    .text_size(px(font::SM))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(shell.palette.text_tertiary))
-                    .child(spec.title),
+                    .text_ellipsis(),
             );
         if let Some(desc) = spec.desc {
             titles = titles.child(
-                div()
+                Text::new(desc)
+                    .size(TextSize::Sm)
+                    .tone(TextTone::Tertiary)
+                    .line_height(font::LH_LOOSE)
                     .min_w(px(0.))
-                    .overflow_hidden()
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_LOOSE))
-                    .text_color(rgba(shell.palette.text_tertiary))
-                    .child(desc),
+                    .overflow_hidden(),
             );
         }
         div()

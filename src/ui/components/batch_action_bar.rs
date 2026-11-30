@@ -4,7 +4,9 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::motion::HoverConfig;
+use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 pub(crate) struct BatchActionBarSpec {
@@ -23,30 +25,9 @@ pub(crate) fn batch_action_bar(
     cx: &Context<Shell>,
 ) -> AnyElement {
     let button = |id: SharedString, label: String| {
-        shell
-            .hoverable(
-                id,
-                HoverConfig::new()
-                    .border(shell.palette.border_strong, shell.palette.brand)
-                    .fg(shell.palette.text_secondary, shell.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .flex()
-            .items_center()
-            .gap(px(spacing::N4))
-            .px(px(spacing::N14))
-            .py(px(spacing::N6))
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(shell.palette.border_strong))
-            .cursor_pointer()
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgba(shell.palette.text_secondary))
-            .child(label)
+        button_sized(shell, id, ButtonTone::Secondary, ButtonSize::Md, false, cx).child(label)
     };
-    let mut bar = div()
+    let bar = Surface::card()
         .flex()
         .items_center()
         .gap(px(spacing::N6))
@@ -54,15 +35,11 @@ pub(crate) fn batch_action_bar(
         .mb(px(spacing::N12))
         .px(px(spacing::N14))
         .py(px(spacing::N10))
-        .bg(rgba(shell.palette.surface_card))
         .shadow_md();
-    bar = if spec.boxed {
-        bar.rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(shell.palette.border_default))
+    let bar = if spec.boxed {
+        bar
     } else {
-        bar.border_t_1()
-            .border_color(rgba(shell.palette.border_default))
+        bar.border_0().border_t_1().rounded(px(0.))
     };
     bar.child(
         button(
@@ -87,18 +64,17 @@ pub(crate) fn batch_action_bar(
         .on_click(on_clear),
     )
     .child(
-        div()
-            .flex_1()
-            .min_w(px(0.))
-            .text_size(px(font::SM))
-            .text_color(rgba(shell.palette.text_secondary))
-            .child(
-                t!(
-                    "settings.version.setup.common.selectedCount",
-                    count = spec.count
-                )
-                .to_string(),
-            ),
+        Text::new(
+            t!(
+                "settings.version.setup.common.selectedCount",
+                count = spec.count
+            )
+            .to_string(),
+        )
+        .size(TextSize::Sm)
+        .tone(TextTone::Secondary)
+        .flex_1()
+        .min_w(px(0.)),
     )
     .children(spec.actions)
     .into_any_element()

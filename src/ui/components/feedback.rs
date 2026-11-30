@@ -1,6 +1,9 @@
 //! 状态反馈：错误/警告横幅、内联状态行和加载行。
 
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::spinner::Spinner;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::*;
 
 use crate::app::Shell;
@@ -13,19 +16,11 @@ pub(crate) enum AlertTone {
     Danger,
 }
 
-fn tone_color(shell: &Shell, tone: AlertTone) -> u32 {
+fn text_tone(tone: AlertTone) -> TextTone {
     match tone {
-        AlertTone::Info => shell.palette.text_secondary,
-        AlertTone::Warning => shell.palette.warning,
-        AlertTone::Danger => shell.palette.danger,
-    }
-}
-
-fn tone_bg(shell: &Shell, tone: AlertTone) -> u32 {
-    match tone {
-        AlertTone::Info => shell.palette.surface_hover,
-        AlertTone::Warning => shell.palette.warning_bg,
-        AlertTone::Danger => shell.palette.danger_bg,
+        AlertTone::Info => TextTone::Secondary,
+        AlertTone::Warning => TextTone::Warning,
+        AlertTone::Danger => TextTone::Danger,
     }
 }
 
@@ -50,29 +45,42 @@ impl Alert {
     }
 }
 
-pub(crate) fn alert(shell: &Shell, spec: Alert) -> AnyElement {
-    let color = tone_color(shell, spec.tone);
-    let mut element = div()
-        .flex()
-        .items_center()
-        .gap(px(spacing::N8))
-        .w_full()
-        .px(px(spacing::N16))
-        .py(px(spacing::N8))
-        .bg(rgba(tone_bg(shell, spec.tone)))
-        .text_size(px(font::SM))
-        .text_color(rgba(color))
-        .child(div().flex_1().min_w(px(0.)).child(spec.message));
+pub(crate) fn alert(_shell: &Shell, spec: Alert) -> AnyElement {
+    let tone = text_tone(spec.tone);
+    let mut element = match spec.tone {
+        AlertTone::Info | AlertTone::Danger => Surface::muted(),
+        AlertTone::Warning => Surface::warning(),
+    }
+    .flex()
+    .items_center()
+    .gap(px(spacing::N8))
+    .w_full()
+    .px(px(spacing::N16))
+    .py(px(spacing::N8))
+    .rounded(px(0.))
+    .border_0()
+    .child(
+        div()
+            .flex_1()
+            .min_w(px(0.))
+            .child(Text::new(spec.message).size(TextSize::Sm).tone(tone)),
+    );
     if spec.bordered {
-        element = element
-            .border_b_1()
-            .border_color(rgba(shell.palette.border_default));
+        element = element.relative().child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .h(px(1.))
+                .child(Divider::horizontal()),
+        );
     }
     element.into_any_element()
 }
 
 pub(crate) fn status_line(
-    shell: &Shell,
+    _shell: &Shell,
     tone: AlertTone,
     message: String,
     action: Option<AnyElement>,
@@ -81,16 +89,14 @@ pub(crate) fn status_line(
         .flex()
         .items_center()
         .gap(px(spacing::N8))
-        .text_size(px(font::SM))
-        .text_color(rgba(tone_color(shell, tone)))
-        .child(message);
+        .child(Text::new(message).size(TextSize::Sm).tone(text_tone(tone)));
     if let Some(action) = action {
         element = element.child(action);
     }
     element.into_any_element()
 }
 
-pub(crate) fn loading_line(shell: &Shell, message: String) -> AnyElement {
+pub(crate) fn loading_line(_shell: &Shell, message: String) -> AnyElement {
     div()
         .flex()
         .items_center()
@@ -99,10 +105,9 @@ pub(crate) fn loading_line(shell: &Shell, message: String) -> AnyElement {
         .py(px(spacing::N32))
         .child(Spinner::new())
         .child(
-            div()
-                .text_size(px(font::SM))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(message),
+            Text::new(message)
+                .size(TextSize::Sm)
+                .tone(TextTone::Tertiary),
         )
         .into_any_element()
 }

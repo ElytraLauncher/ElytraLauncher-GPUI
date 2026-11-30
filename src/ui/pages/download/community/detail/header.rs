@@ -131,7 +131,7 @@ pub(super) fn card(
                                 .min_w(px(0.))
                                 .truncate()
                         }))
-                        .child(source_badge(shell, detail.source))
+                        .child(source_badge(shell, detail.source, cx))
                         .child(div().flex_1())
                         .child(
                             Text::new(downloads)

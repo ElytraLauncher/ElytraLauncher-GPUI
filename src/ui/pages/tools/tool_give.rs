@@ -206,11 +206,11 @@ impl Shell {
                 let active = self.tools.give_color == format!("§{code}");
                 color_chips.push(
                     color_swatch(
-                        self,
                         SharedString::from(format!("give-color-{code}")),
                         color,
                         active,
                         size::ICON_XL,
+                        cx,
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.tools.give_color = format!("§{code}");

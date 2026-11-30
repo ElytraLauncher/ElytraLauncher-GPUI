@@ -3,6 +3,8 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,45 +62,78 @@ impl Badge {
     }
 }
 
-fn tone_color(shell: &Shell, tone: BadgeTone) -> u32 {
+fn semantic_tone(tone: BadgeTone) -> TextTone {
     match tone {
-        BadgeTone::Brand => shell.palette.brand,
-        BadgeTone::Success => shell.palette.success,
-        BadgeTone::Danger => shell.palette.danger,
-        BadgeTone::Neutral => shell.palette.text_tertiary,
-        BadgeTone::Color(color) => color,
+        BadgeTone::Brand => TextTone::Brand,
+        BadgeTone::Success => TextTone::Success,
+        BadgeTone::Danger => TextTone::Danger,
+        BadgeTone::Neutral | BadgeTone::Color(_) => TextTone::Tertiary,
     }
 }
 
-pub(crate) fn badge(shell: &Shell, spec: Badge) -> AnyElement {
-    let color = tone_color(shell, spec.tone);
-    let (bg, border, text) = match spec.style {
-        BadgeStyle::Soft => (shell.palette.surface_hover, color::TRANSPARENT, color),
-        BadgeStyle::Tint => (color & 0xFFFFFF3A, color::TRANSPARENT, color),
-        BadgeStyle::Solid => (color, color, shell.palette.text_inverse),
-        BadgeStyle::Outline => (color::TRANSPARENT, color, color),
+pub(crate) fn badge(_shell: &Shell, spec: Badge) -> AnyElement {
+    let Badge {
+        label,
+        tone,
+        style,
+        size,
+    } = spec;
+    let (pad_x, pad_y, text_size) = match size {
+        BadgeSize::Tiny => (spacing::N4, 1.0, TextSize::Xxs),
+        BadgeSize::Small => (spacing::N6, spacing::N2, TextSize::Xs),
     };
-    let (pad_x, pad_y, text_size) = match spec.size {
-        BadgeSize::Tiny => (spacing::N4, 1.0, font::XXS),
-        BadgeSize::Small => (spacing::N6, spacing::N2, font::XS),
+
+    let mut element = match style {
+        BadgeStyle::Soft | BadgeStyle::Tint => Surface::muted(),
+        BadgeStyle::Solid => Surface::brand(),
+        BadgeStyle::Outline => Surface::outline(),
+    }
+    .flex_none()
+    .flex()
+    .items_center()
+    .justify_center()
+    .px(px(pad_x))
+    .py(px(pad_y))
+    .rounded(px(radius::XS));
+
+    let (text_tone, text_color) = match tone {
+        BadgeTone::Color(color) => {
+            match style {
+                BadgeStyle::Soft => element = element.border_0(),
+                BadgeStyle::Tint => {
+                    element = element.bg(rgba(color & 0xFFFFFF3A)).border_0();
+                }
+                BadgeStyle::Solid => {
+                    element = element.bg(rgba(color)).border_1().border_color(rgba(color));
+                }
+                BadgeStyle::Outline => {
+                    element = element
+                        .bg(rgba(color::TRANSPARENT))
+                        .border_1()
+                        .border_color(rgba(color));
+                }
+            }
+            let text_color = if style == BadgeStyle::Solid {
+                color::WHITE
+            } else {
+                color
+            };
+            (None, Some(text_color))
+        }
+        BadgeTone::Brand | BadgeTone::Success | BadgeTone::Danger | BadgeTone::Neutral => {
+            if matches!(style, BadgeStyle::Soft | BadgeStyle::Tint) {
+                element = element.border_0();
+            }
+            (Some(semantic_tone(tone)), None)
+        }
     };
-    let mut element = div()
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .px(px(pad_x))
-        .py(px(pad_y))
-        .rounded(px(radius::XS))
-        .text_size(px(text_size))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(rgba(text))
-        .child(spec.label);
-    if bg != color::TRANSPARENT {
-        element = element.bg(rgba(bg));
+
+    let mut text = Text::new(label).size(text_size).weight(FontWeight::MEDIUM);
+    if let Some(tone) = text_tone {
+        text = text.tone(tone);
     }
-    if border != color::TRANSPARENT {
-        element = element.border_1().border_color(rgba(border));
+    if let Some(text_color) = text_color {
+        text = text.text_color(rgba(text_color));
     }
-    element.into_any_element()
+    element.child(text).into_any_element()
 }

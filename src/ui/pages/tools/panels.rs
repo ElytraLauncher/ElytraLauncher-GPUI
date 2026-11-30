@@ -220,11 +220,11 @@ impl Shell {
             .map(|(color, code)| {
                 let code = code.to_string();
                 color_swatch(
-                    self,
                     SharedString::from(format!("motd-color-{code}")),
                     *color,
                     false,
                     size::ICON_ACTION,
+                    cx,
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     insert_code(&format!("§{code}"), this, window, cx);

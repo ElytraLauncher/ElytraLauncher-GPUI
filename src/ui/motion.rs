@@ -17,7 +17,6 @@ pub(crate) struct HoverState {
 /// hover 外观配置：背景与边框各自支持常态/hover 两组颜色。
 pub(crate) struct HoverConfig {
     pub bg: Option<(u32, u32)>,
-    pub border: Option<(u32, u32)>,
     pub fg: Option<(u32, u32)>,
     pub radius: f32,
 }
@@ -26,7 +25,6 @@ impl HoverConfig {
     pub fn new() -> Self {
         Self {
             bg: None,
-            border: None,
             fg: None,
             radius: 0.0,
         }
@@ -34,11 +32,6 @@ impl HoverConfig {
 
     pub fn bg(mut self, base: u32, hover: u32) -> Self {
         self.bg = Some((base, hover));
-        self
-    }
-
-    pub fn border(mut self, base: u32, hover: u32) -> Self {
-        self.border = Some((base, hover));
         self
     }
 
@@ -126,13 +119,6 @@ impl Shell {
                             ),
                     ),
             );
-        }
-
-        if let Some((base, hover)) = config.border {
-            // 只保留一层边框：由 hoverable 根节点拥有，避免叠加边框层。
-            root = root
-                .border_1()
-                .border_color(rgba(if hovered { hover } else { base }));
         }
 
         root

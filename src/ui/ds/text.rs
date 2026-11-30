@@ -44,7 +44,7 @@ impl TextSize {
 }
 
 impl TextTone {
-    fn color(self, palette: &Palette) -> u32 {
+    pub(crate) fn color(self, palette: &Palette) -> u32 {
         match self {
             TextTone::Primary => palette.text_primary,
             TextTone::Secondary => palette.text_secondary,

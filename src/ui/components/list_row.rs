@@ -3,7 +3,8 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::motion::HoverConfig;
+use crate::ui::ds::surface::{self, Surface};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 pub(crate) type RowClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -74,14 +75,17 @@ pub(crate) fn resource_row(
         .get(&spec.id)
         .map(|state| state.hovered)
         .unwrap_or(false);
-    let mut row = shell
-        .hoverable(
-            spec.id,
-            HoverConfig::new()
-                .bg(color::TRANSPARENT, shell.palette.surface_hover)
-                .radius(radius::MD),
-            cx,
-        )
+    let event_id = spec.id.clone();
+    let mut row = surface::hover_row(spec.id, cx)
+        .on_hover(cx.listener(move |this, is_hovered: &bool, _, cx| {
+            let entry = this.hover_states.entry(event_id.clone()).or_default();
+            if entry.hovered != *is_hovered {
+                entry.hovered = *is_hovered;
+                entry.key += 1;
+                cx.notify();
+            }
+        }))
+        .relative()
         .flex()
         .items_center()
         .gap(px(spacing::N12))
@@ -91,43 +95,48 @@ pub(crate) fn resource_row(
         .p(px(spacing::N12))
         .rounded(px(radius::MD))
         .border_1()
-        .border_color(rgba(color::TRANSPARENT))
-        .child(spec.leading)
-        .child(
-            div()
-                .flex_1()
-                .flex_basis(px(0.))
-                .w_full()
-                .max_w(relative(1.0))
-                .min_w(px(0.))
-                .overflow_hidden()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(
-                    div()
-                        .w_full()
-                        .max_w(relative(1.0))
-                        .min_w(px(0.))
-                        .overflow_hidden()
-                        .truncate()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(shell.palette.text_primary))
-                        .child(spec.title),
-                )
-                .children(spec.subtitle.map(|subtitle| {
-                    div()
-                        .w_full()
-                        .max_w(relative(1.0))
-                        .min_w(px(0.))
-                        .overflow_hidden()
-                        .truncate()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(shell.palette.text_tertiary))
-                        .child(subtitle)
-                })),
+        .border_color(rgba(color::TRANSPARENT));
+    if spec.selected {
+        row = row.child(
+            Surface::brand()
+                .absolute()
+                .inset_0()
+                .rounded(px(radius::MD)),
         );
+    }
+    row = row.child(spec.leading).child(
+        div()
+            .flex_1()
+            .flex_basis(px(0.))
+            .w_full()
+            .max_w(relative(1.0))
+            .min_w(px(0.))
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(
+                Text::new(spec.title)
+                    .size(TextSize::Base)
+                    .tone(TextTone::Primary)
+                    .weight(FontWeight::SEMIBOLD)
+                    .w_full()
+                    .max_w(relative(1.0))
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .truncate(),
+            )
+            .children(spec.subtitle.map(|subtitle| {
+                Text::new(subtitle)
+                    .size(TextSize::Sm)
+                    .tone(TextTone::Tertiary)
+                    .w_full()
+                    .max_w(relative(1.0))
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .truncate()
+            })),
+    );
     let tail = if hovered {
         spec.actions.or(spec.trailing)
     } else {
@@ -143,11 +152,6 @@ pub(crate) fn resource_row(
                 .justify_end()
                 .child(tail),
         );
-    }
-    if spec.selected {
-        row = row
-            .bg(rgba(shell.palette.brand_bg))
-            .border_color(rgba(shell.palette.brand));
     }
     if on_click.is_some() {
         row = row.cursor_pointer();

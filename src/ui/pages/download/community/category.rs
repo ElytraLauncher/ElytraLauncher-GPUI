@@ -455,6 +455,7 @@ pub(crate) fn page(
                             cx,
                         );
                     }),
+                    cx,
                 )
             })
             .collect();

@@ -7,6 +7,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
+use crate::ui::ds::tone::Tone;
 use crate::ui::theme::*;
 
 pub(crate) struct CommunityFileRowSpec {
@@ -30,6 +31,7 @@ pub(crate) fn community_file_row(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &Context<Shell>,
 ) -> AnyElement {
+    let brand = Tone::Brand.color(cx);
     let leading: AnyElement = project_avatar(
         shell,
         ProjectAvatarSpec {
@@ -38,8 +40,8 @@ pub(crate) fn community_file_row(
             radius: radius::MD,
             fallback_icon: Some(spec.fallback_icon),
             icon_size: size::ICON_MD,
-            fallback_bg: shell.palette.brand_bg,
-            fallback_fg: shell.palette.brand,
+            fallback_bg: brand & 0xFFFFFF14,
+            fallback_fg: brand,
         },
     );
     let mut parts: Vec<String> = Vec::new();

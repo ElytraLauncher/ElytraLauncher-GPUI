@@ -11,6 +11,9 @@ use crate::app::model::community::community_project_text;
 use crate::ui::components::badge::{Badge, BadgeTone, badge};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
 use crate::ui::components::loader_badge::loader_badge;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::hover_row;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::fmt_count;
 use crate::ui::theme::*;
 
@@ -21,8 +24,8 @@ pub(crate) fn community_item(
     source: &'static str,
     show_source: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
 ) -> AnyElement {
-    let palette = shell.palette;
     let show_zh = shell.settings.download.translate_mode == "zh";
     let text = community_project_text(
         &project.title,
@@ -39,8 +42,8 @@ pub(crate) fn community_item(
         loaders = loaders.child(loader_badge(shell, loader));
     }
 
-    div()
-        .id(id)
+    let row = hover_row(id, cx)
+        .rounded(px(0.))
         .flex()
         .items_center()
         .w_full()
@@ -49,10 +52,7 @@ pub(crate) fn community_item(
         .gap(px(spacing::N12))
         .px(px(spacing::N14))
         .py(px(spacing::N8))
-        .border_b_1()
-        .border_color(rgba(palette.border_default))
         .cursor_pointer()
-        .hover(|style| style.bg(rgba(palette.surface_hover)))
         .on_click(on_click)
         .child(project_avatar(
             shell,
@@ -62,8 +62,8 @@ pub(crate) fn community_item(
                 radius: radius::SM,
                 fallback_icon: Some(IconName::Box),
                 icon_size: 20.,
-                fallback_bg: palette.border_default,
-                fallback_fg: palette.text_tertiary,
+                fallback_bg: 0x9CA3AF33,
+                fallback_fg: 0x9CA3AFFF,
             },
         ))
         .child(
@@ -82,52 +82,47 @@ pub(crate) fn community_item(
                         .min_w(px(0.))
                         .overflow_hidden()
                         .child(
-                            div()
+                            Text::new(title)
+                                .size(TextSize::Base)
+                                .weight(FontWeight::SEMIBOLD)
                                 .flex_none()
                                 .max_w(relative(0.5))
                                 .min_w(px(0.))
-                                .truncate()
-                                .text_size(px(font::BASE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(palette.text_primary))
-                                .child(title),
+                                .truncate(),
                         )
                         .children(english.map(|english| {
-                            div()
+                            Text::new(format!(" | {english}"))
+                                .size(TextSize::Xs)
+                                .tone(TextTone::Tertiary)
                                 .flex_none()
                                 .max_w(relative(0.3))
                                 .min_w(px(0.))
                                 .truncate()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(palette.text_tertiary))
-                                .child(format!(" | {english}"))
                         }))
                         .child(div().flex_1())
-                        .children(show_source.then(|| source_badge(shell, source)))
+                        .children(show_source.then(|| source_badge(shell, source, cx)))
                         .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(palette.text_tertiary))
-                                .child(
-                                    t!(
-                                        "download.search.downloads",
-                                        count = fmt_count(project.downloads)
-                                    )
-                                    .to_string(),
-                                ),
+                            Text::new(
+                                t!(
+                                    "download.search.downloads",
+                                    count = fmt_count(project.downloads)
+                                )
+                                .to_string(),
+                            )
+                            .size(TextSize::Xs)
+                            .tone(TextTone::Tertiary)
+                            .flex_none(),
                         ),
                 )
                 .child(
-                    div()
+                    Text::new(description)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Secondary)
                         .w_full()
                         .max_w(relative(1.0))
                         .min_w(px(0.))
                         .overflow_hidden()
-                        .truncate()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_secondary))
-                        .child(description),
+                        .truncate(),
                 )
                 .child(
                     div()
@@ -143,6 +138,12 @@ pub(crate) fn community_item(
                             badge(shell, Badge::new(range, BadgeTone::Neutral).tiny())
                         })),
                 ),
-        )
+        );
+
+    div()
+        .w_full()
+        .min_w(px(0.))
+        .child(row)
+        .child(Divider::horizontal())
         .into_any_element()
 }

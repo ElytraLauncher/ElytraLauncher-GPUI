@@ -6,7 +6,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::motion::HoverConfig;
+use crate::ui::ds::surface::{hover_row, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 pub(crate) struct GameDirRowSpec {
@@ -32,30 +33,13 @@ pub(crate) fn game_dir_row(
         .get(&spec.id)
         .map(|state| state.hovered)
         .unwrap_or(false);
-    let bg = if spec.active {
-        shell.palette.brand_bg
-    } else {
-        color::TRANSPARENT
-    };
-    let hover_bg = if spec.active {
-        shell.palette.brand_bg
-    } else {
-        shell.palette.surface_hover
-    };
-    let row_id = spec.id.clone();
-    let row = shell
-        .hoverable(
-            row_id,
-            HoverConfig::new().bg(bg, hover_bg).radius(radius::SM),
-            cx,
-        )
+    let row = selectable_card(spec.id.clone(), spec.active, cx)
         .relative()
         .flex()
         .items_center()
         .gap(px(spacing::N8))
         .px(px(spacing::N10))
         .py(px(spacing::N9))
-        .rounded(px(radius::SM))
         .cursor_pointer()
         .on_click(on_select)
         .on_mouse_down(MouseButton::Right, on_context)
@@ -67,35 +51,24 @@ pub(crate) fn game_dir_row(
                 .flex_1()
                 .min_w(px(0.))
                 .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(shell.palette.text_primary))
+                    Text::new(spec.name)
+                        .size(TextSize::Base)
+                        .weight(FontWeight::SEMIBOLD)
                         .overflow_hidden()
-                        .text_ellipsis()
-                        .child(spec.name),
+                        .text_ellipsis(),
                 )
                 .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(shell.palette.text_tertiary))
+                    Text::new(spec.path)
+                        .size(TextSize::Xs)
+                        .tone(TextTone::Tertiary)
                         .overflow_hidden()
-                        .text_ellipsis()
-                        .child(spec.path),
+                        .text_ellipsis(),
                 ),
         );
 
     if hovered || spec.menu_open {
         let menu_id = SharedString::from(format!("{}-menu", spec.id));
-        let trigger = shell
-            .hoverable(
-                menu_id.clone(),
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, shell.palette.surface_hover)
-                    .fg(shell.palette.text_tertiary, shell.palette.text_primary)
-                    .radius(radius::SM),
-                cx,
-            )
+        let trigger = hover_row(menu_id.clone(), cx)
             .flex_none()
             .size(px(size::ICON_BOX_MD))
             .flex()
@@ -104,7 +77,11 @@ pub(crate) fn game_dir_row(
             .rounded(px(radius::SM))
             .cursor_pointer()
             .on_click(|_, _, cx| cx.stop_propagation())
-            .child(Icon::new(IconName::Ellipsis).size(px(size::ICON_SM)));
+            .child(
+                Icon::new(IconName::Ellipsis)
+                    .size(px(size::ICON_SM))
+                    .tone(TextTone::Tertiary),
+            );
 
         let mut menu = Menu::new(menu_id, trigger, spec.menu_items).open(spec.menu_open);
         if let Some(handler) = spec.on_menu_open_change {

@@ -38,6 +38,28 @@ impl From<Tone> for TagTone {
     }
 }
 
+#[derive(IntoElement)]
+pub(crate) struct StatusDot {
+    tone: Tone,
+    size: f32,
+}
+
+impl StatusDot {
+    pub(crate) fn new(tone: Tone, size: f32) -> Self {
+        Self { tone, size }
+    }
+}
+
+impl RenderOnce for StatusDot {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        div()
+            .size(px(self.size))
+            .flex_none()
+            .rounded(px(radius::FULL))
+            .bg(rgba(self.tone.color(cx)))
+    }
+}
+
 pub(crate) fn dot(tone: Tone, size: f32, cx: &App) -> AnyElement {
     div()
         .size(px(size))

@@ -3,11 +3,15 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
+use crate::ui::ds::text::TextTone;
+use crate::ui::theme::ElytraTheme;
+
 #[derive(IntoElement)]
 pub(crate) struct Icon {
     name: IconName,
     size: Option<Pixels>,
     color: Option<Hsla>,
+    tone: Option<TextTone>,
     rotation: Option<Radians>,
     style: StyleRefinement,
 }
@@ -18,6 +22,7 @@ impl Icon {
             name,
             size: None,
             color: None,
+            tone: None,
             rotation: None,
             style: StyleRefinement::default(),
         }
@@ -30,6 +35,11 @@ impl Icon {
 
     pub(crate) fn text_color(mut self, color: impl Into<Hsla>) -> Self {
         self.color = Some(color.into());
+        self
+    }
+
+    pub(crate) fn tone(mut self, tone: TextTone) -> Self {
+        self.tone = Some(tone);
         self
     }
 
@@ -46,12 +56,16 @@ impl Styled for Icon {
 }
 
 impl RenderOnce for Icon {
-    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let text_style = window.text_style();
         let size = self
             .size
             .unwrap_or_else(|| text_style.font_size.to_pixels(window.rem_size()));
-        let color = self.color.unwrap_or(text_style.color);
+        let color = self.color.unwrap_or_else(|| {
+            self.tone
+                .map(|tone| rgba(tone.color(&ElytraTheme::global(cx).palette)).into())
+                .unwrap_or(text_style.color)
+        });
 
         let mut icon = svg();
         *icon.style() = self.style;

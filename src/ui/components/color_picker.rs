@@ -7,6 +7,9 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,7 +113,6 @@ pub fn color_picker_popup(
     on_close: ColorClose,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let (hue, saturation, value) = picker.read(cx).hsv();
     let color = picker.read(cx).color();
     let pure_hue = hsla(hue, 1.0, 0.5, 1.0);
@@ -157,240 +159,224 @@ pub fn color_picker_popup(
             MouseButton::Left,
             cx.listener(|_, _, _, cx| cx.stop_propagation()),
         )
-        .p(px(spacing::N10))
-        .w(px(COLOR_PICKER_POPUP_W))
-        .flex()
-        .flex_col()
-        .gap(px(spacing::N8))
-        .rounded(px(radius::MD))
-        .bg(rgba(palette.surface_card))
-        .border_1()
-        .border_color(rgba(palette.border_default))
-        .shadow_md()
         .child(
-            div()
-                .relative()
-                .w_full()
-                .h(px(142.))
-                .rounded(px(radius::SM))
-                .overflow_hidden()
-                .cursor_pointer()
-                .bg(linear_gradient(
-                    90.,
-                    linear_color_stop(hsla(0., 0., 1., 1.), 0.),
-                    linear_color_stop(pure_hue, 1.),
-                ))
+            Surface::card()
+                .p(px(spacing::N10))
+                .w(px(COLOR_PICKER_POPUP_W))
+                .flex()
+                .flex_col()
+                .gap(px(spacing::N8))
+                .shadow_md()
                 .child(
                     div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
+                        .relative()
+                        .w_full()
+                        .h(px(142.))
+                        .rounded(px(radius::SM))
+                        .overflow_hidden()
+                        .cursor_pointer()
                         .bg(linear_gradient(
-                            180.,
-                            linear_color_stop(hsla(0., 0., 0., 0.), 0.),
-                            linear_color_stop(hsla(0., 0., 0., 1.), 1.),
-                        )),
+                            90.,
+                            linear_color_stop(hsla(0., 0., 1., 1.), 0.),
+                            linear_color_stop(pure_hue, 1.),
+                        ))
+                        .child(div().absolute().top_0().left_0().right_0().bottom_0().bg(
+                            linear_gradient(
+                                180.,
+                                linear_color_stop(hsla(0., 0., 0., 0.), 0.),
+                                linear_color_stop(hsla(0., 0., 0., 1.), 1.),
+                            ),
+                        ))
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full()
+                                .child(sv_canvas),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .left(relative(saturation))
+                                .top(relative(1.0 - value))
+                                .ml(px(-6.))
+                                .mt(px(-6.))
+                                .size(px(12.))
+                                .rounded_full()
+                                .border_2()
+                                .border_color(rgba(0xFFFFFFFF))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(div().size(px(4.)).rounded_full().bg(rgba(0x000000FF))),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener({
+                                let picker = picker.clone();
+                                move |_, event: &MouseDownEvent, window, cx| {
+                                    picker.update(cx, |state, cx| {
+                                        state.drag = Some(PickerPart::Sv);
+                                        state.apply(PickerPart::Sv, event.position, window);
+                                        cx.notify();
+                                    });
+                                    cx.notify();
+                                }
+                            }),
+                        )
+                        .on_mouse_move(move_picker)
+                        .on_mouse_up(
+                            MouseButton::Left,
+                            cx.listener({
+                                let picker = picker.clone();
+                                move |_, _, _, cx| {
+                                    picker.update(cx, |state, cx| {
+                                        state.drag = None;
+                                        cx.notify();
+                                    });
+                                }
+                            }),
+                        ),
                 )
                 .child(
                     div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full()
-                        .child(sv_canvas),
+                        .relative()
+                        .w_full()
+                        .h(px(14.))
+                        .rounded(px(radius::XS))
+                        .overflow_hidden()
+                        .cursor_pointer()
+                        .flex()
+                        .children((0..48).map(|index| {
+                            div()
+                                .flex_1()
+                                .h_full()
+                                .bg(hsla(index as f32 / 47.0, 1., 0.5, 1.))
+                                .into_any_element()
+                        }))
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full()
+                                .child(hue_canvas),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .left(relative(hue))
+                                .top_0()
+                                .ml(px(-1.5))
+                                .w(px(3.))
+                                .h_full()
+                                .bg(rgba(0xFFFFFFFF))
+                                .border_1()
+                                .border_color(rgba(0x00000080)),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener({
+                                let picker = picker.clone();
+                                move |_, event: &MouseDownEvent, window, cx| {
+                                    picker.update(cx, |state, cx| {
+                                        state.drag = Some(PickerPart::Hue);
+                                        state.apply(PickerPart::Hue, event.position, window);
+                                        cx.notify();
+                                    });
+                                    cx.notify();
+                                }
+                            }),
+                        )
+                        .on_mouse_move({
+                            let picker = picker.clone();
+                            cx.listener(move |_, event: &MouseMoveEvent, window, cx| {
+                                if event.pressed_button == Some(MouseButton::Left)
+                                    && picker.read(cx).drag == Some(PickerPart::Hue)
+                                {
+                                    picker.update(cx, |state, cx| {
+                                        state.apply(PickerPart::Hue, event.position, window);
+                                        cx.notify();
+                                    });
+                                    cx.notify();
+                                }
+                            })
+                        })
+                        .on_mouse_up(
+                            MouseButton::Left,
+                            cx.listener({
+                                let picker = picker.clone();
+                                move |_, _, _, cx| {
+                                    picker.update(cx, |state, cx| {
+                                        state.drag = None;
+                                        cx.notify();
+                                    });
+                                }
+                            }),
+                        ),
+                )
+                .child(
+                    Surface::outline()
+                        .w_full()
+                        .h(px(30.))
+                        .rounded(px(radius::XS))
+                        .bg(rgba(color)),
+                )
+                .child(
+                    Surface::page()
+                        .w_full()
+                        .px(px(spacing::N8))
+                        .py(px(spacing::N4))
+                        .rounded(px(radius::XS))
+                        .border_0()
+                        .child(
+                            div()
+                                .text_size(px(font::MD))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba(color))
+                                .child(t!("common.action.textPreview").to_string()),
+                        ),
                 )
                 .child(
                     div()
-                        .absolute()
-                        .left(relative(saturation))
-                        .top(relative(1.0 - value))
-                        .ml(px(-6.))
-                        .mt(px(-6.))
-                        .size(px(12.))
-                        .rounded_full()
-                        .border_2()
-                        .border_color(rgba(0xFFFFFFFF))
                         .flex()
                         .items_center()
-                        .justify_center()
-                        .child(div().size(px(4.)).rounded_full().bg(rgba(0x000000FF))),
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener({
-                        let picker = picker.clone();
-                        move |_, event: &MouseDownEvent, window, cx| {
-                            picker.update(cx, |state, cx| {
-                                state.drag = Some(PickerPart::Sv);
-                                state.apply(PickerPart::Sv, event.position, window);
-                                cx.notify();
-                            });
-                            cx.notify();
-                        }
-                    }),
-                )
-                .on_mouse_move(move_picker)
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener({
-                        let picker = picker.clone();
-                        move |_, _, _, cx| {
-                            picker.update(cx, |state, cx| {
-                                state.drag = None;
-                                cx.notify();
-                            });
-                        }
-                    }),
-                ),
-        )
-        .child(
-            div()
-                .relative()
-                .w_full()
-                .h(px(14.))
-                .rounded(px(radius::XS))
-                .overflow_hidden()
-                .cursor_pointer()
-                .flex()
-                .children((0..48).map(|index| {
-                    div()
-                        .flex_1()
-                        .h_full()
-                        .bg(hsla(index as f32 / 47.0, 1., 0.5, 1.))
-                        .into_any_element()
-                }))
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full()
-                        .child(hue_canvas),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .left(relative(hue))
-                        .top_0()
-                        .ml(px(-1.5))
-                        .w(px(3.))
-                        .h_full()
-                        .bg(rgba(0xFFFFFFFF))
-                        .border_1()
-                        .border_color(rgba(0x00000080)),
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener({
-                        let picker = picker.clone();
-                        move |_, event: &MouseDownEvent, window, cx| {
-                            picker.update(cx, |state, cx| {
-                                state.drag = Some(PickerPart::Hue);
-                                state.apply(PickerPart::Hue, event.position, window);
-                                cx.notify();
-                            });
-                            cx.notify();
-                        }
-                    }),
-                )
-                .on_mouse_move({
-                    let picker = picker.clone();
-                    cx.listener(move |_, event: &MouseMoveEvent, window, cx| {
-                        if event.pressed_button == Some(MouseButton::Left)
-                            && picker.read(cx).drag == Some(PickerPart::Hue)
-                        {
-                            picker.update(cx, |state, cx| {
-                                state.apply(PickerPart::Hue, event.position, window);
-                                cx.notify();
-                            });
-                            cx.notify();
-                        }
-                    })
-                })
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener({
-                        let picker = picker.clone();
-                        move |_, _, _, cx| {
-                            picker.update(cx, |state, cx| {
-                                state.drag = None;
-                                cx.notify();
-                            });
-                        }
-                    }),
-                ),
-        )
-        .child(
-            div()
-                .w_full()
-                .h(px(30.))
-                .rounded(px(radius::XS))
-                .bg(rgba(color))
-                .border_1()
-                .border_color(rgba(palette.border_default)),
-        )
-        .child(
-            div()
-                .w_full()
-                .px(px(spacing::N8))
-                .py(px(spacing::N4))
-                .rounded(px(radius::XS))
-                .bg(rgba(palette.surface_page))
-                .text_size(px(font::MD))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(color))
-                .child(t!("common.action.textPreview").to_string()),
-        )
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
-                .child(
-                    div()
-                        .size(px(18.))
-                        .rounded(px(radius::XXS))
-                        .bg(rgba(color))
-                        .border_1()
-                        .border_color(rgba(palette.border_default)),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_secondary))
-                        .child(hex),
-                )
-                .child(div().flex_1())
-                .child(
-                    div()
-                        .id("aux-color-apply")
-                        .px(px(spacing::N10))
-                        .py(px(spacing::N3))
-                        .rounded(px(radius::SM))
-                        .bg(rgba(palette.brand))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_inverse))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            apply(this, window, cx);
-                        }))
-                        .child(t!("common.action.apply").to_string()),
-                )
-                .child(
-                    div()
-                        .id("aux-color-cancel")
-                        .px(px(spacing::N8))
-                        .py(px(spacing::N3))
-                        .rounded(px(radius::SM))
-                        .border_1()
-                        .border_color(rgba(palette.border_default))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_secondary))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
-                        .child(t!("common.action.cancel").to_string()),
+                        .gap(px(spacing::N8))
+                        .child(
+                            Surface::outline()
+                                .size(px(18.))
+                                .rounded(px(radius::XXS))
+                                .bg(rgba(color)),
+                        )
+                        .child(Text::new(hex).size(TextSize::Sm).tone(TextTone::Secondary))
+                        .child(div().flex_1())
+                        .child(
+                            button_sized(
+                                shell,
+                                "aux-color-apply",
+                                ButtonTone::Primary,
+                                ButtonSize::Sm,
+                                false,
+                                cx,
+                            )
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                apply(this, window, cx);
+                            }))
+                            .child(t!("common.action.apply").to_string()),
+                        )
+                        .child(
+                            button_sized(
+                                shell,
+                                "aux-color-cancel",
+                                ButtonTone::Secondary,
+                                ButtonSize::Sm,
+                                false,
+                                cx,
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
+                            .child(t!("common.action.cancel").to_string()),
+                        ),
                 ),
         )
         .into_any_element()

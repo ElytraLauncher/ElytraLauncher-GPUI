@@ -3,18 +3,20 @@
 
 use std::rc::Rc;
 
-use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::InputState;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
 use crate::ui::components::controls;
 use crate::ui::components::tooltip::TooltipExt;
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
 pub(crate) type ArgAddHandler = Rc<dyn Fn(&mut Shell, &mut Window, &mut Context<Shell>)>;
@@ -64,47 +66,37 @@ pub(crate) fn args_editor(
         .map(|(index, arg)| {
             let id = SharedString::from(format!("{remove_prefix}-{index}"));
             let remove = on_remove.clone();
-            div()
+            Surface::muted()
+                .border_0()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N8))
                 .h(px(size::ROW_H))
                 .px(px(spacing::N8))
                 .rounded(px(radius::SM))
-                .bg(rgba(shell.palette.surface_hover))
                 .child(
-                    div()
+                    Text::new(arg.clone())
+                        .size(TextSize::Xs)
+                        .tone(TextTone::Secondary)
                         .flex_1()
                         .min_w(px(0.))
                         .overflow_hidden()
-                        .text_ellipsis()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(shell.palette.text_secondary))
-                        .child(arg.clone()),
+                        .text_ellipsis(),
                 )
                 .child(
-                    shell
-                        .hoverable(
-                            id,
-                            HoverConfig::new()
-                                .bg(color::TRANSPARENT, shell.palette.danger_bg)
-                                .fg(shell.palette.text_tertiary, shell.palette.danger)
-                                .radius(radius::SM),
-                            cx,
-                        )
-                        .tip(t!("common.action.delete"))
-                        .size(px(size::ICON_BOX))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::SM))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            remove(this, index, cx);
-                            cx.notify();
-                        }))
-                        .child(Icon::new(IconName::X).size(px(size::ICON_XS)))
-                        .into_any_element(),
+                    icon_action(
+                        shell,
+                        id,
+                        IconName::X,
+                        IconActionTone::Danger,
+                        size::ICON_BOX,
+                        cx,
+                    )
+                    .tip(t!("common.action.delete"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        remove(this, index, cx);
+                        cx.notify();
+                    })),
                 )
                 .into_any_element()
         })

@@ -1,6 +1,9 @@
 //! 任务中心步骤列表：固定业务顺序，最终 Loader 配置必须等本体/文件完成。
 
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::{StatusDot, Tone};
 use gpui_kit::*;
 
 use crate::app::{InstallStep, Shell};
@@ -47,8 +50,7 @@ fn config_dependency_pending(steps: &[InstallStep], kind: &str) -> bool {
         .any(|step| step_rank(step.kind.as_deref()) < rank && step.status != "done")
 }
 
-pub(crate) fn task_steps(shell: &Shell, steps: &[InstallStep]) -> AnyElement {
-    let palette = shell.palette;
+pub(crate) fn task_steps(_shell: &Shell, steps: &[InstallStep], cx: &App) -> AnyElement {
     // 领域层在 loader JSON 就绪时会先发 ConfigDone；启动器语义上的“最终配置”必须等
     // 同任务内所有更早步骤（含原版 client_jar/assets）完成，否则会把并行下载误报成已收尾。
     let config_pending = |kind: &str| config_dependency_pending(steps, kind);
@@ -70,72 +72,72 @@ pub(crate) fn task_steps(shell: &Shell, steps: &[InstallStep]) -> AnyElement {
                 step.status.as_str()
             };
             let step_progress = if normalized { 0.0 } else { step.progress };
-            let color = match status {
-                "done" => palette.success,
-                "running" => palette.brand,
-                "error" => palette.danger,
-                _ => palette.text_tertiary,
+            let dot_tone = match status {
+                "done" => Tone::Success,
+                "running" => Tone::Brand,
+                "error" => Tone::Danger,
+                _ => Tone::Neutral,
             };
             div()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N8))
+                .child(StatusDot::new(dot_tone, 6.0))
                 .child(
-                    div()
-                        .size(px(6.))
-                        .flex_none()
-                        .rounded(px(radius::FULL))
-                        .bg(rgba(color)),
-                )
-                .child(
-                    div()
+                    Text::new(step.name.clone())
+                        .size(TextSize::Xs)
+                        .tone(if status == "pending" {
+                            TextTone::Tertiary
+                        } else {
+                            TextTone::Secondary
+                        })
                         .flex_1()
                         .min_w(px(0.))
-                        .truncate()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(if status == "pending" {
-                            palette.text_tertiary
-                        } else {
-                            palette.text_secondary
-                        }))
-                        .child(step.name.clone()),
+                        .truncate(),
                 )
                 .children((status == "running").then(|| {
-                    div()
+                    Surface::muted()
                         .w(px(64.))
                         .h(px(3.))
                         .flex_none()
                         .rounded(px(radius::FULL))
-                        .bg(rgba(palette.surface_hover))
+                        .border_0()
                         .child(
                             div()
                                 .h_full()
                                 .w(relative(step_progress.clamp(0.0, 100.0) / 100.0))
                                 .rounded(px(radius::FULL))
-                                .bg(rgba(palette.brand)),
+                                .bg(rgba(Tone::Brand.color(cx))),
                         )
+                        .into_any_element()
                 }))
                 .children((status != "pending").then(|| {
-                    div()
+                    Text::new(format!("{}%", step_progress.floor() as u32))
+                        .size(TextSize::Xxs)
+                        .tone(TextTone::Tertiary)
                         .w(px(34.))
                         .text_right()
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!("{}%", step_progress.floor() as u32))
                 }))
                 .into_any_element()
         })
         .collect();
-    div()
+    Surface::page()
         .flex()
         .flex_col()
-        .gap(px(spacing::N4))
         .max_h(px(180.))
-        .overflow_y_scrollbar()
-        .p(px(spacing::N8))
         .rounded(px(radius::SM))
-        .bg(rgba(palette.surface_page))
-        .children(rows)
+        .border_0()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h(px(0.))
+                .gap(px(spacing::N4))
+                .p(px(spacing::N8))
+                .overflow_y_scrollbar()
+                .children(rows),
+        )
         .into_any_element()
 }
 

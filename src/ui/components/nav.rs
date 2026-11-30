@@ -2,22 +2,23 @@
 
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::{StatusDot, Tone};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
 /// 导航项右上角更新红点；绝对定位，不参与内容排版。
-pub(crate) fn nav_alert_dot(shell: &Shell) -> AnyElement {
+pub(crate) fn nav_alert_dot(_shell: &Shell) -> AnyElement {
     div()
         .absolute()
         .top(px(-4.))
         .right(px(-7.))
-        .size(px(8.))
-        .rounded_full()
-        .bg(rgba(shell.palette.danger))
+        .size(px(size::STATUS_DOT))
+        .child(StatusDot::new(Tone::Danger, size::STATUS_DOT))
         .into_any_element()
 }
 
@@ -71,40 +72,29 @@ pub(crate) fn nav_item_spec(
     cx: &Context<Shell>,
 ) -> Stateful<Div> {
     let has_desc = spec.desc.is_some();
-    let mut item = shell
-        .hoverable(
-            spec.id,
-            HoverConfig::new()
-                .bg(
-                    if spec.active {
-                        shell.palette.brand_bg
-                    } else {
-                        color::TRANSPARENT
-                    },
-                    shell.palette.surface_hover,
-                )
-                .radius(radius::SM),
-            cx,
-        )
+    let mut item = selectable_card(spec.id, spec.active, cx)
+        .border_0()
         .flex()
         .items_center()
         .gap(px(if has_desc { spacing::N10 } else { spacing::N8 }))
         .px(px(if has_desc { spacing::N10 } else { spacing::N12 }))
         .py(px(spacing::N8))
-        .rounded(px(radius::SM))
         .cursor_pointer()
         .focusable()
         .tab_stop(true)
-        .focus_visible(|style| style.border_color(rgba(shell.palette.brand)))
+        .focus_visible(|style| style.border_color(rgba(Tone::Brand.color(cx))))
         .child(
             Icon::new(spec.icon)
                 .size(px(size::ICON_MD))
-                .text_color(rgba(if spec.active {
-                    shell.palette.brand
+                .tone(if spec.active {
+                    TextTone::Brand
                 } else {
-                    shell.palette.text_tertiary
-                })),
+                    TextTone::Tertiary
+                }),
         );
+    if !spec.active {
+        item = item.bg(rgba(color::TRANSPARENT));
+    }
     if let Some(desc) = spec.desc {
         item = item.child(
             div()
@@ -115,15 +105,14 @@ pub(crate) fn nav_item_spec(
                 .gap(px(spacing::N2))
                 .child({
                     let mut label = div().relative().child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgba(if spec.active {
-                                shell.palette.brand
+                        Text::new(spec.label)
+                            .size(TextSize::Base)
+                            .weight(FontWeight::MEDIUM)
+                            .tone(if spec.active {
+                                TextTone::Brand
                             } else {
-                                shell.palette.text_primary
-                            }))
-                            .child(spec.label),
+                                TextTone::Primary
+                            }),
                     );
                     if spec.dot {
                         label = label.child(nav_alert_dot(shell));
@@ -131,29 +120,29 @@ pub(crate) fn nav_item_spec(
                     label
                 })
                 .child(
-                    div()
+                    Text::new(desc)
+                        .size(TextSize::Xs)
+                        .line_height(font::LH_TIGHT)
+                        .tone(TextTone::Tertiary)
                         .overflow_hidden()
-                        .truncate()
-                        .text_size(px(font::XS))
-                        .line_height(relative(font::LH_TIGHT))
-                        .text_color(rgba(shell.palette.text_tertiary))
-                        .child(desc),
+                        .text_ellipsis(),
                 ),
         );
     } else {
-        let mut label = div().relative().child(spec.label);
+        let mut label = div().relative().child(
+            Text::new(spec.label)
+                .size(TextSize::Sm)
+                .weight(FontWeight::MEDIUM)
+                .tone(if spec.active {
+                    TextTone::Brand
+                } else {
+                    TextTone::Secondary
+                }),
+        );
         if spec.dot {
             label = label.child(nav_alert_dot(shell));
         }
-        item = item
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgba(if spec.active {
-                shell.palette.brand
-            } else {
-                shell.palette.text_secondary
-            }))
-            .child(label);
+        item = item.child(label);
     }
     if let Some(trailing) = spec.trailing {
         item = item.child(trailing);
@@ -171,29 +160,36 @@ pub(crate) struct NavColumn {
 }
 
 pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
-    let mut column = div()
+    let surface = Surface::card()
         .flex()
         .flex_col()
         .gap(px(spacing::N2))
+        .w_full()
+        .min_h_full()
+        .flex_none()
+        .rounded(px(0.))
+        .rounded_bl(shell.window_corners.bottom_left)
+        .border_0()
+        .border_r_1()
+        .px(px(spec.padding_x))
+        .py(px(spec.padding_y))
+        .children(spec.children);
+    let mut column = div()
         .w(px(spec.width))
         .h_full()
         .flex_none()
-        .bg(rgba(shell.palette.surface_card))
-        .rounded_bl(shell.window_corners.bottom_left)
-        .border_r_1()
-        .border_color(rgba(shell.palette.border_default))
-        .px(px(spec.padding_x))
-        .py(px(spec.padding_y));
+        .flex()
+        .flex_col()
+        .min_h(px(0.));
     if let Some(min_width) = spec.min_width {
         column = column.min_w(px(min_width));
     }
-    let column = column.children(spec.children);
     if spec.scroll {
         column
-            .min_h(px(0.))
             .overflow_y_scrollbar()
+            .child(surface)
             .into_any_element()
     } else {
-        column.into_any_element()
+        column.child(surface).into_any_element()
     }
 }

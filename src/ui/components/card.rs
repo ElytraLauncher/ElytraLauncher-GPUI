@@ -3,6 +3,8 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -61,12 +63,12 @@ impl SectionCard {
     }
 }
 
-pub(crate) fn section_card(shell: &Shell, spec: SectionCard) -> AnyElement {
+pub(crate) fn section_card(_shell: &Shell, spec: SectionCard) -> AnyElement {
     let (gap, pad_x, pad_y, card_radius) = match spec.density {
         CardDensity::Settings => (spacing::N16, spacing::N24, spacing::N20, radius::LG),
         CardDensity::Compact => (spacing::N14, spacing::N18, spacing::N16, radius::MD),
     };
-    let mut card = div()
+    let mut card = Surface::card()
         .flex()
         .flex_col()
         .w_full()
@@ -74,9 +76,6 @@ pub(crate) fn section_card(shell: &Shell, spec: SectionCard) -> AnyElement {
         .gap(px(gap))
         .px(px(pad_x))
         .py(px(pad_y))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
         .rounded(px(card_radius));
     if spec.fill {
         card = card.flex_1().min_h(px(0.));
@@ -91,19 +90,17 @@ pub(crate) fn section_card(shell: &Shell, spec: SectionCard) -> AnyElement {
             .gap(px(spacing::N2));
         if let Some(title) = spec.title {
             text = text.child(
-                div()
-                    .text_size(px(font::LG))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(shell.palette.text_primary))
-                    .child(title),
+                Text::new(title)
+                    .size(TextSize::Lg)
+                    .tone(TextTone::Primary)
+                    .weight(FontWeight::SEMIBOLD),
             );
         }
         if let Some(subtitle) = spec.subtitle {
             text = text.child(
-                div()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(shell.palette.text_tertiary))
-                    .child(subtitle),
+                Text::new(subtitle)
+                    .size(TextSize::Sm)
+                    .tone(TextTone::Tertiary),
             );
         }
         let header = div()
@@ -141,15 +138,15 @@ pub(crate) enum SectionLevel {
 
 /// 卡片内部的小标题 + 说明，右侧可选操作。
 pub(crate) fn section_heading(
-    shell: &Shell,
+    _shell: &Shell,
     title: String,
     desc: Option<String>,
     level: SectionLevel,
     trailing: Option<AnyElement>,
 ) -> AnyElement {
     let title_size = match level {
-        SectionLevel::Section => font::MD,
-        SectionLevel::Subsection => font::BASE,
+        SectionLevel::Section => TextSize::Md,
+        SectionLevel::Subsection => TextSize::Base,
     };
     let mut text = div()
         .flex()
@@ -157,19 +154,17 @@ pub(crate) fn section_heading(
         .min_w(px(0.))
         .gap(px(spacing::N2))
         .child(
-            div()
-                .text_size(px(title_size))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(shell.palette.text_primary))
-                .child(title),
+            Text::new(title)
+                .size(title_size)
+                .tone(TextTone::Primary)
+                .weight(FontWeight::SEMIBOLD),
         );
     if let Some(desc) = desc {
         text = text.child(
-            div()
-                .text_size(px(font::SM))
-                .line_height(relative(font::LH_NORMAL))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(desc),
+            Text::new(desc)
+                .size(TextSize::Sm)
+                .tone(TextTone::Tertiary)
+                .line_height(font::LH_NORMAL),
         );
     }
     div()

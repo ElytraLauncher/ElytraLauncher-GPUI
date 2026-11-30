@@ -4,12 +4,13 @@ use std::rc::Rc;
 
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::slider::{Slider, SliderState};
+use crate::ui::ds::surface::{Surface, hover_row};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::app::Shell;
 use crate::ui::components::select::{PickHandler, SelectOption, drop_select};
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
 pub(crate) use crate::ui::components::input::{
@@ -54,52 +55,46 @@ pub(crate) fn select_field_desc(
 }
 
 pub(crate) fn check_toggle(
-    shell: &Shell,
+    _shell: &Shell,
     id: SharedString,
     checked: bool,
     label: String,
     cx: &mut Context<Shell>,
 ) -> Stateful<Div> {
     let mark = if checked {
-        div()
+        Surface::brand()
             .size(px(size::ICON_MD))
-            .rounded(px(radius::XS))
-            .bg(rgba(shell.palette.brand))
+            .flex_none()
             .flex()
             .items_center()
             .justify_center()
+            .rounded(px(radius::XS))
             .child(
                 Icon::new(IconName::Check)
                     .size(px(size::ICON_XS))
-                    .text_color(rgba(shell.palette.text_inverse)),
+                    .tone(TextTone::Brand),
             )
             .into_any_element()
     } else {
-        div()
+        Surface::outline()
             .size(px(size::ICON_MD))
+            .flex_none()
             .rounded(px(radius::XS))
-            .border_1()
-            .border_color(rgba(shell.palette.border_default))
             .into_any_element()
     };
-    shell
-        .hoverable(
-            id,
-            HoverConfig::new()
-                .bg(color::TRANSPARENT, shell.palette.surface_hover)
-                .radius(radius::SM),
-            cx,
-        )
+    hover_row(id, cx)
         .flex()
         .items_center()
         .gap(px(spacing::N8))
         .px(px(spacing::N2))
         .py(px(spacing::N2))
         .cursor_pointer()
-        .text_size(px(font::BASE))
-        .text_color(rgba(shell.palette.text_primary))
         .child(mark)
-        .child(label)
+        .child(
+            Text::new(label)
+                .size(TextSize::Base)
+                .tone(TextTone::Primary),
+        )
 }
 
 pub(crate) fn slider(_shell: &Shell, state: &Entity<SliderState>, disabled: bool) -> AnyElement {

@@ -1,13 +1,15 @@
 //! 通用按钮：统一高度、圆角、间距和 hover/disabled 状态。
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::surface::{Surface, hover_row, interactive_card};
+use crate::ui::ds::text::TextTone;
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::tooltip::TooltipExt;
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -39,6 +41,27 @@ impl ButtonSize {
     }
 }
 
+/// 品牌底上的文字颜色：按背景亮度在白/近黑之间取反，等价于主题的 `text_inverse`。
+fn on_brand(bg: u32) -> u32 {
+    fn linear(channel: u32) -> f32 {
+        let c = channel as f32 / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    }
+    let r = linear((bg >> 24) & 0xFF);
+    let g = linear((bg >> 16) & 0xFF);
+    let b = linear((bg >> 8) & 0xFF);
+    let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if luminance > 0.33 {
+        0x0B100DFF
+    } else {
+        color::WHITE
+    }
+}
+
 /// 返回已套好样式的按钮容器；调用方继续 `.child(...)` 和 `.on_click(...)`。
 pub(crate) fn button(
     shell: &Shell,
@@ -51,56 +74,42 @@ pub(crate) fn button(
 }
 
 pub(crate) fn button_sized(
-    shell: &Shell,
+    _shell: &Shell,
     id: impl Into<SharedString>,
     tone: ButtonTone,
     size: ButtonSize,
     disabled: bool,
     cx: &Context<Shell>,
 ) -> Stateful<Div> {
-    let (bg, hover_bg, border, hover_border, fg, hover_fg) = match tone {
-        ButtonTone::Primary => (
-            shell.palette.brand,
-            shell.palette.brand_dark,
-            shell.palette.brand,
-            shell.palette.brand_dark,
-            shell.palette.text_inverse,
-            shell.palette.text_inverse,
-        ),
-        ButtonTone::Secondary => (
-            shell.palette.surface_card,
-            shell.palette.surface_hover,
-            shell.palette.border_default,
-            shell.palette.brand,
-            shell.palette.text_secondary,
-            shell.palette.brand,
-        ),
-        ButtonTone::Ghost => (
-            color::TRANSPARENT,
-            shell.palette.surface_hover,
-            color::TRANSPARENT,
-            color::TRANSPARENT,
-            shell.palette.text_secondary,
-            shell.palette.brand,
-        ),
+    let brand = Tone::Brand.color(cx);
+    let neutral = Tone::Neutral.color(cx);
+    let id: SharedString = id.into();
+
+    let mut button = match tone {
+        ButtonTone::Primary => div()
+            .id(id)
+            .bg(rgba(brand))
+            .border_1()
+            .border_color(rgba(brand))
+            .text_color(rgba(on_brand(brand))),
+        ButtonTone::Secondary if disabled => div()
+            .id(id)
+            .relative()
+            .text_color(rgba(neutral))
+            .child(Surface::card().absolute().inset_0().rounded(px(radius::SM))),
+        ButtonTone::Secondary => interactive_card(id, cx).text_color(rgba(neutral)),
+        ButtonTone::Ghost if disabled => div()
+            .id(id)
+            .border_1()
+            .border_color(rgba(color::TRANSPARENT))
+            .text_color(rgba(neutral)),
+        ButtonTone::Ghost => hover_row(id, cx)
+            .border_1()
+            .border_color(rgba(color::TRANSPARENT))
+            .text_color(rgba(neutral)),
     };
 
-    let (hover_bg, hover_border, hover_fg) = if disabled {
-        (bg, border, fg)
-    } else {
-        (hover_bg, hover_border, hover_fg)
-    };
-
-    let button = shell
-        .hoverable(
-            id,
-            HoverConfig::new()
-                .bg(bg, hover_bg)
-                .border(border, hover_border)
-                .fg(fg, hover_fg)
-                .radius(radius::SM),
-            cx,
-        )
+    button = button
         .flex()
         .items_center()
         .justify_center()
@@ -114,11 +123,15 @@ pub(crate) fn button_sized(
     if disabled {
         button.opacity(0.5).cursor_not_allowed()
     } else {
-        button
+        button = button
             .cursor_pointer()
             .focusable()
             .tab_stop(true)
-            .focus_visible(|style| style.border_color(rgba(shell.palette.brand)))
+            .focus_visible(move |style| style.border_color(rgba(brand)));
+        if tone == ButtonTone::Primary {
+            button = button.hover(|style| style.opacity(0.92));
+        }
+        button
     }
 }
 
@@ -154,32 +167,17 @@ pub(crate) enum IconActionTone {
 
 /// 固定尺寸的图标操作按钮，常用于列表行尾部。
 pub(crate) fn icon_action(
-    shell: &Shell,
+    _shell: &Shell,
     id: impl Into<SharedString>,
     icon: IconName,
     tone: IconActionTone,
     box_size: f32,
     cx: &Context<Shell>,
 ) -> Stateful<Div> {
-    let (bg, hover_bg, fg, hover_fg) = match tone {
-        IconActionTone::Neutral => (
-            color::TRANSPARENT,
-            shell.palette.surface_hover,
-            shell.palette.text_tertiary,
-            shell.palette.text_primary,
-        ),
-        IconActionTone::Brand => (
-            color::TRANSPARENT,
-            shell.palette.brand_bg,
-            shell.palette.text_tertiary,
-            shell.palette.brand,
-        ),
-        IconActionTone::Danger => (
-            color::TRANSPARENT,
-            shell.palette.danger_bg,
-            shell.palette.text_tertiary,
-            shell.palette.danger,
-        ),
+    let icon_tone = match tone {
+        IconActionTone::Neutral => TextTone::Tertiary,
+        IconActionTone::Brand => TextTone::Brand,
+        IconActionTone::Danger => TextTone::Danger,
     };
     let tip = match icon {
         IconName::Trash | IconName::Delete => Some(t!("common.action.delete").to_string()),
@@ -188,15 +186,8 @@ pub(crate) fn icon_action(
         IconName::ExternalLink => Some(t!("common.action.open").to_string()),
         _ => None,
     };
-    let el = shell
-        .hoverable(
-            id,
-            HoverConfig::new()
-                .bg(bg, hover_bg)
-                .fg(fg, hover_fg)
-                .radius(radius::SM),
-            cx,
-        )
+    let id: SharedString = id.into();
+    let el = hover_row(id, cx)
         .size(px(box_size))
         .flex_none()
         .flex()
@@ -204,7 +195,7 @@ pub(crate) fn icon_action(
         .justify_center()
         .rounded(px(radius::SM))
         .cursor_pointer()
-        .child(Icon::new(icon).size(px(size::ICON_SM)));
+        .child(Icon::new(icon).size(px(size::ICON_SM)).tone(icon_tone));
     match tip {
         Some(tip) => el.tip(tip),
         None => el,

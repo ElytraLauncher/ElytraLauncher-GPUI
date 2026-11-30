@@ -6,6 +6,7 @@ use gpui_kit::*;
 
 use crate::app::Shell;
 use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::ui::ds::tone::Tone;
 
 pub(crate) struct ProjectAvatarSpec {
     pub url: Option<String>,
@@ -50,17 +51,20 @@ pub(crate) fn project_avatar(shell: &Shell, spec: ProjectAvatarSpec) -> AnyEleme
 }
 
 /// 社区来源徽标：CurseForge 橙色，Modrinth 品牌色。
-pub(crate) fn source_badge(shell: &Shell, source: &str) -> AnyElement {
+pub(crate) fn source_badge(shell: &Shell, source: &str, cx: &App) -> AnyElement {
     let curseforge = source != "modrinth";
     badge(
         shell,
         Badge::new(
             if curseforge { "CurseForge" } else { "Modrinth" },
-            BadgeTone::Color(if curseforge {
-                shell.palette.warning
-            } else {
-                shell.palette.brand
-            }),
+            BadgeTone::Color(
+                (if curseforge {
+                    Tone::Warning
+                } else {
+                    Tone::Brand
+                })
+                .color(cx),
+            ),
         )
         .style(BadgeStyle::Solid)
         .tiny(),

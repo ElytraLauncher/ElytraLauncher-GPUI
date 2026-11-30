@@ -1,7 +1,10 @@
 //! 可展开/收起卡片：统一标题、箭头、分隔线、展开动画与可选内部滚动。
 //! 展开状态由页面持有（便于多组独立控制），组件只负责呈现与交互。
 
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::surface::{Surface, hover_row};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{Scrollbar, ScrollbarAxis};
 use gpui_kit::*;
@@ -33,7 +36,7 @@ pub(crate) struct ExpandableCard {
 }
 
 pub(crate) fn expandable_card(
-    shell: &Shell,
+    _shell: &Shell,
     spec: ExpandableCard,
     on_toggle: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
     window: &mut Window,
@@ -41,15 +44,19 @@ pub(crate) fn expandable_card(
 ) -> AnyElement {
     let expanded = spec.expanded;
     let closing = spec.closing;
-    let mut header = div()
-        .id(spec.id)
+    let title_size = if spec.title_size >= font::MD {
+        TextSize::Md
+    } else {
+        TextSize::Base
+    };
+    let mut header = hover_row(spec.id.clone(), cx)
         .flex()
         .items_center()
         .gap(px(spacing::N12))
         .px(px(spacing::N16))
         .py(px(spacing::N10))
+        .rounded(px(0.))
         .cursor_pointer()
-        .hover(|style| style.bg(rgba(shell.palette.surface_hover)))
         .on_click(cx.listener(move |this, _, window, cx| on_toggle(this, window, cx)))
         .children(spec.leading)
         .child(
@@ -60,27 +67,25 @@ pub(crate) fn expandable_card(
                 .flex_1()
                 .min_w(px(0.))
                 .child(
-                    div()
-                        .text_size(px(spec.title_size))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(shell.palette.text_primary))
-                        .child(spec.title),
+                    Text::new(spec.title)
+                        .size(title_size)
+                        .weight(FontWeight::SEMIBOLD)
+                        .tone(TextTone::Primary),
                 )
                 .children(spec.subtitle),
         )
         .children(spec.count.map(|count| {
-            div()
+            Text::new(count)
                 .flex_none()
-                .text_size(px(font::SM))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(count)
+                .size(TextSize::Sm)
+                .tone(TextTone::Tertiary)
         }))
         .children(spec.actions);
     if spec.show_chevron {
         header = header.child(
             Icon::new(IconName::ChevronDown)
                 .size(px(size::ICON_SM))
-                .text_color(rgba(shell.palette.text_tertiary))
+                .tone(TextTone::Tertiary)
                 .with_animation(
                     SharedString::from(format!("expand-chevron-{}-{expanded}", spec.body_id)),
                     Animation::new(motion::FAST).with_easing(motion::ease),
@@ -96,14 +101,10 @@ pub(crate) fn expandable_card(
         );
     }
 
-    let mut card = div()
+    let mut card = Surface::card()
         .flex()
         .flex_col()
         .w_full()
-        .rounded(px(radius::MD))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
         .overflow_hidden()
         .child(header);
 
@@ -112,8 +113,7 @@ pub(crate) fn expandable_card(
             .flex()
             .flex_col()
             .w_full()
-            .border_t_1()
-            .border_color(rgba(shell.palette.border_default))
+            .child(Divider::horizontal())
             .child(spec.body);
         let body: AnyElement = if spec.body_scrollable {
             nested_scroll_body(

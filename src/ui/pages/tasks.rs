@@ -489,7 +489,7 @@ impl Shell {
                     );
                 }
                 if !progress.steps.is_empty() {
-                    card = card.child(task_steps(self, &progress.steps));
+                    card = card.child(task_steps(self, &progress.steps, cx));
                 }
                 if let Some(waiting) = waiting {
                     let retry = ui_button(

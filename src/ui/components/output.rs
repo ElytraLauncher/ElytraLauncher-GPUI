@@ -1,6 +1,9 @@
 //! 工具输出块与复制按钮：统一等宽文本、空态和复制反馈。
 
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -59,7 +62,7 @@ impl OutputBlock {
 }
 
 pub(crate) fn copy_button(
-    shell: &Shell,
+    _shell: &Shell,
     id: &'static str,
     label: String,
     value: String,
@@ -68,17 +71,7 @@ pub(crate) fn copy_button(
 ) -> AnyElement {
     div()
         .id(id)
-        .flex()
-        .items_center()
-        .gap(px(spacing::N4))
-        .h(px(size::SMALL_BUTTON))
-        .px(px(spacing::N8))
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
         .cursor_pointer()
-        .text_size(px(font::SM))
-        .text_color(rgba(shell.palette.text_secondary))
         .on_click(cx.listener(move |this, _, _, cx| {
             if value.is_empty() {
                 return;
@@ -90,8 +83,25 @@ pub(crate) fn copy_button(
             this.show_toast(t!("common.action.copied").to_string(), cx);
             cx.notify();
         }))
-        .child(Icon::new(IconName::Copy).size(px(size::ICON_SM)))
-        .child(label)
+        .child(
+            Surface::outline()
+                .flex()
+                .items_center()
+                .gap(px(spacing::N4))
+                .h(px(size::SMALL_BUTTON))
+                .px(px(spacing::N8))
+                .rounded(px(radius::SM))
+                .child(
+                    Icon::new(IconName::Copy)
+                        .size(px(size::ICON_SM))
+                        .tone(TextTone::Secondary),
+                )
+                .child(
+                    Text::new(label)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Secondary),
+                ),
+        )
         .into_any_element()
 }
 
@@ -100,7 +110,7 @@ pub(crate) fn output_block(
     spec: OutputBlock,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let mut content = div()
+    let content = div()
         .flex()
         .flex_col()
         .gap(px(spacing::N8))
@@ -111,11 +121,10 @@ pub(crate) fn output_block(
                 .items_center()
                 .justify_between()
                 .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(shell.palette.text_primary))
-                        .child(spec.title),
+                    Text::new(spec.title)
+                        .size(TextSize::Base)
+                        .tone(TextTone::Primary)
+                        .weight(FontWeight::SEMIBOLD),
                 )
                 .children(spec.copy_id.map(|id| {
                     copy_button(
@@ -128,31 +137,42 @@ pub(crate) fn output_block(
                     )
                 })),
         );
-    if spec.separator {
-        content = content
-            .border_t_1()
-            .border_color(rgba(shell.palette.border_default));
-    }
     let body = if spec.value.is_empty() {
-        div()
+        Text::new(spec.empty_text)
+            .size(TextSize::Sm)
+            .tone(TextTone::Tertiary)
             .p(px(spacing::N8))
-            .text_size(px(font::SM))
-            .text_color(rgba(shell.palette.text_tertiary))
-            .child(spec.empty_text)
             .into_any_element()
     } else {
-        div()
-            .p(px(spacing::N8))
-            .rounded(px(radius::SM))
-            .bg(rgba(match spec.tone {
-                OutputTone::Surface => shell.palette.surface_page,
-                OutputTone::Overlay => color::OVERLAY_35,
-            }))
-            .font_family("Consolas")
-            .text_size(px(font::SM))
-            .text_color(rgba(shell.palette.text_secondary))
-            .child(spec.value)
-            .into_any_element()
+        match spec.tone {
+            OutputTone::Surface => Surface::page()
+                .border_0()
+                .rounded(px(radius::SM))
+                .p(px(spacing::N8))
+                .child(
+                    Text::new(spec.value)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Secondary)
+                        .font_family("Consolas"),
+                )
+                .into_any_element(),
+            OutputTone::Overlay => div()
+                .p(px(spacing::N8))
+                .rounded(px(radius::SM))
+                .bg(rgba(color::OVERLAY_35))
+                .child(
+                    Text::new(spec.value)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Secondary)
+                        .font_family("Consolas"),
+                )
+                .into_any_element(),
+        }
     };
-    content.child(body).into_any_element()
+    let content = content.child(body);
+    let mut block = div().flex().flex_col();
+    if spec.separator {
+        block = block.child(Divider::horizontal());
+    }
+    block.child(content).into_any_element()
 }

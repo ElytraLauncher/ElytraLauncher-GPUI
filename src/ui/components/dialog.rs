@@ -2,6 +2,10 @@
 
 use gpui_kit::*;
 
+use crate::ui::ds::button::Button as DsButton;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 /// 对话框内容描述：标题、主体、底部按钮行。
@@ -18,7 +22,7 @@ pub(crate) fn overlay(
     closing: bool,
     spec: DialogSpec,
     _window: &Window,
-    palette: &Palette,
+    _palette: &Palette,
     dismiss: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let separator = |top: bool| {
@@ -27,55 +31,59 @@ pub(crate) fn overlay(
             .left(px(spacing::N20))
             .right(px(spacing::N20))
             .h(px(1.))
-            .bg(rgba(palette.text_tertiary));
+            .child(Divider::horizontal());
         if top { line.top_0() } else { line.bottom_0() }
     };
     let card = div()
         .w(px(440.))
-        .bg(rgba(palette.surface_card))
         .rounded(px(radius::LG))
         .shadow_lg()
         .overflow_hidden()
-        .flex()
-        .flex_col()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            div()
-                .relative()
-                .flex_none()
-                .px(px(spacing::N20))
-                .pt(px(spacing::N16))
-                .pb(px(spacing::N14))
-                .child(separator(false))
+            Surface::card()
+                .w_full()
+                .rounded(px(radius::LG))
+                .border_0()
+                .flex()
+                .flex_col()
                 .child(
                     div()
-                        .text_size(px(font::XL))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgba(palette.brand))
-                        .child(spec.title),
+                        .relative()
+                        .flex_none()
+                        .px(px(spacing::N20))
+                        .pt(px(spacing::N16))
+                        .pb(px(spacing::N14))
+                        .child(separator(false))
+                        .child(
+                            Text::new(spec.title)
+                                .size(TextSize::Lg)
+                                .tone(TextTone::Brand)
+                                .weight(FontWeight::BOLD),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h(px(0.))
+                        .overflow_hidden()
+                        .px(px(spacing::N20))
+                        .py(px(spacing::N18))
+                        .child(spec.body),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .flex_none()
+                        .flex()
+                        .justify_end()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .px(px(spacing::N20))
+                        .py(px(spacing::N14))
+                        .child(separator(true))
+                        .children(spec.footer),
                 ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_h(px(0.))
-                .overflow_hidden()
-                .px(px(spacing::N20))
-                .py(px(spacing::N18))
-                .child(spec.body),
-        )
-        .child(
-            div()
-                .relative()
-                .flex_none()
-                .flex()
-                .justify_end()
-                .items_center()
-                .gap(px(spacing::N8))
-                .px(px(spacing::N20))
-                .py(px(spacing::N14))
-                .child(separator(true))
-                .children(spec.footer),
         );
     let card = card.with_animation(
         SharedString::from(if closing {
@@ -104,7 +112,7 @@ pub(crate) fn overlay(
                     .flex_col()
                     .items_center()
                     .justify_center()
-                    .bg(rgba(palette.overlay))
+                    .bg(rgba(color::OVERLAY_35))
                     .on_scroll(|_, _, cx| cx.stop_propagation())
                     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                         // 遮罩必须吃下事件：dismiss 后继续冒泡会点到下层页面。
@@ -128,49 +136,33 @@ pub(crate) fn overlay(
 
 pub(crate) fn cancel_button(
     label: impl Into<SharedString>,
-    palette: &Palette,
+    _palette: &Palette,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let hover = palette.surface_hover;
-    div()
-        .id("dialog-cancel")
-        .px(px(spacing::N14))
+    DsButton::new("dialog-cancel")
+        .secondary()
+        .label(label)
+        .h_auto()
         .py(px(spacing::N6))
+        .px(px(spacing::N14))
         .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(palette.border_strong))
-        .bg(rgba(color::TRANSPARENT))
         .text_size(px(font::BASE))
-        .text_color(rgba(palette.text_primary))
-        .cursor_pointer()
-        .hover(move |style| {
-            style
-                .bg(rgba(hover))
-                .border_color(rgba(palette.brand))
-                .text_color(rgba(palette.brand))
-        })
         .on_click(on_click)
-        .child(label.into())
         .into_any_element()
 }
 pub(crate) fn confirm_button(
     label: impl Into<SharedString>,
-    palette: &Palette,
+    _palette: &Palette,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    div()
-        .id("dialog-confirm")
-        .px(px(spacing::N14))
+    DsButton::new("dialog-confirm")
+        .primary()
+        .label(label)
+        .h_auto()
         .py(px(spacing::N6))
+        .px(px(spacing::N14))
         .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(palette.brand))
         .text_size(px(font::BASE))
-        .text_color(rgba(palette.text_inverse))
-        .bg(rgba(palette.brand))
-        .cursor_pointer()
-        .hover(|style| style.opacity(0.88))
         .on_click(on_click)
-        .child(label.into())
         .into_any_element()
 }

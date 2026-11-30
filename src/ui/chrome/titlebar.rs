@@ -3,11 +3,20 @@ use crate::app::{Nav, Shell};
 use crate::ui::components::nav::nav_alert_dot;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
+
+/// 标题栏坐在品牌色背景上，前景固定为白色系，不随正文色在明暗主题间翻转。
+const CHROME_FG: u32 = 0xFFFFFFFF;
+const CHROME_FG_DIM: u32 = 0xFFFFFFB3;
+const CHROME_HOVER: u32 = 0xFFFFFF24;
+const CHROME_ACTIVE: u32 = 0xFFFFFF38;
 
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -36,7 +45,7 @@ impl Shell {
             self.hoverable(
                 "titlebar-back",
                 HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.titlebar_hover)
+                    .bg(color::TRANSPARENT, CHROME_HOVER)
                     .radius(radius::SM),
                 cx,
             )
@@ -45,7 +54,7 @@ impl Shell {
             .gap(px(spacing::N6))
             .px(px(spacing::N10))
             .py(px(spacing::N4))
-            .text_color(rgba(self.palette.titlebar_fg_dim))
+            .text_color(rgba(CHROME_FG_DIM))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, _, cx| {
                 if theme_page {
@@ -62,22 +71,22 @@ impl Shell {
             }))
             .child(Icon::new(IconName::ArrowLeft).size(px(size::ICON_XL)))
             .child(
-                div()
+                Text::new(detail_title)
+                    .size(TextSize::Md)
+                    .weight(FontWeight::MEDIUM)
+                    .text_color(rgba(CHROME_FG_DIM))
                     .max_w(px(420.))
-                    .truncate()
-                    .text_size(px(font::MD))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(detail_title),
+                    .truncate(),
             )
             .into_any_element()
         } else {
-            div()
+            Surface::card()
                 .flex()
                 .items_center()
                 .px(px(spacing::N10))
                 .h(px(size::LOGO_H))
                 .rounded(px(radius::SM))
-                .bg(rgba(self.palette.logo_bg))
+                .border_color(rgba(color::TRANSPARENT))
                 .child(
                     div()
                         .flex()
@@ -86,24 +95,25 @@ impl Shell {
                         .child(
                             Icon::new(IconName::Feather)
                                 .size(px(size::LOGO_ICON))
-                                .text_color(rgba(self.palette.logo_fg)),
+                                .text_color(rgba(Tone::Brand.color(cx))),
                         )
                         .child(
-                            div()
+                            Text::new("Elytra")
+                                .tone(TextTone::Brand)
                                 .text_size(px(font::XXL))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgba(self.palette.logo_fg))
-                                .child("Elytra"),
+                                .weight(FontWeight::BOLD),
                         ),
                 )
                 .into_any_element()
         };
 
         let dark = self.effective_theme_mode() == ThemeMode::Dark;
+        let brand = Tone::Brand.color(cx);
+        // 标题栏以品牌色为底，暗色主题向左压暗、亮色主题向右提亮，保留原有的渐变层次。
         let (titlebar_from, titlebar_to) = if dark {
-            (self.palette.brand_dark, self.palette.brand)
+            (lerp_color(brand, 0x000000FF, 0.20), brand)
         } else {
-            (self.palette.brand, self.palette.brand_light)
+            (brand, lerp_color(brand, 0xFFFFFFFF, 0.28))
         };
         div()
             .flex()
@@ -187,20 +197,13 @@ impl Shell {
             HoverConfig::new()
                 .bg(
                     if active {
-                        self.palette.titlebar_active
+                        CHROME_ACTIVE
                     } else {
                         color::TRANSPARENT
                     },
-                    self.palette.titlebar_hover,
+                    CHROME_HOVER,
                 )
-                .fg(
-                    if active {
-                        self.palette.titlebar_fg
-                    } else {
-                        self.palette.titlebar_fg_dim
-                    },
-                    self.palette.titlebar_fg,
-                )
+                .fg(if active { CHROME_FG } else { CHROME_FG_DIM }, CHROME_FG)
                 .radius(radius::SM),
             cx,
         )
@@ -242,7 +245,7 @@ impl Shell {
             label
         })
         .child(if active_tasks > 0 {
-            div()
+            Surface::card()
                 .flex()
                 .items_center()
                 .justify_center()
@@ -250,11 +253,13 @@ impl Shell {
                 .h(px(16.))
                 .px(px(spacing::N4))
                 .rounded(px(radius::MD))
-                .bg(rgba((self.palette.titlebar_fg & 0xFFFFFF00) | 0xE6))
-                .text_size(px(font::XS))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgba(self.palette.brand_dark))
-                .child(active_tasks.to_string())
+                .border_color(rgba(color::TRANSPARENT))
+                .child(
+                    Text::new(active_tasks.to_string())
+                        .tone(TextTone::Brand)
+                        .size(TextSize::Xs)
+                        .weight(FontWeight::BOLD),
+                )
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -272,11 +277,7 @@ impl Shell {
             HoverConfig::new()
                 .bg(
                     color::TRANSPARENT,
-                    if close {
-                        self.palette.titlebar_active
-                    } else {
-                        self.palette.titlebar_hover
-                    },
+                    if close { CHROME_ACTIVE } else { CHROME_HOVER },
                 )
                 .radius(radius::SM),
             cx,
@@ -288,7 +289,7 @@ impl Shell {
         .rounded(px(radius::SM))
         .cursor_pointer()
         .text_size(px(font::BASE))
-        .text_color(rgba(self.palette.titlebar_fg_dim))
+        .text_color(rgba(CHROME_FG_DIM))
         .tip(if close {
             t!("common.tooltip.close")
         } else {
@@ -314,7 +315,7 @@ impl Shell {
         self.hoverable(
             "win-max",
             HoverConfig::new()
-                .bg(color::TRANSPARENT, self.palette.titlebar_hover)
+                .bg(color::TRANSPARENT, CHROME_HOVER)
                 .radius(radius::SM),
             cx,
         )
@@ -324,7 +325,7 @@ impl Shell {
         .size(px(size::WINDOW_CONTROL))
         .rounded(px(radius::SM))
         .cursor_pointer()
-        .text_color(rgba(self.palette.titlebar_fg_dim))
+        .text_color(rgba(CHROME_FG_DIM))
         .tip(if window.is_maximized() {
             t!("common.tooltip.restore")
         } else {
