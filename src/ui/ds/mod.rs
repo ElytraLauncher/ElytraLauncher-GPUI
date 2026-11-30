@@ -2,6 +2,7 @@
 
 pub(crate) mod button;
 pub(crate) mod collapsible;
+pub(crate) mod combobox;
 pub(crate) mod field;
 pub(crate) mod icon;
 pub(crate) mod input;

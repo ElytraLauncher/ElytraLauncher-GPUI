@@ -8,11 +8,12 @@ use crate::app::Shell;
 use crate::tools::command::{self, COMMANDS, CommandDef, CommandField, FieldKind, build};
 use crate::tools::give::{enchant_name, localized};
 use crate::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
-use crate::ui::components::combobox::{SearchOption, SearchSelect, search_select};
+use crate::ui::components::combobox::SearchOption;
 use crate::ui::components::controls;
 use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
 use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
+use crate::ui::ds::combobox::{Combobox, ComboboxOption};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -88,37 +89,29 @@ impl Shell {
             return div().into_any_element();
         };
         let id = format!("command-search-{key}");
-        let open = self.open_select.as_deref() == Some(id.as_str());
-        let closing = self.select_closing.as_deref() == Some(id.as_str());
         let selected = self.tools.command_selects.get(&key).cloned();
         let pick_key = key.clone();
-        let open_id = id.clone();
-        let close_id = id.clone();
-        let select = search_select(
-            self,
-            SearchSelect {
-                id: SharedString::from(id),
-                input: input.clone(),
-                open,
-                closing,
-                options,
-                selected,
-                allow_custom: field.kind == FieldKind::Search,
-                on_open: std::rc::Rc::new(move |this, cx| {
-                    this.toggle_select(SharedString::from(open_id.clone()), cx);
-                }),
-                on_close: std::rc::Rc::new(move |this, cx| {
-                    if this.open_select.as_deref() == Some(close_id.as_str()) {
-                        this.close_select(cx);
-                    }
-                }),
-                on_pick: std::rc::Rc::new(move |value, this, cx| {
-                    this.tools.command_selects.insert(pick_key.clone(), value);
-                    this.close_select(cx);
-                }),
-            },
-            cx,
-        );
+        let shell = cx.entity();
+        let options = options
+            .into_iter()
+            .map(|option| ComboboxOption::new(option.value, option.label, option.desc))
+            .collect();
+        let select = Combobox::new(
+            SharedString::from(id),
+            input,
+            options,
+            selected.map(Into::into),
+        )
+        .allow_custom(field.kind == FieldKind::Search)
+        .empty_label(t!("tools.search.empty").to_string())
+        .on_pick(move |value, _window, cx| {
+            shell.update(cx, |this, cx| {
+                this.tools
+                    .command_selects
+                    .insert(pick_key.clone(), value.to_string());
+                cx.notify();
+            });
+        });
         div()
             .flex_1()
             .min_w(px(0.))

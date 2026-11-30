@@ -197,44 +197,6 @@ impl Shell {
         .detach();
     }
 
-    /// 收起下拉：先标记 closing 播放收起动画，160ms 后真正移除。
-    pub(crate) fn close_select(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.open_select.take() else {
-            return;
-        };
-        self.select_closing = Some(id.clone());
-        self.open_select = None;
-        self.popup_closed(PopupId::Select(id.clone()));
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(160))
-                .await;
-            this.update(cx, |this, cx| {
-                if this.select_closing.as_ref() == Some(&id) {
-                    this.select_closing = None;
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// 点击触发器：已展开则收起，否则打开。
-    pub(crate) fn toggle_select(&mut self, id: SharedString, cx: &mut Context<Self>) {
-        if self.open_select.as_ref() == Some(&id) {
-            self.close_select(cx);
-            return;
-        }
-        if !self.open_popup(PopupId::Select(id.clone()), cx) {
-            return;
-        }
-        self.select_closing = None;
-        self.open_select = Some(id);
-        cx.notify();
-    }
-
     /// 启动当前实例（离线账号 + 本地已装配版本）。
     pub(crate) fn close_all_menus(&mut self, cx: &mut Context<Self>) {
         self.close_all_transient_popups(cx);
