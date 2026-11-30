@@ -100,7 +100,7 @@ impl Shell {
                     let menu_path = menu_path.clone();
                     shell.update(cx, |this, cx| {
                         if open {
-                            this.close_all_transient_popups(cx);
+                            this.close_other_transient_popups(cx);
                             this.dir_menu_target = Some(menu_path.clone());
                             this.dir_menu_open = true;
                         } else if this.dir_menu_target.as_deref() == Some(menu_path.as_str()) {
@@ -125,6 +125,11 @@ impl Shell {
                     on_menu_open_change: Some(on_menu_open_change),
                 },
                 cx.listener(move |this, _, _, cx| {
+                    if this.dir_menu_open
+                        && this.dir_menu_target.as_deref() == Some(select_path.as_str())
+                    {
+                        return;
+                    }
                     this.dir_error = None;
                     if !active {
                         this.set_game_dir(std::path::PathBuf::from(select_path.clone()));

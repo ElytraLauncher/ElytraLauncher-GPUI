@@ -290,6 +290,7 @@ impl RenderOnce for Menu {
             .offset(px(spacing::N4))
             .open(open)
             .track_focus(&trigger_focus)
+            .open_fade(false)
             .on_open_change(motion_handler)
             .content(content)
     }

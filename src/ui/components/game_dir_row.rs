@@ -7,7 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::ds::surface::{hover_row, selectable_card};
+use crate::ui::ds::surface::selectable_card;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
@@ -36,7 +36,6 @@ pub(crate) fn game_dir_row(
     let row = if spec.menu_open { card.flat() } else { card };
     let row = row
         .border_0()
-        .relative()
         .flex()
         .items_center()
         .gap(px(spacing::N8))
@@ -68,30 +67,26 @@ pub(crate) fn game_dir_row(
                 ),
         );
 
-    if hovered || spec.menu_open {
-        let menu_id = SharedString::from(format!("{}-menu", spec.id));
-        let trigger = hover_row(menu_id.clone(), cx)
-            .flex_none()
-            .size(px(size::ICON_BOX_MD))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::SM))
-            .cursor_pointer()
-            .on_click(|_, _, cx| cx.stop_propagation())
-            .child(
-                Icon::new(IconName::Ellipsis)
-                    .size(px(size::ICON_SM))
-                    .tone(TextTone::Tertiary),
-            );
+    let menu_id = SharedString::from(format!("{}-menu", spec.id));
+    let trigger = div()
+        .id(SharedString::from(format!("{}-menu-trigger", spec.id)))
+        .flex_none()
+        .size(px(size::ICON_BOX_MD))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(radius::SM))
+        .cursor_pointer()
+        .opacity(if hovered || spec.menu_open { 1.0 } else { 0.0 })
+        .child(
+            Icon::new(IconName::Ellipsis)
+                .size(px(size::ICON_SM))
+                .tone(TextTone::Tertiary),
+        );
 
-        let mut menu = Menu::new(menu_id, trigger, spec.menu_items).open(spec.menu_open);
-        if let Some(handler) = spec.on_menu_open_change {
-            menu = menu.on_open_change(move |open, window, cx| handler(open, window, cx));
-        }
-        row.child(menu)
-    } else {
-        row
+    let mut menu = Menu::new(menu_id, trigger, spec.menu_items).open(spec.menu_open);
+    if let Some(handler) = spec.on_menu_open_change {
+        menu = menu.on_open_change(move |open, window, cx| handler(open, window, cx));
     }
-    .into_any_element()
+    row.child(menu).into_any_element()
 }

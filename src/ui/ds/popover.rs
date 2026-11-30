@@ -46,6 +46,7 @@ pub(crate) struct Popover {
     anchor: Anchor,
     offset: Pixels,
     track_focus: Option<FocusHandle>,
+    open_fade: bool,
     trigger: AnyElement,
     content: Option<ContentBuilder>,
 }
@@ -59,6 +60,7 @@ impl Popover {
             anchor: Anchor::TopLeft,
             offset: px(0.),
             track_focus: None,
+            open_fade: true,
             trigger: trigger.into_any_element(),
             content: None,
         }
@@ -84,6 +86,11 @@ impl Popover {
 
     pub(crate) fn offset(mut self, offset: Pixels) -> Self {
         self.offset = offset;
+        self
+    }
+
+    pub(crate) fn open_fade(mut self, enabled: bool) -> Self {
+        self.open_fade = enabled;
         self
     }
 
@@ -163,7 +170,6 @@ impl RenderOnce for Popover {
             let snapshot = state.read(cx);
             (snapshot.open, snapshot.closing, snapshot.requested)
         };
-
         if requested != was_requested {
             state.update(cx, |state, cx| {
                 state.requested = requested;
@@ -184,11 +190,17 @@ impl RenderOnce for Popover {
         let closing = snapshot.closing;
         let generation = snapshot.generation;
         let content = self.content;
+        let _ = generation;
         let animation_id = (
             self.id.clone(),
-            SharedString::from(format!("motion-{generation}-{closing}")),
+            SharedString::from(if closing {
+                "motion-close"
+            } else {
+                "motion-open"
+            }),
         );
         let handler = self.on_open_change.clone();
+        let open_fade = self.open_fade;
         let state_for_base = state.clone();
 
         let mut popover = BasePopover::new((self.id.clone(), "popover"))
@@ -200,14 +212,18 @@ impl RenderOnce for Popover {
             })
             .on_open_change(move |open, window, cx| {
                 if *open {
-                    state_for_base.update(cx, |state, cx| {
+                    let changed = state_for_base.update(cx, |state, cx| {
+                        if state.open && !state.closing && state.requested {
+                            return false;
+                        }
                         state.open = true;
                         state.closing = false;
                         state.requested = true;
                         state.generation += 1;
                         cx.notify();
+                        true
                     });
-                    if let Some(handler) = handler.as_ref() {
+                    if changed && let Some(handler) = handler.as_ref() {
                         handler(true, window, cx);
                     }
                 } else {
@@ -220,7 +236,11 @@ impl RenderOnce for Popover {
         if let Some(content) = content {
             popover = popover.content(move |_, window, cx| {
                 let content = content(window, cx);
-                div().child(content).with_animation(
+                let body = div().child(content);
+                if !closing && !open_fade {
+                    return body.into_any_element();
+                }
+                body.with_animation(
                     animation_id,
                     Animation::new(motion::FAST).with_easing(motion::ease),
                     move |el, delta| {
@@ -231,6 +251,7 @@ impl RenderOnce for Popover {
                         }
                     },
                 )
+                .into_any_element()
             });
         }
         popover
