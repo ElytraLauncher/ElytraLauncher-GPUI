@@ -9,7 +9,7 @@ use gpui_kit::*;
 
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::scroll::ScrollableElement as _;
-use crate::ui::theme::{ElytraTheme, font, radius, size, spacing};
+use crate::ui::theme::{ElytraTheme, color, font, radius, size, spacing};
 
 #[derive(Clone)]
 pub(crate) struct SelectOption {
@@ -256,6 +256,7 @@ impl RenderOnce for Select {
                 let highlighted = state.read(cx).highlight;
                 let rows = options.iter().enumerate().map(|(index, option)| {
                     let is_selected = selected == Some(index);
+                    let active = is_selected || index == highlighted;
                     let move_state = state.clone();
                     let click_state = state.clone();
                     let on_select = on_select.clone();
@@ -270,11 +271,16 @@ impl RenderOnce for Select {
                         .justify_between()
                         .gap(px(spacing::N8))
                         .px(px(spacing::N10))
-                        .py(px(spacing::N6))
-                        .rounded(px(radius::XS))
+                        .py(px(spacing::N8))
+                        .rounded(px(radius::SM))
                         .cursor_pointer()
-                        .when(index == highlighted, |el| {
-                            el.bg(rgba(palette.surface_hover))
+                        .bg(rgba(if active {
+                            palette.brand_bg
+                        } else {
+                            color::TRANSPARENT
+                        }))
+                        .when(!active, |el| {
+                            el.hover(move |style| style.bg(rgba(palette.surface_hover)))
                         })
                         .on_mouse_move(move |_, _, cx| {
                             let changed = move_state.update(cx, |state, cx| {
@@ -305,12 +311,29 @@ impl RenderOnce for Select {
                                 .flex()
                                 .flex_col()
                                 .min_w(px(0.0))
-                                .child(label)
+                                .child(
+                                    div()
+                                        .text_size(px(font::BASE))
+                                        .font_weight(if is_selected {
+                                            FontWeight::SEMIBOLD
+                                        } else {
+                                            FontWeight::NORMAL
+                                        })
+                                        .text_color(rgba(if active {
+                                            palette.brand
+                                        } else {
+                                            palette.text_primary
+                                        }))
+                                        .truncate()
+                                        .child(label),
+                                )
                                 .when_some(desc, |el, desc| {
                                     el.child(
                                         div()
                                             .text_size(px(font::XS))
+                                            .line_height(relative(font::LH_TIGHT))
                                             .text_color(rgba(palette.text_tertiary))
+                                            .truncate()
                                             .child(desc),
                                     )
                                 }),
