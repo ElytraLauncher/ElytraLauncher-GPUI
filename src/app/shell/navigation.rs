@@ -83,7 +83,6 @@ impl Shell {
         if self.active == Nav::InstanceManage && self.instance_detail {
             self.instance_detail = false;
             self.active = Nav::Launch;
-            self.hover_states.clear();
             self.refresh_launch_items_with_details(cx);
             cx.notify();
             return;

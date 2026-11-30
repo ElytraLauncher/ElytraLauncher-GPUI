@@ -21,7 +21,6 @@ use crate::ui::components::button::{
 };
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::components::tooltip::TooltipExt;
-use crate::ui::motion::HoverConfig;
 use crate::ui::pages::settings::SettingsTab;
 use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
@@ -929,38 +928,28 @@ impl Shell {
                     .into_any_element()
             }
         };
-        let trigger = self
-            .hoverable(
-                "offline-history",
-                HoverConfig::new()
-                    .fg(
-                        if self.accounts.offline_open {
-                            Tone::Brand.color(cx)
-                        } else {
-                            Tone::Neutral.color(cx)
-                        },
-                        Tone::Brand.color(cx),
-                    )
-                    .radius(radius::SM),
-                cx,
-            )
-            .tip(t!("launch.auth.history"))
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(size::ICON_BOX_MD))
-            .flex_none()
-            .rounded(px(radius::SM))
-            .cursor_pointer()
-            .child(
-                div()
-                    .size(px(size::ICON_BOX))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(chevron),
-            )
-            .into_any_element();
+        let trigger = hover::root(
+            "offline-history",
+            HoverStyle::icon_neutral(self.accounts.offline_open, cx),
+            cx,
+        )
+        .tip(t!("launch.auth.history"))
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(size::ICON_BOX_MD))
+        .flex_none()
+        .rounded(px(radius::SM))
+        .cursor_pointer()
+        .child(
+            div()
+                .size(px(size::ICON_BOX))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(chevron),
+        )
+        .into_any_element();
         AnimatedPopover::new(SharedString::from("offline-history-pop"), trigger)
             .anchor(Anchor::TopRight)
             .offset(px(spacing::N4))

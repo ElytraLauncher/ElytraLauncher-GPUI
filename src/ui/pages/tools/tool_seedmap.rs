@@ -266,7 +266,7 @@ impl Shell {
                                     .rounded_full()
                                     .bg(rgba(structure_color(&kind)))
                                     .border_1()
-                                    .border_color(rgba(0x0A0E12BF))
+                                    .border_color(rgba(color::OVERLAY_35))
                                     .into_any_element()
                             },
                         )

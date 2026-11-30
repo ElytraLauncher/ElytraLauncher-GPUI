@@ -376,7 +376,6 @@ impl Shell {
             this.refresh_detail_items();
             this.load_instance_file_details(&setup_version_id, "mods", false, cx);
             this.instance_detail = true;
-            this.hover_states.clear();
             cx.notify();
         }));
         let delete = icon_action(
@@ -421,7 +420,6 @@ impl Shell {
                 this.refresh_launch_items();
                 this.active = Nav::Launch;
                 this.instance_detail = false;
-                this.hover_states.clear();
                 cx.notify();
             }))),
             cx,

@@ -178,7 +178,6 @@ impl Shell {
             .vd_dir_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.install.vd_error = None;
-        self.hover_states.clear();
         cx.notify();
     }
 
@@ -351,7 +350,6 @@ impl Shell {
         self.install.vd_loader_closing = None;
         self.install.vd_loader_loading = std::array::from_fn(|_| false);
         self.install.vd_error = None;
-        self.hover_states.clear();
         self.update_vd_dir_name(window, cx);
         for index in 0..5 {
             self.fetch_vd_loader(index, cx);

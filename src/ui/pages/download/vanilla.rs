@@ -386,7 +386,6 @@ impl Shell {
                     .tooltip(t!("common.back"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.install.vd_selected = None;
-                        this.hover_states.clear();
                         cx.notify();
                     })),
             )

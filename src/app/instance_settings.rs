@@ -66,7 +66,6 @@ impl Shell {
             }
             DetailTab::Misc | DetailTab::Export => {}
         }
-        self.hover_states.clear();
         cx.notify();
     }
 

@@ -1,6 +1,7 @@
 //! 皮肤衣柜页：左侧 3D 舞台，右侧皮肤 / 披风衣柜（对齐 Tauri SkinStudio）。
 
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
@@ -23,7 +24,6 @@ use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::feedback::loading_line;
 use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::components::tooltip::TooltipExt;
-use crate::ui::motion::HoverConfig;
 use crate::ui::skin::avatar::head_from_base64;
 use crate::ui::theme::*;
 
@@ -696,10 +696,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let hover_id = SharedString::from(format!("studio-card-{key}"));
-        let hovered = self
-            .hover_states
-            .get(&hover_id)
-            .is_some_and(|state| state.hovered);
+        let (hovered, _) = hover::status(hover_id.clone(), cx);
         let thumb_key = self.skin.studio.thumb_key(skin, slim);
         let thumb = self.skin.studio.thumbnails.get(&thumb_key).cloned();
         let fallback = (!skin.is_empty()).then(|| head_from_base64(skin)).flatten();
@@ -759,8 +756,7 @@ impl Shell {
                     Tag::tone(model_label, TagTone::Neutral)
                 }),
         );
-        let mut card = self
-            .hoverable(hover_id, HoverConfig::new(), cx)
+        let mut card = hover::root(hover_id, HoverStyle::row(cx), cx)
             .w_full()
             .h(px(STUDIO_CARD_H))
             .cursor_pointer()

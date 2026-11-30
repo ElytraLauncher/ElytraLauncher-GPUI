@@ -1,6 +1,6 @@
 use crate::ui::ds::button::Button as DsButton;
 use crate::ui::ds::divider::Divider;
-use crate::ui::ds::hover::HoverRoot;
+use crate::ui::ds::hover::{self, HoverRoot};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
@@ -219,11 +219,7 @@ impl Shell {
             let active = self.detail_tab == tab;
             let tab_id = tab as u8;
             let id = SharedString::from(format!("settings-nav-{tab_id}"));
-            let hovered = self
-                .hover_states
-                .get(&id)
-                .map(|state| state.hovered)
-                .unwrap_or(false);
+            let (hovered, _) = hover::status(id.clone(), cx);
             let refreshable = matches!(
                 tab,
                 DetailTab::Mods
@@ -342,7 +338,6 @@ impl Shell {
         self.load_instance_file_details(version_id, "mods", false, cx);
         self.instance_detail = true;
         self.active = Nav::InstanceManage;
-        self.hover_states.clear();
         cx.notify();
     }
 
@@ -573,10 +568,7 @@ impl Shell {
                             .into_any_element(),
                     };
                     let row_id = SharedString::from(format!("detail-world-{}", world.name));
-                    let hovered = self
-                        .hover_states
-                        .get(&row_id)
-                        .is_some_and(|state| state.hovered);
+                    let (hovered, _) = hover::status(row_id.clone(), cx_ref);
                     let preview_root = self
                         .game_dir
                         .join("versions")

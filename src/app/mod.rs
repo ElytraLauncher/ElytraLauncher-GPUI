@@ -13,7 +13,6 @@ use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
 use crate::ui::components::toast::toast_stack;
 use crate::ui::ds::input::{InputEvent, InputState, TextareaState};
 use crate::ui::ds::slider::{SliderEvent, SliderState};
-use crate::ui::motion::HoverState;
 use crate::ui::skin::skin3d::render_skin_preview_animated;
 use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
 use elytra_domain::game::version::upgrade::InstanceUpgradeInfo;
@@ -397,7 +396,6 @@ pub(crate) struct Shell {
     pub(crate) chevron_key: u64,
     /// 窗口角半径：Server 装饰（Windows）为 0，由系统裁切；Client 装饰（Linux）跟随主题。
     pub(crate) window_corners: Corners<Pixels>,
-    pub(crate) hover_states: HashMap<SharedString, HoverState>,
     pub(crate) settings: Settings,
     pub(crate) jdk_list: Vec<JdkInfo>,
     pub(crate) jdk_loading: bool,

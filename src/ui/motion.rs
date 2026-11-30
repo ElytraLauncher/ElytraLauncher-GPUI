@@ -1,5 +1,4 @@
-//! 交互原语：hover / focus / 过渡的统一封装。
-//! GPUI 没有 CSS transition，所有补间都由状态表 + 帧动画显式驱动。
+//! 页面/标签过渡原语：opacity / offset 由状态表 + 帧动画显式驱动。
 
 use std::time::Duration;
 
@@ -8,76 +7,7 @@ use gpui_kit::*;
 use crate::app::Shell;
 use crate::ui::theme::*;
 
-#[derive(Clone, Copy, Default)]
-pub(crate) struct HoverState {
-    pub hovered: bool,
-    pub key: u64,
-}
-
-/// hover 外观配置：背景与边框各自支持常态/hover 两组颜色。
-pub(crate) struct HoverConfig {
-    pub fg: Option<(u32, u32)>,
-    pub radius: f32,
-}
-
-impl HoverConfig {
-    pub fn new() -> Self {
-        Self {
-            fg: None,
-            radius: 0.0,
-        }
-    }
-
-    pub fn fg(mut self, base: u32, hover: u32) -> Self {
-        self.fg = Some((base, hover));
-        self
-    }
-
-    pub fn radius(mut self, radius: f32) -> Self {
-        self.radius = radius;
-        self
-    }
-}
-
-impl Default for HoverConfig {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Shell {
-    /// 带 hover 背景/边框过渡的容器；调用方在其后继续 `.child(...)`。
-    pub(crate) fn hoverable(
-        &self,
-        id: impl Into<SharedString>,
-        config: HoverConfig,
-        cx: &Context<Self>,
-    ) -> Stateful<Div> {
-        let id = id.into();
-        let state = self.hover_states.get(&id).copied().unwrap_or_default();
-        let hovered = state.hovered;
-        let event_id = id.clone();
-
-        let mut root =
-            div()
-                .relative()
-                .id(id)
-                .on_hover(cx.listener(move |this, is_hovered: &bool, _, cx| {
-                    let entry = this.hover_states.entry(event_id.clone()).or_default();
-                    if entry.hovered != *is_hovered {
-                        entry.hovered = *is_hovered;
-                        entry.key += 1;
-                        cx.notify();
-                    }
-                }));
-
-        if let Some((base, hover)) = config.fg {
-            root = root.text_color(rgba(if hovered { hover } else { base }));
-        }
-
-        root
-    }
-
     /// 页面/标签切换：淡入并上移 6px，避免内容硬切。
     /// 动画直接作用在被传入元素上，不额外插入布局节点。
     pub(crate) fn switch_in(
