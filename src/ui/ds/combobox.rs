@@ -3,11 +3,12 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{ElementExt as _, Popover, PopoverState, Selectable};
+use gpui_kit::base::{ElementExt as _, Selectable};
 use gpui_kit::*;
 
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::{Input, InputState};
+use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement as _;
 use crate::ui::theme::{ElytraTheme, color, font, radius, size, spacing};
 
@@ -174,7 +175,6 @@ impl RenderOnce for Combobox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
         let parent_view = window.current_view();
-        let popover_id = (self.id.clone(), "popover");
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| ComboboxState {
             open: false,
             highlight: 0,
@@ -272,7 +272,7 @@ impl RenderOnce for Combobox {
             let selected = selected.clone();
             let on_pick = on_pick.clone();
             let id = self.id.clone();
-            move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
+            move |_: &mut Window, cx: &mut App| {
                 let indices = filtered_indices(
                     &options,
                     input.read(cx).value().as_ref(),
@@ -402,6 +402,7 @@ impl RenderOnce for Combobox {
                     .bg(rgba(palette.surface_card))
                     .shadow_lg()
                     .child(list)
+                    .into_any_element()
             }
         };
 
@@ -423,28 +424,29 @@ impl RenderOnce for Combobox {
                 )
                 .is_empty());
 
-        Popover::new(popover_id)
+        let motion_handler = {
+            let state = state.clone();
+            let input = input.clone();
+            move |open, window: &mut Window, cx: &mut App| {
+                if open {
+                    input.update(cx, |state, cx| state.select_all(window, cx));
+                }
+                state.update(cx, |state, cx| {
+                    state.open = open;
+                    if open {
+                        state.highlight = 0;
+                    }
+                    cx.notify();
+                });
+            }
+        };
+
+        AnimatedPopover::new(self.id.clone(), trigger)
             .anchor(Anchor::TopLeft)
             .offset(px(spacing::N4))
             .open(show)
             .track_focus(&input_focus)
-            .trigger(trigger)
-            .on_open_change({
-                let state = state.clone();
-                let input = input.clone();
-                move |open, window, cx| {
-                    if *open {
-                        input.update(cx, |state, cx| state.select_all(window, cx));
-                    }
-                    state.update(cx, |state, cx| {
-                        state.open = *open;
-                        if *open {
-                            state.highlight = 0;
-                        }
-                        cx.notify();
-                    });
-                }
-            })
+            .on_open_change(motion_handler)
             .content(content)
     }
 }

@@ -1,9 +1,9 @@
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::Input;
+use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{Popover, Selectable};
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -18,27 +18,6 @@ use crate::ui::motion::HoverConfig;
 use crate::ui::pages::settings::SettingsTab;
 use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
-
-#[derive(IntoElement)]
-struct AccountTrigger {
-    child: AnyElement,
-}
-
-impl Selectable for AccountTrigger {
-    fn selected(self, _: bool) -> Self {
-        self
-    }
-
-    fn is_selected(&self) -> bool {
-        false
-    }
-}
-
-impl RenderOnce for AccountTrigger {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.child
-    }
-}
 
 fn account_menu_surface(
     palette: Palette,
@@ -435,6 +414,7 @@ impl Shell {
                 .rounded(px(radius::SM))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    this.accounts.menus_closing = true;
                     this.switch_ms_account(switch_id.clone(), cx);
                 }))
                 .child(head.map_or_else(
@@ -507,6 +487,7 @@ impl Shell {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
+                        this.accounts.menus_closing = true;
                         this.remove_ms_account_uuid(delete_id.clone(), cx);
                     }))
                     .child(Icon::new(IconName::X).size(px(size::ICON_XS))),
@@ -518,6 +499,7 @@ impl Shell {
             menu_item("ms-account-new", t!("launch.auth.loginNew").to_string(), cx)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.accounts.accounts_open = false;
+                    this.accounts.menus_closing = true;
                     this.start_ms_login(cx);
                 }))
                 .into_any_element(),
@@ -531,6 +513,7 @@ impl Shell {
             )
             .on_click(cx.listener(|this, _, _, cx| {
                 this.accounts.edit_open = false;
+                this.accounts.menus_closing = true;
                 cx.open_url("https://account.live.com/password/change");
                 cx.notify();
             }))
@@ -538,6 +521,7 @@ impl Shell {
             menu_item("ms-edit-name", t!("launch.auth.changeName").to_string(), cx)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.accounts.edit_open = false;
+                    this.accounts.menus_closing = true;
                     cx.open_url("https://www.minecraft.net/msa");
                     cx.notify();
                 }))
@@ -587,6 +571,7 @@ impl Shell {
                     .rounded(px(radius::SM))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.accounts.menus_closing = true;
                         this.switch_external_role(role_id.clone(), role_name.clone(), cx);
                     }))
                     .child(role_head.map_or_else(
@@ -659,7 +644,8 @@ impl Shell {
         let actions_visible = self.accounts.user_hovered
             || self.accounts.accounts_open
             || self.accounts.edit_open
-            || self.accounts.ext_roles_open;
+            || self.accounts.ext_roles_open
+            || self.accounts.menus_closing;
         let actions: AnyElement = if !has_actions {
             div().into_any_element()
         } else if !actions_visible {
@@ -672,62 +658,56 @@ impl Shell {
                 .gap(px(spacing::N8))
                 .child({
                     let shell = cx.entity();
-                    Popover::new(SharedString::from("ms-accounts-menu"))
-                        .anchor(Anchor::TopLeft)
-                        .offset(px(spacing::N4))
-                        .open(self.accounts.accounts_open)
-                        .on_open_change(move |open, _, cx| {
-                            let open = *open;
-                            shell.update(cx, |this, cx| {
-                                if open {
-                                    this.accounts.ms_accounts =
-                                        elytra_domain::auth::model::read_all();
-                                    this.accounts.ms_account =
-                                        this.accounts.ms_accounts.last().cloned();
-                                    this.accounts.edit_open = false;
-                                    this.accounts.ext_roles_open = false;
-                                    this.accounts.accounts_open = true;
-                                    this.ensure_account_heads(cx);
-                                } else {
-                                    this.accounts.accounts_open = false;
-                                }
-                                cx.notify();
-                            });
-                        })
-                        .trigger(AccountTrigger {
-                            child: action_icon("ms-accounts", IconName::Users, cx)
-                                .tip(t!("launch.auth.accountList"))
-                                .into_any_element(),
-                        })
-                        .content(move |_, _, _| {
-                            account_menu_surface(palette, account_rows, 234., 220.)
-                        })
+                    AnimatedPopover::new(
+                        SharedString::from("ms-accounts-menu"),
+                        action_icon("ms-accounts", IconName::Users, cx)
+                            .tip(t!("launch.auth.accountList")),
+                    )
+                    .anchor(Anchor::TopLeft)
+                    .offset(px(spacing::N4))
+                    .open(self.accounts.accounts_open)
+                    .on_open_change(move |open, _, cx| {
+                        shell.update(cx, |this, cx| {
+                            if open {
+                                this.accounts.ms_accounts = elytra_domain::auth::model::read_all();
+                                this.accounts.ms_account =
+                                    this.accounts.ms_accounts.last().cloned();
+                                this.accounts.edit_open = false;
+                                this.accounts.ext_roles_open = false;
+                                this.accounts.accounts_open = true;
+                                this.ensure_account_heads(cx);
+                            } else {
+                                this.accounts.accounts_open = false;
+                                this.accounts.menus_closing = false;
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .content(move |_, _| account_menu_surface(palette, account_rows, 234., 220.))
                 })
                 .child({
                     let shell = cx.entity();
-                    Popover::new(SharedString::from("ms-edit-menu"))
-                        .anchor(Anchor::TopLeft)
-                        .offset(px(spacing::N4))
-                        .open(self.accounts.edit_open)
-                        .on_open_change(move |open, _, cx| {
-                            let open = *open;
-                            shell.update(cx, |this, cx| {
-                                this.accounts.edit_open = open;
-                                if open {
-                                    this.accounts.accounts_open = false;
-                                    this.accounts.ext_roles_open = false;
-                                }
-                                cx.notify();
-                            });
-                        })
-                        .trigger(AccountTrigger {
-                            child: action_icon("ms-edit", IconName::Pencil, cx)
-                                .tip(t!("launch.auth.editInfo"))
-                                .into_any_element(),
-                        })
-                        .content(move |_, _, _| {
-                            account_menu_surface(palette, edit_rows, 180., 320.)
-                        })
+                    AnimatedPopover::new(
+                        SharedString::from("ms-edit-menu"),
+                        action_icon("ms-edit", IconName::Pencil, cx)
+                            .tip(t!("launch.auth.editInfo")),
+                    )
+                    .anchor(Anchor::TopLeft)
+                    .offset(px(spacing::N4))
+                    .open(self.accounts.edit_open)
+                    .on_open_change(move |open, _, cx| {
+                        shell.update(cx, |this, cx| {
+                            this.accounts.edit_open = open;
+                            if open {
+                                this.accounts.accounts_open = false;
+                                this.accounts.ext_roles_open = false;
+                            } else {
+                                this.accounts.menus_closing = false;
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .content(move |_, _| account_menu_surface(palette, edit_rows, 180., 320.))
                 })
                 .child(
                     action_icon("ms-logout", IconName::LogOut, cx)
@@ -743,36 +723,34 @@ impl Shell {
                 .gap(px(spacing::N8))
                 .child({
                     let shell = cx.entity();
-                    Popover::new(SharedString::from("ext-roles-menu"))
-                        .anchor(Anchor::TopLeft)
-                        .offset(px(spacing::N4))
-                        .open(self.accounts.ext_roles_open)
-                        .on_open_change(move |open, _, cx| {
-                            let open = *open;
-                            shell.update(cx, |this, cx| {
-                                this.accounts.ext_roles_open = open;
-                                if open {
-                                    this.accounts.accounts_open = false;
-                                    this.accounts.edit_open = false;
-                                    this.ensure_external_role_heads(cx);
-                                    this.refresh_external_account(cx);
-                                }
-                                cx.notify();
-                            });
-                        })
-                        .trigger(AccountTrigger {
-                            child: action_icon("ext-roles", IconName::RotateCcw, cx)
-                                .tip(t!("launch.auth.switchRole"))
-                                .opacity(if self.accounts.external_busy {
-                                    0.5
-                                } else {
-                                    1.0
-                                })
-                                .into_any_element(),
-                        })
-                        .content(move |_, _, _| {
-                            account_menu_surface(palette, role_rows, 210., 260.)
-                        })
+                    AnimatedPopover::new(
+                        SharedString::from("ext-roles-menu"),
+                        action_icon("ext-roles", IconName::RotateCcw, cx)
+                            .tip(t!("launch.auth.switchRole"))
+                            .opacity(if self.accounts.external_busy {
+                                0.5
+                            } else {
+                                1.0
+                            }),
+                    )
+                    .anchor(Anchor::TopLeft)
+                    .offset(px(spacing::N4))
+                    .open(self.accounts.ext_roles_open)
+                    .on_open_change(move |open, _, cx| {
+                        shell.update(cx, |this, cx| {
+                            this.accounts.ext_roles_open = open;
+                            if open {
+                                this.accounts.accounts_open = false;
+                                this.accounts.edit_open = false;
+                                this.ensure_external_role_heads(cx);
+                                this.refresh_external_account(cx);
+                            } else {
+                                this.accounts.menus_closing = false;
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .content(move |_, _| account_menu_surface(palette, role_rows, 210., 260.))
                 })
                 .child(
                     action_icon("ext-refresh", IconName::RefreshCw, cx)
@@ -1000,46 +978,43 @@ impl Shell {
                     .into_any_element()
             }
         };
-        let trigger = AccountTrigger {
-            child: self
-                .hoverable(
-                    "offline-history",
-                    HoverConfig::new()
-                        .fg(
-                            if self.accounts.offline_open {
-                                self.palette.brand
-                            } else {
-                                self.palette.text_tertiary
-                            },
-                            self.palette.brand,
-                        )
-                        .radius(radius::SM),
-                    cx,
-                )
-                .tip(t!("launch.auth.history"))
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(size::ICON_BOX_MD))
-                .flex_none()
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .child(
-                    div()
-                        .size(px(size::ICON_BOX))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(chevron),
-                )
-                .into_any_element(),
-        };
-        Popover::new(SharedString::from("offline-history-pop"))
+        let trigger = self
+            .hoverable(
+                "offline-history",
+                HoverConfig::new()
+                    .fg(
+                        if self.accounts.offline_open {
+                            self.palette.brand
+                        } else {
+                            self.palette.text_tertiary
+                        },
+                        self.palette.brand,
+                    )
+                    .radius(radius::SM),
+                cx,
+            )
+            .tip(t!("launch.auth.history"))
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(size::ICON_BOX_MD))
+            .flex_none()
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .child(
+                div()
+                    .size(px(size::ICON_BOX))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(chevron),
+            )
+            .into_any_element();
+        AnimatedPopover::new(SharedString::from("offline-history-pop"), trigger)
             .anchor(Anchor::TopRight)
             .offset(px(spacing::N4))
             .open(open)
             .on_open_change(move |open, _, cx| {
-                let open = *open;
                 shell.update(cx, |this, cx| {
                     if open {
                         this.close_all_transient_popups(cx);
@@ -1052,8 +1027,7 @@ impl Shell {
                     cx.notify();
                 });
             })
-            .trigger(trigger)
-            .content(move |_, _, _| {
+            .content(move |_, _| {
                 div()
                     .w(px(size::INPUT_ROW_W))
                     .max_h(px(320.))
@@ -1074,6 +1048,7 @@ impl Shell {
                             .p(px(spacing::N2))
                             .children(rows),
                     )
+                    .into_any_element()
             })
             .into_any_element()
     }

@@ -3,11 +3,12 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{ElementExt as _, Popover, PopoverState, Selectable};
+use gpui_kit::base::{ElementExt as _, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement as _;
 use crate::ui::theme::{ElytraTheme, color, font, radius, size, spacing};
 
@@ -166,7 +167,6 @@ impl RenderOnce for Select {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
         let parent_view = window.current_view();
-        let popover_id = (self.id.clone(), "popover");
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| SelectState {
             open: false,
             highlight: self.selected.unwrap_or(0),
@@ -252,7 +252,7 @@ impl RenderOnce for Select {
             let state = state.clone();
             let width = width.clone();
             let id = self.id.clone();
-            move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
+            move |_: &mut Window, cx: &mut App| {
                 let highlighted = state.read(cx).highlight;
                 let rows = options.iter().enumerate().map(|(index, option)| {
                     let is_selected = selected == Some(index);
@@ -366,6 +366,7 @@ impl RenderOnce for Select {
                     .bg(rgba(palette.surface_card))
                     .shadow_lg()
                     .child(list)
+                    .into_any_element()
             }
         };
 
@@ -379,24 +380,25 @@ impl RenderOnce for Select {
             on_key: Rc::new(key_handler),
         };
 
-        Popover::new(popover_id)
+        let motion_handler = {
+            let state = state.clone();
+            move |open, _window: &mut Window, cx: &mut App| {
+                state.update(cx, |state, cx| {
+                    state.open = open;
+                    if open {
+                        state.highlight = selected.unwrap_or(0);
+                    }
+                    cx.notify();
+                });
+            }
+        };
+
+        AnimatedPopover::new(self.id.clone(), trigger)
             .anchor(Anchor::TopLeft)
             .offset(px(spacing::N4))
             .open(open)
             .track_focus(&trigger_focus)
-            .trigger(trigger)
-            .on_open_change({
-                let state = state.clone();
-                move |open, _, cx| {
-                    state.update(cx, |state, cx| {
-                        state.open = *open;
-                        if *open {
-                            state.highlight = selected.unwrap_or(0);
-                        }
-                        cx.notify();
-                    });
-                }
-            })
+            .on_open_change(motion_handler)
             .content(content)
     }
 }

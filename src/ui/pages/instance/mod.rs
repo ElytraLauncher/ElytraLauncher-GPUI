@@ -496,10 +496,9 @@ impl Shell {
         let open_path = path.to_string();
         let open_shell = shell.clone();
         let open = MenuItem::new(t!("settings.version.select.open")).on_click(move |_, cx| {
-            open_shell.update(cx, |this, cx| {
+            open_shell.update(cx, |_, cx| {
                 cx.stop_propagation();
                 cx.open_with_system(Path::new(&open_path));
-                this.close_dir_menu(cx);
                 cx.notify();
             });
         });
@@ -520,7 +519,6 @@ impl Shell {
             MenuItem::new(t!("settings.version.select.refresh")).on_click(move |_, cx| {
                 refresh_shell.update(cx, |this, cx| {
                     this.set_game_dir(PathBuf::from(refresh_path.clone()));
-                    this.close_dir_menu(cx);
                     this.dir_error = None;
                     cx.notify();
                 });
@@ -532,7 +530,6 @@ impl Shell {
             move |window, cx| {
                 import_shell.update(cx, |this, cx| {
                     this.import_modpack(PathBuf::from(import_path.clone()), window, cx);
-                    this.close_dir_menu(cx);
                     cx.notify();
                 });
             },

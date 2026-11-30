@@ -2,9 +2,11 @@
 
 use std::rc::Rc;
 
-use gpui_kit::base::{Popover, PopoverState, Selectable};
+use gpui_kit::base::Selectable;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+
+use crate::ui::ds::popover::Popover as AnimatedPopover;
 
 use crate::ui::theme::{ElytraTheme, radius, spacing};
 
@@ -116,7 +118,6 @@ impl RenderOnce for Menu {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
         let parent_view = window.current_view();
-        let popover_id = (self.id.clone(), "popover");
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| MenuState {
             open: false,
             highlight: 0,
@@ -156,7 +157,6 @@ impl RenderOnce for Menu {
                             state.open = false;
                             cx.notify();
                         });
-                        notify_open(&key_open_handler, false, window, cx);
                     } else {
                         key_state.update(cx, |state, cx| {
                             state.open = true;
@@ -193,7 +193,6 @@ impl RenderOnce for Menu {
                         state.open = false;
                         cx.notify();
                     });
-                    notify_open(&key_open_handler, false, window, cx);
                     cx.notify(parent_view);
                     cx.stop_propagation();
                 }
@@ -205,14 +204,12 @@ impl RenderOnce for Menu {
             let items = items.clone();
             let state = state.clone();
             let id = self.id.clone();
-            let click_open_handler = open_handler.clone();
-            move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
+            move |_: &mut Window, cx: &mut App| {
                 let highlighted = state.read(cx).highlight;
                 let rows = items.iter().enumerate().map(|(index, item)| {
                     let state = state.clone();
                     let label = item.label.clone();
                     let action = item.on_click.clone();
-                    let click_open_handler = click_open_handler.clone();
                     let id = id.clone();
 
                     div()
@@ -232,7 +229,6 @@ impl RenderOnce for Menu {
                                 state.open = false;
                                 cx.notify();
                             });
-                            notify_open(&click_open_handler, false, window, cx);
                             cx.notify(parent_view);
                         })
                         .child(label)
@@ -254,6 +250,7 @@ impl RenderOnce for Menu {
                     .bg(rgba(palette.surface_card))
                     .shadow_lg()
                     .child(list)
+                    .into_any_element()
             }
         };
 
@@ -265,26 +262,27 @@ impl RenderOnce for Menu {
             on_key: Rc::new(key_handler),
         };
 
-        Popover::new(popover_id)
+        let motion_handler = {
+            let state = state.clone();
+            let handler = open_handler.clone();
+            move |open, window: &mut Window, cx: &mut App| {
+                state.update(cx, |state, cx| {
+                    state.open = open;
+                    if open {
+                        state.highlight = 0;
+                    }
+                    cx.notify();
+                });
+                notify_open(&handler, open, window, cx);
+            }
+        };
+
+        AnimatedPopover::new(self.id.clone(), trigger)
             .anchor(Anchor::TopLeft)
             .offset(px(spacing::N4))
             .open(open)
             .track_focus(&trigger_focus)
-            .trigger(trigger)
-            .on_open_change({
-                let state = state.clone();
-                let handler = open_handler.clone();
-                move |open, window, cx| {
-                    state.update(cx, |state, cx| {
-                        state.open = *open;
-                        if *open {
-                            state.highlight = 0;
-                        }
-                        cx.notify();
-                    });
-                    notify_open(&handler, *open, window, cx);
-                }
-            })
+            .on_open_change(motion_handler)
             .content(content)
     }
 }
