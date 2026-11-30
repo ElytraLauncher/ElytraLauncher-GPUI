@@ -125,14 +125,7 @@ impl HoverStyle {
     pub(crate) fn icon_brand(active: bool, cx: &App) -> Self {
         let palette = palette(cx);
         Self::new(radius::SM)
-            .bg(
-                if active {
-                    palette.surface_hover
-                } else {
-                    color::TRANSPARENT
-                },
-                palette.surface_hover,
-            )
+            .bg(color::TRANSPARENT, palette.surface_hover)
             .fg(
                 if active {
                     palette.brand
