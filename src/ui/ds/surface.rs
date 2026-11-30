@@ -10,6 +10,8 @@ enum SurfaceTone {
     Page,
     Card,
     Outline,
+    Brand,
+    Warning,
 }
 
 #[derive(IntoElement)]
@@ -43,6 +45,22 @@ impl Surface {
             style: StyleRefinement::default(),
         }
     }
+
+    pub(crate) fn brand() -> Self {
+        Self {
+            tone: SurfaceTone::Brand,
+            children: Vec::new(),
+            style: StyleRefinement::default(),
+        }
+    }
+
+    pub(crate) fn warning() -> Self {
+        Self {
+            tone: SurfaceTone::Warning,
+            children: Vec::new(),
+            style: StyleRefinement::default(),
+        }
+    }
 }
 
 impl ParentElement for Surface {
@@ -60,15 +78,17 @@ impl Styled for Surface {
 impl RenderOnce for Surface {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = ElytraTheme::global(cx).palette;
-        let bg = match self.tone {
-            SurfaceTone::Page => palette.surface_page,
-            SurfaceTone::Card => palette.surface_card,
-            SurfaceTone::Outline => color::TRANSPARENT,
+        let (bg, border) = match self.tone {
+            SurfaceTone::Page => (palette.surface_page, palette.border_default),
+            SurfaceTone::Card => (palette.surface_card, palette.border_default),
+            SurfaceTone::Outline => (color::TRANSPARENT, palette.border_default),
+            SurfaceTone::Brand => (palette.brand_bg, palette.brand),
+            SurfaceTone::Warning => (palette.warning_bg, palette.warning),
         };
         div()
             .bg(rgba(bg))
             .border_1()
-            .border_color(rgba(palette.border_default))
+            .border_color(rgba(border))
             .rounded(px(radius::MD))
             .children(self.children)
             .refine_style(&self.style)

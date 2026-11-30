@@ -25,7 +25,6 @@ pub(crate) mod loader_badge;
 pub(crate) mod map_canvas;
 pub(crate) mod nav;
 pub(crate) mod output;
-pub(crate) mod progress;
 pub(crate) mod select;
 pub(crate) mod setup_card;
 pub(crate) mod tab;

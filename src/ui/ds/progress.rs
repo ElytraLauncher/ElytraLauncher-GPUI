@@ -7,6 +7,7 @@ use crate::ui::theme::{ElytraTheme, Palette, radius};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ProgressTone {
+    Brand,
     Danger,
     Success,
 }
@@ -20,9 +21,55 @@ pub(crate) struct ProgressSegment {
 impl ProgressTone {
     fn color(self, palette: &Palette) -> u32 {
         match self {
+            ProgressTone::Brand => palette.brand,
             ProgressTone::Danger => palette.danger,
             ProgressTone::Success => palette.success,
         }
+    }
+}
+
+#[derive(IntoElement)]
+pub(crate) struct ProgressBar {
+    id: ElementId,
+    percent: f32,
+    height: f32,
+    tone: ProgressTone,
+}
+
+impl ProgressBar {
+    pub(crate) fn new(id: impl Into<ElementId>, percent: f32, height: f32) -> Self {
+        Self {
+            id: id.into(),
+            percent,
+            height,
+            tone: ProgressTone::Brand,
+        }
+    }
+
+    pub(crate) fn tone(mut self, tone: ProgressTone) -> Self {
+        self.tone = tone;
+        self
+    }
+}
+
+impl RenderOnce for ProgressBar {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let palette = ElytraTheme::global(cx).palette;
+        let percent = self.percent.clamp(0.0, 100.0);
+        BaseProgress::new(self.id)
+            .value(percent)
+            .w_full()
+            .h(px(self.height))
+            .rounded(px(radius::XS))
+            .overflow_hidden()
+            .bg(rgba(palette.surface_hover))
+            .child(
+                div()
+                    .h_full()
+                    .w(relative(percent / 100.0))
+                    .rounded(px(radius::XS))
+                    .bg(rgba(self.tone.color(&palette))),
+            )
     }
 }
 

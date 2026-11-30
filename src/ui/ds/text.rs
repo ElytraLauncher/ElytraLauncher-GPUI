@@ -12,6 +12,7 @@ pub(crate) enum TextTone {
     Tertiary,
     Brand,
     Danger,
+    Warning,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -20,6 +21,9 @@ pub(crate) enum TextSize {
     Xs,
     Sm,
     Base,
+    Md,
+    Lg,
+    Display,
 }
 
 impl TextSize {
@@ -29,6 +33,9 @@ impl TextSize {
             TextSize::Xs => font::XS,
             TextSize::Sm => font::SM,
             TextSize::Base => font::BASE,
+            TextSize::Md => font::MD,
+            TextSize::Lg => font::LG,
+            TextSize::Display => font::DISPLAY,
         }
     }
 }
@@ -41,6 +48,7 @@ impl TextTone {
             TextTone::Tertiary => palette.text_tertiary,
             TextTone::Brand => palette.brand,
             TextTone::Danger => palette.danger,
+            TextTone::Warning => palette.warning,
         }
     }
 }

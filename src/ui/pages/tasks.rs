@@ -2,7 +2,11 @@
 
 use std::sync::atomic::Ordering;
 
+use crate::ui::ds::progress::{ProgressBar, ProgressTone};
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::tag::{Tag, TagTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -11,7 +15,6 @@ use crate::app::{InstallTaskState, Shell};
 use crate::ui::components::badge::BadgeTone;
 use crate::ui::components::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
 use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::components::progress::{ProgressBar, progress_bar};
 use crate::ui::components::task_steps::task_steps;
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, format_error_text};
@@ -78,28 +81,13 @@ impl Shell {
     }
 
     fn task_status_badge(&self, label: String, tone: BadgeTone) -> AnyElement {
-        let (bg, fg) = match tone {
-            BadgeTone::Brand => (self.palette.brand_bg, self.palette.brand),
-            BadgeTone::Success => (self.palette.success & 0xFFFFFF1F, self.palette.success),
-            BadgeTone::Danger => (self.palette.danger_bg, self.palette.danger),
-            BadgeTone::Neutral | BadgeTone::Color(_) => {
-                (self.palette.surface_hover, self.palette.text_tertiary)
-            }
+        let tone = match tone {
+            BadgeTone::Brand => TagTone::Brand,
+            BadgeTone::Success => TagTone::Success,
+            BadgeTone::Danger => TagTone::Danger,
+            BadgeTone::Neutral | BadgeTone::Color(_) => TagTone::Neutral,
         };
-        div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .px(px(spacing::N8))
-            .py(px(2.))
-            .rounded(px(9.))
-            .bg(rgba(bg))
-            .text_size(px(font::XS))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(fg))
-            .child(label)
-            .into_any_element()
+        Tag::tone(label, tone).into_any_element()
     }
 
     /// 任务总览统计块：整体进度、任务数、速度、ETA 与剩余文件数。
@@ -111,38 +99,31 @@ impl Shell {
         total_speed: u64,
         eta: Option<u64>,
     ) -> AnyElement {
-        let palette = self.palette;
         let stat = |label: String, value: String| {
             div()
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N2))
                 .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(label),
+                    Text::new(label)
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs)
+                        .weight(FontWeight::SEMIBOLD),
                 )
                 .child(
-                    div()
-                        .text_size(px(font::LG))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(value),
+                    Text::new(value)
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Lg)
+                        .weight(FontWeight::BOLD),
                 )
                 .into_any_element()
         };
-        div()
+        Surface::card()
             .flex()
             .items_center()
             .gap(px(spacing::N28))
             .p(px(spacing::N16))
             .px(px(spacing::N20))
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
             .child(
                 div()
                     .flex()
@@ -156,40 +137,31 @@ impl Shell {
                             .items_center()
                             .gap(px(spacing::N2))
                             .child(
-                                div()
-                                    .text_size(px(font::DISPLAY))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgba(palette.brand))
-                                    .child(format!("{}", total_percent.floor() as u32)),
+                                Text::new(format!("{}", total_percent.floor() as u32))
+                                    .tone(TextTone::Brand)
+                                    .size(TextSize::Display)
+                                    .weight(FontWeight::BOLD),
                             )
                             .child(
-                                div()
-                                    .text_size(px(font::MD))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgba(palette.brand))
-                                    .child("%"),
+                                Text::new("%")
+                                    .tone(TextTone::Brand)
+                                    .size(TextSize::Md)
+                                    .weight(FontWeight::BOLD),
                             ),
                     )
-                    .child(div().flex().flex_1().min_w(px(60.)).child(progress_bar(
-                        self,
-                        ProgressBar {
-                            percent: total_percent,
-                            height: 8.0,
-                            fill: palette.brand,
-                            track: Some(palette.surface_hover),
-                        },
-                    )))
                     .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(
-                                t!(
-                                    "tasks.overview.count",
-                                    count = self.install.tasks.len().to_string()
-                                )
-                                .to_string(),
-                            ),
+                        div().flex().flex_1().min_w(px(60.)).child(
+                            ProgressBar::new("tasks-overview-progress", total_percent, 8.0)
+                                .tone(ProgressTone::Brand),
+                        ),
+                    )
+                    .child(
+                        Text::new(t!(
+                            "tasks.overview.count",
+                            count = self.install.tasks.len().to_string()
+                        ))
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm),
                     ),
             )
             .child(
@@ -210,7 +182,6 @@ impl Shell {
     }
 
     pub(crate) fn tasks_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let mut total_done = 0u64;
         let mut total_all = 0u64;
         let mut total_speed = 0u64;
@@ -293,16 +264,12 @@ impl Shell {
                 this.dismiss_interrupted_tasks(cx);
             }))
             .child(t!("tasks.recovery.ignoreAll").to_string());
-            div()
+            Surface::brand()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N10))
                 .p(px(spacing::N10))
                 .px(px(spacing::N14))
-                .rounded(px(radius::MD))
-                .bg(rgba(palette.brand_bg))
-                .border_1()
-                .border_color(rgba(palette.brand))
                 .child(
                     div()
                         .flex()
@@ -311,24 +278,19 @@ impl Shell {
                         .flex_1()
                         .min_w(px(0.))
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(palette.brand))
-                                .child(
-                                    t!(
-                                        "tasks.recovery.title",
-                                        count = self.interrupted_tasks.len().to_string()
-                                    )
-                                    .to_string(),
-                                ),
+                            Text::new(t!(
+                                "tasks.recovery.title",
+                                count = self.interrupted_tasks.len().to_string()
+                            ))
+                            .tone(TextTone::Brand)
+                            .size(TextSize::Sm)
+                            .weight(FontWeight::SEMIBOLD),
                         )
                         .child(
-                            div()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(palette.text_secondary))
-                                .truncate()
-                                .child(names),
+                            Text::new(names)
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Xs)
+                                .truncate(),
                         ),
                 )
                 .child(resume)
@@ -359,30 +321,25 @@ impl Shell {
                 } else {
                     0.0
                 };
-                let mut card = div()
+                let mut card = Surface::card()
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N6))
                     .p(px(spacing::N11))
                     .px(px(spacing::N14))
-                    .rounded(px(radius::MD))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
-                    .bg(rgba(palette.surface_card))
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
                             .child(
-                                div()
+                                Text::new(task.title.clone())
+                                    .tone(TextTone::Primary)
+                                    .size(TextSize::Md)
+                                    .weight(FontWeight::SEMIBOLD)
                                     .flex_1()
                                     .min_w(px(0.))
-                                    .truncate()
-                                    .text_size(px(font::MD))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.text_primary))
-                                    .child(task.title.clone()),
+                                    .truncate(),
                             )
                             .child(self.task_status_badge(status_text, status_tone))
                             .children(if paused {
@@ -500,38 +457,34 @@ impl Shell {
                                     .flex()
                                     .items_center()
                                     .gap(px(spacing::N8))
-                                    .child(progress_bar(
-                                        self,
-                                        ProgressBar {
-                                            percent,
-                                            height: 6.0,
-                                            fill: palette.brand,
-                                            track: Some(palette.surface_hover),
-                                        },
-                                    ))
                                     .child(
-                                        div()
-                                            .flex_none()
-                                            .text_size(px(font::SM))
-                                            .text_color(rgba(palette.text_tertiary))
-                                            .child(format!("{}%", percent.floor() as u32)),
+                                        ProgressBar::new(
+                                            SharedString::from(format!("task-progress-{index}")),
+                                            percent,
+                                            6.0,
+                                        )
+                                        .tone(ProgressTone::Brand),
+                                    )
+                                    .child(
+                                        Text::new(format!("{}%", percent.floor() as u32))
+                                            .tone(TextTone::Tertiary)
+                                            .size(TextSize::Sm)
+                                            .flex_none(),
                                     )
                                     .children((progress.speed_bps > 0).then(|| {
-                                        div()
+                                        Text::new(fmt_speed(progress.speed_bps))
+                                            .tone(TextTone::Tertiary)
+                                            .size(TextSize::Sm)
                                             .flex_none()
-                                            .text_size(px(font::SM))
-                                            .text_color(rgba(palette.text_tertiary))
-                                            .child(fmt_speed(progress.speed_bps))
                                     })),
                             )
                             .children((!progress.current.trim().is_empty()).then(|| {
-                                div()
+                                Text::new(progress.current.clone())
+                                    .tone(TextTone::Tertiary)
+                                    .size(TextSize::Xs)
                                     .w_full()
                                     .min_w(px(0.))
                                     .truncate()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(palette.text_tertiary))
-                                    .child(progress.current.clone())
                             })),
                     );
                 }
@@ -576,36 +529,27 @@ impl Shell {
                     }))
                     .child(t!("tasks.waiting.cancel").to_string());
                     card = card.child(
-                        div()
+                        Surface::warning()
                             .flex()
                             .flex_col()
                             .gap(px(spacing::N6))
                             .p(px(spacing::N10))
                             .rounded(px(radius::SM))
-                            .bg(rgba(palette.warning_bg))
-                            .border_1()
-                            .border_color(rgba(palette.warning))
                             .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.warning))
-                                    .child(t!("tasks.waiting.title").to_string()),
+                                Text::new(t!("tasks.waiting.title"))
+                                    .tone(TextTone::Warning)
+                                    .size(TextSize::Sm)
+                                    .weight(FontWeight::SEMIBOLD),
                             )
                             .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_primary))
-                                    .child(
-                                        t!("tasks.waiting.file", name = waiting.file_name)
-                                            .to_string(),
-                                    ),
+                                Text::new(t!("tasks.waiting.file", name = waiting.file_name))
+                                    .tone(TextTone::Primary)
+                                    .size(TextSize::Sm),
                             )
                             .child(
-                                div()
-                                    .text_size(px(font::XS))
-                                    .text_color(rgba(palette.danger))
-                                    .child(format_error_text(&waiting.error)),
+                                Text::new(format_error_text(&waiting.error))
+                                    .tone(TextTone::Danger)
+                                    .size(TextSize::Xs),
                             )
                             .child(
                                 div()
@@ -620,10 +564,9 @@ impl Shell {
                 }
                 if !error_text.is_empty() {
                     card = card.child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(palette.danger))
-                            .child(error_text),
+                        Text::new(error_text)
+                            .tone(TextTone::Danger)
+                            .size(TextSize::Xs),
                     );
                 }
                 card.into_any_element()
@@ -652,14 +595,14 @@ impl Shell {
                 .into_any_element()
         };
 
-        let mut page = div()
+        let mut page = Surface::page()
             .flex()
             .flex_col()
             .gap(px(spacing::N14))
             .flex_1()
             .h_full()
             .relative()
-            .bg(rgba(palette.surface_page))
+            .border_0()
             .rounded_b(px(radius::LG))
             .p(px(spacing::N16))
             .px(px(spacing::N20))
