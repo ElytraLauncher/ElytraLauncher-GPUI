@@ -1,7 +1,7 @@
 //! 实例设置底部联机面板：EasyTier 主机/加入与状态快照。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 

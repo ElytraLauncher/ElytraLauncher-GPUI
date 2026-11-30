@@ -1,9 +1,9 @@
 //! Mod 下载确认弹窗：主 Mod、必装/可选前置、安装状态与提交入口。
 //! 版式对齐 Tauri 版：主信息卡 + 分类折叠 + 带边框分组列表 + 侧栏版本下拉。
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::rc::Rc;

@@ -1,8 +1,8 @@
 //! 实例自动任务：跟随全局或单独配置（保存后写入 `.elytra-instance.toml`）。
 
+use crate::ui::ds::input::Input;
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::Input;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 

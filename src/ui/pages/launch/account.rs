@@ -1,8 +1,8 @@
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::input::Input;
+use crate::ui::ds::spinner::Spinner;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::component::Icon;
-use gpui_kit::component::input::Input;
-use gpui_kit::component::spinner::Spinner;
 use gpui_kit::*;
 use rust_i18n::t;
 

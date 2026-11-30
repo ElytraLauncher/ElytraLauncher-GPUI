@@ -1,8 +1,8 @@
 //! 侧栏导航项：图标 + 标题，可选描述、徽标和尾部操作。
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 
 use crate::app::Shell;

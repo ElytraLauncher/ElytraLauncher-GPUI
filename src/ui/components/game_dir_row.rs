@@ -1,8 +1,8 @@
 //! 游戏目录行：名称 + 路径 + hover 菜单按钮，供实例管理左侧列表复用。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

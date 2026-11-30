@@ -2,8 +2,8 @@
 
 use std::sync::atomic::Ordering;
 
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 

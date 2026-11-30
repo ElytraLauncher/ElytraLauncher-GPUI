@@ -82,3 +82,17 @@ pub(crate) fn save(bounds: WindowBounds) {
         let _ = fs::rename(&tmp, &path);
     }
 }
+
+/// 客户端装饰下的窗口角半径；Server 装饰由系统裁切，返回 0。
+pub(crate) fn window_corner_radii(window: &Window, radius: Pixels) -> Corners<Pixels> {
+    let Decorations::Client { tiling } = window.window_decorations() else {
+        return Corners::default();
+    };
+    let corner = |rounded: bool| if rounded { radius } else { px(0.0) };
+    Corners {
+        top_left: corner(!tiling.top && !tiling.left),
+        top_right: corner(!tiling.top && !tiling.right),
+        bottom_left: corner(!tiling.bottom && !tiling.left),
+        bottom_right: corner(!tiling.bottom && !tiling.right),
+    }
+}

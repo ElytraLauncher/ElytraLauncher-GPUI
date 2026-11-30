@@ -2,104 +2,79 @@
 
 ## 原则
 
-- 视觉参数一律引用 `src/theme.rs` 的 token，不写裸数值。
-- 交互必须有反馈：hover / focus / 主题 / 页面切换都有明确时长（见“动效”）。
-- 图标只用 Lucide（`gpui_kit::assets::IconName`），禁止 emoji 或 Unicode 字符充当图标。
-- 键盘可达：可聚焦元素用 `FocusHandle`，需要 Tab 时显式 `tab_stop(true)`。
+- **只用 base**：`gpui-kit` 只启用 `base` 与 `assets`，禁止 `gpui_kit::component`。预制视觉层不再进入项目。
+- **token 先行**：颜色、间距、圆角、字号、动效一律引用 `src/ui/theme`，不在页面写裸值。
+- **行为归 Base，外观归 ds**：编辑、焦点、弹层定位、键盘导航由 `gpui_kit::base` 负责；`src/ui/ds` 只组合外观和部件。
+- **组件不依赖 Shell**：`ui/ds` 不接收 `&Shell` / `&Context<Shell>`，文案由调用方传入。
+- **键盘可达**：可聚焦元素显式 `track_focus` / `tab_stop`；弹层 Escape 关闭并恢复焦点。
+- **状态可见**：hover / focus / selected / disabled / loading / error 必须有明确、稳定的外观。
 
-## 颜色
+## 依赖
 
-四套主题（Grass / End / Nether / Ice），由 `ThemeKind::palette()` 返回 `Palette`。
-主题切换时对整套调色板做 200ms RGB 插值。
+```toml
+gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets", "x11"] }
+```
 
-| token | 用途 |
-|---|---|
-| `brand` / `brand_dark` / `brand_light` | 主色、强调、渐变端点 |
-| `brand_bg` | 选中态底色（品牌色 8%） |
-| `surface_page` / `surface_card` | 页面底 / 卡片底 |
-| `surface_hover` | hover 覆盖层 |
-| `border_default` | 分隔线、边框 |
-| `text_primary` / `text_secondary` / `text_tertiary` | 正文三级 |
-| `danger` / `danger_bg` / `success` | 语义状态 |
+`gpui_kit::base` 提供行为原语，`gpui_kit::assets` 提供 Lucide 图标。不要再引入 `gpui-component`；`cargo tree -e features -i gpui-component` 必须为空。
 
-固定色（不随主题）：`color::WHITE*`、`color::LOGO_BG`、`color::AVATAR_PLACEHOLDER`。
+## 分层
 
-## 间距
-
-`spacing`：4 / 8 / 12 / 16 / 20 / 24 / 40（XS / SM / MD / LG / XL / XXL / XXXL）。
-
-## 圆角
-
-`radius`：6 / 8 / 10 / 12（SM / MD / LG / XL），胶囊用 `FULL`。
-
-## 字号
-
-`font`：11 / 12 / 13 / 14 / 16 / 18（XS / SM / BASE / MD / LG / XL）。
-
-## 尺寸
-
-`size`：标题栏 48、窗口 1008×648、logo 与窗口按钮 30、头像 96、输入行 234、图标盒 20/26、图标 14/16/40。
-
-## 动效
-
-| token | 时长 | 使用场景 |
+| 层 | 路径 | 职责 |
 |---|---|---|
-| `FAST` | 120ms | hover 覆盖层、下拉淡入 |
-| `NORMAL` | 150ms | focus 边框、箭头旋转、页面切换 |
-| `SLOW` | 200ms | 主题切换 |
+| Token | `src/ui/theme/` | Palette 预设、主题投影、间距/圆角/字号/动效 |
+| 原语 | `src/ui/ds/` | `Icon`、`Input`、`ScrollArea`、`Slider`、`Collapsible`、`Spinner`、`Tooltip` |
+| 组合 | `src/ui/components/` | 项目内的业务组件与部件组合 |
+| 页面 | `src/ui/pages/` | 数据、布局和文案；不写视觉样式 |
 
-- 缓动统一 `motion::ease`（smoothstep）。
-- 入场 0→1，退场 1→0；首次挂载不播放动画（状态 key 为 0 时静态）。
-- GPUI 没有 CSS transition：hover/focus 必须“状态 + `with_animation`”，统一走 `hover_layer`，不要逐处手写。
+依赖方向只能是页面 → 组合 → 原语 → Base。
 
-## 交互状态
+## 主题
 
-| 状态 | 规范 |
-|---|---|
-| hover | `hover_layer` 背景覆盖层，150ms 淡入淡出 |
-| focus | 下划线/边框覆盖层，`NORMAL` 过渡 |
-| active | 按下态背景加深；按钮可轻微缩放 |
-| disabled | opacity 0.4，禁用 hover 与点击 |
-| 点击空白 | `window.blur(cx)`，同时关闭浮层 |
+- `Palette` 仍是持久化/自定义主题的唯一颜色格式（Grass / End / Nether / Ice）。
+- `theme/kit.rs` 把 `Palette` 投影为 `gpui_base::Theme`：`tokens`、scrollbar、resizable。
+- 主题切换对 palette 做 200ms 插值，每帧同步 Base；Base 的默认颜色、滚动条、选择色都必须在投影里显式覆盖。
+- Base 的 `SemanticThemeTokens` 只承载它支持的子集；完整 spacing/字号/控件尺寸以 `src/ui/theme` 为准。
 
-## 布局
+## 原语约定
 
-- 窗口 1008×648 固定，左栏 35%（min 280），右栏自适应。
-- 标题栏 48：左 logo、中导航等宽、右窗口按钮。
-- 账号区三段：上模式切换（固定）、中头像与控件（`flex_1` 居中）、下启动/实例管理（固定）。
+- `ds::Icon`：接收 `IconName`，`.size(px)`、`.text_color(...)`、`.rotate(...)`，其余通过 `Styled`。
+- `ds::Input` / `ds::Textarea`：Base 编辑状态 + 本项目外框；支持 `.h()`、`.appearance(false)`、`.cleanable()`、`.mask_toggle()`、`.text_align()`。
+- `ds::ScrollArea`：`.overflow_y_scrollbar()` 组合 Base `Scrollbar`；滚动内容与滚动条分层。
+- `ds::Slider`：Base `Slider` 的键盘/拖拽 + 本项目轨道/填充/滑块。
+- `ds::Collapsible`：Base `Collapsible` + Base spring。
+- `ds::Spinner`：`Loader` SVG + Base animation。
+- `ds::Tooltip`：Base `Tooltip` + GPUI 原生 `.tooltip()`。
 
-## 图标
+新增组件先判断 Base 是否已有行为原语；没有才在 `ds` 写组合，不复制 Base 的焦点/键盘/定位逻辑。
 
-- 全部 `Icon::new(IconName::X).size(px(...))`。
-- 尺寸：14 次级、16 常规、18 强调、40 启动按钮、96 头像占位。
-- 禁止 `▶` `↓` `☰` `⚙` `—` `✕` 之类字符图标。
+## 组件规则
 
-## 焦点与键盘
+- Builder：`new(id)` + 具名方法；ID 由领域对象或稳定语义生成，不用列表下标。
+- 复杂组件暴露 parts（Dialog/Card/Field），简单组件保持单一职责。
+- `ds` 内禁止 `rgba(...)` / 裸 `0x` 颜色；颜色只从 `gpui_base::Theme` 或调用方传入的语义值取。
+- 页面不得直接 import `gpui_kit::base` 或 `assets`；只使用 `ui::ds` / `ui::components`。
+- 组件内不调用 `t!`；本地化文案由页面传入。
 
-- 可聚焦元素：`track_focus(&handle)`；需要 Tab 时 `tab_stop(true)`。
-- 弹窗：`role="dialog"` + `aria-modal`，打开时收窄焦点、关闭时恢复。
-- 事件传播：需要拦截时显式 `cx.stop_propagation()`（如输入框、浮层）。
+## 交互与浮层
 
-## 参考基线
+- Tooltip：短解释；HoverCard：只读补充预览；Popover：可交互上下文；Menu：命令列表；Dialog/Sheet：决策与补充工作区。
+- Escape 关闭最上层，点击遮罩关闭，焦点回到触发器。
+- 浮层不得依赖 hover 才能完成必要操作；键盘路径必须存在。
 
-- Material Design 3 Motion：短 100–200ms、中 250–400ms。
-- Apple HIG：动画 200–300ms，避免打断用户。
-- Fluent 2：hover 150ms、focus 视觉清晰。
-- WCAG 2.2：焦点可见、键盘可达、文本对比度 ≥ 4.5:1。
+## 验证
 
-## 交互原语（`ui/motion.rs`）
+提交前：
 
-所有交互反馈统一走这三个 API，不要手写 `with_animation`：
+```bash
+cargo fmt
+cargo check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
 
-- `self.hoverable(id, HoverConfig::new().bg(base, hover).border(base, hover).radius(r).duration(d), cx)`
-  返回可继续 `.child(...)` 的容器；背景/边框按 hover 状态补间。
-- `self.focus_line(focused, key, idle, active)`
-  下划线焦点态：灰色底线 + 品牌色覆盖层。
-- `self.transition(id, duration, element)`
-  通用淡入；首次挂载播放 0→1。
+此外：
 
-约定：
-
-- 动画 key 首次为 0（静态、不播放），状态变化时递增。
-- 关闭/切换路由时递增 key，保证退场动画方向正确。
-- 点击空白：`window.blur(cx)` + 关闭浮层（容器级 listener）。
+- `rg "gpui_kit::component" src` 必须为 0。
+- `cargo tree -e features -i gpui-component` 必须为空。
+- 主题投影单测覆盖 palette → Base tokens。
+- 启动应用做一次真实窗口冒烟：主题、图标、输入、滑条、滚动区域。

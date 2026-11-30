@@ -5,14 +5,14 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+use crate::ui::ds::input::InputState;
+use crate::ui::ds::slider::{SliderEvent, SliderState, SliderValue};
 use elytra_map::folder::{MapFolderEntry, discover_worlds};
 use elytra_map::region_io::{
     MapRegionInfo, dimension_dir, list_region_files, region_file_for, surface_info,
 };
 use elytra_map::search::{MapBiomeSummary, find_biome, list_biomes};
 use elytra_map::world_info::{MapWorldInfo, world_info};
-use gpui_kit::component::input::InputState;
-use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::*;
 use rust_i18n::t;
 

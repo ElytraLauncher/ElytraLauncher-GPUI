@@ -1,6 +1,6 @@
 //! 输入框组件：统一高度、边框与组件库外观。
 
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use crate::ui::ds::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 
 use crate::app::Shell;

@@ -1,7 +1,7 @@
 //! 社区资源共用部件：项目图标与来源徽标，避免列表、详情、依赖面板各写一套。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

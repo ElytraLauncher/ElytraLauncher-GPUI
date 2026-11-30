@@ -4,10 +4,10 @@ use crate::ui::components::empty::empty_hint;
 use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::scroll::ScrollableElement;
 
 fn is_april_fools(version: &VersionMeta) -> bool {
     version.release_time.get(5..10) == Some("04-01")

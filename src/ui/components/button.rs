@@ -1,7 +1,7 @@
 //! 通用按钮：统一高度、圆角、间距和 hover/disabled 状态。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 

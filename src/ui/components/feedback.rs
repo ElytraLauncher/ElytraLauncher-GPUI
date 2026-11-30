@@ -1,6 +1,6 @@
 //! 状态反馈：错误/警告横幅、内联状态行和加载行。
 
-use gpui_kit::component::spinner::Spinner;
+use crate::ui::ds::spinner::Spinner;
 use gpui_kit::*;
 
 use crate::app::Shell;

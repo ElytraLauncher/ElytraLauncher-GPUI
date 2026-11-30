@@ -2,10 +2,10 @@
 
 use std::rc::Rc;
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::input::Input;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::component::Icon;
-use gpui_kit::component::input::Input;
 use gpui_kit::*;
 use rust_i18n::t;
 
@@ -30,7 +30,7 @@ pub(crate) type SearchPick = Rc<dyn Fn(String, &mut Shell, &mut Context<Shell>)>
 
 pub(crate) struct SearchSelect {
     pub id: SharedString,
-    pub input: Entity<gpui_kit::component::input::InputState>,
+    pub input: Entity<crate::ui::ds::input::InputState>,
     pub open: bool,
     pub closing: bool,
     pub options: Vec<SearchOption>,

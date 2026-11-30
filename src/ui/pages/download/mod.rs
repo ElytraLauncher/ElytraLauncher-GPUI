@@ -1,8 +1,8 @@
 //! 资源中心：左侧分类导航 + 右侧内容页。
 //! 原版页沿用现有功能；社区分类先保留占位页，后续逐页接入。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::base::{Scrollbar, ScrollbarAxis};
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 

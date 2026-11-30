@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use futures::StreamExt;
-use gpui_kit::component::Root;
+use gpui_kit::base::Root;
 use gpui_kit::*;
 
 use app::settings::Settings;

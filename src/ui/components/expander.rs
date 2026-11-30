@@ -1,9 +1,9 @@
 //! 可展开/收起卡片：统一标题、箭头、分隔线、展开动画与可选内部滚动。
 //! 展开状态由页面持有（便于多组独立控制），组件只负责呈现与交互。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{Scrollbar, ScrollbarAxis};
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

@@ -1,7 +1,7 @@
 //! 标签/分段项：统一选中态、hover 和尺寸。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

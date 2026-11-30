@@ -1,7 +1,7 @@
 //! 工具箱：生物 NBT 生成面板（对照 Tauri EntityNbtTool）。
 
+use crate::ui::ds::input::{Input, Textarea};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 

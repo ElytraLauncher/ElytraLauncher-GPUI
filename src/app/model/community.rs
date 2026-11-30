@@ -2,11 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::ui::ds::input::InputState;
 use elytra_domain::game::community::{
     CommunityDependencyItem, CommunitySearchResult, CommunityVersion, ModConflictReport,
     ModDependencyPlan,
 };
-use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 use rust_i18n::t;
 

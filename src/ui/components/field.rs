@@ -1,6 +1,6 @@
 //! 表单行：统一标签宽度、控件伸缩和不同页面密度。
 
-use gpui_kit::component::input::{Input, InputState};
+use crate::ui::ds::input::{Input, InputState};
 use gpui_kit::*;
 
 use crate::app::Shell;

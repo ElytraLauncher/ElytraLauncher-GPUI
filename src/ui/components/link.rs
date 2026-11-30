@@ -1,7 +1,7 @@
 //! 外链文本：统一品牌色、图标和打开行为。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

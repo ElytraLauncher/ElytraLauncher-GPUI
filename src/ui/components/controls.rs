@@ -2,9 +2,9 @@
 
 use std::rc::Rc;
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::slider::{Slider, SliderState};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::slider::{Slider, SliderState};
 use gpui_kit::*;
 
 use crate::app::Shell;

@@ -2,10 +2,10 @@ use crate::app::settings::update::UpdateState;
 use crate::app::{Nav, Shell};
 use crate::ui::components::nav::nav_alert_dot;
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::icon::Icon;
 use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 

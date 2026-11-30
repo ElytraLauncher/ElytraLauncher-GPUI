@@ -11,6 +11,8 @@ use crate::app::settings::appearance::ThemeEditor;
 use crate::app::settings::online::OnlineNodeCheck;
 use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
 use crate::ui::components::toast::toast_stack;
+use crate::ui::ds::input::{InputEvent, InputState, TextareaState};
+use crate::ui::ds::slider::{SliderEvent, SliderState};
 use crate::ui::motion::HoverState;
 use crate::ui::skin::skin3d::render_skin_preview_animated;
 use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
@@ -19,9 +21,8 @@ use elytra_domain::jdk::model::JdkInfo;
 use elytra_domain::launcher::auto_tasks::model::AutoTasks;
 use elytra_domain::launcher::model::InstanceLaunchOptions;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::slider::{SliderEvent, SliderState};
-use gpui_kit::component::window_corner_radii;
+
+use crate::platform::window_state::window_corner_radii;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::cell::RefCell;
@@ -589,7 +590,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.window_corners = window_corner_radii(window, cx);
+        self.window_corners = window_corner_radii(window, px(radius::LG));
         let weak = cx.entity().downgrade();
         let back_listener = canvas(
             |_, _, _| {},

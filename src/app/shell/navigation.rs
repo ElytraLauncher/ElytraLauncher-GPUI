@@ -144,14 +144,8 @@ impl Shell {
         let generation = self.theme_anim;
         let from = self.palette;
 
-        // 动画开始前先让库控件与当前自绘色一致，避免第一帧跳变。
+        // 动画开始前先让 Base 与当前自绘色一致，避免第一帧跳变。
         kit_theme::sync(&from, self.effective_theme_mode(), cx);
-
-        let mut highlight = (*gpui_kit::component::Theme::global(cx).highlight_theme).clone();
-        highlight.style.editor_background = Some(rgba(to.surface_card).into());
-        gpui_kit::component::Theme::update(cx, |theme| {
-            theme.highlight_theme = std::sync::Arc::new(highlight);
-        });
 
         cx.spawn(async move |this, cx| {
             let start = std::time::Instant::now();

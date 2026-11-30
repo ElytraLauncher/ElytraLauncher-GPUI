@@ -3,9 +3,9 @@
 
 use std::rc::Rc;
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::input::InputState;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 use rust_i18n::t;
 

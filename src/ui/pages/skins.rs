@@ -1,9 +1,9 @@
 //! 皮肤衣柜页：左侧 3D 舞台，右侧皮肤 / 披风衣柜（对齐 Tauri SkinStudio）。
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::spinner::Spinner;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::spinner::Spinner;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::sync::Arc;

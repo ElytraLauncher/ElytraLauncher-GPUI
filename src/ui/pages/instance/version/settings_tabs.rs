@@ -1,9 +1,9 @@
 //! 实例设置页各 tab：Mods / 存档 / 资源包 / 图标 / 服务器 / 日志。
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::input::Input;
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::input::Input;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::*;
 use rust_i18n::t;
 

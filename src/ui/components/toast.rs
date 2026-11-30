@@ -1,8 +1,8 @@
 //! 右上角提示堆叠：标题栏下方 12px、右侧 12px、宽 320；左侧品牌色条 + 向右渐隐底色。
 //! 进入/收起自右侧滑动；hover 暂停自动关闭由 app::toast 的计时器处理。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 

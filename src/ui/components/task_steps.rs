@@ -1,6 +1,6 @@
 //! 任务中心步骤列表：固定业务顺序，最终 Loader 配置必须等本体/文件完成。
 
-use gpui_kit::component::scroll::ScrollableElement;
+use crate::ui::ds::scroll::ScrollableElement;
 use gpui_kit::*;
 
 use crate::app::{InstallStep, Shell};

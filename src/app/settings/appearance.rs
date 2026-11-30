@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use gpui_kit::component::input::InputState;
+use crate::ui::ds::input::InputState;
 use gpui_kit::{AppContext, Context, Entity, Window};
 
 use crate::app::Shell;

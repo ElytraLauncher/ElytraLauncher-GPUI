@@ -1,6 +1,6 @@
 //! 工具箱：指令生成器面板（对照 Tauri CommandGeneratorTool）。
 
-use gpui_kit::component::input::{Input, Textarea};
+use crate::ui::ds::input::{Input, Textarea};
 use gpui_kit::*;
 use rust_i18n::t;
 

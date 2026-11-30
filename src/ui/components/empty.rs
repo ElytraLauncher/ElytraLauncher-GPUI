@@ -1,7 +1,7 @@
 //! 空状态：页面中心、面板占位与内联提示统一骨架。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

@@ -1,7 +1,7 @@
 //! 工具输出块与复制按钮：统一等宽文本、空态和复制反馈。
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 use rust_i18n::t;
 

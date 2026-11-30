@@ -3,9 +3,9 @@
 
 use std::rc::Rc;
 
+use crate::ui::ds::icon::Icon;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::app::Shell;

@@ -1,8 +1,8 @@
 //! 工具面板：状态、MOTD、下载、种子与地图预览。
 
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::input::Textarea;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::input::Textarea;
 use gpui_kit::*;
 use rust_i18n::t;
 

@@ -4,7 +4,7 @@
 
 elytra-gpui — Elytra 启动器的 GPUI 重写。目标平台为 Windows、macOS、Linux；当前在 Windows 上验证渲染、IME、系统集成与性能，逐步承接旧仓库 `Elytra` 的 Rust 领域层。
 
-技术栈：Rust 2024 + GPUI Kit（gpui-pre）+ image。
+技术栈：Rust 2024 + GPUI Kit（gpui-pre）+ image。只启用 `gpui-kit` 的 `base` / `assets`，不引入 `gpui-component` 预制视觉层。
 
 领域实现不在本仓库，而在 sibling `elytra-core` Cargo workspace：
 
@@ -76,6 +76,7 @@ cargo test -p elytra-dto --test shape
 ### UI / GPUI
 
 - **UI 字符串**：统一 `t!("key")`（rust-i18n），禁止裸中文；文案在 `locales/` 的 zh-CN / en-US 同步
+- **依赖边界**：`gpui-kit` 只启用 `base` / `assets`；禁止 `gpui_kit::component`。控件外观统一在 `src/ui/ds` 组合 Base 行为
 - **视觉 token**：颜色/间距对齐旧仓库 `src/App.vue` 的 Grass 主题；组件样式优先复用 `theme`
 - **状态**：Shell 字段为单一事实源；页面直接读 `Shell`，不要新增全局可变单例
 - **对话框**：
@@ -103,6 +104,7 @@ cargo test -p elytra-dto --test shape
 | `src/app/settings/` | 设置持久化与下载配置同步 |
 | `src/app/launch/` | 启动流程、进程事件、失败提示 |
 | `src/ui/` | 页面、组件、主题、动画与皮肤软渲染 |
+| `src/ui/ds/` | 基于 `gpui_kit::base` 的设计系统原语与外观 |
 | `src/ui/components/dialog.rs` | 通用模态对话框（遮罩、动画、按钮） |
 | `src/platform/` | 原生系统集成：单实例、窗口激活、系统文件对话框 |
 | `src/tools/` | 工具箱纯逻辑与静态数据（指令、NBT、MOTD 等，无 domain 对应） |

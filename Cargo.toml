@@ -17,7 +17,7 @@ elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "
 elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
 elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
 elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
-gpui-kit = "0.11.0"
+gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets", "x11"] }
 # 只保留实际解码的格式；gpui-pre 已开启其余解码器，唯独 avif 会拖入 rav1e 编码器。
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 rust-embed = "8"
@@ -53,7 +53,6 @@ strip = "symbols"
 # Debug 下 GPUI/布局/文本 shaping 未优化会导致运行时明显卡顿，仅优化框架依赖
 [profile.dev.package]
 gpui-pre = { opt-level = 3 }
-gpui-component = { opt-level = 3 }
 gpui-kit = { opt-level = 3 }
 gpui-kit-assets = { opt-level = 3 }
 gpui-pre-platform = { opt-level = 3 }

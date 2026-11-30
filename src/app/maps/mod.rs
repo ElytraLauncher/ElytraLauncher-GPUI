@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 
-use gpui_kit::component::input::InputState;
+use crate::ui::ds::input::InputState;
 use gpui_kit::*;
 
 use crate::app::Nav;
