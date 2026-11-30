@@ -30,7 +30,11 @@ pub(crate) fn game_dir_row(
     cx: &Context<Shell>,
 ) -> AnyElement {
     let (hovered, _) = hover::status(spec.id.clone(), cx);
-    let row = selectable_card(spec.id.clone(), spec.active, cx)
+    let card = selectable_card(spec.id.clone(), spec.active, cx);
+    // 菜单打开时行内挂着延迟绘制的浮层：行 hover 动画会缓存子树，
+    // 导致浮层在开关动画帧间丢失；此期间用即时配色。
+    let row = if spec.menu_open { card.flat() } else { card };
+    let row = row
         .border_0()
         .relative()
         .flex()

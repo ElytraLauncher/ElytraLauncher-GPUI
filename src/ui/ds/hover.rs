@@ -261,6 +261,7 @@ pub(crate) struct HoverRoot {
     visual: StyleRefinement,
     children: Vec<AnyElement>,
     interactivity: Interactivity,
+    animated: bool,
 }
 
 impl Styled for HoverRoot {
@@ -296,6 +297,24 @@ impl RenderOnce for HoverRoot {
         root = root.on_hover(move |is_hovered: &bool, _, cx| {
             update(event_id.clone(), *is_hovered, cx);
         });
+
+        if !self.animated {
+            if let Some((base, hover)) = self.style.bg {
+                root = root.bg(rgba(if hovered { hover } else { base }));
+            }
+            if let Some((base, hover)) = self.style.border {
+                let color = if hovered { hover } else { base };
+                root = root.border_1().border_color(rgba(color));
+            }
+            if let Some((base, hover)) = self.style.fg {
+                root = root.text_color(rgba(if hovered { hover } else { base }));
+            }
+            return root
+                .rounded(px(self.style.radius))
+                .children(std::mem::take(&mut self.children))
+                .refine_style(&self.visual)
+                .into_any_element();
+        }
 
         if let Some((base, _)) = self.style.bg {
             root = root.bg(rgba(base));
@@ -335,6 +354,7 @@ impl RenderOnce for HoverRoot {
                 el
             },
         )
+        .into_any_element()
     }
 }
 
@@ -346,6 +366,15 @@ pub(crate) fn root(id: impl Into<ElementId>, style: HoverStyle, cx: &App) -> Hov
         visual: StyleRefinement::default(),
         children: Vec::new(),
         interactivity: Interactivity::default(),
+        animated: true,
+    }
+}
+
+impl HoverRoot {
+    /// 关闭颜色过渡；用于延迟绘制的内容，避免每帧重启动画。
+    pub(crate) fn flat(mut self) -> Self {
+        self.animated = false;
+        self
     }
 }
 
