@@ -50,6 +50,9 @@ gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets"
 - `ds::Collapsible`：Base `Collapsible` + Base spring。
 - `ds::Spinner`：`Loader` SVG + Base animation。
 - `ds::Tooltip`：Base `Tooltip` + GPUI 原生 `.tooltip()`。
+- `ds::Text` / `ds::Surface` / `ds::Divider`：语义文本、页面/卡片/警示表面与分割线；页面不再直接读写 palette。
+- `ds::Tag` / `ds::ProgressBar` / `ds::StackedProgress` / `ds::Segmented`：状态标签、进度与分段选择。
+- `ds::Tone`：品牌/成功/危险/警告/中性语义色，仅用于图标、状态点等必须传具体颜色的场景。
 
 新增组件先判断 Base 是否已有行为原语；没有才在 `ds` 写组合，不复制 Base 的焦点/键盘/定位逻辑。
 
@@ -84,6 +87,7 @@ cargo test
 此外：
 
 - `rg "gpui_kit::component" src` 必须为 0。
+- `rg "palette\\." src/ui/pages` 必须为 0；页面只通过 `ds` / `components` 取视觉。
 - `cargo tree -e features -i gpui-component` 必须为空。
 - 主题投影单测覆盖 palette → Base tokens。
 - 启动应用做一次真实窗口冒烟：主题、图标、输入、滑条、滚动区域。
