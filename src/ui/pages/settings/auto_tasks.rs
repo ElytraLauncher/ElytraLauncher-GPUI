@@ -9,18 +9,22 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::app::settings::{AutoTaskAction, BackupScope};
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
 use crate::ui::components::card::{SectionCard, SectionLevel, section_card, section_heading};
 use crate::ui::components::empty::empty_hint;
+use crate::ui::ds::choice::{MarkerStyle, marker};
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::menu::{Menu, MenuItem};
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::tag::{Tag, TagTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn settings_auto_tasks_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let phase_meta = [
             (
                 "settings.autoTasks.phases.preLaunch.label",
@@ -47,38 +51,18 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N4))
                 .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_secondary))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings.auto_tasks.pre_on_failure =
                         if checked_out { "abort" } else { "continue" }.into();
                     this.settings.save();
                     cx.notify();
                 }))
+                .child(marker(checked, size::ICON_XS, MarkerStyle::Radio, cx))
                 .child(
-                    div()
-                        .size(px(size::ICON_XS))
-                        .rounded(px(radius::SM))
-                        .border_1()
-                        .border_color(if checked {
-                            rgba(palette.brand)
-                        } else {
-                            rgba(palette.border_default)
-                        })
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(if checked {
-                            div()
-                                .size(px(6.))
-                                .rounded(px(radius::XXS))
-                                .bg(rgba(palette.brand))
-                                .into_any_element()
-                        } else {
-                            div().into_any_element()
-                        }),
+                    Text::new(label)
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm),
                 )
-                .child(label)
                 .into_any_element()
         };
         let mut phase_sections: Vec<AnyElement> = Vec::new();
@@ -123,15 +107,12 @@ impl Shell {
                 };
                 let step_id = step.id;
                 let enabled = step.enabled;
-                let mut card = div()
+                let mut card = Surface::card()
                     .flex()
                     .flex_col()
                     .px(px(spacing::N10))
                     .py(px(spacing::N8))
                     .mb(px(spacing::N6))
-                    .bg(rgba(palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
                     .rounded(px(radius::SM))
                     .child(
                         div()
@@ -157,53 +138,25 @@ impl Shell {
                                         this.settings.save();
                                         cx.notify();
                                     }))
-                                    .child(if enabled {
-                                        div()
-                                            .size(px(size::ICON_MD))
-                                            .flex_none()
-                                            .rounded(px(radius::XS))
-                                            .bg(rgba(palette.brand))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .child(
-                                                Icon::new(IconName::Check)
-                                                    .size(px(size::ICON_XS))
-                                                    .text_color(rgba(palette.text_inverse)),
-                                            )
-                                            .into_any_element()
-                                    } else {
-                                        div()
-                                            .size(px(size::ICON_MD))
-                                            .flex_none()
-                                            .rounded(px(radius::XS))
-                                            .border_1()
-                                            .border_color(rgba(palette.border_default))
-                                            .into_any_element()
-                                    })
-                                    .child(badge(
-                                        self,
-                                        Badge::new(
-                                            if kind == "command" {
-                                                t!("settings.autoTasks.kindCommand").to_string()
-                                            } else {
-                                                t!("settings.autoTasks.kindBuiltin").to_string()
-                                            },
-                                            if kind == "command" {
-                                                BadgeTone::Color(palette.text_secondary)
-                                            } else {
-                                                BadgeTone::Neutral
-                                            },
-                                        )
-                                        .style(BadgeStyle::Outline),
+                                    .child(marker(enabled, size::ICON_MD, MarkerStyle::Check, cx))
+                                    .child(Tag::tone(
+                                        if kind == "command" {
+                                            t!("settings.autoTasks.kindCommand")
+                                        } else {
+                                            t!("settings.autoTasks.kindBuiltin")
+                                        },
+                                        if kind == "command" {
+                                            TagTone::Brand
+                                        } else {
+                                            TagTone::Neutral
+                                        },
                                     ))
                                     .child(
-                                        div()
+                                        Text::new(label)
+                                            .tone(TextTone::Primary)
+                                            .size(TextSize::Sm)
                                             .min_w(px(0.))
-                                            .overflow_hidden()
-                                            .text_size(px(font::SM))
-                                            .text_color(rgba(palette.text_primary))
-                                            .child(label),
+                                            .overflow_hidden(),
                                     ),
                             )
                             .child(div().flex_1())
@@ -244,13 +197,19 @@ impl Shell {
                                         .flex_none()
                                         .items_center()
                                         .gap(px(spacing::N4))
-                                        .text_size(px(font::SM))
-                                        .text_color(rgba(palette.text_tertiary))
-                                        .child(t!("settings.autoTasks.timeout").to_string())
+                                        .child(
+                                            Text::new(t!("settings.autoTasks.timeout"))
+                                                .tone(TextTone::Tertiary)
+                                                .size(TextSize::Sm),
+                                        )
                                         .child(
                                             div().w(px(56.)).child(Input::new(timeout).h(px(24.))),
                                         )
-                                        .child(t!("settings.autoTasks.seconds").to_string()),
+                                        .child(
+                                            Text::new(t!("settings.autoTasks.seconds"))
+                                                .tone(TextTone::Tertiary)
+                                                .size(TextSize::Sm),
+                                        ),
                                 );
                             }
                             card = card.child(row);
@@ -265,58 +224,51 @@ impl Shell {
                         let worlds = self.auto_worlds.clone();
                         let mut edit = div()
                             .flex()
-                            .flex_col().gap(px(spacing::N6)).mt(px(spacing::N8))
+                            .flex_col()
+                            .gap(px(spacing::N6))
+                            .mt(px(spacing::N8))
                             .child(
                                 div()
                                     .flex()
-                                    .items_center().gap(px(spacing::N12))
+                                    .items_center()
+                                    .gap(px(spacing::N12))
                                     .child(
                                         div()
                                             .id(SharedString::from(format!(
                                                 "auto-scope-all-{step_id}"
                                             )))
                                             .flex()
-                                            .items_center().gap(px(spacing::N4))
-                                            .cursor_pointer().text_size(px(font::SM))
-                                            .text_color(rgba(palette.text_secondary))
+                                            .items_center()
+                                            .gap(px(spacing::N4))
+                                            .cursor_pointer()
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 for phase in 0..3 {
                                                     for step in
                                                         this.settings.auto_tasks.phase_mut(phase)
                                                     {
                                                         if step.id == step_id
-                                                            && let AutoTaskAction::BackupSaves { scope, .. } =
-                                                                &mut step.action
-                                                            {
-                                                                *scope = BackupScope::All;
-                                                            }
+                                                            && let AutoTaskAction::BackupSaves {
+                                                                scope,
+                                                                ..
+                                                            } = &mut step.action
+                                                        {
+                                                            *scope = BackupScope::All;
+                                                        }
                                                     }
                                                 }
                                                 this.settings.save();
                                                 cx.notify();
                                             }))
+                                            .child(marker(
+                                                scope_all,
+                                                size::ICON_XS,
+                                                MarkerStyle::Radio,
+                                                cx,
+                                            ))
                                             .child(
-                                                div().size(px(size::ICON_XS)).rounded(px(radius::SM))
-                                                    .border_1()
-                                                    .border_color(if scope_all {
-                                                        rgba(palette.brand)
-                                                    } else {
-                                                        rgba(palette.border_default)
-                                                    })
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_center()
-                                                    .child(if scope_all {
-                                                        div()
-                                                            .size(px(6.)).rounded(px(radius::XXS))
-                                                            .bg(rgba(palette.brand))
-                                                            .into_any_element()
-                                                    } else {
-                                                        div().into_any_element()
-                                                    }),
-                                            )
-                                            .child(
-                                                t!("settings.autoTasks.scopeAll").to_string(),
+                                                Text::new(t!("settings.autoTasks.scopeAll"))
+                                                    .tone(TextTone::Secondary)
+                                                    .size(TextSize::Sm),
                                             ),
                                     )
                                     .child(
@@ -325,138 +277,123 @@ impl Shell {
                                                 "auto-scope-sel-{step_id}"
                                             )))
                                             .flex()
-                                            .items_center().gap(px(spacing::N4))
-                                            .cursor_pointer().text_size(px(font::SM))
-                                            .text_color(rgba(palette.text_secondary))
+                                            .items_center()
+                                            .gap(px(spacing::N4))
+                                            .cursor_pointer()
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 for phase in 0..3 {
                                                     for step in
                                                         this.settings.auto_tasks.phase_mut(phase)
                                                     {
                                                         if step.id == step_id
-                                                            && let AutoTaskAction::BackupSaves { scope, .. } =
-                                                                &mut step.action
-                                                                && matches!(
-                                                                    scope,
-                                                                    BackupScope::All
-                                                                ) {
-                                                                    *scope = BackupScope::Selected {
-                                                                        worlds: Vec::new(),
-                                                                    };
-                                                                }
+                                                            && let AutoTaskAction::BackupSaves {
+                                                                scope,
+                                                                ..
+                                                            } = &mut step.action
+                                                            && matches!(scope, BackupScope::All)
+                                                        {
+                                                            *scope = BackupScope::Selected {
+                                                                worlds: Vec::new(),
+                                                            };
+                                                        }
                                                     }
                                                 }
                                                 this.settings.save();
                                                 cx.notify();
                                             }))
+                                            .child(marker(
+                                                !scope_all,
+                                                size::ICON_XS,
+                                                MarkerStyle::Radio,
+                                                cx,
+                                            ))
                                             .child(
-                                                div().size(px(size::ICON_XS)).rounded(px(radius::SM))
-                                                    .border_1()
-                                                    .border_color(if !scope_all {
-                                                        rgba(palette.brand)
-                                                    } else {
-                                                        rgba(palette.border_default)
-                                                    })
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_center()
-                                                    .child(if !scope_all {
-                                                        div()
-                                                            .size(px(6.)).rounded(px(radius::XXS))
-                                                            .bg(rgba(palette.brand))
-                                                            .into_any_element()
-                                                    } else {
-                                                        div().into_any_element()
-                                                    }),
-                                            )
-                                            .child(
-                                                t!("settings.autoTasks.scopeSelected")
-                                                    .to_string(),
+                                                Text::new(t!("settings.autoTasks.scopeSelected"))
+                                                    .tone(TextTone::Secondary)
+                                                    .size(TextSize::Sm),
                                             ),
                                     )
                                     .child(
                                         div()
                                             .flex()
-                                            .items_center().gap(px(spacing::N4)).text_size(px(font::SM))
-                                            .text_color(rgba(palette.text_tertiary))
+                                            .items_center()
+                                            .gap(px(spacing::N4))
                                             .child(
-                                                t!("settings.autoTasks.keep").to_string(),
+                                                Text::new(t!("settings.autoTasks.keep"))
+                                                    .tone(TextTone::Tertiary)
+                                                    .size(TextSize::Sm),
                                             )
                                             .child(
-                                                div()
-                                                    .id(SharedString::from(format!(
+                                                IconButton::new(
+                                                    SharedString::from(format!(
                                                         "auto-keep-dec-{step_id}"
-                                                    ))).size(px(size::ICON_BOX))
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_center().rounded(px(radius::XS))
-                                                    .border_1()
-                                                    .border_color(rgba(palette.border_default))
-                                                    .cursor_pointer()
-                                                    .on_click(cx.listener(
-                                                        move |this, _, _, cx| {
-                                                            for phase in 0..3 {
-                                                                for step in this
-                                                                    .settings
-                                                                    .auto_tasks
-                                                                    .phase_mut(phase)
-                                                                {
-                                                                    if step.id == step_id
-                                                                        && let AutoTaskAction::BackupSaves { keep, .. } =
-                                                                            &mut step.action
-                                                                        {
-                                                                            *keep = (*keep).saturating_sub(1).max(1);
-                                                                        }
-                                                                }
+                                                    )),
+                                                    IconName::Minus,
+                                                )
+                                                .size(size::ICON_BOX)
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    for phase in 0..3 {
+                                                        for step in this
+                                                            .settings
+                                                            .auto_tasks
+                                                            .phase_mut(phase)
+                                                        {
+                                                            if step.id == step_id
+                                                                && let AutoTaskAction::BackupSaves {
+                                                                    keep,
+                                                                    ..
+                                                                } = &mut step.action
+                                                            {
+                                                                *keep = (*keep)
+                                                                    .saturating_sub(1)
+                                                                    .max(1);
                                                             }
-                                                            this.settings.save();
-                                                            cx.notify();
-                                                        },
-                                                    ))
-                                                    .child("-"),
+                                                        }
+                                                    }
+                                                    this.settings.save();
+                                                    cx.notify();
+                                                })),
                                             )
                                             .child(
-                                                div()
+                                                Text::new(keep.to_string())
+                                                    .tone(TextTone::Primary)
+                                                    .size(TextSize::Sm)
                                                     .min_w(px(20.))
-                                                    .text_center().text_size(px(font::SM))
-                                                    .text_color(rgba(palette.text_primary))
-                                                    .child(keep.to_string()),
+                                                    .text_center(),
                                             )
                                             .child(
-                                                div()
-                                                    .id(SharedString::from(format!(
+                                                IconButton::new(
+                                                    SharedString::from(format!(
                                                         "auto-keep-inc-{step_id}"
-                                                    ))).size(px(size::ICON_BOX))
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_center().rounded(px(radius::XS))
-                                                    .border_1()
-                                                    .border_color(rgba(palette.border_default))
-                                                    .cursor_pointer()
-                                                    .on_click(cx.listener(
-                                                        move |this, _, _, cx| {
-                                                            for phase in 0..3 {
-                                                                for step in this
-                                                                    .settings
-                                                                    .auto_tasks
-                                                                    .phase_mut(phase)
-                                                                {
-                                                                    if step.id == step_id
-                                                                        && let AutoTaskAction::BackupSaves { keep, .. } =
-                                                                            &mut step.action
-                                                                        {
-                                                                            *keep = (*keep + 1).min(50);
-                                                                        }
-                                                                }
+                                                    )),
+                                                    IconName::Plus,
+                                                )
+                                                .size(size::ICON_BOX)
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    for phase in 0..3 {
+                                                        for step in this
+                                                            .settings
+                                                            .auto_tasks
+                                                            .phase_mut(phase)
+                                                        {
+                                                            if step.id == step_id
+                                                                && let AutoTaskAction::BackupSaves {
+                                                                    keep,
+                                                                    ..
+                                                                } = &mut step.action
+                                                            {
+                                                                *keep = (*keep + 1).min(50);
                                                             }
-                                                            this.settings.save();
-                                                            cx.notify();
-                                                        },
-                                                    ))
-                                                    .child("+"),
+                                                        }
+                                                    }
+                                                    this.settings.save();
+                                                    cx.notify();
+                                                })),
                                             )
                                             .child(
-                                                t!("settings.autoTasks.copies").to_string(),
+                                                Text::new(t!("settings.autoTasks.copies"))
+                                                    .tone(TextTone::Tertiary)
+                                                    .size(TextSize::Sm),
                                             ),
                                     ),
                             );
@@ -474,8 +411,6 @@ impl Shell {
                                         .items_center()
                                         .gap(px(spacing::N4))
                                         .cursor_pointer()
-                                        .text_size(px(font::SM))
-                                        .text_color(rgba(palette.text_secondary))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             for phase in 0..3 {
                                                 for step in
@@ -500,23 +435,17 @@ impl Shell {
                                             this.settings.save();
                                             cx.notify();
                                         }))
+                                        .child(marker(
+                                            checked,
+                                            size::ICON_XS,
+                                            MarkerStyle::Filled,
+                                            cx,
+                                        ))
                                         .child(
-                                            div()
-                                                .size(px(size::ICON_XS))
-                                                .rounded(px(radius::XXS))
-                                                .border_1()
-                                                .border_color(if checked {
-                                                    rgba(palette.brand)
-                                                } else {
-                                                    rgba(palette.border_default)
-                                                })
-                                                .bg(if checked {
-                                                    rgba(palette.brand)
-                                                } else {
-                                                    rgba(color::TRANSPARENT)
-                                                }),
+                                            Text::new(world.clone())
+                                                .tone(TextTone::Secondary)
+                                                .size(TextSize::Sm),
                                         )
-                                        .child(world.clone())
                                         .into_any_element(),
                                 );
                             }
@@ -531,14 +460,13 @@ impl Shell {
                                     .into_any_element()
                             };
                             edit = edit.child(
-                                div()
+                                Surface::card()
                                     .flex()
                                     .flex_wrap()
                                     .gap(px(spacing::N8))
                                     .p(px(spacing::N6))
                                     .px(px(spacing::N8))
                                     .rounded(px(radius::SM))
-                                    .bg(rgba(palette.surface_card))
                                     .child(body),
                             );
                         }
@@ -554,22 +482,21 @@ impl Shell {
                 div().into_any_element()
             };
             let shell = cx.entity();
-            let add_btn = div()
-                .id(SharedString::from(format!("auto-add-{phase}")))
+            let add_btn = Surface::outline()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N4))
                 .h(px(24.))
                 .px(px(spacing::N10))
                 .rounded(px(radius::SM))
-                .border_1()
                 .border_dashed()
-                .border_color(rgba(palette.border_default))
                 .cursor_pointer()
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_secondary))
                 .child(Icon::new(IconName::Plus).size(px(size::ICON_XS)))
-                .child(t!("settings.autoTasks.addAction").to_string());
+                .child(
+                    Text::new(t!("settings.autoTasks.addAction"))
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm),
+                );
             let items: Vec<MenuItem> = [
                 (
                     "backup_saves",
@@ -653,13 +580,11 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N12))
                     .pt(px(spacing::N12))
-                    .border_t_1()
-                    .border_color(rgba(palette.border_default))
+                    .child(Divider::horizontal())
                     .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(t!("settings.autoTasks.failureLabel").to_string()),
+                        Text::new(t!("settings.autoTasks.failureLabel"))
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm),
                     )
                     .child(radio(
                         "auto-abort".into(),
