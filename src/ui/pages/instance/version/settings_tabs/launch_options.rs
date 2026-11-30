@@ -13,6 +13,7 @@ use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
 use crate::ui::ds::progress::{ProgressSegment, ProgressTone, StackedProgress};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 use elytra_domain::jdk::model::JdkSelection;
@@ -80,12 +81,9 @@ impl Shell {
                         .justify_between()
                         .gap(px(spacing::N12))
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_secondary))
-                                .child(
-                                    t!("settings.version.setup.launch.followGlobal").to_string(),
-                                ),
+                            Text::new(t!("settings.version.setup.launch.followGlobal"))
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Sm),
                         )
                         .child(customize)
                         .into_any_element(),
@@ -103,12 +101,11 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N12))
                 .child(
-                    div()
+                    Text::new(label)
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Base)
                         .w(px(size::LABEL_W))
-                        .flex_none()
-                        .text_size(px(font::BASE))
-                        .text_color(rgba(self.palette.text_secondary))
-                        .child(label),
+                        .flex_none(),
                 )
                 .child(div().flex_1().min_w(px(0.)).child(control))
         };
@@ -419,16 +416,14 @@ impl Shell {
             div().into_any_element()
         };
         let save_state = if self.instance_launch_saving {
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(self.palette.text_tertiary))
-                .child(t!("settings.version.setup.launch.saving").to_string())
+            Text::new(t!("settings.version.setup.launch.saving"))
+                .tone(TextTone::Tertiary)
+                .size(TextSize::Xs)
                 .into_any_element()
         } else if self.instance_launch_saved {
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(self.palette.success))
-                .child(t!("settings.version.setup.launch.saved").to_string())
+            Text::new(t!("settings.version.setup.launch.saved"))
+                .tone(TextTone::Success)
+                .size(TextSize::Xs)
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -539,19 +534,17 @@ impl Shell {
                             .h(px(size::BUTTON_H))
                             .child(mem_auto_toggle)
                             .child(
-                                div()
-                                    .flex_none()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .child(mem_min_label),
+                                Text::new(mem_min_label)
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm)
+                                    .flex_none(),
                             )
                             .child(mem_slider)
                             .child(
-                                div()
-                                    .flex_none()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .child(mem_value.clone()),
+                                Text::new(mem_value.clone())
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm)
+                                    .flex_none(),
                             ),
                     )
                     .child(
@@ -564,53 +557,40 @@ impl Shell {
                                     .relative()
                                     .h(px(size::MEM_LABEL_H))
                                     .child(
-                                        div()
-                                            .absolute()
-                                            .left_0()
-                                            .text_size(px(font::XS))
-                                            .text_color(rgba(self.palette.text_tertiary))
-                                            .child(
-                                                t!(
-                                                    "settings.launch.memoryUsed",
-                                                    size = format!(
-                                                        "{:.1} GB",
-                                                        (mem_total - mem_avail) as f32 / 1024.0
-                                                    )
-                                                )
-                                                .to_string(),
-                                            ),
+                                        Text::new(t!(
+                                            "settings.launch.memoryUsed",
+                                            size = format!(
+                                                "{:.1} GB",
+                                                (mem_total - mem_avail) as f32 / 1024.0
+                                            )
+                                        ))
+                                        .tone(TextTone::Tertiary)
+                                        .size(TextSize::Xs)
+                                        .absolute()
+                                        .left_0(),
                                     )
                                     .child(
-                                        div()
-                                            .absolute()
-                                            .left(relative(used_pct.clamp(0.04, 0.96)))
-                                            .text_size(px(font::XS))
-                                            .text_color(rgba(self.palette.text_tertiary))
-                                            .child(
-                                                t!(
-                                                    "settings.launch.memoryGame",
-                                                    size = mem_value.clone()
-                                                )
-                                                .to_string(),
-                                            ),
+                                        Text::new(t!(
+                                            "settings.launch.memoryGame",
+                                            size = mem_value.clone()
+                                        ))
+                                        .tone(TextTone::Tertiary)
+                                        .size(TextSize::Xs)
+                                        .absolute()
+                                        .left(relative(used_pct.clamp(0.04, 0.96))),
                                     )
                                     .child(
-                                        div()
-                                            .absolute()
-                                            .right_0()
-                                            .text_size(px(font::XS))
-                                            .text_color(rgba(self.palette.text_tertiary))
-                                            .child(
-                                                t!(
-                                                    "settings.launch.memoryFree",
-                                                    size = format!(
-                                                        "{:.1} GB",
-                                                        mem_avail.saturating_sub(mem_max) as f32
-                                                            / 1024.0
-                                                    )
-                                                )
-                                                .to_string(),
-                                            ),
+                                        Text::new(t!(
+                                            "settings.launch.memoryFree",
+                                            size = format!(
+                                                "{:.1} GB",
+                                                mem_avail.saturating_sub(mem_max) as f32 / 1024.0
+                                            )
+                                        ))
+                                        .tone(TextTone::Tertiary)
+                                        .size(TextSize::Xs)
+                                        .absolute()
+                                        .right_0(),
                                     ),
                             )
                             .child(StackedProgress::new(
@@ -628,14 +608,13 @@ impl Shell {
                                 ],
                             ))
                             .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(self.palette.text_secondary))
-                                    .child(format!(
-                                        "{:.1} GB / {:.1} GB",
-                                        (mem_total - mem_avail) as f32 / 1024.0,
-                                        mem_total as f32 / 1024.0
-                                    )),
+                                Text::new(format!(
+                                    "{:.1} GB / {:.1} GB",
+                                    (mem_total - mem_avail) as f32 / 1024.0,
+                                    mem_total as f32 / 1024.0
+                                ))
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Sm),
                             ),
                     )
                     .into_any_element(),

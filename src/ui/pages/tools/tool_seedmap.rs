@@ -13,13 +13,15 @@ use crate::tools::biomes_data::{biome_label, structure_color};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
 use crate::ui::components::map_canvas::map_canvas;
+use crate::ui::ds::surface::{Surface, hover_row};
+use crate::ui::ds::tag::{Tag, TagTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 use super::panels::{map_empty, map_zoom_controls};
 
 impl Shell {
     pub(crate) fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let state = &self.maps.seedmap;
         let seed_value = self
             .tools
@@ -53,8 +55,6 @@ impl Shell {
             seed_value.is_empty(),
             cx,
         )
-        .bg(rgba(palette.brand_bg))
-        .text_color(rgba(palette.brand))
         .text_size(px(font::BASE))
         .px(px(spacing::N16))
         .on_click(cx.listener(|this, _, _, cx| this.seedmap_open(cx)));
@@ -72,10 +72,9 @@ impl Shell {
                     .flex_1()
                     .min_w(px(220.))
                     .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(t!("tools.seedmap.seedLabel").to_string()),
+                        Text::new(t!("tools.seedmap.seedLabel").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs),
                     )
                     .child(controls::text_field(self, &self.tools.tool_seed_input)),
             )
@@ -91,18 +90,17 @@ impl Shell {
             && !resolved.exact
         {
             bar = bar.child(
-                div()
-                    .w_full()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.warning))
-                    .child(
-                        t!(
-                            "tools.seedmap.approx",
-                            version = resolved.version.clone(),
-                            family = resolved.family.clone()
-                        )
-                        .to_string(),
-                    ),
+                Text::new(
+                    t!(
+                        "tools.seedmap.approx",
+                        version = resolved.version.clone(),
+                        family = resolved.family.clone()
+                    )
+                    .to_string(),
+                )
+                .tone(TextTone::Warning)
+                .size(TextSize::Xs)
+                .w_full(),
             );
         }
 
@@ -218,8 +216,6 @@ impl Shell {
                     state.results.is_empty(),
                     cx,
                 )
-                .bg(rgba(palette.warning_bg))
-                .text_color(rgba(palette.warning))
                 .on_click(cx.listener(|this, _, _, cx| this.seedmap_clear_find(cx))),
             );
 
@@ -245,7 +241,7 @@ impl Shell {
                 source,
                 None,
                 overlay,
-                rgba(palette.surface_page).into(),
+                rgba(color::TRANSPARENT).into(),
                 hover,
                 cx,
             );
@@ -282,14 +278,11 @@ impl Shell {
             let results = state.results.clone();
             let loading = view.pending_len();
             let status = state.status.clone();
-            div()
+            Surface::outline()
                 .relative()
                 .flex_1()
                 .min_h(px(260.))
                 .w_full()
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(palette.border_default))
                 .overflow_hidden()
                 .child(canvas)
                 .children(markers)
@@ -317,36 +310,24 @@ impl Shell {
                         .absolute()
                         .left(px(spacing::N8))
                         .bottom(px(spacing::N8))
-                        .px(px(spacing::N8))
-                        .py(px(spacing::N3))
-                        .rounded(px(radius::SM))
-                        .bg(rgba(palette.overlay))
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.warning))
-                        .child(status)
+                        .child(Tag::tone(status, TagTone::Neutral))
                 }))
                 .children((loading > 0).then(|| {
                     div()
                         .absolute()
                         .right(px(spacing::N10))
                         .bottom(px(spacing::N8))
-                        .px(px(spacing::N8))
-                        .py(px(spacing::N3))
-                        .rounded(px(radius::SM))
-                        .bg(rgba(palette.overlay))
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_secondary))
-                        .child(t!("tools.seedmap.loading").to_string())
+                        .child(Tag::tone(
+                            t!("tools.seedmap.loading").to_string(),
+                            TagTone::Neutral,
+                        ))
                 }))
                 .into_any_element()
         } else {
-            div()
+            Surface::outline()
                 .flex_1()
                 .min_h(px(260.))
                 .w_full()
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(palette.border_default))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -387,10 +368,9 @@ impl Shell {
                             .bg(rgba(structure_color(kind))),
                     )
                     .child(
-                        div()
-                            .text_size(px(font::XXS))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(t!(format!("tools.seedmap.structures.{kind}")).to_string()),
+                        Text::new(t!(format!("tools.seedmap.structures.{kind}")).to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xxs),
                     ),
             );
         }
@@ -400,20 +380,18 @@ impl Shell {
             .gap(px(spacing::N8))
             .w_full()
             .child(
-                div()
+                Text::new(coords)
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Xs)
                     .min_w(px(88.))
-                    .font_family("Consolas")
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_secondary))
-                    .child(coords),
+                    .font_family("Consolas"),
             )
             .child(
-                div()
+                Text::new(biome)
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Xs)
                     .flex_none()
-                    .whitespace_nowrap()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_secondary))
-                    .child(biome),
+                    .whitespace_nowrap(),
             )
             .child(div().flex_1())
             .child(legend);
@@ -435,14 +413,13 @@ impl Shell {
 }
 
 fn seed_results_panel(
-    shell: &Shell,
+    _shell: &Shell,
     results: &[SeedFindResult],
     cx: &mut Context<Shell>,
 ) -> Option<AnyElement> {
     if results.is_empty() {
         return None;
     }
-    let palette = shell.palette;
     let rows: Vec<AnyElement> = results
         .iter()
         .map(|result| {
@@ -458,8 +435,7 @@ fn seed_results_panel(
             };
             let x = result.x;
             let z = result.z;
-            div()
-                .id(SharedString::from(format!("seedmap-result-{x}-{z}")))
+            hover_row(SharedString::from(format!("seedmap-result-{x}-{z}")), cx)
                 .flex()
                 .items_center()
                 .justify_between()
@@ -468,50 +444,41 @@ fn seed_results_panel(
                 .py(px(spacing::N4))
                 .rounded(px(radius::XS))
                 .cursor_pointer()
-                .hover(|style| style.bg(rgba(palette.surface_hover)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.seedmap_focus(x, z, cx);
                 }))
                 .child(
-                    div()
+                    Text::new(label)
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Xs)
                         .flex_1()
                         .min_w(px(0.))
-                        .truncate()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.text_primary))
-                        .child(label),
+                        .truncate(),
                 )
                 .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!("({}, {})", result.x, result.z)),
+                    Text::new(format!("({}, {})", result.x, result.z))
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xxs)
+                        .flex_none(),
                 )
                 .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(
-                            t!("tools.seedmap.blocksAway", n = result.distance.to_string())
-                                .to_string(),
-                        ),
+                    Text::new(
+                        t!("tools.seedmap.blocksAway", n = result.distance.to_string()).to_string(),
+                    )
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Xxs)
+                    .flex_none(),
                 )
                 .into_any_element()
         })
         .collect();
     Some(
-        div()
+        Surface::card()
             .absolute()
             .top(px(spacing::N8))
             .right(px(spacing::N8))
             .w(px(300.))
             .max_h(px(300.))
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
             .shadow_lg()
             .p(px(spacing::N6))
             .flex()
@@ -538,7 +505,7 @@ fn seed_results_panel(
     )
 }
 
-fn labelled(shell: &Shell, label: String, width: Pixels, control: AnyElement) -> AnyElement {
+fn labelled(_shell: &Shell, label: String, width: Pixels, control: AnyElement) -> AnyElement {
     div()
         .flex()
         .flex_col()

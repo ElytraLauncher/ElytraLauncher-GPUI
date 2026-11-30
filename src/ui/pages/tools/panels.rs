@@ -14,6 +14,10 @@ use crate::tools::motd::{
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
 use crate::ui::components::card::{SectionCard, section_card};
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::{Surface, interactive_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use crate::ui::theme::*;
 
 use crate::ui::components::color::color_swatch;
@@ -21,7 +25,6 @@ use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;
 use crate::ui::components::empty::{EmptyState, empty_hint, empty_state};
 use crate::ui::components::field::number_input;
-use crate::ui::motion::HoverConfig;
 
 impl Shell {
     /// 工具详情卡（对齐 Tauri `.tool-card`）：紧凑密度 + 标题/副标题。
@@ -104,16 +107,15 @@ impl Shell {
     pub(crate) fn motd_preview_text(&self, input: &str) -> AnyElement {
         let segments = parse_motd(input);
         if segments.is_empty() {
-            return div()
+            return Text::new(t!("tools.preview.empty").to_string())
+                .size(TextSize::Sm)
+                .text_color(rgba(color::WHITE_50))
                 .flex()
                 .items_center()
                 .px(px(spacing::N14))
                 .py(px(spacing::N10))
                 .rounded(px(radius::SM))
                 .bg(rgba(color::OVERLAY_35))
-                .text_size(px(font::SM))
-                .text_color(rgba(color::WHITE_50))
-                .child(t!("tools.preview.empty").to_string())
                 .into_any_element();
         }
         let mut lines: Vec<Vec<AnyElement>> = vec![Vec::new()];
@@ -131,10 +133,9 @@ impl Shell {
             let mut parts = text.split('\n').peekable();
             while let Some(part) = parts.next() {
                 if !part.is_empty() {
-                    let mut span = div()
-                        .text_size(px(font::MD))
-                        .text_color(rgba(text_color))
-                        .child(part.to_string());
+                    let mut span = Text::new(part.to_string())
+                        .size(TextSize::Md)
+                        .text_color(rgba(text_color));
                     if segment.bold {
                         span = span.font_weight(FontWeight::BOLD);
                     }
@@ -245,22 +246,25 @@ impl Shell {
             .relative()
             .id("motd-custom-color")
             .size(px(size::ICON_ACTION))
-            .rounded(px(radius::XS))
-            .bg(linear_gradient(
-                135.,
-                linear_color_stop(hsla(0.0, 0.9, 0.55, 1.0), 0.),
-                linear_color_stop(hsla(0.72, 0.9, 0.55, 1.0), 1.),
-            ))
-            .border_1()
-            .border_color(rgba(self.palette.border_strong))
             .cursor_pointer()
             .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
+                Surface::outline()
+                    .relative()
                     .size_full()
-                    .child(custom_anchor_canvas),
+                    .rounded(px(radius::XS))
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(hsla(0.0, 0.9, 0.55, 1.0), 0.),
+                        linear_color_stop(hsla(0.72, 0.9, 0.55, 1.0), 1.),
+                    ))
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .child(custom_anchor_canvas),
+                    ),
             )
             .on_click(cx.listener({
                 let anchor = custom_anchor.clone();
@@ -366,18 +370,21 @@ impl Shell {
                     .relative()
                     .id(id)
                     .size(px(30.))
-                    .rounded(px(radius::XS))
-                    .bg(rgba(color))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
                     .cursor_pointer()
                     .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
+                        Surface::outline()
+                            .relative()
                             .size_full()
-                            .child(anchor_canvas),
+                            .rounded(px(radius::XS))
+                            .bg(rgba(color))
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left_0()
+                                    .size_full()
+                                    .child(anchor_canvas),
+                            ),
                     )
                     .on_click(cx.listener({
                         let anchor = anchor.clone();
@@ -458,11 +465,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N6))
                     .child(
-                        div()
-                            .w(px(48.))
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.motd.color").to_string()),
+                        Text::new(t!("tools.motd.color").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs)
+                            .w(px(48.)),
                     )
                     .children(swatches),
             )
@@ -472,11 +478,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N6))
                     .child(
-                        div()
-                            .w(px(48.))
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.motd.style").to_string()),
+                        Text::new(t!("tools.motd.style").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs)
+                            .w(px(48.)),
                     )
                     .children(style_buttons)
                     .child(div().flex_1())
@@ -488,11 +493,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N6))
                     .child(
-                        div()
-                            .w(px(48.))
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.motd.gradient").to_string()),
+                        Text::new(t!("tools.motd.gradient").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs)
+                            .w(px(48.)),
                     )
                     .child(grad_swatch(
                         "motd-grad-from",
@@ -520,11 +524,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N8))
                     .child(
-                        div()
-                            .w(px(48.))
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("tools.motd.gradientPreview").to_string()),
+                        Text::new(t!("tools.motd.gradientPreview").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs)
+                            .w(px(48.)),
                     )
                     .child(
                         div()
@@ -537,10 +540,18 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(t!("tools.motd.preview").to_string())
-                    .child(t!("tools.motd.charCount", count = count.to_string()).to_string()),
+                    .child(
+                        Text::new(t!("tools.motd.preview").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm),
+                    )
+                    .child(
+                        Text::new(
+                            t!("tools.motd.charCount", count = count.to_string()).to_string(),
+                        )
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm),
+                    ),
             )
             .child(self.motd_preview())
             .child(
@@ -553,27 +564,26 @@ impl Shell {
             )
             .child(
                 div()
+                    .relative()
                     .flex()
                     .items_center()
                     .gap(px(spacing::N8))
                     .pt(px(spacing::N8))
-                    .border_t_1()
-                    .border_color(rgba(self.palette.border_default))
+                    .child(Divider::horizontal().absolute().top_0().left_0())
                     .child(
                         Icon::new(IconName::Server)
                             .size(px(size::ICON_SM))
-                            .text_color(rgba(self.palette.text_tertiary)),
+                            .text_color(rgba(Tone::Neutral.color(cx))),
                     )
                     .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(format!(
-                                "{}{}",
-                                t!("tools.motd.onlineCurrent"),
-                                online_label
-                            )),
+                        Text::new(format!(
+                            "{}{}",
+                            t!("tools.motd.onlineCurrent"),
+                            online_label
+                        ))
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm)
+                        .flex_1(),
                     )
                     .child(set_advertise),
             )
@@ -624,27 +634,14 @@ impl Shell {
     }
 
     pub(crate) fn tool_download_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let start = self
-            .hoverable(
-                "tdl-start",
-                HoverConfig::new()
-                    .bg(self.palette.surface_card, self.palette.surface_card)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .radius(radius::MD),
-                cx,
-            )
+        let start = interactive_card("tdl-start", cx)
             .flex()
             .items_center()
             .gap(px(spacing::N6))
             .px(px(spacing::N16))
             .py(px(spacing::N8))
             .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
             .cursor_pointer()
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgba(self.palette.text_secondary))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.tools.tool_dl_max_files = this
                     .tools
@@ -671,7 +668,12 @@ impl Shell {
                 cx.notify();
             }))
             .child(Icon::new(IconName::Download).size(px(size::ICON_SM)))
-            .child(t!("tools.download.start").to_string());
+            .child(
+                Text::new(t!("tools.download.start").to_string())
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Sm)
+                    .weight(FontWeight::MEDIUM),
+            );
         let clear = self.tool_button(
             "tdl-clear",
             IconName::Trash,
@@ -694,11 +696,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N8))
                     .child(
-                        div()
-                            .w(px(72.))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.download.saveDir").to_string()),
+                        Text::new(t!("tools.download.saveDir").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm)
+                            .w(px(72.)),
                     )
                     .child(
                         div()
@@ -718,17 +719,15 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N16))
                     .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.download.concurrent").to_string()),
+                        Text::new(t!("tools.download.concurrent").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm),
                     )
                     .child(number_input(self, &self.tools.tool_dl_files_input, 56.))
                     .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("tools.download.segments").to_string()),
+                        Text::new(t!("tools.download.segments").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm),
                     )
                     .child(number_input(self, &self.tools.tool_dl_segments_input, 56.)),
             )
@@ -856,14 +855,11 @@ pub(crate) fn map_zoom_controls(
             cx.notify();
         }))
     });
-    let bar = div()
+    let bar = interactive_card(format!("{prefix}-zoom-bar"), cx)
         .flex()
         .gap(px(spacing::N2))
         .p(px(spacing::N2))
         .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .bg(rgba(shell.palette.surface_card))
         .shadow_md()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
     let bar = if horizontal {
@@ -878,8 +874,7 @@ pub(crate) fn map_zoom_controls(
 }
 
 /// 地图空白态：无边框、居中；与旧前端 `.wp-center` / `.smt-map` 空态一致。
-pub(crate) fn map_empty(shell: &Shell, icon: IconName, title: String, hint: String) -> AnyElement {
-    let palette = shell.palette;
+pub(crate) fn map_empty(_shell: &Shell, icon: IconName, title: String, hint: String) -> AnyElement {
     div()
         .flex()
         .flex_col()
@@ -887,10 +882,11 @@ pub(crate) fn map_empty(shell: &Shell, icon: IconName, title: String, hint: Stri
         .justify_center()
         .gap(px(spacing::N8))
         .p(px(spacing::N24))
+        .child(Icon::new(icon).size(px(44.)))
         .child(
-            Icon::new(icon)
-                .size(px(44.))
-                .text_color(rgba(palette.text_tertiary)),
+            Text::new(title)
+                .tone(TextTone::Secondary)
+                .size(TextSize::Base),
         )
         .child(
             div()
@@ -899,10 +895,6 @@ pub(crate) fn map_empty(shell: &Shell, icon: IconName, title: String, hint: Stri
                 .child(title),
         )
         .children((!hint.is_empty()).then(|| {
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(palette.text_tertiary))
-                .child(hint)
         }))
         .into_any_element()
 }

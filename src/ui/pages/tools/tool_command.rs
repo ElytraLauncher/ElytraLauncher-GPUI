@@ -13,6 +13,7 @@ use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
 use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::ds::combobox::{Combobox, ComboboxOption};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -278,12 +279,11 @@ impl Shell {
                     .gap(px(spacing::N8))
                     .mb(px(spacing::N8))
                     .child(
-                        div()
+                        Text::new(label_text)
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Base)
                             .w(px(92.))
-                            .flex_none()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(label_text),
+                            .flex_none(),
                     )
                     .child(control)
                     .into_any_element()
@@ -317,11 +317,10 @@ impl Shell {
                     .child(picker),
             )
             .child(
-                div()
-                    .mb(px(spacing::N10))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!(def.desc_key).to_string()),
+                Text::new(t!(def.desc_key).to_string())
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Sm)
+                    .mb(px(spacing::N10)),
             )
             .children(fields)
             .child(output_block)

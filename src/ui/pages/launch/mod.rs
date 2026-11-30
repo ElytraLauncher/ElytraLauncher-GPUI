@@ -1,5 +1,9 @@
+use crate::ui::ds::button::Button as DsButton;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, card_container, page_container};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -9,7 +13,6 @@ use crate::app::Shell;
 use crate::app::launch::{LaunchPhase, StepStatus};
 use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::dialog::{self, DialogSpec};
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
 mod account;
@@ -39,8 +42,7 @@ impl Shell {
             .flex_1()
             .min_h_0()
             .child(
-                div()
-                    .id("launch-sidebar")
+                card_container("launch-sidebar", cx)
                     .w(px(size::WINDOW_W * size::LAUNCH_SIDEBAR_RATIO))
                     .min_w(px(size::LAUNCH_SIDEBAR_MIN_W))
                     .max_w(px(size::LAUNCH_SIDEBAR_MAX_W))
@@ -48,10 +50,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .overflow_y_scrollbar()
-                    .bg(rgba(self.palette.surface_card))
                     .rounded_bl(self.window_corners.bottom_left)
-                    .border_r_1()
-                    .border_color(rgba(self.palette.border_default))
                     .px(px(spacing::N24))
                     .py(px(spacing::N20))
                     .on_mouse_down(
@@ -78,12 +77,11 @@ impl Shell {
                     ),
             )
             .child(
-                div()
+                page_container("launch-right", cx)
                     .flex_1()
                     .h_full()
                     .flex()
                     .flex_col()
-                    .bg(rgba(self.palette.surface_page))
                     .rounded_br(self.window_corners.bottom_right)
                     .p(px(spacing::N16))
                     .on_mouse_down(
@@ -121,22 +119,21 @@ impl Shell {
             .iter()
             .enumerate()
             .map(|(index, step)| {
-                let (color, weight) = match step.status {
-                    StepStatus::Running => (self.palette.brand, FontWeight::MEDIUM),
-                    StepStatus::Done => (self.palette.text_secondary, FontWeight::NORMAL),
-                    StepStatus::Pending => (self.palette.text_tertiary, FontWeight::NORMAL),
+                let (tone, weight) = match step.status {
+                    StepStatus::Running => (TextTone::Brand, FontWeight::MEDIUM),
+                    StepStatus::Done => (TextTone::Secondary, FontWeight::NORMAL),
+                    StepStatus::Pending => (TextTone::Tertiary, FontWeight::NORMAL),
                 };
                 div()
                     .flex()
                     .items_center()
                     .gap(px(spacing::N12))
-                    .child(self.launch_step_dot(index, step.status))
+                    .child(self.launch_step_dot(index, step.status, cx))
                     .child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .font_weight(weight)
-                            .text_color(rgba(color))
-                            .child(t!(step.key).to_string()),
+                        Text::new(t!(step.key).to_string())
+                            .tone(tone)
+                            .size(TextSize::Base)
+                            .weight(weight),
                     )
                     .into_any_element()
             })
@@ -155,23 +152,22 @@ impl Shell {
                     .flex_col()
                     .items_center()
                     .child(
-                        div()
-                            .text_size(px(font::XXL))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(t!("launch.progress.title").to_string()),
+                        Text::new(t!("launch.progress.title").to_string())
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Xxxl)
+                            .weight(FontWeight::SEMIBOLD)
+                            .text_size(px(font::XXL)),
                     )
                     .child(
-                        div()
+                        Text::new(version)
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Sm)
                             .mt(px(spacing::N4))
                             .max_w_full()
-                            .truncate()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(version),
+                            .truncate(),
                     ),
             )
-            .child(self.launch_hero(done))
+            .child(self.launch_hero(done, cx))
             .child(
                 div()
                     .flex()
@@ -182,11 +178,10 @@ impl Shell {
             );
         if done {
             main = main.child(
-                div()
-                    .text_size(px(font::BASE))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgba(self.palette.success))
-                    .child(t!("launch.progress.done").to_string()),
+                Text::new(t!("launch.progress.done").to_string())
+                    .tone(TextTone::Success)
+                    .size(TextSize::Base)
+                    .weight(FontWeight::MEDIUM),
             );
         }
 
@@ -199,44 +194,35 @@ impl Shell {
             .px(px(spacing::N8))
             .child(main)
             .child(if phase == LaunchPhase::Running {
-                self.hoverable(
-                    "launch-cancel",
-                    HoverConfig::new()
-                        .bg(self.palette.surface_card, self.palette.danger_bg)
-                        .border(self.palette.border_strong, self.palette.danger)
-                        .fg(self.palette.text_secondary, self.palette.danger)
-                        .radius(radius::MD),
-                    cx,
-                )
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(px(spacing::N6))
-                .w_full()
-                .py(px(spacing::N9))
-                .mt(px(spacing::N12))
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(self.palette.border_strong))
-                .bg(rgba(self.palette.surface_card))
-                .text_size(px(font::BASE))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| this.cancel_launch(cx)))
-                .child(Icon::new(IconName::X).size(px(size::ICON_SM)))
-                .child(t!("launch.progress.cancel").to_string())
-                .into_any_element()
+                DsButton::new("launch-cancel")
+                    .secondary()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(spacing::N6))
+                    .w_full()
+                    .h_auto()
+                    .py(px(spacing::N9))
+                    .mt(px(spacing::N12))
+                    .rounded(px(radius::MD))
+                    .text_size(px(font::BASE))
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel_launch(cx)))
+                    .child(Icon::new(IconName::X).size(px(size::ICON_SM)))
+                    .child(t!("launch.progress.cancel").to_string())
+                    .into_any_element()
             } else {
                 div().into_any_element()
             })
     }
 
     /// 火箭上浮 + 尾焰脉冲；窗口出现后停机。
-    fn launch_hero(&self, done: bool) -> AnyElement {
+    fn launch_hero(&self, done: bool, cx: &App) -> AnyElement {
+        let brand = Tone::Brand.color(cx);
         let rocket = div()
             .child(
                 Icon::new(IconName::Rocket)
                     .size(px(34.0))
+                    .text_color(rgba(brand))
                     .rotate(radians(-std::f32::consts::FRAC_PI_4)),
             )
             .into_any_element();
@@ -269,9 +255,9 @@ impl Shell {
                 .flex_col()
                 .items_center()
                 .gap(px(spacing::N3))
-                .child(self.exhaust_bar(0, 14.0, 0.0))
-                .child(self.exhaust_bar(1, 11.0, 0.14 / 1.15))
-                .child(self.exhaust_bar(2, 8.0, 0.28 / 1.15))
+                .child(self.exhaust_bar(0, 14.0, 0.0, cx))
+                .child(self.exhaust_bar(1, 11.0, 0.14 / 1.15, cx))
+                .child(self.exhaust_bar(2, 8.0, 0.28 / 1.15, cx))
                 .into_any_element()
         };
         div()
@@ -281,18 +267,17 @@ impl Shell {
             .items_center()
             .justify_center()
             .gap(px(spacing::N7))
-            .text_color(rgba(self.palette.brand))
             .child(rocket)
             .child(exhaust)
             .into_any_element()
     }
 
-    fn exhaust_bar(&self, index: usize, width: f32, offset: f32) -> AnyElement {
+    fn exhaust_bar(&self, index: usize, width: f32, offset: f32, cx: &App) -> AnyElement {
         div()
             .h(px(3.0))
             .w(px(width))
             .rounded(px(2.0))
-            .bg(rgba(self.palette.brand))
+            .bg(rgba(Tone::Brand.color(cx)))
             .with_animation(
                 SharedString::from(format!("launch-exhaust-{index}")),
                 Animation::new(Duration::from_millis(1150)).repeat_synced(),
@@ -311,7 +296,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn launch_step_dot(&self, index: usize, status: StepStatus) -> AnyElement {
+    fn launch_step_dot(&self, index: usize, status: StepStatus, cx: &App) -> AnyElement {
         let container = div()
             .size(px(16.0))
             .flex_none()
@@ -320,7 +305,7 @@ impl Shell {
             .justify_center();
         match status {
             StepStatus::Done => container
-                .text_color(rgba(self.palette.success))
+                .text_color(rgba(Tone::Success.color(cx)))
                 .child(Icon::new(IconName::Check).size(px(13.0)))
                 .into_any_element(),
             StepStatus::Running => container
@@ -328,7 +313,7 @@ impl Shell {
                     div()
                         .size(px(6.0))
                         .rounded_full()
-                        .bg(rgba(self.palette.brand))
+                        .bg(rgba(Tone::Brand.color(cx)))
                         .with_animation(
                             SharedString::from(format!("launch-step-pulse-{index}")),
                             Animation::new(Duration::from_millis(1400))
@@ -346,7 +331,7 @@ impl Shell {
                     div()
                         .size(px(6.0))
                         .rounded_full()
-                        .bg(rgba(self.palette.text_tertiary)),
+                        .bg(rgba(Tone::Neutral.color(cx))),
                 )
                 .into_any_element(),
         }
@@ -366,25 +351,20 @@ impl Shell {
             .flex_col()
             .gap(px(spacing::N12))
             .child(
-                div()
-                    .text_size(px(font::BASE))
-                    .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(alert.summary.clone()),
+                Text::new(alert.summary.clone())
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Base)
+                    .line_height(font::LH_NORMAL),
             )
             .children((!alert.detail.is_empty()).then(|| {
-                div()
-                    .max_h(px(240.0))
-                    .overflow_y_scrollbar()
-                    .p(px(spacing::N10))
-                    .rounded(px(radius::MD))
-                    .bg(rgba(self.palette.surface_page))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .text_size(px(font::XS))
-                    .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(alert.detail.clone())
+                div().max_h(px(240.0)).overflow_y_scrollbar().child(
+                    Surface::page().w_full().p(px(spacing::N10)).child(
+                        Text::new(alert.detail.clone())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs)
+                            .line_height(font::LH_NORMAL),
+                    ),
+                )
             }))
             .into_any_element();
 

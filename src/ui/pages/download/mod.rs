@@ -2,13 +2,15 @@
 //! 原版页沿用现有功能；社区分类先保留占位页，后续逐页接入。
 
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::surface::{card_container, page_container, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::base::{Scrollbar, ScrollbarAxis};
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::{color, *};
 
 mod community;
@@ -22,29 +24,25 @@ impl Shell {
         if self.community_detail.is_some() {
             return community::detail_page(self, window, cx);
         }
-        let nav = div()
+        let nav = card_container("download-nav", cx)
             .flex()
             .flex_col()
             .gap(px(spacing::N2))
             .w(px(size::DOWNLOAD_NAV_W))
             .min_w(px(size::DOWNLOAD_NAV_MIN_W))
             .h_full()
-            .bg(rgba(self.palette.surface_card))
             .rounded_bl(self.window_corners.bottom_left)
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N12))
             .py(px(spacing::N16))
             .child(self.download_tab(DownloadTab::Vanilla, cx))
             .child(
-                div()
+                Text::new(t!("download.tabs.community").to_string())
+                    .size(TextSize::Xs)
+                    .weight(FontWeight::SEMIBOLD)
+                    .tone(TextTone::Tertiary)
                     .mt(px(spacing::N10))
                     .mb(px(spacing::N4))
-                    .px(px(spacing::N10))
-                    .text_size(px(font::XS))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("download.tabs.community").to_string()),
+                    .px(px(spacing::N10)),
             )
             .children(
                 DownloadTab::community()
@@ -63,11 +61,10 @@ impl Shell {
         );
         let show_vanilla_footer =
             self.dl_tab == DownloadTab::Vanilla && self.install.vd_selected.is_some();
-        div()
+        page_container("download-page", cx)
             .flex()
             .flex_1()
             .h_full()
-            .bg(rgba(self.palette.surface_page))
             .rounded_b(px(radius::LG))
             .child(nav)
             .child(
@@ -140,60 +137,58 @@ impl Shell {
 
     fn download_tab(&self, tab: DownloadTab, cx: &mut Context<Self>) -> AnyElement {
         let active = self.dl_tab == tab;
-        self.hoverable(
+        let row = selectable_card(
             SharedString::from(format!("dl-tab-{}", tab.label())),
-            HoverConfig::new()
-                .bg(
-                    if active {
-                        self.palette.brand_bg
-                    } else {
-                        color::TRANSPARENT
-                    },
-                    self.palette.surface_hover,
-                )
-                .radius(radius::SM),
+            active,
             cx,
         )
-        .flex()
-        .items_center()
-        .gap(px(spacing::N8))
-        .h(px(40.))
-        .px(px(spacing::N12))
-        .rounded(px(radius::SM))
-        .cursor_pointer()
-        .text_size(px(font::BASE))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(rgba(if active {
-            self.palette.brand
+        .border_0();
+        let row = if active {
+            row
         } else {
-            self.palette.text_secondary
-        }))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.dl_tab = tab;
-            this.download_scroll.set_offset(point(px(0.), px(0.)));
-            if this.install.vanilla_versions.is_empty() && !this.install.vanilla_loading {
-                this.load_vanilla_list(cx);
-            }
-            if tab.is_community()
-                && this
-                    .community_state(tab)
-                    .is_some_and(|state| !state.searched && !state.searching)
-            {
-                this.search_community_category(tab, cx);
-            }
-            cx.notify();
-        }))
-        .child(
-            Icon::new(tab.icon())
-                .size(px(size::ICON_MD))
-                .text_color(rgba(if active {
-                    self.palette.brand
-                } else {
-                    self.palette.text_tertiary
-                })),
-        )
-        .child(tab.label())
-        .into_any_element()
+            row.bg(rgba(color::TRANSPARENT))
+        };
+        row.flex()
+            .items_center()
+            .gap(px(spacing::N8))
+            .h(px(40.))
+            .px(px(spacing::N12))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.dl_tab = tab;
+                this.download_scroll.set_offset(point(px(0.), px(0.)));
+                if this.install.vanilla_versions.is_empty() && !this.install.vanilla_loading {
+                    this.load_vanilla_list(cx);
+                }
+                if tab.is_community()
+                    && this
+                        .community_state(tab)
+                        .is_some_and(|state| !state.searched && !state.searching)
+                {
+                    this.search_community_category(tab, cx);
+                }
+                cx.notify();
+            }))
+            .child(
+                Icon::new(tab.icon())
+                    .size(px(size::ICON_MD))
+                    .text_color(rgba(if active {
+                        Tone::Brand.color(cx)
+                    } else {
+                        Tone::Neutral.color(cx)
+                    })),
+            )
+            .child(
+                Text::new(tab.label())
+                    .size(TextSize::Base)
+                    .weight(FontWeight::MEDIUM)
+                    .tone(if active {
+                        TextTone::Brand
+                    } else {
+                        TextTone::Secondary
+                    }),
+            )
+            .into_any_element()
     }
 
     /// 社区页占位：文件已按分类拆分，后续替换为实际内容。

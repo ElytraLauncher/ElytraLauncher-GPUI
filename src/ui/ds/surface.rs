@@ -175,3 +175,11 @@ pub(crate) fn card_container(id: impl Into<ElementId>, cx: &App) -> Stateful<Div
         .border_r_1()
         .border_color(rgba(palette.border_default))
 }
+
+pub(crate) fn hover_row(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+    let palette = ElytraTheme::global(cx).palette;
+    div()
+        .id(id)
+        .rounded(px(radius::SM))
+        .hover(move |style| style.bg(rgba(palette.surface_hover)))
+}

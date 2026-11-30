@@ -11,6 +11,8 @@ use crate::ui::components::controls;
 use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::components::field::{FieldRow, field_row};
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::format_error_text;
 
 fn tag_supports(tag: &str, source: &str) -> bool {
@@ -111,7 +113,6 @@ pub(crate) fn page(
     let Some(state) = shell.community_state(tab) else {
         return shell.download_placeholder(tab);
     };
-    let palette = shell.palette;
     let available =
         (f32::from(window.viewport_size().width) - size::DOWNLOAD_NAV_W - spacing::N24 * 2.0)
             .max(320.);
@@ -367,15 +368,11 @@ pub(crate) fn page(
         ));
     }
 
-    let search_card = div()
+    let search_card = Surface::card()
         .flex()
         .flex_col()
         .w(px(available))
         .min_w(px(0.))
-        .rounded(px(radius::MD))
-        .bg(rgba(palette.surface_card))
-        .border_1()
-        .border_color(rgba(palette.border_default))
         .overflow_hidden()
         .child(
             div()
@@ -539,15 +536,11 @@ pub(crate) fn page(
         .overflow_hidden()
         .child(search_card)
         .child(
-            div()
+            Surface::card()
                 .flex()
                 .flex_col()
                 .w(px(available))
                 .min_w(px(0.))
-                .rounded(px(radius::MD))
-                .bg(rgba(palette.surface_card))
-                .border_1()
-                .border_color(rgba(palette.border_default))
                 .overflow_hidden()
                 .children(partial_banner)
                 .child(result_body),
@@ -629,10 +622,9 @@ fn pager(
         .py(px(spacing::N8))
         .child(prev)
         .child(
-            div()
-                .text_size(px(font::SM))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(page_label),
+            Text::new(page_label)
+                .size(TextSize::Sm)
+                .tone(TextTone::Tertiary),
         )
         .child(next)
         .into_any_element()

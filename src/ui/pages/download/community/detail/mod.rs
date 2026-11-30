@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use crate::app::Shell;
 use crate::app::model::community::{CommunityDetailState, required_project_ids, sorted_versions};
+use crate::ui::ds::surface::page_container;
 use crate::ui::theme::*;
 
 pub(crate) use download_dialog::community_download_dialog;
@@ -39,14 +40,13 @@ pub(crate) fn page(shell: &Shell, _window: &mut Window, cx: &mut Context<Shell>)
         row = row.child(dependencies::card(shell, detail, &required, cx));
     }
 
-    div()
+    page_container("community-detail-page", cx)
         .flex()
         .flex_col()
         .size_full()
         .min_h(px(0.))
         .gap(px(spacing::N12))
         .p(px(spacing::N20))
-        .bg(rgba(shell.palette.surface_page))
         .rounded_b(px(radius::LG))
         .child(header::card(shell, detail, cx))
         .child(row)

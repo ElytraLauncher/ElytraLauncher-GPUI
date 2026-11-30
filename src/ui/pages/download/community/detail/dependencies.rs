@@ -13,6 +13,10 @@ use crate::app::model::community::{CommunityDetailState, required_project_ids};
 use crate::ui::components::button::{IconActionTone, icon_action};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar};
 use crate::ui::components::feedback::loading_line;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::{Surface, hover_row};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use crate::ui::theme::*;
 
 pub(super) fn card(
@@ -21,7 +25,6 @@ pub(super) fn card(
     required: &[&CommunityDependencyItem],
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let selected = detail.selected_file();
     let required_ids = selected.map_or_else(Vec::default, required_project_ids);
     let missing = required_ids.len().saturating_sub(detail.deps.len());
@@ -54,69 +57,61 @@ pub(super) fn card(
         .min_h(px(0.));
     if let Some(report) = &detail.conflicts {
         if !report.conflicts.is_empty() {
-            let mut warning = div()
+            let mut warning = Surface::warning()
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N4))
                 .p(px(spacing::N8))
                 .rounded(px(radius::SM))
-                .bg(rgba(palette.warning_bg))
-                .border_1()
-                .border_color(rgba(palette.warning))
                 .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.warning))
-                        .child(
-                            t!(
-                                "download.detail.incompatibleTitle",
-                                count = report.conflicts.len().to_string()
-                            )
-                            .to_string(),
-                        ),
+                    Text::new(
+                        t!(
+                            "download.detail.incompatibleTitle",
+                            count = report.conflicts.len().to_string()
+                        )
+                        .to_string(),
+                    )
+                    .size(TextSize::Xs)
+                    .weight(FontWeight::SEMIBOLD)
+                    .tone(TextTone::Warning),
                 );
             for conflict in &report.conflicts {
                 warning = warning.child(
-                    div()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.warning))
-                        .child(match conflict.version_label.as_str() {
-                            "" => conflict.name.clone(),
-                            version => format!("{} · {version}", conflict.name),
-                        }),
+                    Text::new(match conflict.version_label.as_str() {
+                        "" => conflict.name.clone(),
+                        version => format!("{} · {version}", conflict.name),
+                    })
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Warning),
                 );
             }
             warning = warning.child(
-                div()
-                    .text_size(px(font::XXS))
-                    .line_height(relative(font::LH_TIGHT))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("download.detail.incompatibleTip").to_string()),
+                Text::new(t!("download.detail.incompatibleTip").to_string())
+                    .size(TextSize::Xxs)
+                    .line_height(font::LH_TIGHT)
+                    .tone(TextTone::Tertiary),
             );
             body = body.child(warning);
         }
         for notice in &report.notices {
             body = body.child(
-                div()
-                    .text_size(px(font::XXS))
-                    .line_height(relative(font::LH_TIGHT))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(format_community_error(notice)),
+                Text::new(format_community_error(notice))
+                    .size(TextSize::Xxs)
+                    .line_height(font::LH_TIGHT)
+                    .tone(TextTone::Tertiary),
             );
         }
         if !report.errors.is_empty() {
             body = body.child(
-                div()
-                    .text_size(px(font::XXS))
-                    .text_color(rgba(palette.danger))
-                    .child(
-                        t!(
-                            "download.detail.conflictsPartial",
-                            count = report.errors.len().to_string()
-                        )
-                        .to_string(),
-                    ),
+                Text::new(
+                    t!(
+                        "download.detail.conflictsPartial",
+                        count = report.errors.len().to_string()
+                    )
+                    .to_string(),
+                )
+                .size(TextSize::Xxs)
+                .tone(TextTone::Danger),
             );
         }
     }
@@ -124,10 +119,9 @@ pub(super) fn card(
         && let Some(error) = &detail.conflict_error
     {
         body = body.child(
-            div()
-                .text_size(px(font::XXS))
-                .text_color(rgba(palette.danger))
-                .child(format_community_error(error)),
+            Text::new(format_community_error(error))
+                .size(TextSize::Xxs)
+                .tone(TextTone::Danger),
         );
     }
     if missing > 0 {
@@ -138,17 +132,21 @@ pub(super) fn card(
                 .items_center()
                 .gap(px(spacing::N4))
                 .cursor_pointer()
-                .text_size(px(font::XS))
-                .text_color(rgba(palette.warning))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.load_community_detail_deps(true, cx);
                 }))
                 .child(
                     Icon::new(IconName::CircleAlert)
                         .size(px(size::ICON_SM))
-                        .text_color(rgba(palette.warning)),
+                        .text_color(rgba(Tone::Warning.color(cx))),
                 )
-                .child(t!("download.detail.depsPartial", count = missing.to_string()).to_string()),
+                .child(
+                    Text::new(
+                        t!("download.detail.depsPartial", count = missing.to_string()).to_string(),
+                    )
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Warning),
+                ),
         );
     }
 
@@ -170,39 +168,35 @@ pub(super) fn card(
             .child(
                 Icon::new(IconName::CircleAlert)
                     .size(px(size::ICON_LG))
-                    .text_color(rgba(palette.danger)),
+                    .text_color(rgba(Tone::Danger.color(cx))),
             )
             .child(
-                div()
-                    .text_size(px(font::XS))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(palette.text_primary))
-                    .child(t!("download.detail.depsLoadFailed").to_string()),
+                Text::new(t!("download.detail.depsLoadFailed").to_string())
+                    .size(TextSize::Xs)
+                    .weight(FontWeight::SEMIBOLD)
+                    .tone(TextTone::Primary),
             )
             .child(
-                div()
-                    .text_size(px(font::XXS))
-                    .text_color(rgba(palette.danger))
-                    .text_align(TextAlign::Center)
-                    .child(format_community_error(error)),
+                Text::new(format_community_error(error))
+                    .size(TextSize::Xxs)
+                    .tone(TextTone::Danger)
+                    .text_align(TextAlign::Center),
             )
             .child(
-                div()
-                    .text_size(px(font::XXS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("download.detail.clickToRetry").to_string()),
+                Text::new(t!("download.detail.clickToRetry").to_string())
+                    .size(TextSize::Xxs)
+                    .tone(TextTone::Tertiary),
             )
             .into_any_element()
     } else if required.is_empty() {
-        div()
+        Text::new(t!("download.detail.noDependencies").to_string())
+            .size(TextSize::Xs)
+            .tone(TextTone::Tertiary)
             .flex()
             .flex_1()
             .items_center()
             .justify_center()
             .py(px(spacing::N20))
-            .text_size(px(font::XS))
-            .text_color(rgba(palette.text_tertiary))
-            .child(t!("download.detail.noDependencies").to_string())
             .into_any_element()
     } else {
         let rows: Vec<AnyElement> = required
@@ -223,27 +217,17 @@ pub(super) fn card(
 
     body = body.child(content);
 
-    div()
+    Surface::card()
         .flex()
         .flex_col()
         .flex_none()
         .w(px(248.))
         .min_h(px(0.))
-        .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(palette.border_default))
-        .bg(rgba(palette.surface_card))
         .p(px(spacing::N12))
         .gap(px(spacing::N8))
         .child(
             div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
                 .w_full()
-                .pb(px(spacing::N8))
-                .border_b_1()
-                .border_color(rgba(palette.border_default))
                 .child(
                     div()
                         .flex_none()
@@ -252,18 +236,7 @@ pub(super) fn card(
                         .text_color(rgba(palette.text_primary))
                         .child(t!("download.detail.dependencies").to_string()),
                 )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!(
-                            "| {}",
-                            t!("download.detail.dependencyCount", count = count.to_string())
-                        )),
-                )
-                .child(div().flex_1())
-                .child(refresh),
+                .child(Divider::horizontal()),
         )
         .child(body)
         .into_any_element()
@@ -274,7 +247,6 @@ fn dependency_row(
     dependency: &CommunityDependencyItem,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let show_zh = shell.settings.download.translate_mode == "zh";
     let description = if show_zh {
         dependency
@@ -284,6 +256,7 @@ fn dependency_row(
     } else {
         dependency.description.clone()
     };
+    let neutral = Tone::Neutral.color(cx);
     let icon = project_avatar(
         shell,
         ProjectAvatarSpec {
@@ -292,14 +265,13 @@ fn dependency_row(
             radius: radius::XS,
             fallback_icon: None,
             icon_size: 0.,
-            fallback_bg: palette.surface_hover,
-            fallback_fg: palette.text_tertiary,
+            fallback_bg: neutral & 0xFFFFFF14,
+            fallback_fg: neutral,
         },
     );
     let click_dependency = dependency.clone();
     let title = dependency.title.clone();
-    div()
-        .id(SharedString::from(format!("cd-dep-{}", dependency.id)))
+    hover_row(SharedString::from(format!("cd-dep-{}", dependency.id)), cx)
         .flex()
         .items_center()
         .gap(px(spacing::N8))
@@ -307,9 +279,7 @@ fn dependency_row(
         .min_w(px(0.))
         .px(px(spacing::N6))
         .py(px(spacing::N6))
-        .rounded(px(radius::SM))
         .cursor_pointer()
-        .hover(|style| style.bg(rgba(palette.surface_hover)))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.open_community_dependency(&click_dependency, cx);
         }))
@@ -322,21 +292,19 @@ fn dependency_row(
                 .flex_1()
                 .min_w(px(0.))
                 .child(
-                    div()
+                    Text::new(title)
+                        .size(TextSize::Sm)
+                        .weight(FontWeight::MEDIUM)
+                        .tone(TextTone::Primary)
                         .w_full()
-                        .truncate()
-                        .text_size(px(font::SM))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(rgba(palette.text_primary))
-                        .child(title),
+                        .truncate(),
                 )
                 .child(
-                    div()
+                    Text::new(description)
+                        .size(TextSize::Xxs)
+                        .tone(TextTone::Tertiary)
                         .w_full()
-                        .truncate()
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(description),
+                        .truncate(),
                 ),
         )
         .into_any_element()

@@ -21,4 +21,5 @@ pub(crate) mod surface;
 pub(crate) mod tag;
 pub(crate) mod text;
 pub(crate) mod theme_preview;
+pub(crate) mod tone;
 pub(crate) mod tooltip;

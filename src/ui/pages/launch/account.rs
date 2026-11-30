@@ -1,8 +1,14 @@
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::input::Input;
 use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
+use crate::ui::ds::surface::{Surface, card_container, hover_row};
+use crate::ui::ds::tag::{Tag, TagTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -10,7 +16,7 @@ use rust_i18n::t;
 use crate::app::{AuthMode, Nav, Shell};
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+    ButtonSize, ButtonTone, IconActionTone, action_button, button_sized, icon_action,
 };
 use crate::ui::components::tab::tab_with_icon;
 use crate::ui::components::tooltip::TooltipExt;
@@ -20,25 +26,57 @@ use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
 
 fn account_menu_surface(
-    palette: Palette,
+    id: &'static str,
     rows: Vec<AnyElement>,
     width: f32,
     max_height: f32,
+    cx: &App,
 ) -> AnyElement {
-    div()
+    card_container(id, cx)
+        .border_1()
+        .rounded(px(radius::MD))
         .w(px(width))
         .max_h(px(max_height))
         .overflow_y_scrollbar()
         .p(px(spacing::N4))
-        .rounded(px(radius::MD))
-        .bg(rgba(palette.surface_card))
-        .border_1()
-        .border_color(rgba(palette.border_default))
         .shadow_lg()
         .flex()
         .flex_col()
         .gap(px(spacing::N2))
         .children(rows)
+        .into_any_element()
+}
+
+/// 离线名称输入框下划线：底层用分隔线，聚焦时叠加品牌色淡入。
+fn focus_underline(focused: bool, key: u64, cx: &App) -> AnyElement {
+    let brand = Tone::Brand.color(cx);
+    div()
+        .relative()
+        .h(px(2.))
+        .child(Divider::horizontal().h(px(2.0)))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .bg(rgba(brand))
+                .with_animation(
+                    SharedString::from(format!("auth-focus-{key}")),
+                    Animation::new(motion::NORMAL).with_easing(motion::ease),
+                    move |el, delta| {
+                        let opacity = if key == 0 {
+                            0.0
+                        } else if focused {
+                            delta
+                        } else {
+                            1.0 - delta
+                        };
+                        el.opacity(opacity)
+                    },
+                ),
+        )
         .into_any_element()
 }
 
@@ -105,11 +143,10 @@ impl Shell {
                                         })
                                         .child(
                                             div().absolute().bottom_0().left_0().right_0().child(
-                                                self.focus_line(
+                                                focus_underline(
                                                     self.accounts.offline_focused,
                                                     self.accounts.offline_focus_key,
-                                                    self.palette.border_default,
-                                                    self.palette.brand,
+                                                    cx,
                                                 ),
                                             ),
                                         )
@@ -133,31 +170,23 @@ impl Shell {
                     .gap(px(spacing::N8))
                     .child(Spinner::new())
                     .child(
-                        div()
+                        Text::new(t!("launch.auth.completeInBrowser").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm)
+                            .line_height(font::LH_TIGHT)
                             .flex_1()
-                            .min_w(px(0.0))
-                            .text_size(px(font::SM))
-                            .line_height(relative(font::LH_TIGHT))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("launch.auth.completeInBrowser").to_string()),
+                            .min_w(px(0.0)),
                     )
                     .child(
-                        self.hoverable(
+                        button_sized(
+                            self,
                             "ms-login-cancel",
-                            HoverConfig::new()
-                                .border(self.palette.border_default, self.palette.brand)
-                                .fg(self.palette.text_secondary, self.palette.brand)
-                                .radius(radius::SM),
+                            ButtonTone::Secondary,
+                            ButtonSize::Sm,
+                            false,
                             cx,
                         )
                         .flex_none()
-                        .px(px(spacing::N8))
-                        .py(px(spacing::N2))
-                        .rounded(px(radius::SM))
-                        .border_1()
-                        .border_color(rgba(self.palette.border_default))
-                        .text_size(px(font::SM))
-                        .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| this.cancel_ms_login(cx)))
                         .child(t!("launch.auth.cancel").to_string()),
                     )
@@ -169,13 +198,12 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N6))
                     .child(
-                        div()
+                        Text::new(account.name.clone())
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Md)
+                            .weight(FontWeight::SEMIBOLD)
                             .max_w_full()
-                            .truncate()
-                            .text_size(px(font::MD))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(account.name.clone()),
+                            .truncate(),
                     )
                     .into_any_element()
             } else {
@@ -185,11 +213,10 @@ impl Shell {
                     .items_center()
                     .gap(px(spacing::N6))
                     .child(
-                        div()
-                            .text_size(px(font::MD))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("launch.auth.notLoggedIn").to_string()),
+                        Text::new(t!("launch.auth.notLoggedIn").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Md)
+                            .weight(FontWeight::SEMIBOLD),
                     )
                     .child(
                         action_button(
@@ -220,21 +247,19 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N4))
                 .child(
-                    div()
+                    Text::new(account.name.clone())
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Md)
+                        .weight(FontWeight::SEMIBOLD)
                         .max_w_full()
-                        .truncate()
-                        .text_size(px(font::MD))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(self.palette.text_primary))
-                        .child(account.name.clone()),
+                        .truncate(),
                 )
                 .child(
-                    div()
+                    Text::new(server)
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs)
                         .max_w_full()
-                        .truncate()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(server),
+                        .truncate(),
                 )
                 .into_any_element()
         } else {
@@ -244,10 +269,9 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N10))
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("launch.auth.externalNotLoggedIn").to_string()),
+                    Text::new(t!("launch.auth.externalNotLoggedIn").to_string())
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm),
                 )
                 .child(
                     action_button(
@@ -301,7 +325,7 @@ impl Shell {
                 .into_any_element(),
             None => Icon::new(IconName::UserRound)
                 .size(px(size::AVATAR))
-                .text_color(rgba(self.palette.brand))
+                .text_color(rgba(Tone::Brand.color(cx)))
                 .into_any_element(),
         };
         let avatar_base = div()
@@ -327,59 +351,41 @@ impl Shell {
             }))
             .child(avatar_content);
         let avatar = if let Some(tip) = avatar_tip {
-            self.hoverable(
-                "avatar-open-skins",
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.brand_bg)
-                    .border(color::TRANSPARENT, self.palette.brand)
-                    .radius(radius::MD),
-                cx,
-            )
-            .size(px(size::AVATAR + 6.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .tip(tip)
-            .child(avatar_base)
-            .into_any_element()
+            hover_row("avatar-open-skins", cx)
+                .size(px(size::AVATAR + 6.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .tip(tip)
+                .child(avatar_base)
+                .into_any_element()
         } else {
             avatar_base.into_any_element()
         };
 
-        let menu_sep = || {
-            div()
-                .h(px(1.0))
-                .bg(rgba(self.palette.border_default))
-                .my(px(spacing::N4))
-        };
+        let menu_sep = || Divider::horizontal().my(px(spacing::N4));
         let menu_item = |id: &'static str, label: String, cx: &mut Context<Self>| {
-            self.hoverable(
-                id,
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.surface_hover)
-                    .radius(radius::SM),
-                cx,
-            )
-            .px(px(spacing::N10))
-            .py(px(spacing::N7))
-            .rounded(px(radius::SM))
-            .text_size(px(font::BASE))
-            .text_color(rgba(self.palette.text_primary))
-            .cursor_pointer()
-            .child(label)
+            hover_row(id, cx)
+                .px(px(spacing::N10))
+                .py(px(spacing::N7))
+                .cursor_pointer()
+                .child(
+                    Text::new(label)
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Base),
+                )
         };
 
         let now = chrono::Utc::now().timestamp().max(0) as u64;
         let mut account_rows: Vec<AnyElement> = Vec::new();
         if self.accounts.ms_accounts.is_empty() {
             account_rows.push(
-                div()
+                Text::new(t!("launch.auth.noAccounts").to_string())
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Sm)
                     .px(px(spacing::N10))
                     .py(px(spacing::N7))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("launch.auth.noAccounts").to_string())
                     .into_any_element(),
             );
         }
@@ -398,20 +404,12 @@ impl Shell {
                     .then(|| self.accounts.premium_avatar.clone())
                     .flatten()
             });
-            let row = self
-                .hoverable(
-                    SharedString::from(format!("ms-account-row-{uuid}")),
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, self.palette.surface_hover)
-                        .radius(radius::SM),
-                    cx,
-                )
+            let row = hover_row(SharedString::from(format!("ms-account-row-{uuid}")), cx)
                 .flex()
                 .items_center()
                 .gap(px(spacing::N8))
                 .px(px(spacing::N10))
                 .py(px(spacing::N7))
-                .rounded(px(radius::SM))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.accounts.menus_closing = true;
@@ -421,7 +419,7 @@ impl Shell {
                     || {
                         Icon::new(IconName::UserRound)
                             .size(px(size::ICON_MD))
-                            .text_color(rgba(self.palette.text_tertiary))
+                            .text_color(rgba(Tone::Neutral.color(cx)))
                             .into_any_element()
                     },
                     |head| {
@@ -433,64 +431,44 @@ impl Shell {
                     },
                 ))
                 .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .truncate()
-                        .text_size(px(font::BASE))
-                        .text_color(rgba(if current {
-                            self.palette.brand
+                    Text::new(account.name.clone())
+                        .tone(if current {
+                            TextTone::Brand
                         } else {
-                            self.palette.text_primary
-                        }))
-                        .font_weight(if current {
+                            TextTone::Primary
+                        })
+                        .size(TextSize::Base)
+                        .weight(if current {
                             FontWeight::SEMIBOLD
                         } else {
                             FontWeight::NORMAL
                         })
-                        .child(account.name.clone()),
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate(),
                 )
-                .children(warn.then(|| {
-                    div()
-                        .size(px(14.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_full()
-                        .bg(rgba(self.palette.danger))
-                        .text_size(px(font::XXS))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgba(self.palette.text_inverse))
-                        .child("!")
-                }))
+                .children(warn.then(|| Tag::tone("!", TagTone::Danger)))
                 .children(current.then(|| {
                     Icon::new(IconName::Check)
                         .size(px(size::ICON_SM))
-                        .text_color(rgba(self.palette.brand))
+                        .text_color(rgba(Tone::Brand.color(cx)))
                 }))
                 .child(
-                    self.hoverable(
+                    icon_action(
+                        self,
                         SharedString::from(format!("ms-account-del-{uuid}")),
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, self.palette.danger_bg)
-                            .fg(self.palette.text_tertiary, self.palette.danger)
-                            .radius(radius::SM),
+                        IconName::X,
+                        IconActionTone::Danger,
+                        20.0,
                         cx,
                     )
                     .tip(t!("launch.auth.removeAccount"))
-                    .size(px(20.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.accounts.menus_closing = true;
                         this.remove_ms_account_uuid(delete_id.clone(), cx);
-                    }))
-                    .child(Icon::new(IconName::X).size(px(size::ICON_XS))),
+                    })),
                 );
             account_rows.push(row.into_any_element());
         }
@@ -532,12 +510,11 @@ impl Shell {
         if let Some(account) = &external_account {
             if account.profiles.is_empty() {
                 role_rows.push(
-                    div()
+                    Text::new(t!("launch.auth.noRoles").to_string())
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm)
                         .px(px(spacing::N10))
                         .py(px(spacing::N7))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("launch.auth.noRoles").to_string())
                         .into_any_element(),
                 );
             }
@@ -556,83 +533,55 @@ impl Shell {
                 let role_id = profile.id.clone();
                 let role_name = profile.name.clone();
                 role_rows.push(
-                    self.hoverable(
-                        SharedString::from(format!("ext-role-{}", profile.id)),
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, self.palette.surface_hover)
-                            .radius(radius::SM),
-                        cx,
-                    )
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .px(px(spacing::N10))
-                    .py(px(spacing::N7))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.accounts.menus_closing = true;
-                        this.switch_external_role(role_id.clone(), role_name.clone(), cx);
-                    }))
-                    .child(role_head.map_or_else(
-                        || {
-                            Icon::new(IconName::UserRound)
-                                .size(px(size::ICON_MD))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .into_any_element()
-                        },
-                        |head| {
-                            img(ImageSource::Render(head))
-                                .size(px(20.0))
-                                .flex_none()
-                                .rounded(px(radius::XS))
-                                .into_any_element()
-                        },
-                    ))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(if current {
-                                self.palette.brand
-                            } else {
-                                self.palette.text_primary
-                            }))
-                            .child(profile.name.clone()),
-                    )
-                    .children(current.then(|| {
-                        Icon::new(IconName::Check)
-                            .size(px(size::ICON_SM))
-                            .text_color(rgba(self.palette.brand))
-                    }))
-                    .into_any_element(),
+                    hover_row(SharedString::from(format!("ext-role-{}", profile.id)), cx)
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .px(px(spacing::N10))
+                        .py(px(spacing::N7))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.accounts.menus_closing = true;
+                            this.switch_external_role(role_id.clone(), role_name.clone(), cx);
+                        }))
+                        .child(role_head.map_or_else(
+                            || {
+                                Icon::new(IconName::UserRound)
+                                    .size(px(size::ICON_MD))
+                                    .text_color(rgba(Tone::Neutral.color(cx)))
+                                    .into_any_element()
+                            },
+                            |head| {
+                                img(ImageSource::Render(head))
+                                    .size(px(20.0))
+                                    .flex_none()
+                                    .rounded(px(radius::XS))
+                                    .into_any_element()
+                            },
+                        ))
+                        .child(
+                            Text::new(profile.name.clone())
+                                .tone(if current {
+                                    TextTone::Brand
+                                } else {
+                                    TextTone::Primary
+                                })
+                                .size(TextSize::Base)
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .truncate(),
+                        )
+                        .children(current.then(|| {
+                            Icon::new(IconName::Check)
+                                .size(px(size::ICON_SM))
+                                .text_color(rgba(Tone::Brand.color(cx)))
+                        }))
+                        .into_any_element(),
                 );
             }
         }
 
-        let action_icon = |id: &'static str, icon: IconName, cx: &mut Context<Self>| {
-            self.hoverable(
-                id,
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.surface_hover)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .fg(self.palette.text_secondary, self.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .size(px(30.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .cursor_pointer()
-            .child(Icon::new(icon).size(px(size::ICON_SM)))
-        };
+        let action_icon = |id: &'static str, icon: IconName| IconButton::new(id, icon).size(30.0);
 
         let has_actions = !self.accounts.ms_logging_in
             && match self.accounts.auth_mode {
@@ -640,7 +589,6 @@ impl Shell {
                 AuthMode::External => external_account.is_some(),
                 AuthMode::Offline => false,
             };
-        let palette = self.palette;
         let actions_visible = self.accounts.user_hovered
             || self.accounts.accounts_open
             || self.accounts.edit_open
@@ -660,8 +608,8 @@ impl Shell {
                     let shell = cx.entity();
                     AnimatedPopover::new(
                         SharedString::from("ms-accounts-menu"),
-                        action_icon("ms-accounts", IconName::Users, cx)
-                            .tip(t!("launch.auth.accountList")),
+                        action_icon("ms-accounts", IconName::Users)
+                            .tooltip(t!("launch.auth.accountList")),
                     )
                     .anchor(Anchor::TopLeft)
                     .offset(px(spacing::N4))
@@ -683,14 +631,16 @@ impl Shell {
                             cx.notify();
                         });
                     })
-                    .content(move |_, _| account_menu_surface(palette, account_rows, 234., 220.))
+                    .content(move |_, cx| {
+                        account_menu_surface("ms-accounts-panel", account_rows, 234., 220., cx)
+                    })
                 })
                 .child({
                     let shell = cx.entity();
                     AnimatedPopover::new(
                         SharedString::from("ms-edit-menu"),
-                        action_icon("ms-edit", IconName::Pencil, cx)
-                            .tip(t!("launch.auth.editInfo")),
+                        action_icon("ms-edit", IconName::Pencil)
+                            .tooltip(t!("launch.auth.editInfo")),
                     )
                     .anchor(Anchor::TopLeft)
                     .offset(px(spacing::N4))
@@ -707,11 +657,13 @@ impl Shell {
                             cx.notify();
                         });
                     })
-                    .content(move |_, _| account_menu_surface(palette, edit_rows, 180., 320.))
+                    .content(move |_, cx| {
+                        account_menu_surface("ms-edit-panel", edit_rows, 180., 320., cx)
+                    })
                 })
                 .child(
-                    action_icon("ms-logout", IconName::LogOut, cx)
-                        .tip(t!("launch.auth.removeCurrent"))
+                    action_icon("ms-logout", IconName::LogOut)
+                        .tooltip(t!("launch.auth.removeCurrent"))
                         .on_click(cx.listener(|this, _, _, cx| this.remove_ms_account(cx))),
                 )
                 .into_any_element()
@@ -725,8 +677,8 @@ impl Shell {
                     let shell = cx.entity();
                     AnimatedPopover::new(
                         SharedString::from("ext-roles-menu"),
-                        action_icon("ext-roles", IconName::RotateCcw, cx)
-                            .tip(t!("launch.auth.switchRole"))
+                        action_icon("ext-roles", IconName::RotateCcw)
+                            .tooltip(t!("launch.auth.switchRole"))
                             .opacity(if self.accounts.external_busy {
                                 0.5
                             } else {
@@ -750,11 +702,13 @@ impl Shell {
                             cx.notify();
                         });
                     })
-                    .content(move |_, _| account_menu_surface(palette, role_rows, 210., 260.))
+                    .content(move |_, cx| {
+                        account_menu_surface("ext-roles-panel", role_rows, 210., 260., cx)
+                    })
                 })
                 .child(
-                    action_icon("ext-refresh", IconName::RefreshCw, cx)
-                        .tip(t!("launch.auth.refreshRole"))
+                    action_icon("ext-refresh", IconName::RefreshCw)
+                        .tooltip(t!("launch.auth.refreshRole"))
                         .opacity(if self.accounts.external_busy {
                             0.5
                         } else {
@@ -861,12 +815,11 @@ impl Shell {
         let accounts: Vec<String> = self.accounts.offline.iter().rev().cloned().collect();
         let rows: Vec<AnyElement> = if accounts.is_empty() {
             vec![
-                div()
+                Text::new(t!("launch.auth.noOfflineNames").to_string())
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Sm)
                     .px(px(spacing::N10))
                     .py(px(spacing::N7))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("launch.auth.noOfflineNames").to_string())
                     .into_any_element(),
             ]
         } else {
@@ -877,83 +830,80 @@ impl Shell {
                     let target = name.clone();
                     let upsert_name = name.clone();
                     let head = self.accounts.offline_heads.get(&name).cloned();
-                    self.hoverable(
-                        SharedString::from(format!("hist-{name}")),
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, self.palette.surface_hover)
-                            .radius(radius::SM),
-                        cx,
-                    )
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N8))
-                    .px(px(spacing::N10))
-                    .py(px(spacing::N7))
-                    .rounded(px(radius::SM))
-                    .text_size(px(font::BASE))
-                    .text_color(rgba(self.palette.text_primary))
-                    .cursor_pointer()
-                    .child(if let Some(head) = head {
-                        img(ImageSource::Render(head))
-                            .size(px(size::ICON_BOX))
-                            .rounded(px(radius::XS))
-                            .into_any_element()
-                    } else {
-                        div()
-                            .size(px(size::ICON_BOX))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(radius::XS))
-                            .bg(rgba(self.palette.border_default))
-                            .child(
-                                Icon::new(IconName::UserRound)
-                                    .size(px(size::ICON_SM))
-                                    .text_color(rgba(self.palette.text_tertiary)),
-                            )
-                            .into_any_element()
-                    })
-                    .child(div().flex_1().child(name.clone()))
-                    .child(
-                        icon_action(
-                            self,
-                            SharedString::from(format!("hist-del-{name}")),
-                            IconName::X,
-                            IconActionTone::Danger,
-                            size::ICON_BOX,
-                            cx,
+                    hover_row(SharedString::from(format!("hist-{name}")), cx)
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .px(px(spacing::N10))
+                        .py(px(spacing::N7))
+                        .cursor_pointer()
+                        .child(if let Some(head) = head {
+                            img(ImageSource::Render(head))
+                                .size(px(size::ICON_BOX))
+                                .rounded(px(radius::XS))
+                                .into_any_element()
+                        } else {
+                            Surface::muted()
+                                .size(px(size::ICON_BOX))
+                                .border_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(radius::XS))
+                                .child(
+                                    Icon::new(IconName::UserRound)
+                                        .size(px(size::ICON_SM))
+                                        .text_color(rgba(Tone::Neutral.color(cx))),
+                                )
+                                .into_any_element()
+                        })
+                        .child(
+                            Text::new(name.clone())
+                                .tone(TextTone::Primary)
+                                .size(TextSize::Base)
+                                .flex_1(),
                         )
-                        .tip(t!("launch.auth.removeUsername"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            let _ = elytra_domain::auth::offline::remove(&target);
-                            this.accounts.offline.retain(|n| n != &target);
+                        .child(
+                            icon_action(
+                                self,
+                                SharedString::from(format!("hist-del-{name}")),
+                                IconName::X,
+                                IconActionTone::Danger,
+                                size::ICON_BOX,
+                                cx,
+                            )
+                            .tip(t!("launch.auth.removeUsername"))
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = elytra_domain::auth::offline::remove(&target);
+                                    this.accounts.offline.retain(|n| n != &target);
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            let _ = elytra_domain::auth::offline::save(&name);
+                            this.accounts.offline_input.update(cx, |state, cx| {
+                                state.set_value(name.clone(), window, cx);
+                            });
+                            this.accounts.offline.retain(|n| n != &upsert_name);
+                            this.accounts.offline.push(upsert_name.clone());
+                            this.accounts.offline_avatar = this
+                                .accounts
+                                .offline_heads
+                                .get(&upsert_name)
+                                .cloned()
+                                .or_else(|| offline_head(&upsert_name));
+                            this.accounts.offline_avatar_name = upsert_name.clone();
+                            this.close_offline(cx);
                             cx.notify();
-                        })),
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let _ = elytra_domain::auth::offline::save(&name);
-                        this.accounts.offline_input.update(cx, |state, cx| {
-                            state.set_value(name.clone(), window, cx);
-                        });
-                        this.accounts.offline.retain(|n| n != &upsert_name);
-                        this.accounts.offline.push(upsert_name.clone());
-                        this.accounts.offline_avatar = this
-                            .accounts
-                            .offline_heads
-                            .get(&upsert_name)
-                            .cloned()
-                            .or_else(|| offline_head(&upsert_name));
-                        this.accounts.offline_avatar_name = upsert_name.clone();
-                        this.close_offline(cx);
-                        cx.notify();
-                    }))
-                    .into_any_element()
+                        }))
+                        .into_any_element()
                 })
                 .collect()
         };
 
-        let palette = self.palette;
         let shell = cx.entity();
         let chevron = {
             let chevron = Icon::new(IconName::ChevronDown).size(px(size::ICON_SM));
@@ -984,11 +934,11 @@ impl Shell {
                 HoverConfig::new()
                     .fg(
                         if self.accounts.offline_open {
-                            self.palette.brand
+                            Tone::Brand.color(cx)
                         } else {
-                            self.palette.text_tertiary
+                            Tone::Neutral.color(cx)
                         },
-                        self.palette.brand,
+                        Tone::Brand.color(cx),
                     )
                     .radius(radius::SM),
                 cx,
@@ -1027,16 +977,14 @@ impl Shell {
                     cx.notify();
                 });
             })
-            .content(move |_, _| {
-                div()
+            .content(move |_, cx| {
+                card_container("offline-history-panel", cx)
+                    .border_1()
+                    .rounded(px(radius::MD))
                     .w(px(size::INPUT_ROW_W))
                     .max_h(px(320.))
                     .overflow_y_scrollbar()
                     .p(px(spacing::N4))
-                    .rounded(px(radius::MD))
-                    .bg(rgba(palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(palette.border_default))
                     .shadow_lg()
                     .flex()
                     .flex_col()

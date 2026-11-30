@@ -23,6 +23,10 @@ use crate::ui::components::controls;
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::components::loader_badge::{loader_badge, loader_label};
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::{Surface, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use crate::ui::format::{fmt_datetime, fmt_size};
 use crate::ui::pages::download::DownloadTab;
 use crate::ui::theme::*;
@@ -33,7 +37,6 @@ pub(super) fn card(
     versions: &[&CommunityVersion],
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let release_only = shell.settings.download.show_release_only;
 
     let mut refresh = icon_action(
@@ -86,11 +89,7 @@ pub(super) fn card(
             this.submit_community_download(cx);
         }));
     }
-    let download = download.child(
-        Icon::new(IconName::Download)
-            .size(px(size::ICON_MD))
-            .text_color(rgba(palette.text_inverse)),
-    );
+    let download = download.child(Icon::new(IconName::Download).size(px(size::ICON_MD)));
 
     let mut loader_select: Option<AnyElement> = None;
     if detail.tab == DownloadTab::Mod {
@@ -181,47 +180,47 @@ pub(super) fn card(
             .id("cd-versions-error")
             .flex()
             .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(spacing::N8))
             .flex_1()
             .min_h(px(160.))
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(palette.border_default))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.load_community_detail_versions(true, cx);
             }))
             .child(
-                Icon::new(IconName::CircleAlert)
-                    .size(px(size::ICON_LG))
-                    .text_color(rgba(palette.danger)),
-            )
-            .child(
-                div()
-                    .text_size(px(font::BASE))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(palette.text_primary))
-                    .child(t!("download.detail.versionsLoadFailed").to_string()),
-            )
-            .child(
-                div()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.danger))
-                    .text_align(TextAlign::Center)
-                    .child(message),
-            )
-            .child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("download.detail.clickToRetry").to_string()),
+                Surface::outline()
+                    .rounded(px(radius::SM))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(spacing::N8))
+                    .flex_1()
+                    .min_h(px(160.))
+                    .child(
+                        Icon::new(IconName::CircleAlert)
+                            .size(px(size::ICON_LG))
+                            .text_color(rgba(Tone::Danger.color(cx))),
+                    )
+                    .child(
+                        Text::new(t!("download.detail.versionsLoadFailed").to_string())
+                            .size(TextSize::Base)
+                            .weight(FontWeight::SEMIBOLD),
+                    )
+                    .child(
+                        Text::new(message)
+                            .size(TextSize::Sm)
+                            .tone(TextTone::Danger)
+                            .text_align(TextAlign::Center),
+                    )
+                    .child(
+                        Text::new(t!("download.detail.clickToRetry").to_string())
+                            .size(TextSize::Xs)
+                            .tone(TextTone::Tertiary),
+                    ),
             )
             .into_any_element()
     } else if detail.versions.is_empty() {
         empty_text(
-            shell,
             t!(if detail.raw_version_count > 0 {
                 "download.detail.noFilesForTab"
             } else {
@@ -230,19 +229,12 @@ pub(super) fn card(
             .to_string(),
         )
     } else if versions.is_empty() {
-        empty_text(shell, t!("download.detail.noMatchingVersions").to_string())
+        empty_text(t!("download.detail.noMatchingVersions").to_string())
     } else {
         let mut rows: Vec<AnyElement> = Vec::with_capacity(versions.len() * 2);
         for (index, version) in versions.iter().enumerate() {
             if index > 0 {
-                rows.push(
-                    div()
-                        .w_full()
-                        .h(px(1.))
-                        .flex_none()
-                        .bg(rgba(palette.border_default))
-                        .into_any_element(),
-                );
+                rows.push(Divider::horizontal().into_any_element());
             }
             rows.push(version_row(shell, detail, version, cx));
         }
@@ -270,48 +262,44 @@ pub(super) fn card(
         )
     });
 
-    div()
+    Surface::card()
         .flex()
         .flex_col()
         .flex_1()
         .min_w(px(0.))
         .min_h(px(0.))
-        .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(palette.border_default))
-        .bg(rgba(palette.surface_card))
         .p(px(spacing::N12))
         .px(px(spacing::N16))
         .gap(px(spacing::N8))
         .child(
             div()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N8))
                 .w_full()
-                .pb(px(spacing::N8))
-                .border_b_1()
-                .border_color(rgba(palette.border_default))
                 .child(
                     div()
-                        .flex_none()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(t!("download.detail.versionFiles").to_string()),
+                        .flex()
+                        .items_center()
+                        .gap(px(spacing::N8))
+                        .w_full()
+                        .pb(px(spacing::N8))
+                        .child(
+                            Text::new(t!("download.detail.versionFiles").to_string())
+                                .size(TextSize::Base)
+                                .weight(FontWeight::SEMIBOLD)
+                                .flex_none(),
+                        )
+                        .child(
+                            Text::new(format!("| {count_label}"))
+                                .size(TextSize::Xs)
+                                .tone(TextTone::Tertiary)
+                                .flex_none(),
+                        )
+                        .children(loader_select)
+                        .child(game_select)
+                        .child(div().flex_1())
+                        .child(refresh)
+                        .child(download),
                 )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(format!("| {count_label}")),
-                )
-                .children(loader_select)
-                .child(game_select)
-                .child(div().flex_1())
-                .child(refresh)
-                .child(download),
+                .child(Divider::horizontal()),
         )
         .children(warning)
         .child(shell.switch_in(
@@ -324,17 +312,16 @@ pub(super) fn card(
         .into_any_element()
 }
 
-fn empty_text(shell: &Shell, text: String) -> AnyElement {
-    div()
+fn empty_text(text: String) -> AnyElement {
+    Text::new(text)
+        .size(TextSize::Base)
+        .tone(TextTone::Tertiary)
         .flex()
         .flex_1()
         .min_h(px(160.))
         .items_center()
         .justify_center()
         .p(px(spacing::N24))
-        .text_size(px(font::BASE))
-        .text_color(rgba(shell.palette.text_tertiary))
-        .child(text)
         .into_any_element()
 }
 
@@ -344,7 +331,6 @@ fn version_row(
     version: &CommunityVersion,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let selected = detail.selected_version.as_deref() == Some(version.version_id.as_str());
     let loaders = display_loaders(detail.tab, &version.loaders);
     let mut loader_row = div().flex().items_center().gap(px(spacing::N4));
@@ -379,48 +365,44 @@ fn version_row(
         .w_full()
         .min_w(px(0.))
         .child(
-            div()
+            Text::new(version.filename.clone())
+                .size(TextSize::Sm)
+                .weight(FontWeight::MEDIUM)
+                .tone(TextTone::Primary)
                 .flex_1()
                 .min_w(px(0.))
-                .truncate()
-                .text_size(px(font::SM))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgba(palette.text_primary))
-                .child(version.filename.clone()),
+                .truncate(),
         );
     if version.version_type == "alpha" {
         name_row = name_row.child(badge(shell, Badge::new("alpha", BadgeTone::Danger).tiny()));
     } else if version.version_type == "beta" {
         name_row = name_row.child(badge(
             shell,
-            Badge::new("beta", BadgeTone::Color(palette.warning)).tiny(),
+            Badge::new("beta", BadgeTone::Color(Tone::Warning.color(cx))).tiny(),
         ));
     }
 
     let version_id = version.version_id.clone();
-    let mut row = div()
-        .id(SharedString::from(format!("cd-version-{version_id}")))
-        .flex()
-        .items_center()
-        .gap(px(spacing::N10))
-        .w_full()
-        .min_w(px(0.))
-        .px(px(spacing::N10))
-        .py(px(spacing::N8))
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(if selected {
-            palette.brand
-        } else {
-            color::TRANSPARENT
-        }))
-        .cursor_pointer()
-        .hover(|style| style.bg(rgba(palette.surface_hover)))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.select_community_version(version_id.clone(), cx);
-        }));
-    if selected {
-        row = row.bg(rgba(palette.brand_bg));
+    let mut row = selectable_card(
+        SharedString::from(format!("cd-version-{version_id}")),
+        selected,
+        cx,
+    )
+    .flex()
+    .items_center()
+    .gap(px(spacing::N10))
+    .w_full()
+    .min_w(px(0.))
+    .px(px(spacing::N10))
+    .py(px(spacing::N8))
+    .cursor_pointer()
+    .on_click(cx.listener(move |this, _, _, cx| {
+        this.select_community_version(version_id.clone(), cx);
+    }));
+    if !selected {
+        row = row
+            .bg(rgba(color::TRANSPARENT))
+            .border_color(rgba(color::TRANSPARENT));
     }
     row.child(
         div()
@@ -450,16 +432,14 @@ fn version_row(
             .gap(px(spacing::N3))
             .flex_none()
             .child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(fmt_datetime(&version.date_published)),
+                Text::new(fmt_datetime(&version.date_published))
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary),
             )
             .child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(fmt_size(version.file_size)),
+                Text::new(fmt_size(version.file_size))
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary),
             ),
     )
     .into_any_element()

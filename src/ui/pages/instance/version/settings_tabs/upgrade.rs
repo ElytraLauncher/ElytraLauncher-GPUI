@@ -1,7 +1,12 @@
 //! 游戏升级：目标 MC / Loader 选择、Mod 兼容性检查与备份/回滚/提交。
 
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, selectable_card};
+use crate::ui::ds::tag::{Tag, TagTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -29,19 +34,17 @@ impl Shell {
         if self.instance_upgrade_loading {
             return page
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("common.status.loading").to_string()),
+                    Text::new(t!("common.status.loading"))
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm),
                 )
                 .into_any_element();
         }
         if let Some(error) = &self.instance_upgrade_error {
             page = page.child(
-                div()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.danger))
-                    .child(error.clone()),
+                Text::new(error.clone())
+                    .tone(TextTone::Danger)
+                    .size(TextSize::Sm),
             );
         }
         let Some(info) = self.instance_upgrade_info.clone() else {
@@ -63,12 +66,11 @@ impl Shell {
             .flex_wrap()
             .items_center()
             .gap(px(spacing::N6))
+            .child(info_chip(format!(
+                "{} · {}",
+                info.mc_version, current_loader
+            )))
             .child(info_chip(
-                self,
-                format!("{} · {}", info.mc_version, current_loader),
-            ))
-            .child(info_chip(
-                self,
                 t!(
                     "settings.version.setup.upgrade.modCountShort",
                     count = info.mod_count
@@ -136,14 +138,13 @@ impl Shell {
                     ),
                     flush: false,
                     fill: false,
-                    body: div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(if pending.install_done {
-                            self.palette.text_secondary
+                    body: Text::new(status)
+                        .tone(if pending.install_done {
+                            TextTone::Secondary
                         } else {
-                            self.palette.warning
-                        }))
-                        .child(status)
+                            TextTone::Warning
+                        })
+                        .size(TextSize::Sm)
                         .into_any_element(),
                 },
             ));
@@ -234,25 +235,12 @@ impl Shell {
             ("quilt", "Quilt".to_string()),
         ] {
             let active = target_loader == value;
-            let tile = div()
-                .id(SharedString::from(format!("upgrade-loader-{value}")))
+            let tile = selectable_card(format!("upgrade-loader-{value}"), active, cx)
                 .flex()
                 .items_center()
                 .gap(px(spacing::N6))
                 .px(px(spacing::N10))
                 .py(px(spacing::N6))
-                .rounded(px(radius::SM))
-                .border_1()
-                .border_color(rgba(if active {
-                    self.palette.brand
-                } else {
-                    self.palette.border_default
-                }))
-                .bg(rgba(if active {
-                    self.palette.brand_bg
-                } else {
-                    color::TRANSPARENT
-                }))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.instance_upgrade_target_loader == value
@@ -272,14 +260,13 @@ impl Shell {
                 }))
                 .child(img(loader_icon_path(value)).size(px(size::ICON_SM)))
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(if active {
-                            self.palette.brand
+                    Text::new(label)
+                        .tone(if active {
+                            TextTone::Brand
                         } else {
-                            self.palette.text_secondary
-                        }))
-                        .child(label),
+                            TextTone::Secondary
+                        })
+                        .size(TextSize::Sm),
                 );
             loader_tiles = loader_tiles.child(tile);
         }
@@ -288,12 +275,7 @@ impl Shell {
             .flex_col()
             .gap(px(spacing::N12))
             .child(current_chips)
-            .child(
-                div()
-                    .h(px(1.))
-                    .w_full()
-                    .bg(rgba(self.palette.border_default)),
-            )
+            .child(Divider::horizontal())
             .child(field_row(
                 self,
                 FieldRow::new(
@@ -378,9 +360,9 @@ impl Shell {
         };
         if let Some((text, warning)) = status {
             target_body = target_body.child(if warning {
-                warning_line(self, text)
+                warning_line(text, cx)
             } else {
-                muted_line(self, text)
+                muted_line(text)
             });
         }
         if !status_warning {
@@ -402,7 +384,7 @@ impl Shell {
                 None
             };
             if let Some(warning) = warning {
-                target_body = target_body.child(warning_line(self, warning));
+                target_body = target_body.child(warning_line(warning, cx));
             }
         }
         let loader_summary = if target_loader == "vanilla" {
@@ -434,12 +416,7 @@ impl Shell {
         .on_click(cx.listener(move |this, _, _, cx| {
             this.start_instance_upgrade(&start_id, cx);
         }));
-        target_body = target_body.child(
-            div()
-                .h(px(1.))
-                .w_full()
-                .bg(rgba(self.palette.border_default)),
-        );
+        target_body = target_body.child(Divider::horizontal());
         target_body = target_body.child(
             div()
                 .flex()
@@ -452,19 +429,15 @@ impl Shell {
                         .flex_col()
                         .gap(px(spacing::N2))
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(rgba(self.palette.text_primary))
-                                .child(summary),
+                            Text::new(summary)
+                                .tone(TextTone::Primary)
+                                .size(TextSize::Sm)
+                                .weight(FontWeight::MEDIUM),
                         )
                         .children(need_check.then(|| {
-                            div()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(self.palette.warning))
-                                .child(
-                                    t!("settings.version.setup.upgrade.needCheckShort").to_string(),
-                                )
+                            Text::new(t!("settings.version.setup.upgrade.needCheckShort"))
+                                .tone(TextTone::Warning)
+                                .size(TextSize::Xs)
                         })),
                 )
                 .child(start),
@@ -486,18 +459,16 @@ impl Shell {
                     .flex_1()
                     .min_w(px(0.))
                     .child(
-                        div()
-                            .text_size(px(font::MD))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(t!("settings.version.setup.upgrade.title").to_string()),
+                        Text::new(t!("settings.version.setup.upgrade.title"))
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Md)
+                            .weight(FontWeight::SEMIBOLD),
                     )
                     .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .line_height(relative(font::LH_LOOSE))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.version.setup.upgrade.subtitleShort").to_string()),
+                        Text::new(t!("settings.version.setup.upgrade.subtitleShort"))
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Sm)
+                            .line_height(font::LH_LOOSE),
                     ),
             )
             .child(
@@ -508,13 +479,9 @@ impl Shell {
                     .object_fit(ObjectFit::Contain),
             );
         page = page.child(
-            div()
+            Surface::card()
                 .w_full()
                 .min_w(px(0.))
-                .bg(rgba(self.palette.surface_card))
-                .border_1()
-                .border_color(rgba(self.palette.border_default))
-                .rounded(px(radius::MD))
                 .px(px(spacing::N16))
                 .py(px(spacing::N14))
                 .flex()
@@ -576,18 +543,14 @@ impl Shell {
             if let Some(report) = &report {
                 if report.network_error {
                     mods_body = mods_body.child(warning_line(
-                        self,
                         t!("settings.version.setup.upgrade.networkFallbackShort").to_string(),
+                        cx,
                     ));
                 }
-                let stat = |label: String, count: u32, tone: u32| {
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N4))
-                        .text_size(px(font::XS))
-                        .text_color(rgba(tone))
-                        .child(format!("{count} {label}"))
+                let stat = |label: String, count: u32, tone: TextTone| {
+                    Text::new(format!("{count} {label}"))
+                        .tone(tone)
+                        .size(TextSize::Xs)
                         .into_any_element()
                 };
                 mods_body = mods_body.child(
@@ -599,12 +562,12 @@ impl Shell {
                         .child(stat(
                             t!("settings.version.setup.upgrade.status.incompatible").to_string(),
                             report.incompatible,
-                            self.palette.danger,
+                            TextTone::Danger,
                         ))
                         .child(stat(
                             t!("settings.version.setup.upgrade.status.unknown").to_string(),
                             report.unknown,
-                            self.palette.text_tertiary,
+                            TextTone::Tertiary,
                         )),
                 );
                 let issues: Vec<&UpgradeModReport> = report
@@ -618,11 +581,10 @@ impl Shell {
                     })
                     .collect();
                 mods_body = mods_body.child(if issues.is_empty() {
-                    muted_line(
-                        self,
-                        t!("settings.version.setup.upgrade.noIssues").to_string(),
-                    )
+                    muted_line(t!("settings.version.setup.upgrade.noIssues").to_string())
                 } else {
+                    let issue_rows: Vec<AnyElement> =
+                        issues.into_iter().map(|item| mod_row(item, cx)).collect();
                     div()
                         .id("upgrade-mod-list")
                         .flex()
@@ -631,14 +593,14 @@ impl Shell {
                         .max_h(px(300.))
                         .overflow_y_scrollbar()
                         .on_scroll(|_, _, cx| cx.stop_propagation())
-                        .children(issues.into_iter().map(|item| mod_row(self, item)))
+                        .children(issue_rows)
                         .into_any_element()
                 });
                 let has_issues = report.incompatible > 0 || report.update > 0;
                 if has_issues && !self.instance_upgrade_disable_incompatible {
                     mods_body = mods_body.child(warning_line(
-                        self,
                         t!("settings.version.setup.upgrade.warningNoDisableShort").to_string(),
+                        cx,
                     ));
                 }
                 mods_body = mods_body.child(
@@ -669,62 +631,55 @@ impl Shell {
     }
 }
 
-fn info_chip(shell: &Shell, text: String) -> AnyElement {
-    div()
-        .px(px(spacing::N8))
-        .py(px(spacing::N3))
-        .rounded(px(radius::SM))
-        .bg(rgba(shell.palette.surface_hover))
-        .text_size(px(font::XS))
-        .text_color(rgba(shell.palette.text_secondary))
-        .child(text)
+fn info_chip(text: String) -> AnyElement {
+    Tag::tone(text, TagTone::Neutral).into_any_element()
+}
+
+fn muted_line(text: String) -> AnyElement {
+    Text::new(text)
+        .tone(TextTone::Tertiary)
+        .size(TextSize::Xs)
         .into_any_element()
 }
 
-fn muted_line(shell: &Shell, text: String) -> AnyElement {
-    div()
-        .text_size(px(font::XS))
-        .text_color(rgba(shell.palette.text_tertiary))
-        .child(text)
-        .into_any_element()
-}
-
-fn warning_line(shell: &Shell, text: String) -> AnyElement {
+fn warning_line(text: String, cx: &App) -> AnyElement {
     div()
         .flex()
         .items_start()
         .gap(px(spacing::N6))
-        .text_size(px(font::XS))
-        .text_color(rgba(shell.palette.warning))
         .child(
             Icon::new(IconName::CircleAlert)
                 .size(px(size::ICON_XS))
-                .text_color(rgba(shell.palette.warning)),
+                .text_color(rgba(Tone::Warning.color(cx))),
         )
-        .child(text)
+        .child(Text::new(text).tone(TextTone::Warning).size(TextSize::Xs))
         .into_any_element()
 }
 
-fn mod_row(shell: &Shell, item: &UpgradeModReport) -> AnyElement {
-    let (icon, tone, label) = match item.status {
+fn mod_row(item: &UpgradeModReport, cx: &App) -> AnyElement {
+    let (icon, tone, text_tone, label) = match item.status {
         UpgradeModStatus::Compatible => (
             IconName::Check,
-            shell.palette.success,
+            Tone::Success,
+            TextTone::Success,
             t!("settings.version.setup.upgrade.status.compatible").to_string(),
         ),
         UpgradeModStatus::Update => (
             IconName::ArrowUp,
-            shell.palette.warning,
+            Tone::Warning,
+            TextTone::Warning,
             t!("settings.version.setup.upgrade.status.update").to_string(),
         ),
         UpgradeModStatus::Incompatible => (
             IconName::X,
-            shell.palette.danger,
+            Tone::Danger,
+            TextTone::Danger,
             t!("settings.version.setup.upgrade.status.incompatible").to_string(),
         ),
         UpgradeModStatus::Unknown => (
             IconName::CircleAlert,
-            shell.palette.text_tertiary,
+            Tone::Neutral,
+            TextTone::Tertiary,
             t!("settings.version.setup.upgrade.status.unknown").to_string(),
         ),
     };
@@ -753,24 +708,24 @@ fn mod_row(shell: &Shell, item: &UpgradeModReport) -> AnyElement {
         );
     }
     let reason = mod_reason(item);
-    div()
+    Surface::outline()
         .flex()
         .items_start()
         .gap(px(spacing::N8))
         .p(px(spacing::N8))
         .rounded(px(radius::XS))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
         .child(
             div()
                 .flex()
                 .flex_none()
                 .items_center()
                 .gap(px(spacing::N4))
-                .text_size(px(font::XS))
-                .text_color(rgba(tone))
-                .child(Icon::new(icon).size(px(size::ICON_XS)))
-                .child(label),
+                .child(
+                    Icon::new(icon)
+                        .size(px(size::ICON_XS))
+                        .text_color(rgba(tone.color(cx))),
+                )
+                .child(Text::new(label).tone(text_tone).size(TextSize::Xs)),
         )
         .child(
             div()
@@ -780,27 +735,24 @@ fn mod_row(shell: &Shell, item: &UpgradeModReport) -> AnyElement {
                 .flex_col()
                 .gap(px(spacing::N2))
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(shell.palette.text_primary))
+                    Text::new(item.file_name.clone())
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Sm)
                         .overflow_hidden()
-                        .text_ellipsis()
-                        .child(item.file_name.clone()),
+                        .text_ellipsis(),
                 )
                 .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(shell.palette.text_tertiary))
-                        .child(meta.join(" · ")),
+                    Text::new(meta.join(" · "))
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs),
                 ),
         )
         .child(
-            div()
+            Text::new(reason)
+                .tone(TextTone::Secondary)
+                .size(TextSize::Xs)
                 .flex_none()
-                .max_w(px(260.))
-                .text_size(px(font::XS))
-                .text_color(rgba(shell.palette.text_secondary))
-                .child(reason),
+                .max_w(px(260.)),
         )
         .into_any_element()
 }

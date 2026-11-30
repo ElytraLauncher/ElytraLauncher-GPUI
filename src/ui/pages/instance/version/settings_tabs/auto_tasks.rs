@@ -2,6 +2,8 @@
 
 use crate::ui::ds::input::Input;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -55,7 +57,6 @@ impl Shell {
                     .gap(px(spacing::N8))
                     .child(
                         mode_button(
-                            self,
                             "instance-auto-global",
                             t!("settings.autoTasks.useGlobal").to_string(),
                             !self.instance_auto_custom,
@@ -67,7 +68,6 @@ impl Shell {
                     )
                     .child(
                         mode_button(
-                            self,
                             "instance-auto-custom",
                             t!("settings.autoTasks.useCustom").to_string(),
                             self.instance_auto_custom,
@@ -79,14 +79,8 @@ impl Shell {
                     )
                     .child(div().flex_1())
                     .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(if self.instance_auto_saved {
-                                self.palette.success
-                            } else {
-                                self.palette.text_tertiary
-                            }))
-                            .child(if self.instance_auto_running.is_some() {
+                        Text::new({
+                            if self.instance_auto_running.is_some() {
                                 t!("settings.autoTasks.running").to_string()
                             } else if self.instance_auto_saved {
                                 t!("settings.autoTasks.savedInstance").to_string()
@@ -94,7 +88,14 @@ impl Shell {
                                 t!("settings.autoTasks.hintCustom").to_string()
                             } else {
                                 t!("settings.autoTasks.hintGlobal").to_string()
-                            }),
+                            }
+                        })
+                        .tone(if self.instance_auto_saved {
+                            TextTone::Success
+                        } else {
+                            TextTone::Tertiary
+                        })
+                        .size(TextSize::Xs),
                     )
                     .into_any_element(),
             },
@@ -123,14 +124,13 @@ impl Shell {
                 if self.instance_auto_running == Some(phase)
                     && let Some((index, total, action, message)) = &self.instance_auto_progress
                 {
-                    rows.push(auto_progress_line(self, *index, *total, action, message));
+                    rows.push(auto_progress_line(*index, *total, action, message));
                 }
                 if steps.is_empty() {
                     rows.push(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.autoTasks.globalEmpty").to_string())
+                        Text::new(t!("settings.autoTasks.globalEmpty"))
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Sm)
                             .into_any_element(),
                     );
                 }
@@ -170,14 +170,14 @@ impl Shell {
             }
             return page
                 .child(
-                    div()
+                    Surface::outline()
                         .p(px(spacing::N12))
                         .rounded(px(radius::SM))
-                        .border_1()
-                        .border_color(rgba(self.palette.border_default))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("settings.autoTasks.note").to_string()),
+                        .child(
+                            Text::new(t!("settings.autoTasks.note"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm),
+                        ),
                 )
                 .id("instance-auto-scroll")
                 .overflow_y_scrollbar()
@@ -190,14 +190,13 @@ impl Shell {
             if self.instance_auto_running == Some(phase)
                 && let Some((index, total, action, message)) = &self.instance_auto_progress
             {
-                rows.push(auto_progress_line(self, *index, *total, action, message));
+                rows.push(auto_progress_line(*index, *total, action, message));
             }
             if steps.is_empty() {
                 rows.push(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("settings.autoTasks.notConfigured").to_string())
+                    Text::new(t!("settings.autoTasks.notConfigured"))
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm)
                         .into_any_element(),
                 );
             }
@@ -343,15 +342,12 @@ impl Shell {
             }
             cx.notify();
         }));
-        let mut card = div()
+        let mut card = Surface::card()
             .flex()
             .flex_col()
             .gap(px(spacing::N8))
             .p(px(spacing::N10))
             .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .bg(rgba(self.palette.surface_card))
             .child(
                 div()
                     .flex()
@@ -366,23 +362,18 @@ impl Shell {
                             } else {
                                 t!("settings.autoTasks.kindBuiltin").to_string()
                             },
-                            if kind == "command" {
-                                BadgeTone::Color(self.palette.text_secondary)
-                            } else {
-                                BadgeTone::Neutral
-                            },
+                            BadgeTone::Neutral,
                         )
                         .style(BadgeStyle::Outline),
                     ))
                     .child(
-                        div()
+                        Text::new(label)
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Sm)
                             .flex_1()
                             .min_w(px(0.))
                             .overflow_hidden()
-                            .text_ellipsis()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(label),
+                            .text_ellipsis(),
                     )
                     .child(
                         icon_action(
@@ -415,11 +406,17 @@ impl Shell {
                         .flex()
                         .items_center()
                         .gap(px(spacing::N4))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("settings.autoTasks.timeout").to_string())
+                        .child(
+                            Text::new(t!("settings.autoTasks.timeout"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm),
+                        )
                         .child(div().w(px(56.)).child(Input::new(timeout).h(px(24.))))
-                        .child(t!("settings.autoTasks.seconds").to_string()),
+                        .child(
+                            Text::new(t!("settings.autoTasks.seconds"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm),
+                        ),
                 );
             }
             card = card.child(row);
@@ -491,10 +488,9 @@ impl Shell {
                 }
                 if worlds.is_empty() {
                     world_rows = world_rows.child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.autoTasks.noWorlds").to_string()),
+                        Text::new(t!("settings.autoTasks.noWorlds"))
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Sm),
                     );
                 }
                 editor = editor.child(world_rows);
@@ -505,15 +501,21 @@ impl Shell {
                         .flex()
                         .items_center()
                         .gap(px(spacing::N4))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("settings.autoTasks.keep").to_string())
+                        .child(
+                            Text::new(t!("settings.autoTasks.keep"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm),
+                        )
                         .child(
                             div()
                                 .w(px(56.))
                                 .child(controls::text_field_sized(self, input, 24.)),
                         )
-                        .child(t!("settings.autoTasks.copies").to_string()),
+                        .child(
+                            Text::new(t!("settings.autoTasks.copies"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm),
+                        ),
                 );
             }
             card = card.child(editor);
@@ -522,23 +524,18 @@ impl Shell {
     }
 }
 
-fn auto_progress_line(
-    shell: &Shell,
-    index: u32,
-    total: u32,
-    action: &str,
-    message: &str,
-) -> AnyElement {
-    div()
+fn auto_progress_line(index: u32, total: u32, action: &str, message: &str) -> AnyElement {
+    Surface::brand()
         .p(px(spacing::N8))
         .rounded(px(radius::SM))
-        .bg(rgba(shell.palette.brand_bg))
-        .text_size(px(font::SM))
-        .text_color(rgba(shell.palette.brand))
-        .child(format!(
-            "{action} · {message} ({}/{total})",
-            index.saturating_add(1)
-        ))
+        .child(
+            Text::new(format!(
+                "{action} · {message} ({}/{total})",
+                index.saturating_add(1)
+            ))
+            .tone(TextTone::Brand)
+            .size(TextSize::Sm),
+        )
         .into_any_element()
 }
 
@@ -575,14 +572,12 @@ fn auto_task_label(step: &AutoTaskStep) -> String {
 
 fn auto_task_readonly_row(shell: &Shell, step: &AutoTaskStep) -> AnyElement {
     let kind = matches!(step.action, AutoTaskAction::Command { .. });
-    div()
+    Surface::outline()
         .flex()
         .items_center()
         .gap(px(spacing::N8))
         .p(px(spacing::N8))
         .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
         .child(badge(
             shell,
             Badge::new(
@@ -591,66 +586,49 @@ fn auto_task_readonly_row(shell: &Shell, step: &AutoTaskStep) -> AnyElement {
                 } else {
                     t!("settings.autoTasks.kindBuiltin").to_string()
                 },
-                if kind {
-                    BadgeTone::Color(shell.palette.text_secondary)
-                } else {
-                    BadgeTone::Neutral
-                },
+                BadgeTone::Neutral,
             )
             .style(BadgeStyle::Outline),
         ))
         .child(
-            div()
+            Text::new(auto_task_label(step))
+                .tone(TextTone::Primary)
+                .size(TextSize::Sm)
                 .flex_1()
                 .min_w(px(0.))
                 .overflow_hidden()
-                .text_ellipsis()
-                .text_size(px(font::SM))
-                .text_color(rgba(shell.palette.text_primary))
-                .child(auto_task_label(step)),
+                .text_ellipsis(),
         )
         .children((!step.enabled).then(|| {
-            div()
-                .text_size(px(font::XS))
-                .text_color(rgba(shell.palette.text_tertiary))
-                .child(t!("settings.autoTasks.disabled").to_string())
+            Text::new(t!("settings.autoTasks.disabled"))
+                .tone(TextTone::Tertiary)
+                .size(TextSize::Xs)
         }))
         .into_any_element()
 }
 
 fn mode_button(
-    shell: &Shell,
     id: &'static str,
     label: String,
     active: bool,
     cx: &Context<Shell>,
 ) -> Stateful<Div> {
-    div()
-        .id(id)
+    selectable_card(id, active, cx)
         .px(px(spacing::N12))
         .py(px(spacing::N6))
         .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(if active {
-            shell.palette.brand
-        } else {
-            shell.palette.border_default
-        }))
-        .bg(rgba(if active {
-            shell.palette.brand_bg
-        } else {
-            color::TRANSPARENT
-        }))
-        .text_size(px(font::SM))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(rgba(if active {
-            shell.palette.brand
-        } else {
-            shell.palette.text_secondary
-        }))
         .cursor_pointer()
         .on_click(cx.listener(|_, _, _, _| {}))
-        .child(label)
+        .child(
+            Text::new(label)
+                .tone(if active {
+                    TextTone::Brand
+                } else {
+                    TextTone::Secondary
+                })
+                .size(TextSize::Sm)
+                .weight(FontWeight::MEDIUM),
+        )
 }
 
 fn auto_phase_slice(tasks: &AutoTasks, phase: usize) -> &[AutoTaskStep] {

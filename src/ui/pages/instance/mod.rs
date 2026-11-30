@@ -2,6 +2,9 @@ use std::path::{Path, PathBuf};
 
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{hover_row, page_container};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -21,7 +24,6 @@ use crate::ui::components::nav::{NavColumn, nav_column};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::menu::MenuItem;
 use crate::ui::format::format_error_text;
-use crate::ui::motion::HoverConfig;
 use crate::ui::theme::*;
 
 mod online;
@@ -50,7 +52,6 @@ impl Shell {
     fn instance_sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut children: Vec<AnyElement> = vec![group_label(
             t!("settings.version.select.gameList").to_string(),
-            self.palette.text_tertiary,
         )];
         if self.settings.game_dirs.is_empty() {
             children.push(
@@ -60,15 +61,16 @@ impl Shell {
                     .gap(px(spacing::N4))
                     .px(px(spacing::N10))
                     .py(px(spacing::N8))
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_LOOSE))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(t!("settings.version.select.emptyTitle").to_string())
                     .child(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.version.select.emptyHint").to_string()),
+                        Text::new(t!("settings.version.select.emptyTitle").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Sm)
+                            .line_height(font::LH_LOOSE),
+                    )
+                    .child(
+                        Text::new(t!("settings.version.select.emptyHint").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Xs),
                     )
                     .into_any_element(),
             );
@@ -140,27 +142,17 @@ impl Shell {
         }
         children.push(group_label(
             t!("settings.version.select.addOrImport").to_string(),
-            self.palette.text_tertiary,
         ));
         children.push(
-            self.hoverable(
-                "dir-add",
-                HoverConfig::new()
-                    .bg(color::TRANSPARENT, self.palette.surface_hover)
-                    .fg(self.palette.text_secondary, self.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .flex()
-            .items_center()
-            .gap(px(spacing::N10))
-            .px(px(spacing::N10))
-            .py(px(spacing::N9))
-            .rounded(px(radius::SM))
-            .cursor_pointer()
-            .text_size(px(font::BASE))
-            .text_color(rgba(self.palette.text_secondary))
-            .on_click(cx.listener(|_this, _, window, cx| {
+            hover_row("dir-add", cx)
+                .flex()
+                .items_center()
+                .gap(px(spacing::N10))
+                .px(px(spacing::N10))
+                .py(px(spacing::N9))
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .on_click(cx.listener(|_this, _, window, cx| {
                 let rx = cx.prompt_for_paths(PathPromptOptions {
                     files: false,
                     directories: true,
@@ -203,12 +195,11 @@ impl Shell {
         );
         if let Some(error) = self.dir_error.clone() {
             children.push(
-                div()
+                Text::new(format_error_text(&error))
+                    .tone(TextTone::Danger)
+                    .size(TextSize::Sm)
                     .px(px(spacing::N8))
                     .py(px(spacing::N6))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.danger))
-                    .child(format_error_text(&error))
                     .into_any_element(),
             );
         }
@@ -234,15 +225,13 @@ impl Shell {
             .filter(|(_, version)| query.is_empty() || version.id.to_lowercase().contains(&query))
             .map(|(index, version)| (index, version.clone()))
             .collect();
-        let mut page = div()
-            .id("instance-version-scroll")
+        let mut page = page_container("instance-version-scroll", cx)
             .flex()
             .flex_col()
             .gap(px(spacing::N12))
             .flex_1()
             .min_w(px(0.))
             .min_h_0()
-            .bg(rgba(self.palette.surface_page))
             .rounded_br(self.window_corners.bottom_right)
             .px(px(spacing::N24))
             .py(px(spacing::N20))
@@ -260,13 +249,12 @@ impl Shell {
                     .child(
                         Icon::new(IconName::FileText)
                             .size(px(size::ICON_2XL))
-                            .text_color(rgba(self.palette.text_tertiary)),
+                            .text_color(rgba(Tone::Neutral.color(cx))),
                     )
                     .child(
-                        div()
-                            .text_size(px(font::MD))
-                            .text_color(rgba(self.palette.text_tertiary))
-                            .child(t!("settings.version.select.noVersions").to_string()),
+                        Text::new(t!("settings.version.select.noVersions").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Md),
                     )
                     .child(
                         action_button(
@@ -558,13 +546,12 @@ pub(crate) fn version_subtitle(version: &VersionEntry) -> String {
     }
 }
 
-fn group_label(text: String, color: u32) -> AnyElement {
-    div()
+fn group_label(text: String) -> AnyElement {
+    Text::new(text)
+        .tone(TextTone::Tertiary)
+        .size(TextSize::Xs)
         .px(px(spacing::N8))
         .pt(px(spacing::N8))
         .pb(px(spacing::N6))
-        .text_size(px(font::XS))
-        .text_color(rgba(color))
-        .child(text)
         .into_any_element()
 }

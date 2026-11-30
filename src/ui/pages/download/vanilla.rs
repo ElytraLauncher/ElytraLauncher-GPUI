@@ -3,8 +3,11 @@ use crate::ui::components::controls;
 use crate::ui::components::empty::empty_hint;
 use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::Button as DsButton;
+use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, hover_row, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::{fmt_datetime, format_error_text};
 use elytra_domain::game::version::model::VersionMeta;
 use gpui_kit::assets::IconName;
@@ -96,14 +99,11 @@ impl Shell {
             .filter(|v| v.r#type == "snapshot" && is_april_fools(v))
             .collect();
 
-        let latest_card = div()
+        let latest_card = Surface::card()
             .flex()
             .flex_col()
             .w_full()
             .rounded(px(radius::LG))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
             .overflow_hidden()
             .child(self.vanilla_card_title(t!("download.vanilla.latestTitle").to_string()))
             .children(latest_release.map(|version| {
@@ -287,15 +287,14 @@ impl Shell {
     }
 
     fn vanilla_card_title(&self, title: String) -> AnyElement {
-        div()
+        Text::new(title)
+            .size(TextSize::Md)
+            .weight(FontWeight::SEMIBOLD)
+            .tone(TextTone::Primary)
             .flex()
             .items_center()
             .px(px(spacing::N16))
             .py(px(spacing::N12))
-            .text_size(px(font::MD))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(self.palette.text_primary))
-            .child(title)
             .into_any_element()
     }
 
@@ -309,11 +308,8 @@ impl Shell {
     ) -> AnyElement {
         let id = version.id.clone();
         let click_id = id.clone();
-        self.hoverable(
+        hover_row(
             SharedString::from(format!("vanilla-row-{row_key}-{id}")),
-            HoverConfig::new()
-                .bg(color::TRANSPARENT, self.palette.surface_hover)
-                .radius(radius::SM),
             cx,
         )
         .flex()
@@ -341,17 +337,15 @@ impl Shell {
                 .flex_1()
                 .min_w(px(0.))
                 .child(
-                    div()
-                        .text_size(px(font::LG))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(self.palette.text_primary))
-                        .child(id),
+                    Text::new(id)
+                        .size(TextSize::Lg)
+                        .weight(FontWeight::SEMIBOLD)
+                        .tone(TextTone::Primary),
                 )
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(subtitle),
+                    Text::new(subtitle)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Tertiary),
                 ),
         )
         .into_any_element()
@@ -379,41 +373,22 @@ impl Shell {
             dir_value
         };
 
-        let header = div()
+        let header = Surface::card()
             .flex()
             .items_center()
             .gap(px(spacing::N12))
             .px(px(spacing::N16))
             .py(px(spacing::N10))
             .rounded(px(radius::MD))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
             .child(
-                self.hoverable(
-                    "vd-back",
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, self.palette.surface_hover)
-                        .radius(radius::SM),
-                    cx,
-                )
-                .size(px(32.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(radius::SM))
-                .tip(t!("common.back"))
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.install.vd_selected = None;
-                    this.hover_states.clear();
-                    cx.notify();
-                }))
-                .child(
-                    Icon::new(IconName::ArrowLeft)
-                        .size(px(size::ICON_SM))
-                        .text_color(rgba(self.palette.text_secondary)),
-                ),
+                IconButton::new("vd-back", IconName::ArrowLeft)
+                    .size(32.)
+                    .tooltip(t!("common.back"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.install.vd_selected = None;
+                        this.hover_states.clear();
+                        cx.notify();
+                    })),
             )
             .child(
                 img(header_icon)
@@ -429,11 +404,10 @@ impl Shell {
                     .flex_1()
                     .min_w(px(0.))
                     .child(
-                        div()
-                            .text_size(px(font::LG))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(self.palette.text_primary))
-                            .child(id.clone()),
+                        Text::new(id.clone())
+                            .size(TextSize::Lg)
+                            .weight(FontWeight::SEMIBOLD)
+                            .tone(TextTone::Primary),
                     )
                     .child(
                         div()
@@ -444,11 +418,10 @@ impl Shell {
                     ),
             )
             .child(
-                div()
-                    .flex_none()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("download.vanilla.directory", name = resolved_dir).to_string()),
+                Text::new(t!("download.vanilla.directory", name = resolved_dir).to_string())
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary)
+                    .flex_none(),
             );
 
         let mut cards: Vec<AnyElement> = Vec::new();
@@ -486,27 +459,24 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N6))
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(subtitle),
+                    Text::new(subtitle)
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Tertiary),
                 )
                 .children(if index <= 1 {
                     Some(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.warning))
-                            .child(t!("download.vanilla.compatibilityUnconfirmed").to_string()),
+                        Text::new(t!("download.vanilla.compatibilityUnconfirmed").to_string())
+                            .size(TextSize::Xs)
+                            .tone(TextTone::Warning),
                     )
                 } else {
                     None
                 })
                 .children(if index == 4 && main_loader.is_some_and(|main| main <= 1) {
                     Some(
-                        div()
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.warning))
-                            .child(t!("download.vanilla.optifineFabricWarn").to_string()),
+                        Text::new(t!("download.vanilla.optifineFabricWarn").to_string())
+                            .size(TextSize::Xs)
+                            .tone(TextTone::Warning),
                     )
                 } else {
                     None
@@ -519,21 +489,7 @@ impl Shell {
                 .into_any_element();
             let clear = selected.as_ref().map(|_| {
                 div()
-                    .id(SharedString::from(format!("vd-loader-clear-{index}")))
-                    .size(px(24.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .tip(t!("download.vanilla.remove"))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgba(self.palette.danger_bg)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.install.vd_loader_selected[index] = None;
-                        this.update_vd_dir_name(window, cx);
-                    }))
                     .child(
                         Icon::new(IconName::X)
                             .size(px(12.))
@@ -550,53 +506,49 @@ impl Shell {
                         let version = version.clone();
                         let is_selected =
                             self.install.vd_loader_selected[index] == Some(version_index);
-                        self.hoverable(
+                        let row = selectable_card(
                             SharedString::from(format!("vd-ver-{index}-{version_index}")),
-                            HoverConfig::new()
-                                .bg(
-                                    if is_selected {
-                                        self.palette.brand_bg
-                                    } else {
-                                        color::TRANSPARENT
-                                    },
-                                    self.palette.surface_hover,
-                                )
-                                .radius(radius::SM),
+                            is_selected,
                             cx,
                         )
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N12))
-                        .py(px(spacing::N8))
-                        .px(px(spacing::N16))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.install.vd_loader_selected[index] = Some(version_index);
-                            this.install.vd_loader_expanded[index] = false;
-                            if index < 4 {
-                                for other in 0..4 {
-                                    if other != index {
-                                        this.install.vd_loader_selected[other] = None;
-                                        this.install.vd_loader_expanded[other] = false;
+                        .border_0();
+                        let row = if is_selected {
+                            row
+                        } else {
+                            row.bg(rgba(color::TRANSPARENT))
+                        };
+                        row.flex()
+                            .items_center()
+                            .gap(px(spacing::N12))
+                            .py(px(spacing::N8))
+                            .px(px(spacing::N16))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.install.vd_loader_selected[index] = Some(version_index);
+                                this.install.vd_loader_expanded[index] = false;
+                                if index < 4 {
+                                    for other in 0..4 {
+                                        if other != index {
+                                            this.install.vd_loader_selected[other] = None;
+                                            this.install.vd_loader_expanded[other] = false;
+                                        }
                                     }
                                 }
-                            }
-                            this.update_vd_dir_name(window, cx);
-                        }))
-                        .child(
-                            img(LOADER_ICONS[index])
-                                .size(px(24.))
-                                .rounded(px(radius::XS))
-                                .object_fit(ObjectFit::Contain),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(font::BASE))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(rgba(self.palette.text_primary))
-                                .child(version),
-                        )
-                        .into_any_element()
+                                this.update_vd_dir_name(window, cx);
+                            }))
+                            .child(
+                                img(LOADER_ICONS[index])
+                                    .size(px(24.))
+                                    .rounded(px(radius::XS))
+                                    .object_fit(ObjectFit::Contain),
+                            )
+                            .child(
+                                Text::new(version)
+                                    .size(TextSize::Base)
+                                    .weight(FontWeight::MEDIUM)
+                                    .tone(TextTone::Primary),
+                            )
+                            .into_any_element()
                     })
                     .collect::<Vec<_>>();
                 div().flex().flex_col().children(rows).into_any_element()
@@ -661,16 +613,15 @@ impl Shell {
                     .child(format_error_text(&error))
             }))
             .children(no_loaders.then(|| {
-                div()
+                Surface::card()
                     .px(px(spacing::N12))
                     .py(px(spacing::N10))
                     .rounded(px(radius::MD))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .bg(rgba(self.palette.surface_card))
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("download.vanilla.noLoaderAvailable").to_string())
+                    .child(
+                        Text::new(t!("download.vanilla.noLoaderAvailable").to_string())
+                            .size(TextSize::Sm)
+                            .tone(TextTone::Tertiary),
+                    )
             }))
             .child(div().flex().flex_col().gap(px(spacing::N8)).children(cards));
         let _ = &mut content;
@@ -679,27 +630,17 @@ impl Shell {
 
     /// 原版下载页底部固定操作区：按钮始终贴在右侧容器底部居中。
     pub(crate) fn vanilla_start_button(&self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .id("vd-install")
-            .flex()
-            .items_center()
-            .justify_center()
+        let busy = self.install.vd_install_busy;
+        DsButton::new("vd-install")
+            .primary()
             .h(px(40.))
             .px(px(40.))
             .rounded(px(radius::LG))
-            .bg(rgba(self.palette.brand))
-            .opacity(if self.install.vd_install_busy {
-                0.6
-            } else {
-                1.0
-            })
-            .cursor_pointer()
             .text_size(px(font::MD))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(self.palette.text_inverse))
-            .hover(|style| style.opacity(0.92))
+            .opacity(if busy { 0.6 } else { 1.0 })
             .on_click(cx.listener(|this, _, window, cx| this.install_vanilla(window, cx)))
-            .child(if self.install.vd_install_busy {
+            .label(if busy {
                 t!("settings.loader.installingShort").to_string()
             } else {
                 t!("download.vanilla.startDownload").to_string()

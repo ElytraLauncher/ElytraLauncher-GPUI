@@ -1,8 +1,12 @@
 //! 实例设置页各 tab：Mods / 存档 / 资源包 / 图标 / 服务器 / 日志。
 
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::input::Input;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, interactive_card, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -55,25 +59,20 @@ fn head_card(
         .gap(px(spacing::N8))
         .px(px(spacing::N14))
         .py(px(spacing::N12))
-        .bg(rgba(shell.palette.surface_card))
-        .border_1()
-        .border_color(rgba(shell.palette.border_default))
-        .rounded(px(radius::MD))
         .child(
             Icon::new(icon)
                 .size(px(size::ICON_MD))
-                .text_color(rgba(shell.palette.brand)),
+                .text_color(rgba(Tone::Brand.color(cx))),
         )
         .child(
-            div()
+            Text::new(title)
+                .tone(TextTone::Primary)
+                .size(TextSize::Base)
+                .weight(FontWeight::SEMIBOLD)
                 .flex_1()
                 .min_w(px(0.))
                 .overflow_hidden()
-                .text_ellipsis()
-                .text_size(px(font::BASE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(shell.palette.text_primary))
-                .child(title),
+                .text_ellipsis(),
         )
         .children(actions)
         .into_any_element()
@@ -163,21 +162,17 @@ impl Shell {
                 .iter()
                 .all(|name| self.instance_selected.contains(name));
 
-        let search_card = div()
+        let search_card = Surface::card()
             .flex_none()
             .flex()
             .items_center()
             .gap(px(spacing::N8))
             .px(px(spacing::N14))
             .py(px(spacing::N10))
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .rounded(px(radius::MD))
             .child(
                 Icon::new(IconName::Search)
                     .size(px(14.))
-                    .text_color(rgba(self.palette.text_tertiary)),
+                    .text_color(rgba(Tone::Neutral.color(cx))),
             )
             .child(
                 div()
@@ -193,24 +188,25 @@ impl Shell {
                 .px(px(spacing::N12))
                 .py(px(spacing::N10))
                 .cursor_pointer()
-                .text_size(px(font::BASE))
-                .font_weight(if active {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                })
-                .text_color(rgba(if active {
-                    self.palette.brand
-                } else {
-                    self.palette.text_secondary
-                }))
-                .hover(|style| style.text_color(rgba(self.palette.text_primary)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.instance_mod_tab = index;
                     this.instance_selected.clear();
                     cx.notify();
                 }))
-                .child(label)
+                .child(
+                    Text::new(label)
+                        .tone(if active {
+                            TextTone::Brand
+                        } else {
+                            TextTone::Secondary
+                        })
+                        .size(TextSize::Base)
+                        .weight(if active {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::MEDIUM
+                        }),
+                )
                 .children(active.then(|| {
                     div()
                         .absolute()
@@ -219,7 +215,7 @@ impl Shell {
                         .bottom_0()
                         .h(px(2.))
                         .rounded(px(1.))
-                        .bg(rgba(self.palette.brand))
+                        .bg(rgba(Tone::Brand.color(cx)))
                 }))
         };
 
@@ -360,11 +356,10 @@ impl Shell {
             let mut list_children: Vec<AnyElement> = Vec::new();
             if details_fresh && self.instance_file_details_network_error {
                 list_children.push(
-                    div()
+                    Text::new(t!("settings.version.setup.mods.networkWarn"))
+                        .tone(TextTone::Danger)
+                        .size(TextSize::Xs)
                         .pb(px(spacing::N6))
-                        .text_size(px(font::XS))
-                        .text_color(rgba(self.palette.danger))
-                        .child(t!("settings.version.setup.mods.networkWarn").to_string())
                         .into_any_element(),
                 );
             }
@@ -399,16 +394,10 @@ impl Shell {
                 t!("settings.version.setup.mods.disable").to_string()
             };
             let mut actions = vec![
-                div()
-                    .id("mods-batch-toggle")
+                interactive_card("mods-batch-toggle", cx)
                     .px(px(spacing::N14))
                     .py(px(spacing::N6))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_strong))
                     .cursor_pointer()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_secondary))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_selected_mods(cx);
                     }))
@@ -417,50 +406,39 @@ impl Shell {
             ];
             if !update_names.is_empty() {
                 actions.push(
-                    div()
-                        .id("mods-batch-update")
+                    selectable_card("mods-batch-update", true, cx)
                         .px(px(spacing::N14))
                         .py(px(spacing::N6))
-                        .rounded(px(radius::SM))
-                        .border_1()
-                        .border_color(rgba(self.palette.brand))
-                        .bg(rgba(self.palette.brand_bg))
                         .cursor_pointer()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.brand))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.update_selected_mods(cx);
                         }))
                         .child(
-                            t!(
+                            Text::new(t!(
                                 "settings.version.setup.mods.updateCount",
                                 count = update_names.len()
-                            )
-                            .to_string(),
+                            ))
+                            .tone(TextTone::Brand)
+                            .size(TextSize::Sm),
                         )
                         .into_any_element(),
                 );
             }
             actions.push(
-                div()
-                    .id("mods-batch-delete")
+                interactive_card("mods-batch-delete", cx)
                     .px(px(spacing::N14))
                     .py(px(spacing::N6))
-                    .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(rgba(self.palette.danger))
                     .cursor_pointer()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.danger))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.request_instance_delete("mods", names.clone(), cx);
                     }))
                     .child(
-                        t!(
+                        Text::new(t!(
                             "settings.version.setup.common.deleteCount",
                             count = self.instance_selected.len()
-                        )
-                        .to_string(),
+                        ))
+                        .tone(TextTone::Danger)
+                        .size(TextSize::Sm),
                     )
                     .into_any_element(),
             );
@@ -495,7 +473,7 @@ impl Shell {
         page_container()
             .child(search_card)
             .child(
-                div()
+                Surface::card()
                     .flex()
                     .flex_col()
                     .flex_1()
@@ -503,10 +481,6 @@ impl Shell {
                     .min_w(px(0.))
                     .min_h_0()
                     .overflow_hidden()
-                    .bg(rgba(self.palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .rounded(px(radius::MD))
                     .child(
                         div()
                             .flex_none()
@@ -515,8 +489,6 @@ impl Shell {
                             .justify_between()
                             .gap(px(spacing::N8))
                             .px(px(spacing::N14))
-                            .border_b_1()
-                            .border_color(rgba(self.palette.border_default))
                             .child(
                                 div()
                                     .flex()
@@ -549,6 +521,7 @@ impl Shell {
                                     .child(open_folder),
                             ),
                     )
+                    .child(Divider::horizontal())
                     .child(list_card(body, footer)),
             )
             .into_any_element()
@@ -592,18 +565,17 @@ impl Shell {
                         .rounded(px(radius::MD))
                         .object_fit(ObjectFit::Cover)
                         .into_any_element(),
-                    None => div()
+                    None => Surface::brand()
                         .size(px(36.))
                         .flex_none()
                         .flex()
                         .items_center()
                         .justify_center()
                         .rounded(px(radius::MD))
-                        .bg(rgba(self.palette.brand_bg))
                         .child(
                             Icon::new(IconName::Map)
                                 .size(px(size::ICON_MD))
-                                .text_color(rgba(self.palette.brand)),
+                                .text_color(rgba(Tone::Brand.color(cx))),
                         )
                         .into_any_element(),
                 };
@@ -680,25 +652,20 @@ impl Shell {
                     all_selected,
                     count: selected.len(),
                     actions: vec![
-                        div()
-                            .id("saves-batch-delete")
+                        interactive_card("saves-batch-delete", cx)
                             .px(px(spacing::N14))
                             .py(px(spacing::N6))
-                            .rounded(px(radius::SM))
-                            .border_1()
-                            .border_color(rgba(self.palette.danger))
                             .cursor_pointer()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.danger))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.request_instance_delete("saves", selected.clone(), cx);
                             }))
                             .child(
-                                t!(
+                                Text::new(t!(
                                     "settings.version.setup.common.deleteCount",
                                     count = self.instance_selected.len()
-                                )
-                                .to_string(),
+                                ))
+                                .tone(TextTone::Danger)
+                                .size(TextSize::Sm),
                             )
                             .into_any_element(),
                     ],
@@ -725,13 +692,13 @@ impl Shell {
         };
         page_container()
             .child(head_card(
-                self,
                 IconName::Map,
                 t!("settings.version.setup.saves.title").to_string(),
                 Some(open.into_any_element()),
+                cx,
             ))
             .child(
-                div()
+                Surface::card()
                     .flex()
                     .flex_col()
                     .flex_1()
@@ -739,10 +706,6 @@ impl Shell {
                     .min_w(px(0.))
                     .min_h_0()
                     .overflow_hidden()
-                    .bg(rgba(self.palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .rounded(px(radius::MD))
                     .child(body)
                     .children(footer),
             )
@@ -873,11 +836,10 @@ impl Shell {
             let mut list_children: Vec<AnyElement> = Vec::new();
             if details_fresh && self.instance_file_details_network_error {
                 list_children.push(
-                    div()
+                    Text::new(t!("settings.version.setup.resource.networkWarn"))
+                        .tone(TextTone::Danger)
+                        .size(TextSize::Xs)
                         .pb(px(spacing::N6))
-                        .text_size(px(font::XS))
-                        .text_color(rgba(self.palette.danger))
-                        .child(t!("settings.version.setup.resource.networkWarn").to_string())
                         .into_any_element(),
                 );
             }
@@ -895,25 +857,20 @@ impl Shell {
                     all_selected,
                     count: selected.len(),
                     actions: vec![
-                        div()
-                            .id("resource-batch-delete")
+                        interactive_card("resource-batch-delete", cx)
                             .px(px(spacing::N14))
                             .py(px(spacing::N6))
-                            .rounded(px(radius::SM))
-                            .border_1()
-                            .border_color(rgba(self.palette.danger))
                             .cursor_pointer()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.danger))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.request_instance_delete(&delete_kind, selected.clone(), cx);
                             }))
                             .child(
-                                t!(
+                                Text::new(t!(
                                     "settings.version.setup.common.deleteCount",
                                     count = self.instance_selected.len()
-                                )
-                                .to_string(),
+                                ))
+                                .tone(TextTone::Danger)
+                                .size(TextSize::Sm),
                             )
                             .into_any_element(),
                     ],
@@ -940,13 +897,13 @@ impl Shell {
         };
         page_container()
             .child(head_card(
-                self,
                 icon,
                 t!("settings.version.setup.resource.title", kind = kind_label).to_string(),
                 Some(open.into_any_element()),
+                cx,
             ))
             .child(
-                div()
+                Surface::card()
                     .flex()
                     .flex_col()
                     .flex_1()
@@ -954,10 +911,6 @@ impl Shell {
                     .min_w(px(0.))
                     .min_h_0()
                     .overflow_hidden()
-                    .bg(rgba(self.palette.surface_card))
-                    .border_1()
-                    .border_color(rgba(self.palette.border_default))
-                    .rounded(px(radius::MD))
                     .child(body)
                     .children(footer),
             )
@@ -978,25 +931,27 @@ impl Shell {
             _ => t!("settings.version.setup.misc.sourceDefault").to_string(),
         };
         let preview: AnyElement = match icon {
-            Some(path) => img(path)
-                .size(px(48.))
+            Some(path) => Surface::outline()
+                .flex_none()
                 .rounded(px(radius::SM))
-                .border_1()
-                .border_color(rgba(self.palette.border_default))
-                .object_fit(ObjectFit::Contain)
+                .child(
+                    img(path)
+                        .size(px(48.))
+                        .rounded(px(radius::SM))
+                        .object_fit(ObjectFit::Contain),
+                )
                 .into_any_element(),
-            None => div()
+            None => Surface::page()
                 .size(px(48.))
                 .flex()
                 .items_center()
                 .justify_center()
                 .rounded(px(radius::SM))
-                .border_1()
-                .border_color(rgba(self.palette.border_default))
-                .bg(rgba(self.palette.surface_page))
-                .text_size(px(font::XS))
-                .text_color(rgba(self.palette.text_tertiary))
-                .child(t!("settings.version.setup.misc.none").to_string())
+                .child(
+                    Text::new(t!("settings.version.setup.misc.none"))
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs),
+                )
                 .into_any_element(),
         };
         let pick = setup_action(
@@ -1050,10 +1005,9 @@ impl Shell {
                         .py(px(spacing::N10))
                         .child(preview)
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .child(source_label),
+                            Text::new(source_label)
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm),
                         )
                         .into_any_element(),
                 },
@@ -1096,22 +1050,20 @@ impl Shell {
                 .items_center()
                 .gap(px(spacing::N12))
                 .child(
-                    div()
+                    Text::new(label)
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Base)
                         .w(px(72.))
-                        .flex_none()
-                        .text_size(px(font::BASE))
-                        .text_color(rgba(self.palette.text_secondary))
-                        .child(label),
+                        .flex_none(),
                 )
                 .child(div().flex_1().min_w(px(0.)).child(input))
                 .children(trailing)
         };
         let saved = self.instance_server_saved.then(|| {
-            div()
+            Text::new(t!("settings.version.setup.server.saved"))
+                .tone(TextTone::Brand)
+                .size(TextSize::Sm)
                 .flex_none()
-                .text_size(px(font::SM))
-                .text_color(rgba(self.palette.brand))
-                .child(t!("settings.version.setup.server.saved").to_string())
                 .into_any_element()
         });
         let body = div()
@@ -1129,11 +1081,10 @@ impl Shell {
                 saved,
             ))
             .child(
-                div()
-                    .text_size(px(font::SM))
-                    .line_height(relative(font::LH_RELAXED))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(t!("settings.version.setup.server.note").to_string()),
+                Text::new(t!("settings.version.setup.server.note"))
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Sm)
+                    .line_height(font::LH_RELAXED),
             )
             .into_any_element();
         page_container()
@@ -1203,8 +1154,7 @@ impl Shell {
             .px(px(spacing::N16))
             .pb(px(spacing::N16))
             .child(
-                div()
-                    .id("instance-log-view")
+                Surface::page()
                     .flex_1()
                     .min_h(px(0.))
                     .min_w(px(0.))
@@ -1324,22 +1274,16 @@ impl Shell {
                         .gap(px(spacing::N4))
                         .px(px(spacing::N16))
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .line_height(relative(font::LH_RELAXED))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .child(
-                                    t!("settings.version.setup.export.curseforgeHint").to_string(),
-                                ),
+                            Text::new(t!("settings.version.setup.export.curseforgeHint"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm)
+                                .line_height(font::LH_RELAXED),
                         )
                         .child(
-                            div()
-                                .text_size(px(font::SM))
-                                .line_height(relative(font::LH_RELAXED))
-                                .text_color(rgba(self.palette.text_tertiary))
-                                .child(
-                                    t!("settings.version.setup.export.modpackTaskHint").to_string(),
-                                ),
+                            Text::new(t!("settings.version.setup.export.modpackTaskHint"))
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm)
+                                .line_height(font::LH_RELAXED),
                         )
                         .child(
                             div()

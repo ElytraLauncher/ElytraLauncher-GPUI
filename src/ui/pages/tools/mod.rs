@@ -15,6 +15,7 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::nav::{NavItemSpec, nav_item_spec};
+use crate::ui::ds::surface::{card_container, page_container};
 use crate::ui::theme::*;
 
 struct ToolDef {
@@ -151,8 +152,7 @@ impl Shell {
         };
 
         {
-            let body = div()
-                .id(SharedString::from(format!("tools-body-{index}")))
+            let body = page_container(SharedString::from(format!("tools-body-{index}")), cx)
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -161,7 +161,6 @@ impl Shell {
                 .h_full()
                 .p(px(spacing::N20))
                 .px(px(spacing::N24))
-                .bg(rgba(self.palette.surface_page))
                 .rounded_br(self.window_corners.bottom_right);
             let body = if matches!(index, 5..=7) {
                 body.overflow_hidden()
@@ -216,18 +215,14 @@ impl Shell {
             })
             .collect();
 
-        div()
-            .id("tools-nav")
+        card_container("tools-nav", cx)
             .flex()
             .flex_col()
             .gap(px(spacing::N4))
             .w(px(240.))
             .min_w(px(220.))
             .h_full()
-            .bg(rgba(self.palette.surface_card))
             .rounded_bl(self.window_corners.bottom_left)
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default))
             .px(px(spacing::N12))
             .py(px(spacing::N16))
             .overflow_y_scroll()

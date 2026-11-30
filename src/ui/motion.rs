@@ -138,51 +138,6 @@ impl Shell {
         root
     }
 
-    /// 下划线焦点态：灰色底线 + 品牌色覆盖层透明度过渡。
-    pub(crate) fn focus_line(
-        &self,
-        focused: bool,
-        key: u64,
-        idle: u32,
-        active: u32,
-    ) -> impl IntoElement {
-        div()
-            .relative()
-            .h(px(2.))
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .bg(rgba(idle)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .bg(rgba(active))
-                    .with_animation(
-                        SharedString::from(format!("focus-line-{key}")),
-                        Animation::new(motion::NORMAL).with_easing(motion::ease),
-                        move |el, delta| {
-                            let opacity = if key == 0 {
-                                0.0
-                            } else if focused {
-                                delta
-                            } else {
-                                1.0 - delta
-                            };
-                            el.opacity(opacity)
-                        },
-                    ),
-            )
-    }
-
     /// 页面/标签切换：淡入并上移 6px，避免内容硬切。
     /// 动画直接作用在被传入元素上，不额外插入布局节点。
     pub(crate) fn switch_in(

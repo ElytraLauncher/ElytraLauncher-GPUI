@@ -8,6 +8,9 @@ use crate::app::Shell;
 use crate::app::model::community::{CommunityDetailState, community_project_text};
 use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::fmt_count;
 use crate::ui::pages::download::DownloadTab;
 use crate::ui::theme::*;
@@ -17,7 +20,6 @@ pub(super) fn card(
     detail: &CommunityDetailState,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let palette = shell.palette;
     let project = &detail.project;
     let show_zh = shell.settings.download.translate_mode == "zh";
     let text = community_project_text(
@@ -88,15 +90,11 @@ pub(super) fn card(
         }))
         .child(t!("download.detail.copyName").to_string());
 
-    div()
+    Surface::card()
         .flex()
         .flex_col()
         .w_full()
         .min_w(px(0.))
-        .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(palette.border_default))
-        .bg(rgba(palette.surface_card))
         .p(px(spacing::N14))
         .px(px(spacing::N16))
         .gap(px(spacing::N12))
@@ -116,34 +114,30 @@ pub(super) fn card(
                         .min_w(px(0.))
                         .gap(px(spacing::N8))
                         .child(
-                            div()
+                            Text::new(title)
+                                .size(TextSize::Md)
+                                .weight(FontWeight::SEMIBOLD)
                                 .flex_none()
                                 .max_w(relative(0.52))
                                 .min_w(px(0.))
-                                .truncate()
-                                .text_size(px(font::MD))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgba(palette.text_primary))
-                                .child(title),
+                                .truncate(),
                         )
                         .children(english.map(|english| {
-                            div()
+                            Text::new(format!("| {english}"))
+                                .size(TextSize::Xs)
+                                .tone(TextTone::Tertiary)
                                 .flex_none()
                                 .max_w(relative(0.3))
                                 .min_w(px(0.))
                                 .truncate()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(palette.text_tertiary))
-                                .child(format!("| {english}"))
                         }))
                         .child(source_badge(shell, detail.source))
                         .child(div().flex_1())
                         .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(font::XS))
-                                .text_color(rgba(palette.text_tertiary))
-                                .child(downloads),
+                            Text::new(downloads)
+                                .size(TextSize::Xs)
+                                .tone(TextTone::Tertiary)
+                                .flex_none(),
                         ),
                 ),
         )

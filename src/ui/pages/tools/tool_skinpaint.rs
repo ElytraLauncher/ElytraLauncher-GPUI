@@ -13,6 +13,10 @@ use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
 use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::icon_button::IconButton;
+use crate::ui::ds::surface::{Surface, color_swatch};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 /// 部位标注（对齐 Tauri EDITOR_REGIONS：x/y/w/h 为 64 皮肤像素坐标）。
@@ -51,20 +55,18 @@ const REGION_KEYS: [&str; 12] = [
 
 impl Shell {
     fn paint_card(&self, content: AnyElement) -> AnyElement {
-        div()
+        Surface::card()
             .rounded(px(radius::LG))
-            .bg(rgba(self.palette.surface_card))
             .shadow_sm()
             .child(content)
             .into_any_element()
     }
 
     fn paint_fill_card(&self, content: AnyElement) -> AnyElement {
-        div()
+        Surface::card()
             .h_full()
             .min_h(px(0.))
             .rounded(px(radius::LG))
-            .bg(rgba(self.palette.surface_card))
             .shadow_sm()
             .child(content)
             .into_any_element()
@@ -135,7 +137,6 @@ impl Shell {
     }
 
     pub(crate) fn tool_skinpaint_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let bounds = self.skin.bounds.clone();
         let canvas_size = bounds.get().size;
         let fit_scale = (f32::from(canvas_size.width).min(f32::from(canvas_size.height)) / 64.0)
@@ -236,20 +237,18 @@ impl Shell {
                     .flex_1()
                     .min_w(px(0.))
                     .child(
-                        div()
-                            .text_size(px(font::LG))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(palette.text_primary))
-                            .child(t!("tools.skinpainter.title").to_string()),
+                        Text::new(t!("tools.skinpainter.title").to_string())
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Lg)
+                            .weight(FontWeight::SEMIBOLD),
                     )
                     .child(
-                        div()
+                        Text::new(t!("tools.skinpainter.hintLine").to_string())
+                            .tone(TextTone::Tertiary)
+                            .size(TextSize::Sm)
                             .min_w(px(0.))
                             .overflow_hidden()
-                            .truncate()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_tertiary))
-                            .child(t!("tools.skinpainter.hintLine").to_string()),
+                            .truncate(),
                     ),
             )
             .child(
@@ -333,7 +332,6 @@ impl Shell {
             .w_full()
             .h_full()
             .min_h(px(0.))
-            .bg(rgba(palette.canvas_checker))
             .overflow_hidden()
             .child(
                 div()
@@ -907,25 +905,19 @@ impl Shell {
             .absolute()
             .bottom(px(74.))
             .left(px(spacing::N10))
-            .p(px(spacing::N10))
             .w(px(252.))
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N8))
-            .rounded(px(radius::MD))
-            .bg(rgba(palette.surface_card))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .shadow_md()
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_skin_palette(cx)))
-            .child(sv_picker)
-            .child(hue_picker)
-            .child(alpha_picker)
             .child(
-                div()
+                Surface::card()
+                    .w_full()
+                    .p(px(spacing::N10))
                     .flex()
-                    .items_center()
+                    .flex_col()
                     .gap(px(spacing::N8))
+                    .shadow_md()
+                    .child(sv_picker)
+                    .child(hue_picker)
+                    .child(alpha_picker)
                     .child(
                         div()
                             .size(px(18.))
@@ -951,14 +943,12 @@ impl Shell {
         let current_color = div().relative().child(
             div()
                 .id("paint-color-open")
-                .size(px(size::ICON_BOX_XL))
-                .rounded(px(radius::SM))
-                .bg(rgba(
-                    (self.skin.color & 0xFFFFFF00) | u32::from(self.skin.alpha),
-                ))
-                .border_1()
-                .border_color(rgba(palette.border_default))
                 .cursor_pointer()
+                .child(color_swatch(
+                    (self.skin.color & 0xFFFFFF00) | u32::from(self.skin.alpha),
+                    size::ICON_BOX_XL,
+                    cx,
+                ))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.tools.paint_palette_open {
                         this.close_skin_palette(cx);
@@ -997,27 +987,11 @@ impl Shell {
             } else {
                 t!("tools.skinpainter.partLabels")
             };
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(size::INPUT_H))
-                .rounded(px(radius::SM))
-                .tip(tip)
-                .cursor_pointer()
-                .bg(rgba(if active {
-                    palette.brand
-                } else {
-                    color::TRANSPARENT
-                }))
-                .text_color(rgba(if active {
-                    palette.text_inverse
-                } else {
-                    palette.text_secondary
-                }))
+            IconButton::new(id, icon)
+                .size(size::INPUT_H)
+                .active(active)
+                .tooltip(tip)
                 .on_click(cx.listener(move |this, _, _, cx| on_click(this, cx)))
-                .child(Icon::new(icon).size(px(size::ICON_MD)))
         };
         let grid_toggle = toggle(
             "paint-grid-toggle",
@@ -1118,22 +1092,15 @@ impl Shell {
                 cx.notify();
             },
         );
-        let zoom_label = div()
-            .w(px(38.))
-            .text_size(px(font::SM))
-            .text_color(rgba(palette.text_secondary))
-            .child(if self.skin.edit_mode == SkinEditMode::Model {
-                format!("{:.1}×", self.skin.paint_zoom)
-            } else {
-                format!("{}×", (scale).round() as u32)
-            });
-        let sep = || {
-            div()
-                .flex_none()
-                .w(px(1.))
-                .h(px(20.))
-                .bg(rgba(palette.border_default))
-        };
+        let zoom_label = Text::new(if self.skin.edit_mode == SkinEditMode::Model {
+            format!("{:.1}×", self.skin.paint_zoom)
+        } else {
+            format!("{}×", (scale).round() as u32)
+        })
+        .tone(TextTone::Secondary)
+        .size(TextSize::Sm)
+        .w(px(38.));
+        let sep = || Divider::vertical().h(px(20.));
         let reset = flat(
             "reset",
             IconName::RotateCcw,
@@ -1155,11 +1122,10 @@ impl Shell {
             .gap(px(spacing::N6))
             .w(px(150.))
             .child(
-                div()
-                    .flex_none()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(palette.text_secondary))
-                    .child("A"),
+                Text::new("A")
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Sm)
+                    .flex_none(),
             )
             .child(div().flex_1().min_w(px(0.)).child(controls::slider_compact(
                 self,

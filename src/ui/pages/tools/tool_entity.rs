@@ -22,6 +22,9 @@ use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::combobox::{Combobox, ComboboxOption};
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::page_container;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 impl Shell {
@@ -76,7 +79,6 @@ impl Shell {
     }
 
     pub(crate) fn tool_entity_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let version = VERSION_OPTIONS[self.tools.entity_version].value;
         let max = max_version(version);
 
@@ -172,17 +174,14 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
-                    .pt(px(spacing::N10))
                     .mb(px(spacing::N8))
-                    .border_t_1()
-                    .border_color(rgba(palette.border_default))
+                    .child(Divider::horizontal())
                     .child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(palette.text_primary))
-                            .mb(px(spacing::N2))
-                            .child(t!("tools.entity.commonNbt").to_string()),
+                        Text::new(t!("tools.entity.commonNbt").to_string())
+                            .size(TextSize::Base)
+                            .weight(FontWeight::SEMIBOLD)
+                            .tone(TextTone::Primary)
+                            .mb(px(spacing::N2)),
                     )
                     .child(
                         div()
@@ -253,17 +252,14 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
-                    .pt(px(spacing::N10))
                     .mb(px(spacing::N12))
-                    .border_t_1()
-                    .border_color(rgba(palette.border_default))
+                    .child(Divider::horizontal())
                     .child(
-                        div()
-                            .text_size(px(font::BASE))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(palette.text_primary))
-                            .mb(px(spacing::N2))
-                            .child(t!("tools.entity.villager").to_string()),
+                        Text::new(t!("tools.entity.villager").to_string())
+                            .size(TextSize::Base)
+                            .weight(FontWeight::SEMIBOLD)
+                            .tone(TextTone::Primary)
+                            .mb(px(spacing::N2)),
                     )
                     .child(field_row(
                         self,
@@ -329,18 +325,16 @@ impl Shell {
                                         .into_any_element(),
                                 )
                                 .child(
-                                    div()
-                                        .text_size(px(font::BASE))
-                                        .text_color(rgba(palette.text_secondary))
-                                        .child(t!("tools.entity.type").to_string())
+                                    Text::new(t!("tools.entity.type").to_string())
+                                        .size(TextSize::Base)
+                                        .tone(TextTone::Secondary)
                                         .into_any_element(),
                                 )
                                 .child(div().w(px(110.)).child(type_select).into_any_element())
                                 .child(
-                                    div()
-                                        .text_size(px(font::BASE))
-                                        .text_color(rgba(palette.text_secondary))
-                                        .child(t!("tools.entity.level").to_string())
+                                    Text::new(t!("tools.entity.level").to_string())
+                                        .size(TextSize::Base)
+                                        .tone(TextTone::Secondary)
                                         .into_any_element(),
                                 )
                                 .child(number_input(self, &self.tools.entity_level, 64.))
@@ -357,7 +351,7 @@ impl Shell {
                     .iter()
                     .enumerate()
                     .map(|(index, trade)| {
-                        div()
+                        page_container(format!("entity-trade-{index}"), cx)
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
@@ -483,10 +477,9 @@ impl Shell {
                             )
                             .child(number_input(self, &self.tools.entity_buy_count, 56.))
                             .child(
-                                div()
-                                    .text_size(px(font::SM))
-                                    .text_color(rgba(palette.text_tertiary))
-                                    .child("→".to_string()),
+                                Text::new("→".to_string())
+                                    .size(TextSize::Sm)
+                                    .tone(TextTone::Tertiary),
                             )
                             .child(
                                 div()
@@ -509,12 +502,11 @@ impl Shell {
                     .gap(px(spacing::N8))
                     .mb(px(spacing::N8))
                     .child(
-                        div()
+                        Text::new(t!("tools.entity.extraNbt").to_string())
                             .w(px(56.))
                             .flex_none()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(t!("tools.entity.extraNbt").to_string()),
+                            .size(TextSize::Base)
+                            .tone(TextTone::Secondary),
                     )
                     .child(
                         div()
@@ -581,10 +573,9 @@ impl Shell {
                         cx,
                     ))
                     .child(if let Some(error) = raw_error {
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.danger))
-                            .child(error)
+                        Text::new(error)
+                            .size(TextSize::Sm)
+                            .tone(TextTone::Danger)
                             .into_any_element()
                     } else {
                         div().into_any_element()

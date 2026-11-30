@@ -23,6 +23,9 @@ use crate::ui::components::empty::empty_hint;
 use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, copy_button, output_block};
 use crate::ui::ds::combobox::{Combobox, ComboboxOption};
+use crate::ui::ds::divider::Divider;
+use crate::ui::ds::surface::{Surface, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
 /// Minecraft 16 色写讲码与颜色值。
@@ -94,7 +97,6 @@ impl Shell {
     }
 
     pub(crate) fn tool_give_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let version = VERSION_OPTIONS[self.tools.give_version].value;
         let max = max_version(version);
         let modern = is_modern(version);
@@ -178,31 +180,26 @@ impl Shell {
 
         if let Some(item) = selected_item {
             // 名称颜色
+            let no_color_active = self.tools.give_color.is_empty();
             let mut color_chips: Vec<AnyElement> = vec![
-                div()
-                    .id("give-color-none")
+                selectable_card("give-color-none", no_color_active, cx)
                     .h(px(22.))
                     .px(px(spacing::N8))
                     .rounded(px(radius::SM))
-                    .border_1()
-                    .border_color(if self.tools.give_color.is_empty() {
-                        rgba(palette.brand)
-                    } else {
-                        rgba(palette.border_default)
-                    })
-                    .bg(rgba(palette.surface_page))
-                    .text_size(px(font::XS))
-                    .text_color(if self.tools.give_color.is_empty() {
-                        rgba(palette.brand)
-                    } else {
-                        rgba(palette.text_secondary)
-                    })
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.tools.give_color.clear();
                         cx.notify();
                     }))
-                    .child(t!("tools.give.noColor").to_string())
+                    .child(
+                        Text::new(t!("tools.give.noColor").to_string())
+                            .tone(if no_color_active {
+                                TextTone::Brand
+                            } else {
+                                TextTone::Secondary
+                            })
+                            .size(TextSize::Xs),
+                    )
                     .into_any_element(),
             ];
             for (code, color) in MC_COLORS {
@@ -222,15 +219,10 @@ impl Shell {
                     .into_any_element(),
                 );
             }
-            let hex_apply = div()
-                .id("give-hex-apply")
+            let hex_apply = selectable_card("give-hex-apply", false, cx)
                 .px(px(spacing::N8))
                 .py(px(spacing::N3))
                 .rounded(px(radius::SM))
-                .border_1()
-                .border_color(rgba(palette.border_default))
-                .text_size(px(font::SM))
-                .text_color(rgba(palette.text_secondary))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
                     let hex = this.tools.give_hex.read(cx).value().to_string();
@@ -239,7 +231,11 @@ impl Shell {
                     }
                     cx.notify();
                 }))
-                .child(t!("tools.give.applyColor").to_string());
+                .child(
+                    Text::new(t!("tools.give.applyColor").to_string())
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm),
+                );
             let color_row = if max >= 16.0 {
                 field_row(
                     self,
@@ -262,17 +258,13 @@ impl Shell {
                                     |_, _, _, _| {},
                                 )
                                 .size_full();
-                                let trigger = div()
+                                let trigger = selectable_card("give-color-picker", false, cx)
                                     .relative()
-                                    .id("give-color-picker")
                                     .size(px(size::ICON_XL))
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     .rounded(px(radius::XS))
-                                    .border_1()
-                                    .border_color(rgba(palette.border_default))
-                                    .bg(rgba(palette.surface_page))
                                     .cursor_pointer()
                                     .child(
                                         div()
@@ -351,8 +343,12 @@ impl Shell {
             } else {
                 preview_name
             };
-            let preview_color =
-                section_color(&self.tools.give_color).unwrap_or(self.palette.text_primary);
+            let mut preview = Text::new(preview_name)
+                .size(TextSize::Lg)
+                .weight(FontWeight::SEMIBOLD);
+            if let Some(color) = section_color(&self.tools.give_color) {
+                preview = preview.text_color(rgba(color));
+            }
             sections.push(field_row(
                 self,
                 FieldRow::tool(
@@ -360,10 +356,7 @@ impl Shell {
                     div()
                         .flex_1()
                         .min_w(px(0.))
-                        .text_size(px(font::LG))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(preview_color))
-                        .child(preview_name)
+                        .child(preview)
                         .into_any_element(),
                 ),
             ));
@@ -374,12 +367,11 @@ impl Shell {
                     .gap(px(spacing::N8))
                     .mb(px(spacing::N8))
                     .child(
-                        div()
+                        Text::new(t!("tools.give.lore").to_string())
+                            .tone(TextTone::Secondary)
+                            .size(TextSize::Base)
                             .w(px(80.))
-                            .flex_none()
-                            .text_size(px(font::BASE))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(t!("tools.give.lore").to_string()),
+                            .flex_none(),
                     )
                     .child(
                         div()
@@ -426,11 +418,10 @@ impl Shell {
                 );
             } else {
                 sections.push(
-                    div()
+                    Text::new(t!("tools.give.oldVersionHint").to_string())
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm)
                         .mb(px(spacing::N8))
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_tertiary))
-                        .child(t!("tools.give.oldVersionHint").to_string())
                         .into_any_element(),
                 );
             }
@@ -498,19 +489,18 @@ impl Shell {
                 cx.notify();
             }));
             let mut enchant_section = div()
+                .relative()
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N6))
                 .pt(px(spacing::N10))
                 .mb(px(spacing::N12))
-                .border_t_1()
-                .border_color(rgba(palette.border_default))
+                .child(Divider::horizontal().absolute().top_0().left_0())
                 .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(t!("tools.give.enchantments").to_string()),
+                    Text::new(t!("tools.give.enchantments").to_string())
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Base)
+                        .weight(FontWeight::SEMIBOLD),
                 )
                 .child(
                     div()
@@ -528,19 +518,18 @@ impl Shell {
                     .iter()
                     .enumerate()
                     .map(|(index, (id, level))| {
-                        div()
+                        Surface::page()
                             .flex()
                             .items_center()
                             .gap(px(spacing::N4))
                             .px(px(spacing::N10))
                             .py(px(spacing::N3))
                             .rounded(px(radius::FULL))
-                            .bg(rgba(palette.surface_page))
-                            .border_1()
-                            .border_color(rgba(palette.border_default))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(format!("{} {}", enchant_name(id), level))
+                            .child(
+                                Text::new(format!("{} {}", enchant_name(id), level))
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm),
+                            )
                             .child(
                                 icon_action(
                                     self,
@@ -622,19 +611,18 @@ impl Shell {
                 cx.notify();
             }));
             let mut attr_section = div()
+                .relative()
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N6))
                 .pt(px(spacing::N10))
                 .mb(px(spacing::N12))
-                .border_t_1()
-                .border_color(rgba(palette.border_default))
+                .child(Divider::horizontal().absolute().top_0().left_0())
                 .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(palette.text_primary))
-                        .child(t!("tools.give.attributes").to_string()),
+                    Text::new(t!("tools.give.attributes").to_string())
+                        .tone(TextTone::Primary)
+                        .size(TextSize::Base)
+                        .weight(FontWeight::SEMIBOLD),
                 )
                 .child(
                     div()
@@ -652,19 +640,18 @@ impl Shell {
                     .iter()
                     .enumerate()
                     .map(|(index, (id, amount))| {
-                        div()
+                        Surface::page()
                             .flex()
                             .items_center()
                             .gap(px(spacing::N4))
                             .px(px(spacing::N10))
                             .py(px(spacing::N3))
                             .rounded(px(radius::FULL))
-                            .bg(rgba(palette.surface_page))
-                            .border_1()
-                            .border_color(rgba(palette.border_default))
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.text_secondary))
-                            .child(format!("{} +{}", attribute_name(id), amount))
+                            .child(
+                                Text::new(format!("{} +{}", attribute_name(id), amount))
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm),
+                            )
                             .child(
                                 icon_action(
                                     self,
@@ -710,29 +697,28 @@ impl Shell {
             };
             sections.push(
                 div()
+                    .relative()
                     .flex()
                     .flex_col()
                     .gap(px(spacing::N8))
                     .pt(px(spacing::N10))
-                    .border_t_1()
-                    .border_color(rgba(palette.border_default))
+                    .child(Divider::horizontal().absolute().top_0().left_0())
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .justify_between()
                             .child(
-                                div()
-                                    .text_size(px(font::BASE))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(palette.text_primary))
-                                    .child(
-                                        t!(
-                                            "tools.give.stackFragment",
-                                            range = VERSION_OPTIONS[self.tools.give_version].range
-                                        )
-                                        .to_string(),
-                                    ),
+                                Text::new(
+                                    t!(
+                                        "tools.give.stackFragment",
+                                        range = VERSION_OPTIONS[self.tools.give_version].range
+                                    )
+                                    .to_string(),
+                                )
+                                .tone(TextTone::Primary)
+                                .size(TextSize::Base)
+                                .weight(FontWeight::SEMIBOLD),
                             )
                             .child(copy_button(
                                 self,
@@ -749,36 +735,33 @@ impl Shell {
                             .items_start()
                             .gap(px(spacing::N8))
                             .child(
-                                div()
+                                Text::new(t!("tools.give.rawNbt").to_string())
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Base)
                                     .w(px(80.))
                                     .flex_none()
-                                    .pt(px(spacing::N4))
-                                    .text_size(px(font::BASE))
-                                    .text_color(rgba(palette.text_secondary))
-                                    .child(t!("tools.give.rawNbt").to_string()),
+                                    .pt(px(spacing::N4)),
                             )
                             .child(div().flex_1().min_w(px(0.)).child(raw_area)),
                     )
                     .child(if let Some(error) = raw_error {
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(palette.danger))
-                            .child(error)
+                        Text::new(error)
+                            .tone(TextTone::Danger)
+                            .size(TextSize::Sm)
                             .into_any_element()
                     } else {
                         div().into_any_element()
                     })
                     .child(
-                        div()
+                        Text::new(fragment)
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Sm)
+                            .line_height(font::LH_RELAXED)
                             .px(px(spacing::N12))
                             .py(px(spacing::N10))
                             .rounded(px(radius::SM))
                             .bg(rgba(color::OVERLAY_35))
-                            .font_family("Consolas")
-                            .text_size(px(font::SM))
-                            .line_height(relative(font::LH_RELAXED))
-                            .text_color(rgba(palette.text_primary))
-                            .child(fragment),
+                            .font_family("Consolas"),
                     )
                     .child(
                         div().mt(px(spacing::N4)).child(output_block(

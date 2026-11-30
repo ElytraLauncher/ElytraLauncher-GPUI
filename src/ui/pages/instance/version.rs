@@ -1,12 +1,17 @@
+use crate::ui::ds::button::Button as DsButton;
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::surface::{Surface, page_container};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::model::versions::{VersionEntry, version_icon};
 use crate::app::{Nav, Shell};
-use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
 };
@@ -17,8 +22,7 @@ use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, NavItemSpec, nav_column, nav_item_spec};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, fmt_unix};
-use crate::ui::motion::HoverConfig;
-use crate::ui::theme::{color, font, lerp_color, motion, radius, size, spacing};
+use crate::ui::theme::{font, radius, size, spacing};
 
 mod settings_tabs;
 
@@ -293,13 +297,12 @@ impl Shell {
         };
         self.switch_in(
             SharedString::from(format!("instance-settings-{}", self.detail_tab as u8)),
-            div()
+            page_container("instance-settings-body", cx)
                 .flex_1()
                 .min_w_0()
                 .h_full()
                 .flex()
                 .flex_col()
-                .bg(rgba(self.palette.surface_page))
                 .rounded_br(self.window_corners.bottom_right)
                 .child(content),
         )
@@ -364,7 +367,6 @@ impl Shell {
         };
 
         let tab = self.launch_tab;
-        let elevated = lerp_color(self.palette.surface_card, self.palette.text_primary, 0.03);
         let version_dir = self.game_dir.join("versions").join(&version.id);
         let icon_source = version_icon_source(&version_dir, &version.loader);
         let subtitle = super::version_subtitle(&version);
@@ -474,8 +476,6 @@ impl Shell {
 
         let header = div()
             .flex_none()
-            .border_b_1()
-            .border_color(rgba(self.palette.border_default))
             .child(resource_row(
                 self,
                 ResourceRow::new(
@@ -498,11 +498,12 @@ impl Shell {
                     })))
                 },
                 cx_ref,
-            ));
+            ))
+            .child(Divider::horizontal());
 
         let open_dir = version_dir.clone();
         let open_kind = tab.dir_name().to_string();
-        let rail = div()
+        let rail = Surface::muted()
             .w(px(size::DETAIL_RAIL_W))
             .flex_none()
             .flex()
@@ -510,96 +511,36 @@ impl Shell {
             .items_center()
             .py(px(spacing::N8))
             .gap(px(spacing::N6))
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default))
-            .bg(rgba(elevated))
+            .rounded(px(0.))
+            .border_0()
             .children(available.iter().copied().map(|item| {
                 let active = item == tab;
                 let id = SharedString::from(format!("detail-tab-{}", item as u8));
-                let state = self.hover_states.get(&id).copied().unwrap_or_default();
-                let base = if active {
-                    self.palette.brand
-                } else {
-                    self.palette.text_tertiary
-                };
-                let hover = self.palette.text_primary;
-                let key = state.key;
-                let hovered = state.hovered;
-                let icon = Icon::new(item.icon())
-                    .size(px(size::ICON_MD))
-                    .cursor_pointer()
-                    .with_animation(
-                        SharedString::from(format!("tab-fg-{key}")),
-                        Animation::new(motion::FAST).with_easing(motion::ease),
-                        move |icon, delta| {
-                            let color = if key == 0 {
-                                base
-                            } else {
-                                lerp_color(base, hover, if hovered { delta } else { 1.0 - delta })
-                            };
-                            icon.text_color(rgba(color))
-                        },
-                    );
-                self.hoverable(
-                    id,
-                    HoverConfig::new()
-                        .bg(color::TRANSPARENT, self.palette.brand_bg)
-                        .radius(radius::MD),
-                    cx_ref,
-                )
-                .size(px(size::ICON_BOX_XL))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
-                        .rounded(px(radius::MD))
-                        .cursor_pointer()
-                        .bg(rgba(self.palette.brand_bg))
-                        .with_animation(
-                            SharedString::from(format!("tab-active-{}-{active}", item as u8)),
-                            Animation::new(motion::NORMAL).with_easing(motion::ease),
-                            move |el, delta| el.opacity(if active { delta } else { 0.0 }),
-                        ),
-                )
-                .on_click(cx_ref.listener(move |this, _, _, cx| {
-                    this.launch_tab = item;
-                    this.refresh_launch_items_with_details(cx);
-                    cx.notify();
-                }))
-                .child(icon)
+                IconButton::new(id, item.icon())
+                    .size(size::ICON_BOX_XL)
+                    .tone(IconButtonTone::Brand)
+                    .active(active)
+                    .on_click(cx_ref.listener(move |this, _, _, cx| {
+                        this.launch_tab = item;
+                        this.refresh_launch_items_with_details(cx);
+                        cx.notify();
+                    }))
             }))
             .child(div().flex_1())
             .child(
-                self.hoverable(
-                    "detail-open-folder",
-                    HoverConfig::new()
-                        .border(self.palette.border_default, self.palette.brand)
-                        .radius(radius::MD),
-                    cx_ref,
-                )
-                .size(px(size::ICON_BOX_XL))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .text_color(rgba(self.palette.text_secondary))
-                .on_click(cx_ref.listener(move |_this, _, _, cx| {
-                    let target = if open_kind.is_empty() {
-                        open_dir.clone()
-                    } else {
-                        open_dir.join(&open_kind)
-                    };
-                    let _ = std::fs::create_dir_all(&target);
-                    cx.open_with_system(&target);
-                    cx.notify();
-                }))
-                .child(Icon::new(IconName::FolderOpen).size(px(size::ICON_SM))),
+                IconButton::new("detail-open-folder", IconName::FolderOpen)
+                    .size(size::ICON_BOX_XL)
+                    .tone(IconButtonTone::Neutral)
+                    .on_click(cx_ref.listener(move |_this, _, _, cx| {
+                        let target = if open_kind.is_empty() {
+                            open_dir.clone()
+                        } else {
+                            open_dir.join(&open_kind)
+                        };
+                        let _ = std::fs::create_dir_all(&target);
+                        cx.open_with_system(&target);
+                        cx.notify();
+                    })),
             );
 
         let content = if tab == LaunchTab::Saves {
@@ -613,18 +554,18 @@ impl Shell {
                             .rounded(px(radius::MD))
                             .object_fit(ObjectFit::Cover)
                             .into_any_element(),
-                        None => div()
+                        None => Surface::brand()
                             .size(px(36.))
                             .flex_none()
                             .flex()
                             .items_center()
                             .justify_center()
                             .rounded(px(radius::MD))
-                            .bg(rgba(self.palette.brand_bg))
+                            .border_0()
                             .child(
                                 Icon::new(IconName::Map)
                                     .size(px(size::ICON_MD))
-                                    .text_color(rgba(self.palette.brand)),
+                                    .text_color(rgba(Tone::Brand.color(cx_ref))),
                             )
                             .into_any_element(),
                     };
@@ -786,20 +727,19 @@ impl Shell {
                 let mut children: Vec<AnyElement> = Vec::new();
                 if details_fresh && self.instance_file_details_network_error {
                     children.push(
-                        div()
-                            .px(px(spacing::N8))
-                            .pb(px(spacing::N6))
-                            .text_size(px(font::XS))
-                            .text_color(rgba(self.palette.danger))
-                            .child(
-                                t!(if tab == LaunchTab::Mods {
-                                    "launch.version.modInfoPartial"
-                                } else {
-                                    "launch.version.resourceInfoPartial"
-                                })
-                                .to_string(),
-                            )
-                            .into_any_element(),
+                        Text::new(
+                            t!(if tab == LaunchTab::Mods {
+                                "launch.version.modInfoPartial"
+                            } else {
+                                "launch.version.resourceInfoPartial"
+                            })
+                            .to_string(),
+                        )
+                        .tone(TextTone::Danger)
+                        .size(TextSize::Xs)
+                        .px(px(spacing::N8))
+                        .pb(px(spacing::N6))
+                        .into_any_element(),
                     );
                 }
                 children.extend(items);
@@ -827,14 +767,13 @@ impl Shell {
         let repairing = self.install.tasks.iter().any(|task| {
             task.title == repair_title && !task.done.load(std::sync::atomic::Ordering::Relaxed)
         });
-        let footer = div()
+        let footer = Surface::muted()
             .flex()
             .flex_none()
             .gap(px(spacing::N8))
             .p(px(spacing::N12))
-            .border_t_1()
-            .border_color(rgba(self.palette.border_default))
-            .bg(rgba(elevated))
+            .rounded(px(0.))
+            .border_0()
             .child(
                 action_button(
                     self,
@@ -881,14 +820,11 @@ impl Shell {
                 })),
             );
 
-        div()
+        Surface::card()
             .flex()
             .flex_col()
             .size_full()
             .min_h_0()
-            .bg(rgba(self.palette.surface_card))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
             .rounded(px(radius::XL))
             .shadow_md()
             .overflow_hidden()
@@ -905,9 +841,9 @@ impl Shell {
                             .min_h_0()
                             .child(content),
                     ),
-                ),
             )
             .child(super::online::online_panel(self, cx))
+            .child(Divider::horizontal())
             .child(footer)
             .into_any_element()
     }
@@ -950,38 +886,20 @@ impl Shell {
             .gap(px(spacing::N12))
             .w_full()
             .child(
-                div()
-                    .id("launch-game")
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(spacing::N2))
-                    .p(px(spacing::N16))
+                DsButton::new("launch-game")
+                    .primary()
+                    .disabled(disabled)
+                    .h_auto()
+                    .w_full()
+                    .px(px(spacing::N16))
+                    .py(px(spacing::N16))
                     .rounded(px(radius::LG))
-                    .bg(linear_gradient(
-                        135.0,
-                        LinearColorStop {
-                            color: rgba(self.palette.brand).into(),
-                            percentage: 0.0,
-                        },
-                        LinearColorStop {
-                            color: rgba(self.palette.brand_light).into(),
-                            percentage: 1.0,
-                        },
-                    ))
-                    .text_color(rgba(self.palette.text_inverse))
                     .shadow_lg()
-                    .cursor_pointer()
-                    .opacity(if disabled { 0.6 } else { 1.0 })
-                    .focusable()
-                    .tab_stop(!disabled)
-                    .hover(|style| style.opacity(0.96))
-                    .activate(cx, move |this, _, cx| {
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         if !disabled {
                             this.start_game(cx);
                         }
-                    })
+                    }))
                     .child(
                         div()
                             .flex()
@@ -1028,34 +946,19 @@ impl Shell {
         target: Nav,
         cx: &Context<Self>,
     ) -> AnyElement {
-        self.hoverable(
-            id,
-            HoverConfig::new()
-                .bg(self.palette.surface_card, self.palette.surface_card)
-                .border(self.palette.border_default, self.palette.brand)
-                .fg(self.palette.text_secondary, self.palette.brand)
-                .radius(radius::MD),
-            cx,
-        )
-        .flex()
-        .flex_1()
-        .items_center()
-        .justify_center()
-        .gap(px(spacing::N6))
-        .py(px(spacing::N8))
-        .rounded(px(radius::MD))
-        .border_1()
-        .border_color(rgba(self.palette.border_strong))
-        .bg(rgba(self.palette.surface_card))
-        .text_size(px(font::SM))
-        .font_weight(FontWeight::MEDIUM)
-        .cursor_pointer()
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.active = target;
-            cx.notify();
-        }))
-        .child(Icon::new(icon).size(px(size::ICON_SM)))
-        .child(label)
-        .into_any_element()
+        DsButton::new(id)
+            .secondary()
+            .h_auto()
+            .flex_1()
+            .px(px(spacing::N8))
+            .py(px(spacing::N8))
+            .rounded(px(radius::MD))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.active = target;
+                cx.notify();
+            }))
+            .child(Icon::new(icon).size(px(size::ICON_SM)))
+            .child(label)
+            .into_any_element()
     }
 }

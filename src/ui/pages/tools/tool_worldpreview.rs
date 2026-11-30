@@ -5,6 +5,9 @@ use std::rc::Rc;
 use crate::ui::ds::collapsible::Collapsible;
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::slider::Slider;
+use crate::ui::ds::surface::{Surface, interactive_card, selectable_card};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::{Tone, dot};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -24,7 +27,6 @@ use super::panels::{map_empty, map_zoom_controls};
 
 impl Shell {
     pub(crate) fn tool_worldpreview_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let state = &self.maps.world;
         let root = state.root_path();
         let has_world = root.is_some();
@@ -66,7 +68,7 @@ impl Shell {
                 cx,
             )
         } else {
-            pick_world_button(self, world_label, state.selected.is_none(), cx)
+            pick_world_button(world_label, state.selected.is_none(), cx)
         };
         let refresh = icon_action(
             self,
@@ -97,14 +99,11 @@ impl Shell {
             .child(clear);
 
         // ── 地图区 ──
-        let mut map_area = div()
+        let mut map_area = Surface::page()
             .relative()
             .flex_1()
             .min_h(px(300.))
             .w_full()
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
             .overflow_hidden();
 
         if has_map {
@@ -165,28 +164,20 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(spacing::N4))
+                            .child(dot(Tone::Brand, 8., cx))
                             .child(
-                                div()
-                                    .size(px(8.))
-                                    .rounded_full()
-                                    .bg(rgba(palette.brand))
-                                    .border_1()
-                                    .border_color(rgba(palette.text_inverse)),
-                            )
-                            .child(
-                                div()
+                                Surface::card()
                                     .relative()
                                     .top(px(label_y - sy))
                                     .px(px(spacing::N4))
                                     .py(px(spacing::N2))
                                     .rounded(px(radius::XS))
-                                    .border_1()
-                                    .border_color(rgba(palette.border_default))
-                                    .bg(rgba(palette.overlay))
-                                    .text_size(px(font::XXS))
-                                    .text_color(rgba(palette.text_inverse))
                                     .whitespace_nowrap()
-                                    .child(player.name.clone()),
+                                    .child(
+                                        Text::new(player.name.clone())
+                                            .size(TextSize::Xxs)
+                                            .tone(TextTone::Primary),
+                                    ),
                             )
                             .into_any_element()
                     })
@@ -208,23 +199,18 @@ impl Shell {
                             .items_center()
                             .gap(px(spacing::N2))
                             .child(
-                                div()
+                                Surface::warning()
                                     .px(px(spacing::N4))
                                     .py(px(spacing::N2))
                                     .rounded(px(radius::XS))
-                                    .border_1()
-                                    .border_color(rgba(palette.warning))
-                                    .bg(rgba(palette.overlay))
-                                    .text_size(px(font::XXS))
-                                    .text_color(rgba(palette.warning))
                                     .whitespace_nowrap()
-                                    .child(format!("X {x}, Z {z}")),
+                                    .child(
+                                        Text::new(format!("X {x}, Z {z}"))
+                                            .size(TextSize::Xxs)
+                                            .tone(TextTone::Warning),
+                                    ),
                             )
-                            .child(
-                                Icon::new(IconName::MapPin)
-                                    .size(px(18.))
-                                    .text_color(rgba(palette.warning)),
-                            )
+                            .child(Icon::new(IconName::MapPin).size(px(18.)))
                             .into_any_element()
                     },
                 )
@@ -235,7 +221,7 @@ impl Shell {
                 source,
                 Some(regions),
                 overlay,
-                rgba(palette.surface_page).into(),
+                rgba(color::TRANSPARENT).into(),
                 hover,
                 cx,
             );
@@ -284,17 +270,18 @@ impl Shell {
                         )
                 }))
                 .children((view.pending_len() > 0).then(|| {
-                    div()
+                    Surface::muted()
                         .absolute()
                         .right(px(spacing::N10))
                         .bottom(px(spacing::N8))
                         .px(px(spacing::N8))
                         .py(px(spacing::N3))
                         .rounded(px(radius::SM))
-                        .bg(rgba(palette.overlay))
-                        .text_size(px(font::XXS))
-                        .text_color(rgba(palette.text_secondary))
-                        .child(t!("worldPreview.loading").to_string())
+                        .child(
+                            Text::new(t!("worldPreview.loading").to_string())
+                                .size(TextSize::Xxs)
+                                .tone(TextTone::Secondary),
+                        )
                 }));
         } else {
             let hint = if has_world && dims.is_empty() {
@@ -344,7 +331,6 @@ impl Shell {
         dims_more: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let palette = self.palette;
         let head = |label: String, icon: IconName, id: &'static str, cx: &mut Context<Self>| {
             div()
                 .id(SharedString::from(id))
@@ -355,24 +341,17 @@ impl Shell {
                 .py(px(spacing::N8))
                 .rounded(px(radius::SM))
                 .cursor_pointer()
-                .text_size(px(font::SM))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(palette.text_secondary))
-                .hover(|style| style.text_color(rgba(palette.text_primary)))
                 .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_dim_panel(cx)))
                 .child(Icon::new(icon).size(px(size::ICON_SM)))
-                .child(label)
+                .child(
+                    Text::new(label)
+                        .size(TextSize::Sm)
+                        .weight(FontWeight::SEMIBOLD)
+                        .tone(TextTone::Secondary),
+                )
         };
 
-        let mut card = div()
-            .flex()
-            .flex_col()
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
-            .shadow_md()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+        let mut card = Surface::card().flex().flex_col().shadow_md();
 
         if !open {
             card = card.child(head(
@@ -433,15 +412,18 @@ impl Shell {
             }
         }
 
-        let card = card.with_animation(
-            SharedString::from(if open {
-                "world-dims-open"
-            } else {
-                "world-dims-close"
-            }),
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| el.opacity(delta),
-        );
+        let card = div()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(card)
+            .with_animation(
+                SharedString::from(if open {
+                    "world-dims-open"
+                } else {
+                    "world-dims-close"
+                }),
+                Animation::new(motion::FAST).with_easing(motion::ease),
+                move |el, delta| el.opacity(delta),
+            );
         div()
             .absolute()
             .top(px(spacing::N12))
@@ -460,43 +442,30 @@ impl Shell {
         dimension: &str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let palette = self.palette;
         let active = dimension == id;
-        div()
-            .id(SharedString::from(format!("world-dim-{index}")))
+        selectable_card(format!("world-dim-{index}"), active, cx)
             .flex_none()
             .max_w(px(180.))
-            .truncate()
             .px(px(spacing::N8))
             .py(px(spacing::N5))
             .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(if active {
-                palette.brand
-            } else {
-                palette.border_default
-            }))
-            .bg(rgba(if active {
-                palette.brand_bg
-            } else {
-                color::TRANSPARENT
-            }))
-            .text_size(px(font::SM))
-            .text_color(rgba(if active {
-                palette.brand
-            } else {
-                palette.text_secondary
-            }))
             .cursor_pointer()
-            .hover(|style| style.border_color(rgba(palette.border_strong)))
             .on_click(cx.listener(move |this, _, _, cx| this.worldmap_set_dimension(index, cx)))
-            .child(self.maps.world.dimension_label(id))
+            .child(
+                Text::new(self.maps.world.dimension_label(id))
+                    .size(TextSize::Sm)
+                    .tone(if active {
+                        TextTone::Brand
+                    } else {
+                        TextTone::Secondary
+                    })
+                    .truncate(),
+            )
             .into_any_element()
     }
 
     /// 左上角管理浮层：玩家标点 / 最大 Y / 显示 / 数据。
     fn world_config_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let state = &self.maps.world;
         let header = div()
             .id("world-config-toggle")
@@ -506,20 +475,21 @@ impl Shell {
             .px(px(spacing::N10))
             .py(px(spacing::N6))
             .cursor_pointer()
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(palette.text_secondary))
             .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_config(cx)))
             .child(Icon::new(IconName::Settings2).size(px(size::ICON_SM)))
-            .child(t!("worldPreview.manage").to_string())
+            .child(
+                Text::new(t!("worldPreview.manage").to_string())
+                    .size(TextSize::Sm)
+                    .weight(FontWeight::SEMIBOLD)
+                    .tone(TextTone::Secondary),
+            )
             .child(
                 Icon::new(if open {
                     IconName::ChevronLeft
                 } else {
                     IconName::ChevronRight
                 })
-                .size(px(size::ICON_XS))
-                .text_color(rgba(palette.text_tertiary)),
+                .size(px(size::ICON_XS)),
             );
         let mut card = div()
             .absolute()
@@ -527,10 +497,6 @@ impl Shell {
             .left(px(spacing::N14))
             .flex()
             .flex_col()
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
             .shadow_md()
             .overflow_hidden()
             // 配置内滚动到边界时不要把滚轮继续传给页面/地图。
@@ -548,7 +514,7 @@ impl Shell {
             .overflow_y_scroll();
 
         // 最大 Y
-        body = body.child(section_label(self, t!("worldPreview.maxY").to_string()));
+        body = body.child(section_label(t!("worldPreview.maxY").to_string()));
         if let Some(slider) = &state.max_y_slider {
             body = body.child(
                 div()
@@ -563,7 +529,7 @@ impl Shell {
                         ),
                     )
                     .child(
-                        div()
+                        Surface::page()
                             .flex_none()
                             .w(px(52.))
                             .h(px(26.))
@@ -571,25 +537,23 @@ impl Shell {
                             .items_center()
                             .justify_center()
                             .rounded(px(radius::SM))
-                            .border_1()
-                            .border_color(rgba(palette.border_default))
-                            .bg(rgba(palette.surface_page))
-                            .text_size(px(font::XS))
-                            .text_color(rgba(palette.text_primary))
-                            .child(format!("Y {}", state.max_y)),
+                            .child(
+                                Text::new(format!("Y {}", state.max_y))
+                                    .size(TextSize::Xs)
+                                    .tone(TextTone::Primary),
+                            ),
                     ),
             );
         } else {
             body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(format!("Y {}", state.max_y)),
+                Text::new(format!("Y {}", state.max_y))
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary),
             );
         }
 
         // 显示
-        body = body.child(section_label(self, t!("worldPreview.display").to_string()));
+        body = body.child(section_label(t!("worldPreview.display").to_string()));
         body = body
             .child(
                 controls::check_toggle(
@@ -623,7 +587,7 @@ impl Shell {
             );
 
         // 数据
-        body = body.child(section_label(self, t!("worldPreview.data").to_string()));
+        body = body.child(section_label(t!("worldPreview.data").to_string()));
         let copy_seed = icon_action(
             self,
             "world-copy-seed",
@@ -664,21 +628,26 @@ impl Shell {
                 .child(reset_view),
         );
 
-        card = card
+        card = card.w_full().child(header).child(
+            Collapsible::new()
+                .open(open)
+                .motion_id("world-config-reveal")
+                .content(body),
+        );
+        // 配置内滚动到边界时不要把滚轮继续传给页面/地图。
+        div()
+            .absolute()
+            .top(px(spacing::N12))
+            .left(px(spacing::N14))
             .w(px(if open { 252. } else { 90. }))
-            .child(header)
-            .child(
-                Collapsible::new()
-                    .open(open)
-                    .motion_id("world-config-reveal")
-                    .content(body),
-            );
-        card.into_any_element()
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(card)
+            .into_any_element()
     }
 
     /// 左下角查找浮层：群系 / 史莱姆区块。
     fn world_find_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let state = &self.maps.world;
         let header = div()
             .id("world-find-toggle")
@@ -688,20 +657,21 @@ impl Shell {
             .px(px(spacing::N10))
             .py(px(spacing::N6))
             .cursor_pointer()
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(palette.text_secondary))
             .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_find(cx)))
             .child(Icon::new(IconName::Search).size(px(size::ICON_SM)))
-            .child(t!("worldPreview.find").to_string())
+            .child(
+                Text::new(t!("worldPreview.find").to_string())
+                    .size(TextSize::Sm)
+                    .weight(FontWeight::SEMIBOLD)
+                    .tone(TextTone::Secondary),
+            )
             .child(
                 Icon::new(if open {
                     IconName::ChevronDown
                 } else {
                     IconName::ChevronUp
                 })
-                .size(px(size::ICON_XS))
-                .text_color(rgba(palette.text_tertiary)),
+                .size(px(size::ICON_XS)),
             );
 
         let overworld = state.dimension.is_empty();
@@ -737,7 +707,6 @@ impl Shell {
             .pt(px(spacing::N2))
             .w_full()
             .child(field_labeled(
-                self,
                 t!("worldPreview.findType").to_string(),
                 mode_select,
             ));
@@ -765,7 +734,6 @@ impl Shell {
                 cx,
             );
             body = body.child(field_labeled(
-                self,
                 t!("worldPreview.findBiome").to_string(),
                 biome_select,
             ));
@@ -790,28 +758,18 @@ impl Shell {
         );
         if let Some(status) = &state.find_status {
             body = body.child(
-                div()
-                    .text_size(px(font::XXS))
-                    .text_color(rgba(palette.warning))
-                    .child(status.clone()),
+                Text::new(status.clone())
+                    .size(TextSize::Xxs)
+                    .tone(TextTone::Warning),
             );
         }
 
-        let card = div()
-            .absolute()
-            .left(px(spacing::N14))
-            .bottom(px(spacing::N12))
+        let card = Surface::card()
             .flex()
             .flex_col()
-            .w(px(if open { 252. } else { 90. }))
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
+            .w_full()
             .shadow_md()
             .overflow_hidden()
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(header)
             .child(
                 Collapsible::new()
@@ -819,12 +777,19 @@ impl Shell {
                     .motion_id("world-find-reveal")
                     .content(body),
             );
-        card.into_any_element()
+        div()
+            .absolute()
+            .left(px(spacing::N14))
+            .bottom(px(spacing::N12))
+            .w(px(if open { 252. } else { 90. }))
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(card)
+            .into_any_element()
     }
 
     /// 右下角玩家标点浮层：可搜索、可滚动、默认最近 5 人。
     fn world_players_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let state = &self.maps.world;
         let header = div()
             .id("world-players-toggle")
@@ -834,20 +799,21 @@ impl Shell {
             .px(px(spacing::N10))
             .py(px(spacing::N6))
             .cursor_pointer()
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(palette.text_secondary))
             .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_players(cx)))
             .child(Icon::new(IconName::Users).size(px(size::ICON_SM)))
-            .child(t!("worldPreview.players").to_string())
+            .child(
+                Text::new(t!("worldPreview.players").to_string())
+                    .size(TextSize::Sm)
+                    .weight(FontWeight::SEMIBOLD)
+                    .tone(TextTone::Secondary),
+            )
             .child(
                 Icon::new(if open {
                     IconName::ChevronDown
                 } else {
                     IconName::ChevronUp
                 })
-                .size(px(size::ICON_XS))
-                .text_color(rgba(palette.text_tertiary)),
+                .size(px(size::ICON_XS)),
             );
         let query = state
             .player_search
@@ -876,35 +842,31 @@ impl Shell {
             .overflow_y_scroll()
             .child(controls::text_field(self, &state.player_search))
             .child(
-                div()
-                    .text_size(px(font::XXS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(format!(
-                        "{} / {}",
-                        state.selected_players.len(),
-                        state.players.len()
-                    )),
+                Text::new(format!(
+                    "{} / {}",
+                    state.selected_players.len(),
+                    state.players.len()
+                ))
+                .size(TextSize::Xxs)
+                .tone(TextTone::Tertiary),
             );
         if state.players_loading {
             body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("worldPreview.playersLoading").to_string()),
+                Text::new(t!("worldPreview.playersLoading").to_string())
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary),
             );
         } else if state.players.is_empty() {
             body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("worldPreview.playersEmpty").to_string()),
+                Text::new(t!("worldPreview.playersEmpty").to_string())
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary),
             );
         } else if filtered.is_empty() {
             body = body.child(
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(palette.text_tertiary))
-                    .child(t!("worldPreview.playerSearchEmpty").to_string()),
+                Text::new(t!("worldPreview.playerSearchEmpty").to_string())
+                    .size(TextSize::Xs)
+                    .tone(TextTone::Tertiary),
             );
         } else {
             let mut list = div().flex().flex_col().gap(px(spacing::N2));
@@ -936,21 +898,12 @@ impl Shell {
             body = body.child(list);
         }
 
-        let card = div()
-            .absolute()
-            .right(px(spacing::N14))
-            .bottom(px(spacing::N12))
+        let card = Surface::card()
             .flex()
             .flex_col()
-            .w(px(if open { 252. } else { 122. }))
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
+            .w_full()
             .shadow_md()
             .overflow_hidden()
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(header)
             .child(
                 Collapsible::new()
@@ -958,12 +911,19 @@ impl Shell {
                     .motion_id("world-players-reveal")
                     .content(body),
             );
-        card.into_any_element()
+        div()
+            .absolute()
+            .right(px(spacing::N14))
+            .bottom(px(spacing::N12))
+            .w(px(if open { 252. } else { 122. }))
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(card)
+            .into_any_element()
     }
 
     /// 底部居中坐标浮层。
     fn world_coordinate_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
-        let palette = self.palette;
         let state = &self.maps.world;
         let hover = state.hover.as_ref();
         let coords = match hover {
@@ -984,16 +944,11 @@ impl Shell {
             None => t!("worldPreview.noBiome").to_string(),
         };
 
-        let mut card = div()
+        let mut card = Surface::card()
             .flex()
             .flex_col()
             .max_w(px(600.))
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(palette.border_default))
-            .bg(rgba(palette.surface_card))
-            .shadow_md()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+            .shadow_md();
         if open {
             card = card.min_w(px(280.));
         }
@@ -1007,11 +962,13 @@ impl Shell {
                 .px(px(spacing::N10))
                 .py(px(spacing::N6))
                 .cursor_pointer()
-                .text_size(px(font::XS))
-                .text_color(rgba(palette.text_secondary))
                 .on_click(cx.listener(|this, _, _, cx| this.worldmap_toggle_coord(cx)))
                 .child(Icon::new(IconName::MapPin).size(px(size::ICON_SM)))
-                .child(compact)
+                .child(
+                    Text::new(compact)
+                        .size(TextSize::Xs)
+                        .tone(TextTone::Secondary),
+                )
                 .into_any_element()
         } else {
             let copy = icon_action(
@@ -1039,23 +996,21 @@ impl Shell {
                 .px(px(spacing::N12))
                 .py(px(spacing::N6))
                 .child(
-                    div()
+                    Text::new(coords)
                         .flex_1()
                         .font_family("Consolas")
-                        .text_size(px(font::SM))
-                        .text_color(rgba(palette.text_primary))
-                        .child(coords),
+                        .size(TextSize::Sm)
+                        .tone(TextTone::Primary),
                 )
                 .child(copy)
                 .child(collapse)
                 .into_any_element()
         };
-        let biome_row = div()
+        let biome_row = Text::new(biome)
             .px(px(spacing::N12))
             .pb(px(spacing::N6))
-            .text_size(px(font::XXS))
-            .text_color(rgba(palette.text_tertiary))
-            .child(biome);
+            .size(TextSize::Xxs)
+            .tone(TextTone::Tertiary);
         let card = card.child(main).child(
             Collapsible::new()
                 .open(open)
@@ -1070,12 +1025,16 @@ impl Shell {
             .right_0()
             .flex()
             .justify_center()
-            .child(card)
+            .child(
+                div()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(card),
+            )
             .into_any_element()
     }
 }
 
-fn field_labeled(shell: &Shell, label: String, control: AnyElement) -> AnyElement {
+fn field_labeled(label: String, control: AnyElement) -> AnyElement {
     div()
         .flex()
         .flex_col()
@@ -1091,55 +1050,37 @@ fn field_labeled(shell: &Shell, label: String, control: AnyElement) -> AnyElemen
         .into_any_element()
 }
 
-fn section_label(shell: &Shell, label: String) -> AnyElement {
-    div()
+fn section_label(label: String) -> AnyElement {
+    Text::new(label)
         .pt(px(spacing::N2))
-        .text_size(px(font::XXS))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgba(shell.palette.text_tertiary))
-        .child(label)
+        .size(TextSize::Xxs)
+        .weight(FontWeight::SEMIBOLD)
+        .tone(TextTone::Tertiary)
         .into_any_element()
 }
 
 /// 无可切换世界时，整条控件直接打开文件夹选择（对齐旧版 MapFolderTool）。
-fn pick_world_button(
-    shell: &Shell,
-    label: String,
-    placeholder: bool,
-    cx: &mut Context<Shell>,
-) -> AnyElement {
-    let palette = shell.palette;
-    div()
-        .id("world-pick")
+fn pick_world_button(label: String, placeholder: bool, cx: &mut Context<Shell>) -> AnyElement {
+    interactive_card("world-pick", cx)
         .flex()
         .items_center()
         .gap(px(spacing::N8))
         .h(px(size::CONTROL_H))
         .px(px(spacing::N10))
-        .rounded(px(radius::SM))
-        .border_1()
-        .border_color(rgba(palette.border_strong))
-        .bg(rgba(palette.surface_card))
         .cursor_pointer()
-        .hover(|style| style.border_color(rgba(palette.brand)))
         .on_click(cx.listener(|this, _, _, cx| this.worldmap_pick_folder(cx)))
         .child(
-            div()
+            Text::new(label)
                 .flex_1()
                 .min_w(px(0.))
                 .truncate()
-                .text_size(px(font::BASE))
-                .text_color(rgba(if placeholder {
-                    palette.text_tertiary
+                .size(TextSize::Base)
+                .tone(if placeholder {
+                    TextTone::Tertiary
                 } else {
-                    palette.text_primary
-                }))
-                .child(label),
+                    TextTone::Primary
+                }),
         )
-        .child(
-            Icon::new(IconName::FolderOpen)
-                .size(px(size::ICON_XS))
-                .text_color(rgba(palette.text_tertiary)),
-        )
+        .child(Icon::new(IconName::FolderOpen).size(px(size::ICON_XS)))
         .into_any_element()
 }

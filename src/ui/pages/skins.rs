@@ -1,8 +1,14 @@
 //! 皮肤衣柜页：左侧 3D 舞台，右侧皮肤 / 披风衣柜（对齐 Tauri SkinStudio）。
 
+use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
 use crate::ui::ds::scroll::ScrollableElement;
 use crate::ui::ds::spinner::Spinner;
+use crate::ui::ds::surface::{Surface, interactive_card, page_container, selectable_card};
+use crate::ui::ds::tag::{Tag, TagTone};
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
@@ -10,14 +16,18 @@ use std::sync::Arc;
 
 use crate::app::skin::studio::{StudioCape, StudioPhase, StudioSelection};
 use crate::app::{AuthMode, Shell};
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
-use crate::ui::components::dialog::{self, DialogSpec};
+use crate::ui::components::button::{
+    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
+};
 use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::feedback::loading_line;
+use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::motion::HoverConfig;
 use crate::ui::skin::avatar::head_from_base64;
 use crate::ui::theme::*;
+
+type FabHandler = dyn Fn(&ClickEvent, &mut Window, &mut App);
 
 const STUDIO_CARD_H: f32 = 186.0;
 
@@ -41,8 +51,7 @@ impl Shell {
 
     fn studio_stage(&self, cx: &mut Context<Self>) -> AnyElement {
         let studio = &self.skin.studio;
-        let stage_bg = lerp_color(self.palette.surface_page, self.palette.brand, 0.04);
-        let top_glow = lerp_color(stage_bg, self.palette.brand, 0.08);
+        let brand = Tone::Brand.color(cx);
         let content: AnyElement = if let Some(image) = studio.preview.clone() {
             div()
                 .size_full()
@@ -64,10 +73,9 @@ impl Shell {
                 .gap(px(spacing::N10))
                 .child(Spinner::new())
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("skin.studio.loadingPreview").to_string()),
+                    Text::new(t!("skin.studio.loadingPreview").to_string())
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Sm),
                 )
                 .into_any_element()
         } else {
@@ -78,88 +86,70 @@ impl Shell {
                 .justify_center()
                 .gap(px(spacing::N6))
                 .child(
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_secondary))
-                        .child(t!("skin.studio.emptyPreview").to_string()),
+                    Text::new(t!("skin.studio.emptyPreview").to_string())
+                        .tone(TextTone::Secondary)
+                        .size(TextSize::Sm),
                 )
                 .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("skin.studio.emptyPreviewHint").to_string()),
+                    Text::new(t!("skin.studio.emptyPreviewHint").to_string())
+                        .tone(TextTone::Tertiary)
+                        .size(TextSize::Xs),
                 )
                 .into_any_element()
         };
 
         let slim = studio.current_slim();
+        let model_label = t!(if slim {
+            "skin.studio.model.slim"
+        } else {
+            "skin.studio.model.classic"
+        })
+        .to_string();
         let type_tag = div()
             .absolute()
             .top(px(spacing::N12))
             .left(px(spacing::N12))
-            .px(px(spacing::N10))
-            .py(px(spacing::N3))
-            .rounded_full()
-            .border_1()
-            .border_color(rgba(if slim {
-                self.palette.brand
+            .child(if slim {
+                Tag::brand(model_label)
             } else {
-                self.palette.border_default
-            }))
-            .bg(rgba(if slim {
-                self.palette.brand_bg
-            } else {
-                self.palette.surface_card
-            }))
-            .text_size(px(font::SM))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(if slim {
-                self.palette.brand
-            } else {
-                self.palette.text_secondary
-            }))
-            .child(
-                t!(if slim {
-                    "skin.studio.model.slim"
-                } else {
-                    "skin.studio.model.classic"
-                })
-                .to_string(),
-            );
+                Tag::tone(model_label, TagTone::Neutral)
+            });
 
-        let fab = |id: &'static str, icon: IconName, cx: &mut Context<Self>| {
-            self.hoverable(
-                SharedString::from(format!("studio-fab-{id}")),
-                HoverConfig::new()
-                    .bg(self.palette.surface_card, self.palette.brand_bg)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .fg(self.palette.text_secondary, self.palette.brand)
-                    .radius(radius::SM),
-                cx,
-            )
-            .size(px(30.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::SM))
-            .border_1()
-            .border_color(rgba(self.palette.border_default))
-            .bg(rgba(self.palette.surface_card))
-            .shadow_sm()
-            .cursor_pointer()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(Icon::new(icon).size(px(size::ICON_SM)))
+        let fab = |id: &'static str, icon: IconName, tooltip: String, on_click: Box<FabHandler>| {
+            Surface::card()
+                .flex_none()
+                .size(px(30.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(radius::SM))
+                .shadow_sm()
+                .child(
+                    IconButton::new(SharedString::from(format!("studio-fab-{id}")), icon)
+                        .size(30.0)
+                        .tone(IconButtonTone::Brand)
+                        .tooltip(tooltip)
+                        .on_click(on_click),
+                )
         };
-        let reset = fab("reset", IconName::RotateCcw, cx)
-            .tip(t!("skin.studio.resetView"))
-            .on_click(cx.listener(|this, _, _, cx| this.studio_reset_view(cx)));
-        let refresh = fab("refresh", IconName::RefreshCw, cx)
-            .tip(t!("skin.studio.refreshTooltip"))
-            .on_click(cx.listener(|this, _, _, cx| this.refresh_studio(cx)));
-        let export = fab("export", IconName::Download, cx)
-            .tip(t!("skin.studio.exportTooltip"))
-            .on_click(cx.listener(|this, _, _, cx| this.studio_export(cx)));
+        let reset = fab(
+            "reset",
+            IconName::RotateCcw,
+            t!("skin.studio.resetView").to_string(),
+            Box::new(cx.listener(|this, _, _, cx| this.studio_reset_view(cx))),
+        );
+        let refresh = fab(
+            "refresh",
+            IconName::RefreshCw,
+            t!("skin.studio.refreshTooltip").to_string(),
+            Box::new(cx.listener(|this, _, _, cx| this.refresh_studio(cx))),
+        );
+        let export = fab(
+            "export",
+            IconName::Download,
+            t!("skin.studio.exportTooltip").to_string(),
+            Box::new(cx.listener(|this, _, _, cx| this.studio_export(cx))),
+        );
         let mut actions = div()
             .absolute()
             .top(px(spacing::N12))
@@ -179,36 +169,21 @@ impl Shell {
             } else {
                 t!("skin.studio.apply").to_string()
             };
-            let mut apply = self
-                .hoverable(
-                    "studio-apply",
-                    HoverConfig::new()
-                        .bg(self.palette.brand, self.palette.brand_dark)
-                        .fg(self.palette.text_inverse, self.palette.text_inverse)
-                        .radius(radius::SM),
-                    cx,
-                )
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(spacing::N5))
-                .h(px(30.0))
-                .px(px(spacing::N11))
-                .rounded(px(radius::SM))
-                .bg(rgba(self.palette.brand))
-                .text_size(px(font::SM))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgba(self.palette.text_inverse))
-                .shadow_sm()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(Icon::new(IconName::Check).size(px(size::ICON_SM)))
-                .child(label);
-            if studio.can_apply() {
+            let can_apply = studio.can_apply();
+            let mut apply = action_button(
+                self,
+                "studio-apply",
+                Some(IconName::Check),
+                label,
+                ButtonTone::Primary,
+                ButtonSize::Md,
+                !can_apply,
+                cx,
+            );
+            if can_apply {
                 apply = apply
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| this.studio_apply_selected(cx)));
-            } else {
-                apply = apply.opacity(0.45);
             }
             actions = actions.child(apply);
         }
@@ -218,56 +193,27 @@ impl Shell {
             t!("skin.studio.anim.idle").to_string(),
             t!("skin.studio.anim.walk").to_string(),
         ];
-        let mut anim_buttons = div()
-            .flex()
-            .items_center()
-            .gap(px(spacing::N2))
-            .p(px(spacing::N3))
-            .rounded(px(radius::SM))
-            .bg(rgba(self.palette.surface_card))
-            .shadow_sm()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        for (index, label) in anim_labels.into_iter().enumerate() {
-            let active = studio.animation == index;
-            anim_buttons = anim_buttons.child(
-                self.hoverable(
-                    SharedString::from(format!("studio-anim-{index}")),
-                    HoverConfig::new()
-                        .bg(
-                            if active {
-                                self.palette.brand_bg
-                            } else {
-                                color::TRANSPARENT
-                            },
-                            self.palette.surface_hover,
-                        )
-                        .fg(
-                            if active {
-                                self.palette.brand
-                            } else {
-                                self.palette.text_secondary
-                            },
-                            self.palette.text_primary,
-                        )
-                        .radius(radius::SM),
-                    cx,
-                )
-                .px(px(spacing::N10))
-                .py(px(spacing::N4))
-                .rounded(px(radius::SM))
-                .text_size(px(font::SM))
-                .font_weight(if active {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::NORMAL
-                })
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.set_studio_animation(index, cx);
-                }))
-                .child(label),
-            );
-        }
+        let anim_items: Vec<SegmentedItem> = anim_labels
+            .into_iter()
+            .enumerate()
+            .map(|(index, label)| SegmentedItem {
+                label,
+                active: studio.animation == index,
+            })
+            .collect();
+        let anim_buttons = div()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(segmented(
+                self,
+                SegmentedControl {
+                    id: SharedString::from("studio-anim"),
+                    items: anim_items,
+                    style: SegmentedStyle::Boxed,
+                    fill: false,
+                },
+                |index, this, cx| this.set_studio_animation(index, cx),
+                cx,
+            ));
         let anim_layer = div()
             .absolute()
             .bottom(px(spacing::N14))
@@ -277,50 +223,65 @@ impl Shell {
             .justify_center()
             .child(anim_buttons);
 
-        let stage =
-            div()
-                .relative()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .p(px(spacing::N16))
-                .overflow_hidden()
-                .bg(rgba(stage_bg))
-                .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    if event.button == MouseButton::Left {
-                        this.studio_begin_drag(event.position, cx);
-                    }
-                }))
-                .child(div().absolute().top_0().left_0().right_0().h(px(320.0)).bg(
-                    linear_gradient(
+        let stage = page_container("studio-stage-canvas", cx)
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(spacing::N16))
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .bg(rgba(brand))
+                    .opacity(0.04),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(320.0))
+                    .bg(linear_gradient(
                         180.0,
                         LinearColorStop {
-                            color: rgba(top_glow).into(),
+                            color: rgba(brand).into(),
                             percentage: 0.0,
                         },
                         LinearColorStop {
                             color: rgba(color::TRANSPARENT).into(),
                             percentage: 1.0,
                         },
-                    ),
-                ))
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
-                        .p(px(spacing::N16))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(content),
-                )
-                .child(type_tag)
-                .child(actions)
-                .child(anim_layer);
+                    ))
+                    .opacity(0.08),
+            )
+            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                if event.button == MouseButton::Left {
+                    this.studio_begin_drag(event.position, cx);
+                }
+            }))
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .p(px(spacing::N16))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(content),
+            )
+            .child(type_tag)
+            .child(actions)
+            .child(anim_layer);
 
         let dragging = studio.dragging;
         let mut stage_interactive = stage
@@ -355,7 +316,7 @@ impl Shell {
             stage_interactive = stage_interactive.cursor_grabbing();
         }
 
-        div()
+        page_container("studio-stage-pane", cx)
             .relative()
             .w(relative(0.38))
             .h_full()
@@ -363,12 +324,17 @@ impl Shell {
             .min_w(px(size::SKIN_STAGE_MIN_W))
             .max_w(px(size::SKIN_STAGE_MAX_W))
             .flex_none()
-            .border_r_1()
-            .border_color(rgba(self.palette.border_default))
-            .bg(rgba(stage_bg))
             .rounded_bl(self.window_corners.bottom_left)
             .overflow_hidden()
             .child(stage_interactive)
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .child(Divider::vertical()),
+            )
             .into_any_element()
     }
 
@@ -378,55 +344,48 @@ impl Shell {
 
         let tab =
             |index: usize, icon: IconName, label: String, active: bool, cx: &mut Context<Self>| {
-                self.hoverable(
-                    SharedString::from(format!("studio-tab-{index}")),
-                    HoverConfig::new()
-                        .bg(
-                            if active {
-                                self.palette.surface_card
+                selectable_card(format!("studio-tab-{index}"), active, cx)
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N6))
+                    .px(px(spacing::N12))
+                    .py(px(spacing::N5))
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.skin.studio.tab = index;
+                        cx.notify();
+                    }))
+                    .child(
+                        Icon::new(icon)
+                            .size(px(size::ICON_SM))
+                            .text_color(rgba(if active {
+                                Tone::Brand.color(cx)
                             } else {
-                                color::TRANSPARENT
-                            },
-                            self.palette.surface_hover,
-                        )
-                        .fg(
-                            if active {
-                                self.palette.brand
+                                Tone::Neutral.color(cx)
+                            })),
+                    )
+                    .child(
+                        Text::new(label)
+                            .tone(if active {
+                                TextTone::Brand
                             } else {
-                                self.palette.text_secondary
-                            },
-                            self.palette.text_primary,
-                        )
-                        .radius(radius::SM),
-                    cx,
-                )
-                .flex()
-                .items_center()
-                .gap(px(spacing::N6))
-                .px(px(spacing::N12))
-                .py(px(spacing::N5))
-                .rounded(px(radius::SM))
-                .text_size(px(font::BASE))
-                .font_weight(if active {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                })
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.skin.studio.tab = index;
-                    cx.notify();
-                }))
-                .child(Icon::new(icon).size(px(size::ICON_SM)))
-                .child(label)
+                                TextTone::Secondary
+                            })
+                            .size(TextSize::Base)
+                            .weight(if active {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            }),
+                    )
             };
-        let tabs = div()
+        let tabs = Surface::muted()
             .flex()
             .items_center()
             .gap(px(spacing::N2))
             .p(px(spacing::N2))
             .rounded(px(radius::SM))
-            .bg(rgba(self.palette.surface_hover))
             .child(tab(
                 0,
                 IconName::Shirt,
@@ -466,23 +425,25 @@ impl Shell {
         } else {
             None
         };
-        let header = div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(spacing::N12))
-            .px(px(spacing::N16))
-            .py(px(spacing::N9))
-            .border_b_1()
-            .border_color(rgba(self.palette.border_default))
-            .child(tabs)
-            .children(right_label.map(|label| {
-                div()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_tertiary))
-                    .child(label)
-            }));
+        let header =
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(spacing::N12))
+                        .px(px(spacing::N16))
+                        .py(px(spacing::N9))
+                        .child(tabs)
+                        .children(right_label.map(|label| {
+                            Text::new(label).tone(TextTone::Tertiary).size(TextSize::Sm)
+                        })),
+                )
+                .child(Divider::horizontal());
 
         let body: AnyElement =
             if studio.phase == StudioPhase::Loading && (studio.tab == 0 || premium) {
@@ -534,48 +495,34 @@ impl Shell {
                     ));
                 }
                 cards.push(
-                    self.hoverable(
-                        "studio-upload-card",
-                        HoverConfig::new()
-                            .bg(color::TRANSPARENT, self.palette.brand_bg)
-                            .border(self.palette.border_strong, self.palette.brand)
-                            .fg(self.palette.text_secondary, self.palette.brand)
-                            .radius(radius::MD),
-                        cx,
-                    )
-                    .w_full()
-                    .h(px(STUDIO_CARD_H))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(spacing::N8))
-                    .rounded(px(radius::MD))
-                    .border_1()
-                    .border_dashed()
-                    .border_color(rgba(self.palette.border_strong))
-                    .bg(rgba(color::TRANSPARENT))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| this.studio_pick_skin(cx)))
-                    .child(
-                        div()
-                            .size(px(44.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(radius::FULL))
-                            .border_1()
-                            .border_dashed()
-                            .border_color(rgba(self.palette.border_strong))
-                            .child(Icon::new(IconName::Plus).size(px(size::ICON_BOX))),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
-                            .child(t!("skin.studio.uploadLocal").to_string()),
-                    )
-                    .into_any_element(),
+                    interactive_card("studio-upload-card", cx)
+                        .w_full()
+                        .h(px(STUDIO_CARD_H))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(spacing::N8))
+                        .rounded(px(radius::MD))
+                        .border_dashed()
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| this.studio_pick_skin(cx)))
+                        .child(
+                            Surface::outline()
+                                .size(px(44.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(radius::FULL))
+                                .border_dashed()
+                                .child(Icon::new(IconName::Plus).size(px(size::ICON_BOX))),
+                        )
+                        .child(
+                            Text::new(t!("skin.studio.uploadLocal").to_string())
+                                .tone(TextTone::Secondary)
+                                .size(TextSize::Sm),
+                        )
+                        .into_any_element(),
                 );
                 let grid = div()
                     .id("studio-skin-grid")
@@ -593,12 +540,11 @@ impl Shell {
                     .pt(px(spacing::N14))
                     .pb(px(spacing::N18))
                     .child(grid)
-                    .children(studio.local_error.clone().map(|error| {
-                        div()
-                            .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.danger))
-                            .child(error)
-                    }))
+                    .children(
+                        studio.local_error.clone().map(|error| {
+                            Text::new(error).tone(TextTone::Danger).size(TextSize::Sm)
+                        }),
+                    )
                     .into_any_element()
             } else if premium {
                 let cape_label = |cape: &StudioCape| {
@@ -656,10 +602,7 @@ impl Shell {
                                 .children(cards),
                         )
                         .children(studio.capes_error.clone().map(|error| {
-                            div()
-                                .text_size(px(font::SM))
-                                .text_color(rgba(self.palette.danger))
-                                .child(error)
+                            Text::new(error).tone(TextTone::Danger).size(TextSize::Sm)
                         }))
                         .into_any_element()
                 }
@@ -690,42 +633,33 @@ impl Shell {
                 .flex_none()
                 .flex()
                 .flex_col()
-                .gap(px(spacing::N6))
-                .px(px(spacing::N16))
-                .pt(px(spacing::N10))
-                .pb(px(spacing::N12))
-                .border_t_1()
-                .border_color(rgba(self.palette.border_default))
-                .children((!premium).then(|| {
+                .child(Divider::horizontal())
+                .child(
                     div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(t!("skin.studio.footerHint").to_string())
-                }))
-                .children(studio.official_error.clone().map(|error| {
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.danger))
-                        .child(error)
-                }))
-                .children(studio.capes_error.clone().map(|error| {
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.danger))
-                        .child(error)
-                }))
-                .children(studio.local_error.clone().map(|error| {
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.danger))
-                        .child(error)
-                }))
-                .children(studio.error.clone().map(|error| {
-                    div()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(self.palette.danger))
-                        .child(error)
-                }))
+                        .flex()
+                        .flex_col()
+                        .gap(px(spacing::N6))
+                        .px(px(spacing::N16))
+                        .pt(px(spacing::N10))
+                        .pb(px(spacing::N12))
+                        .children((!premium).then(|| {
+                            Text::new(t!("skin.studio.footerHint").to_string())
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Sm)
+                        }))
+                        .children(studio.official_error.clone().map(|error| {
+                            Text::new(error).tone(TextTone::Danger).size(TextSize::Sm)
+                        }))
+                        .children(studio.capes_error.clone().map(|error| {
+                            Text::new(error).tone(TextTone::Danger).size(TextSize::Sm)
+                        }))
+                        .children(studio.local_error.clone().map(|error| {
+                            Text::new(error).tone(TextTone::Danger).size(TextSize::Sm)
+                        }))
+                        .children(studio.error.clone().map(|error| {
+                            Text::new(error).tone(TextTone::Danger).size(TextSize::Sm)
+                        })),
+                )
         });
 
         div()
@@ -769,8 +703,12 @@ impl Shell {
         let thumb_key = self.skin.studio.thumb_key(skin, slim);
         let thumb = self.skin.studio.thumbnails.get(&thumb_key).cloned();
         let fallback = (!skin.is_empty()).then(|| head_from_base64(skin)).flatten();
-        let mut card = self
-            .hoverable(hover_id, HoverConfig::new(), cx)
+        let mut visual = if selected {
+            Surface::featured_card()
+        } else {
+            Surface::card()
+        };
+        visual = visual
             .w_full()
             .h(px(STUDIO_CARD_H))
             .flex()
@@ -779,28 +717,7 @@ impl Shell {
             .gap(px(spacing::N7))
             .p(px(spacing::N10))
             .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(if selected {
-                self.palette.brand
-            } else {
-                self.palette.border_default
-            }))
-            .bg(rgba(self.palette.surface_card))
-            .overflow_hidden()
-            .cursor_pointer();
-        if selected {
-            card = card.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .rounded(px(radius::MD))
-                    .border_2()
-                    .border_color(rgba(self.palette.brand)),
-            );
-        }
+            .overflow_hidden();
         let thumb_area = div()
             .flex_1()
             .w_full()
@@ -822,38 +739,32 @@ impl Shell {
             } else {
                 Icon::new(IconName::Shirt)
                     .size(px(size::ICON_2XL))
-                    .text_color(rgba(self.palette.text_tertiary))
+                    .text_color(rgba(Tone::Neutral.color(cx)))
                     .into_any_element()
             });
-        card = card.child(thumb_area).child(
+        let model_label = t!(if slim {
+            "skin.studio.model.slim"
+        } else {
+            "skin.studio.model.classic"
+        })
+        .to_string();
+        visual = visual.child(thumb_area).child(
             div()
                 .absolute()
                 .top(px(spacing::N5))
                 .left(px(spacing::N5))
-                .px(px(spacing::N5))
-                .py(px(1.0))
-                .rounded(px(radius::XS))
-                .bg(rgba(if slim {
-                    self.palette.brand_bg
+                .child(if slim {
+                    Tag::brand(model_label)
                 } else {
-                    self.palette.surface_hover
-                }))
-                .text_size(px(font::XS))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgba(if slim {
-                    self.palette.brand
-                } else {
-                    self.palette.text_tertiary
-                }))
-                .child(
-                    t!(if slim {
-                        "skin.studio.model.slim"
-                    } else {
-                        "skin.studio.model.classic"
-                    })
-                    .to_string(),
-                ),
+                    Tag::tone(model_label, TagTone::Neutral)
+                }),
         );
+        let mut card = self
+            .hoverable(hover_id, HoverConfig::new(), cx)
+            .w_full()
+            .h(px(STUDIO_CARD_H))
+            .cursor_pointer()
+            .child(visual);
         if let Some(id) = &local_id
             && hovered
         {
@@ -864,28 +775,20 @@ impl Shell {
                     .top(px(spacing::N4))
                     .right(px(spacing::N4))
                     .child(
-                        self.hoverable(
+                        icon_action(
+                            self,
                             SharedString::from(format!("studio-card-del-{id}")),
-                            HoverConfig::new()
-                                .bg(self.palette.surface_card, self.palette.danger_bg)
-                                .fg(self.palette.text_tertiary, self.palette.danger)
-                                .radius(radius::SM),
+                            IconName::X,
+                            IconActionTone::Danger,
+                            20.0,
                             cx,
                         )
                         .tip(t!("skin.studio.deleteTooltip"))
-                        .size(px(20.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::SM))
-                        .bg(rgba(self.palette.surface_card))
-                        .cursor_pointer()
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.studio_delete_local(id.clone(), cx);
-                        }))
-                        .child(Icon::new(IconName::X).size(px(size::ICON_XS))),
+                        })),
                     ),
             );
         }
@@ -909,15 +812,7 @@ impl Shell {
     ) -> AnyElement {
         let card_id = SharedString::from(format!("studio-cape-{id}"));
         let id_owned = id.to_string();
-        let card = self
-            .hoverable(
-                card_id,
-                HoverConfig::new()
-                    .bg(self.palette.surface_card, self.palette.brand_bg)
-                    .border(self.palette.border_default, self.palette.brand)
-                    .radius(radius::MD),
-                cx,
-            )
+        let card = selectable_card(card_id, selected, cx)
             .w_full()
             .flex()
             .flex_col()
@@ -925,13 +820,6 @@ impl Shell {
             .gap(px(spacing::N7))
             .p(px(spacing::N10))
             .rounded(px(radius::MD))
-            .border_1()
-            .border_color(rgba(if selected {
-                self.palette.brand
-            } else {
-                self.palette.border_default
-            }))
-            .bg(rgba(self.palette.surface_card))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.studio_use_cape(id_owned.clone(), cx);
@@ -951,31 +839,30 @@ impl Shell {
                     } else if id.is_empty() {
                         Icon::new(IconName::X)
                             .size(px(18.0))
-                            .text_color(rgba(self.palette.text_tertiary))
+                            .text_color(rgba(Tone::Neutral.color(cx)))
                             .into_any_element()
                     } else {
                         Icon::new(IconName::Wind)
                             .size(px(size::ICON_XL))
-                            .text_color(rgba(self.palette.text_tertiary))
+                            .text_color(rgba(Tone::Neutral.color(cx)))
                             .into_any_element()
                     }),
             )
             .child(
-                div()
-                    .max_w_full()
-                    .truncate()
-                    .text_size(px(font::SM))
-                    .text_color(rgba(if selected {
-                        self.palette.brand
+                Text::new(label)
+                    .tone(if selected {
+                        TextTone::Brand
                     } else {
-                        self.palette.text_secondary
-                    }))
-                    .font_weight(if selected {
+                        TextTone::Secondary
+                    })
+                    .size(TextSize::Sm)
+                    .weight(if selected {
                         FontWeight::SEMIBOLD
                     } else {
                         FontWeight::NORMAL
                     })
-                    .child(label),
+                    .max_w_full()
+                    .truncate(),
             );
         card.into_any_element()
     }
@@ -983,7 +870,7 @@ impl Shell {
     /// 上传皮肤前选择模型（与 Tauri AlertDialog 一致）。
     pub(crate) fn studio_model_dialog(
         &self,
-        window: &Window,
+        _window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let studio = &self.skin.studio;
@@ -1007,83 +894,56 @@ impl Shell {
         for (variant, label, sub) in options {
             let active = picked.as_deref() == Some(variant);
             choose = choose.child(
-                self.hoverable(
-                    SharedString::from(format!("studio-model-{variant}")),
-                    HoverConfig::new()
-                        .bg(
-                            if active {
-                                self.palette.brand_bg
-                            } else {
-                                self.palette.surface_card
-                            },
-                            self.palette.brand_bg,
-                        )
-                        .border(
-                            if active {
-                                self.palette.brand
-                            } else {
-                                self.palette.border_default
-                            },
-                            self.palette.brand,
-                        )
-                        .radius(radius::MD),
-                    cx,
-                )
-                .flex_1()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap(px(spacing::N3))
-                .px(px(spacing::N10))
-                .py(px(spacing::N8))
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(rgba(if active {
-                    self.palette.brand
-                } else {
-                    self.palette.border_default
-                }))
-                .cursor_pointer()
-                .on_click({
-                    let variant = variant.to_string();
-                    cx.listener(move |this, _, _, cx| {
-                        this.skin.studio.picked_model = Some(variant.clone());
-                        cx.notify();
+                selectable_card(format!("studio-model-{variant}"), active, cx)
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap(px(spacing::N3))
+                    .px(px(spacing::N10))
+                    .py(px(spacing::N8))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .on_click({
+                        let variant = variant.to_string();
+                        cx.listener(move |this, _, _, cx| {
+                            this.skin.studio.picked_model = Some(variant.clone());
+                            cx.notify();
+                        })
                     })
-                })
-                .child(
-                    div()
-                        .text_size(px(font::BASE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(self.palette.text_primary))
-                        .child(label),
-                )
-                .child(
-                    div()
-                        .text_size(px(font::XS))
-                        .text_color(rgba(self.palette.text_tertiary))
-                        .child(sub),
-                ),
+                    .child(
+                        Text::new(label)
+                            .tone(TextTone::Primary)
+                            .size(TextSize::Base)
+                            .weight(FontWeight::SEMIBOLD),
+                    )
+                    .child(Text::new(sub).tone(TextTone::Tertiary).size(TextSize::Xs)),
             );
         }
         let body = div()
             .flex()
             .flex_col()
             .child(
-                div()
-                    .text_size(px(font::BASE))
-                    .line_height(relative(font::LH_RELAXED))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(t!("skin.studio.modelDialogDesc").to_string()),
+                Text::new(t!("skin.studio.modelDialogDesc").to_string())
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Base)
+                    .line_height(font::LH_RELAXED),
             )
             .child(choose)
             .into_any_element();
         let footer = vec![
-            dialog::cancel_button(
+            action_button(
+                self,
+                "studio-model-cancel",
+                None,
                 t!("common.action.cancel").to_string(),
-                &self.palette,
-                cx.listener(|this, _, _, cx| this.studio_close_model_dialog(cx)),
-            ),
+                ButtonTone::Secondary,
+                ButtonSize::Md,
+                false,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.studio_close_model_dialog(cx)))
+            .into_any_element(),
             action_button(
                 self,
                 "studio-model-confirm",
@@ -1097,17 +957,86 @@ impl Shell {
             .on_click(cx.listener(|this, _, _, cx| this.studio_confirm_upload(cx)))
             .into_any_element(),
         ];
-        dialog::overlay(
-            "studio-model",
-            false,
-            DialogSpec {
-                title: t!("skin.studio.modelDialogTitle").to_string().into(),
-                body,
-                footer,
-            },
-            window,
-            &self.palette,
-            cx.listener(|this, _, _, cx| this.studio_close_model_dialog(cx)),
+        let card = Surface::card()
+            .w(px(440.0))
+            .rounded(px(radius::LG))
+            .shadow_lg()
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex_none()
+                    .px(px(spacing::N20))
+                    .pt(px(spacing::N16))
+                    .pb(px(spacing::N14))
+                    .child(
+                        Text::new(t!("skin.studio.modelDialogTitle").to_string())
+                            .tone(TextTone::Brand)
+                            .size(TextSize::Lg)
+                            .weight(FontWeight::BOLD),
+                    ),
+            )
+            .child(Divider::horizontal())
+            .child(
+                div()
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .overflow_hidden()
+                    .px(px(spacing::N20))
+                    .py(px(spacing::N18))
+                    .child(body),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .child(Divider::horizontal())
+                    .child(
+                        div()
+                            .flex()
+                            .justify_end()
+                            .items_center()
+                            .gap(px(spacing::N8))
+                            .px(px(spacing::N20))
+                            .py(px(spacing::N14))
+                            .children(footer),
+                    ),
+            );
+        deferred(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .child(
+                    div()
+                        .size_full()
+                        .occlude()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .bg(rgba(color::OVERLAY_35))
+                        .on_scroll(|_, _, cx| cx.stop_propagation())
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.studio_close_model_dialog(cx);
+                            }),
+                        )
+                        .child(
+                            div()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                    cx.stop_propagation();
+                                })
+                                .child(card),
+                        ),
+                ),
         )
+        .into_any_element()
     }
 }
