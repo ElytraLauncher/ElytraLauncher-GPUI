@@ -11,10 +11,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::controls;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
 use crate::ui::theme::*;
 
 pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement {
@@ -73,7 +71,6 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
     let popover = if expanded {
         let primary = |id: &'static str, icon: IconName, label: String, cx: &mut Context<Shell>| {
             action_button(
-                shell,
                 SharedString::from(id),
                 Some(icon),
                 label,
@@ -86,7 +83,6 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
         let secondary =
             |id: &'static str, icon: IconName, label: String, cx: &mut Context<Shell>| {
                 action_button(
-                    shell,
                     SharedString::from(id),
                     Some(icon),
                     label,

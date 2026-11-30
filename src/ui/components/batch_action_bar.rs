@@ -4,7 +4,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -18,14 +18,14 @@ pub(crate) struct BatchActionBarSpec {
 }
 
 pub(crate) fn batch_action_bar(
-    shell: &Shell,
+    _shell: &Shell,
     spec: BatchActionBarSpec,
     on_toggle_all: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_clear: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &Context<Shell>,
 ) -> AnyElement {
     let button = |id: SharedString, label: String| {
-        button_sized(shell, id, ButtonTone::Secondary, ButtonSize::Md, false, cx).child(label)
+        button_sized(id, ButtonTone::Secondary, ButtonSize::Md, false, cx).child(label)
     };
     let bar = Surface::card()
         .flex()

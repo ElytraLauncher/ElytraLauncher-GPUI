@@ -17,11 +17,11 @@ use rust_i18n::t;
 
 use crate::app::{AuthMode, Nav, Shell};
 use crate::ui::components::activation::on_activate;
-use crate::ui::components::button::{
+use crate::ui::ds::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, button_sized, icon_action,
 };
-use crate::ui::components::tab::tab_with_icon;
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::segmented::tab_with_icon;
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::pages::settings::SettingsTab;
 use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
@@ -165,13 +165,10 @@ impl Shell {
                         Text::new(t!("launch.auth.completeInBrowser").to_string())
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
-                            .line_height(font::LH_TIGHT)
-                            .flex_1()
-                            .min_w(px(0.0)),
+                            .line_height(font::LH_TIGHT),
                     )
                     .child(
                         button_sized(
-                            self,
                             "ms-login-cancel",
                             ButtonTone::Secondary,
                             ButtonSize::Sm,
@@ -212,7 +209,6 @@ impl Shell {
                     )
                     .child(
                         action_button(
-                            self,
                             "ms-login",
                             Some(IconName::ShieldCheck),
                             t!("launch.auth.loginMicrosoft").to_string(),
@@ -267,7 +263,6 @@ impl Shell {
                 )
                 .child(
                     action_button(
-                        self,
                         "ext-login",
                         Some(IconName::Link),
                         t!("launch.auth.loginExternal").to_string(),

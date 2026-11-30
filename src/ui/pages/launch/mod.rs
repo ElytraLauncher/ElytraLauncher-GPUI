@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use crate::app::Shell;
 use crate::app::launch::{LaunchPhase, StepStatus};
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::dialog::{self, DialogSpec};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::theme::*;
 
 mod account;
@@ -374,7 +374,6 @@ impl Shell {
         let mut footer: Vec<AnyElement> = Vec::new();
         footer.push(
             action_button(
-                self,
                 "launch-alert-close",
                 None,
                 t!("common.action.close").to_string(),
@@ -390,7 +389,6 @@ impl Shell {
             let copy = alert.copy.clone();
             footer.push(
                 action_button(
-                    self,
                     "launch-alert-copy",
                     None,
                     t!("common.action.copy").to_string(),
@@ -417,7 +415,6 @@ impl Shell {
             });
             footer.push(
                 action_button(
-                    self,
                     SharedString::from(format!("launch-alert-action-{index}")),
                     None,
                     spec.label.clone(),

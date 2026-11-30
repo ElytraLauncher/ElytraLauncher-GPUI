@@ -7,7 +7,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -107,7 +107,7 @@ pub type ColorClose = Rc<dyn Fn(&mut Shell, &mut Context<Shell>)>;
 
 /// 弹层内容；调用方负责 absolute 定位和开关状态。
 pub fn color_picker_popup(
-    shell: &Shell,
+    _shell: &Shell,
     picker: &Entity<AuxColorPicker>,
     on_apply: ColorApply,
     on_close: ColorClose,
@@ -353,7 +353,6 @@ pub fn color_picker_popup(
                         .child(div().flex_1())
                         .child(
                             button_sized(
-                                shell,
                                 "aux-color-apply",
                                 ButtonTone::Primary,
                                 ButtonSize::Sm,
@@ -367,7 +366,6 @@ pub fn color_picker_popup(
                         )
                         .child(
                             button_sized(
-                                shell,
                                 "aux-color-cancel",
                                 ButtonTone::Secondary,
                                 ButtonSize::Sm,

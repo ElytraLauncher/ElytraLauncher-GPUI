@@ -10,9 +10,9 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card::{SectionCard, section_card};
 use crate::ui::components::controls;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -29,7 +29,6 @@ impl Shell {
                          action: controls::ActionHandler|
          -> AnyElement {
             action_button(
-                self,
                 SharedString::from(format!("slog-{id}")),
                 Some(icon),
                 label,

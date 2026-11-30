@@ -6,16 +6,14 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::card::{SectionLevel, section_heading};
-use crate::ui::components::empty::empty_hint;
 use crate::ui::components::link::text_link;
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::state::empty_hint;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
@@ -29,7 +27,6 @@ impl Shell {
                           cx: &mut Context<Shell>|
          -> AnyElement {
             action_button(
-                self,
                 SharedString::from(format!("online-{id}")),
                 icon,
                 label,

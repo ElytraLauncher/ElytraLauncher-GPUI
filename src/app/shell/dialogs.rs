@@ -87,24 +87,16 @@ impl Shell {
                             this.close_dialog("relay", cx);
                         }),
                     ),
-                    div()
-                        .id("relay-confirm-ok")
-                        .px(px(spacing::N16))
-                        .py(px(6.))
-                        .rounded(px(radius::SM))
-                        .bg(rgba(self.palette.brand))
-                        .cursor_pointer()
-                        .text_size(px(font::SM))
-                        .text_color(rgba(0xFFFFFFFF))
-                        .hover(|style| style.bg(rgba(self.palette.brand_dark)))
-                        .on_click(cx.listener(|this, _, _, cx| {
+                    dialog::confirm_button(
+                        t!("settings.online.relayConfirmOk").to_string(),
+                        &self.palette,
+                        cx.listener(|this, _, _, cx| {
                             this.settings.online.allow_relay = true;
                             this.settings.save();
                             this.persist_online_config();
                             this.close_dialog("relay", cx);
-                        }))
-                        .child(t!("settings.online.relayConfirmOk").to_string())
-                        .into_any_element(),
+                        }),
+                    ),
                 ],
             },
             window,

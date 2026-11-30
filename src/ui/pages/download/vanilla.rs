@@ -1,15 +1,15 @@
 use super::*;
 use crate::ui::components::controls;
-use crate::ui::components::empty::empty_hint;
-use crate::ui::components::expander::{ExpandableCard, expandable_card};
-use crate::ui::components::feedback::{Alert, AlertTone, alert, loading_line};
 use crate::ui::ds::button::Button as DsButton;
+use crate::ui::ds::expander::{ExpandableCard, expandable_card};
+use crate::ui::ds::feedback::loading_line;
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::scroll::ScrollableElement;
+use crate::ui::ds::state::{empty_hint, error_state};
 use crate::ui::ds::surface::{Surface, hover_row, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use crate::ui::format::{fmt_datetime, format_error_text};
+use crate::ui::format::{fmt_datetime, format_error_full};
 use elytra_domain::game::version::model::VersionMeta;
 
 fn is_april_fools(version: &VersionMeta) -> bool {
@@ -57,10 +57,7 @@ impl Shell {
                 .into_any_element();
         }
         if let Some(error) = self.install.vanilla_error.clone() {
-            return alert(
-                self,
-                Alert::banner(AlertTone::Danger, format_error_text(&error)),
-            );
+            return error_state(self, format_error_full(&error));
         }
 
         let latest_release = self
@@ -611,12 +608,7 @@ impl Shell {
             .flex_col()
             .gap(px(spacing::N12))
             .child(header)
-            .children(error.map(|error| {
-                div().rounded(px(radius::SM)).overflow_hidden().child(alert(
-                    self,
-                    Alert::banner(AlertTone::Danger, format_error_text(&error)),
-                ))
-            }))
+            .children(error.map(|error| error_state(self, format_error_full(&error))))
             .children(no_loaders.then(|| {
                 Surface::card()
                     .px(px(spacing::N12))

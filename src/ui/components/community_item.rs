@@ -8,11 +8,11 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::app::model::community::community_project_text;
-use crate::ui::components::badge::{Badge, BadgeTone, badge};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
 use crate::ui::components::loader_badge::loader_badge;
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::surface::hover_row;
+use crate::ui::ds::tag::{Badge, BadgeTone, badge};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::fmt_count;
 use crate::ui::theme::*;

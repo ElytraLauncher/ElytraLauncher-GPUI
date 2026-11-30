@@ -5,7 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::ui::ds::tag::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::ds::tone::Tone;
 
 pub(crate) struct ProjectAvatarSpec {

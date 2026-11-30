@@ -11,7 +11,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::ui::components::empty::{EmptyState, empty_state};
+use crate::ui::ds::state::{EmptyState, empty_state};
 use crate::ui::theme::{color, *};
 
 mod community;

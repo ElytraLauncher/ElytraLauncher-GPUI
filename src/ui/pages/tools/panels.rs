@@ -12,8 +12,8 @@ use crate::tools::motd::{
     escape_server_properties, gradient_motd, parse_motd, strip_codes, visible_length,
 };
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
 use crate::ui::components::card::{SectionCard, section_card};
+use crate::ui::ds::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::surface::{Surface, interactive_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -23,8 +23,8 @@ use crate::ui::theme::*;
 use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;
-use crate::ui::components::empty::{EmptyState, empty_hint, empty_state};
-use crate::ui::components::field::number_input;
+use crate::ui::ds::field::number_input;
+use crate::ui::ds::state::{EmptyState, empty_hint, empty_state};
 
 impl Shell {
     /// 工具详情卡（对齐 Tauri `.tool-card`）：紧凑密度 + 标题/副标题。
@@ -52,7 +52,6 @@ impl Shell {
     ) -> AnyElement {
         let label_for_log = label.clone();
         ui_button(
-            self,
             SharedString::from(format!("tool-btn-{id}")),
             ButtonTone::Secondary,
             false,
@@ -80,7 +79,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         ui_button(
-            self,
             SharedString::from(format!("tool-btn-{id}")),
             ButtonTone::Secondary,
             disabled,
@@ -294,7 +292,6 @@ impl Shell {
             .map(|(code, icon)| {
                 let code = code.to_string();
                 ui_button(
-                    self,
                     SharedString::from(format!("motd-style-{code}")),
                     ButtonTone::Ghost,
                     false,
@@ -309,7 +306,7 @@ impl Shell {
                 .into_any_element()
             })
             .collect();
-        let clear = ui_button(self, "motd-clear", ButtonTone::Secondary, false, cx)
+        let clear = ui_button("motd-clear", ButtonTone::Secondary, false, cx)
             .gap(px(spacing::N6))
             .h(px(size::INPUT_H))
             .px(px(spacing::N14))
@@ -399,7 +396,7 @@ impl Shell {
                     }))
                     .into_any_element()
             };
-        let apply_gradient = ui_button(self, "motd-gradient", ButtonTone::Secondary, false, cx)
+        let apply_gradient = ui_button("motd-gradient", ButtonTone::Secondary, false, cx)
             .gap(px(spacing::N6))
             .h(px(size::INPUT_H))
             .px(px(spacing::N14))
@@ -423,7 +420,6 @@ impl Shell {
             t!("tools.motd.onlineCustom").to_string()
         };
         let set_advertise = ui_button(
-            self,
             "motd-set-advertise",
             ButtonTone::Secondary,
             self.tools.motd_text.trim().is_empty(),

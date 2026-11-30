@@ -10,9 +10,9 @@ use crate::app::Shell;
 use crate::app::maps::seedmap::{FIND_STRUCTURES, LEGEND, SeedFindResult};
 use crate::app::maps::{MapCamera, MapPaintOverlay, TileSource};
 use crate::tools::biomes_data::{biome_label, structure_color};
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
 use crate::ui::components::map_canvas::map_canvas;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::ds::surface::{Surface, hover_row};
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -46,7 +46,6 @@ impl Shell {
             cx,
         );
         let open = action_button(
-            self,
             "seedmap-open",
             None,
             t!("tools.seedmap.view").to_string(),
@@ -190,7 +189,6 @@ impl Shell {
             ))
             .child(
                 action_button(
-                    self,
                     "seedmap-find",
                     Some(IconName::Search),
                     if state.find_busy {
@@ -207,7 +205,6 @@ impl Shell {
             )
             .child(
                 action_button(
-                    self,
                     "seedmap-reset",
                     Some(IconName::RotateCcw),
                     t!("tools.seedmap.reset").to_string(),

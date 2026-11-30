@@ -3,10 +3,10 @@
 
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon::Icon;
+use crate::ui::ds::scroll::{Scrollbar, ScrollbarAxis};
 use crate::ui::ds::surface::{Surface, hover_row};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{Scrollbar, ScrollbarAxis};
 use gpui_kit::*;
 
 use crate::app::Shell;

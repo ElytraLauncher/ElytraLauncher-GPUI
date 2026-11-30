@@ -13,17 +13,15 @@ use crate::tools::give::{
     is_modern, localized, max_version,
 };
 use crate::tools::give_data::{GIVE_ITEMS, VERSION_OPTIONS};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;
-use crate::ui::components::empty::empty_hint;
-use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, copy_button, output_block};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
 use crate::ui::ds::combobox::{Combobox, ComboboxOption};
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::field::{FieldRow, field_row, number_input};
+use crate::ui::ds::state::empty_hint;
 use crate::ui::ds::surface::{Surface, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -462,7 +460,6 @@ impl Shell {
                 cx,
             );
             let add_enchant = action_button(
-                self,
                 "give-enchant-add",
                 Some(IconName::Plus),
                 t!("tools.give.add").to_string(),
@@ -585,7 +582,6 @@ impl Shell {
                 cx,
             );
             let add_attr = action_button(
-                self,
                 "give-attr-add",
                 Some(IconName::Plus),
                 t!("tools.give.add").to_string(),

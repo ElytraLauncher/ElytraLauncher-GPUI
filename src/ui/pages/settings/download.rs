@@ -9,11 +9,11 @@ use crate::app::settings::download as download_settings;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;
-use crate::ui::components::feedback::{AlertTone, status_line};
-use crate::ui::components::field::{FieldRow, FieldRowStyle, field_row};
 use crate::ui::components::link::text_link;
 use crate::ui::ds::button::Button as DsButton;
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::feedback::{AlertTone, status_line};
+use crate::ui::ds::field::{FieldRow, FieldRowStyle, field_row};
 use crate::ui::ds::icon_button::{IconButton, IconButtonTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::format_error_text;

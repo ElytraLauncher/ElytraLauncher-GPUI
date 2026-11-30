@@ -14,15 +14,13 @@ use rust_i18n::t;
 
 use crate::app::model::versions::{VersionEntry, version_icon};
 use crate::app::{Nav, Shell};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::community_file_row::{CommunityFileRowSpec, community_file_row};
-use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::components::feedback::loading_line;
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, NavItemSpec, nav_column, nav_item_spec};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::feedback::loading_line;
+use crate::ui::ds::state::{EmptyState, empty_state};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, fmt_unix};
 use crate::ui::theme::{font, radius, size, spacing};
 
@@ -784,7 +782,6 @@ impl Shell {
             .border_0()
             .child(
                 action_button(
-                    self,
                     "detail-folder",
                     Some(IconName::FolderOpen),
                     t!("launch.action.gameFolder").to_string(),
@@ -803,7 +800,6 @@ impl Shell {
             )
             .child(
                 action_button(
-                    self,
                     "detail-repair",
                     Some(if repairing {
                         IconName::RefreshCw

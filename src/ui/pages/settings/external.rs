@@ -10,17 +10,17 @@ use crate::app::settings::PresetServer;
 use crate::ui::theme::*;
 
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{
+use crate::ui::components::controls;
+use crate::ui::ds::button::{
     ButtonSize, ButtonTone, IconActionTone, action_button, button as ui_button, icon_action,
 };
-use crate::ui::components::controls;
-use crate::ui::components::empty::empty_hint;
-use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::collapsible::Collapsible;
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::state::empty_hint;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::tag::Tag;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tooltip::TooltipExt;
 
 fn site_root(url: &str) -> String {
     let trimmed = url.trim();
@@ -73,7 +73,6 @@ impl Shell {
                    cx: &mut Context<Shell>|
          -> AnyElement {
             action_button(
-                self,
                 SharedString::from(format!("ext-{id}")),
                 None,
                 label,
@@ -92,7 +91,7 @@ impl Shell {
             })
             .into_any_element()
         };
-        let open_site = ui_button(self, "ext-open-site", ButtonTone::Secondary, false, cx)
+        let open_site = ui_button("ext-open-site", ButtonTone::Secondary, false, cx)
             .tip(t!("settings.external.openSite"))
             .gap(px(0.))
             .h(px(size::INPUT_H))
@@ -424,7 +423,6 @@ impl Shell {
             div().into_any_element()
         };
         let add_button = action_button(
-            self,
             "preset-add",
             Some(IconName::Plus),
             t!("settings.external.add").to_string(),

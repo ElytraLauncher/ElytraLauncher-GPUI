@@ -16,19 +16,17 @@ use crate::app::model::community::{
     CommunityDetailState, display_loaders, game_filter_options, loader_filter_options,
     shown_game_versions,
 };
-use crate::ui::components::badge::{Badge, BadgeTone, badge};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, button_sized, icon_action,
-};
 use crate::ui::components::controls;
-use crate::ui::components::feedback::{Alert, AlertTone, alert};
 use crate::ui::components::loader_badge::{loader_badge, loader_label};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, button_sized, icon_action};
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::feedback::{Alert, AlertTone, alert};
 use crate::ui::ds::state::StateView;
 use crate::ui::ds::surface::{Surface, selectable_card};
+use crate::ui::ds::tag::{Badge, BadgeTone, badge};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::format::{fmt_datetime, fmt_size};
 use crate::ui::pages::download::DownloadTab;
 use crate::ui::theme::*;
@@ -72,7 +70,6 @@ pub(super) fn card(
         t!("download.detail.downloadTooltip").to_string()
     };
     let mut download = button_sized(
-        shell,
         "cd-download-selected",
         ButtonTone::Primary,
         ButtonSize::Sm,

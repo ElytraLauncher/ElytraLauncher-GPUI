@@ -1,7 +1,6 @@
 //! 状态反馈：错误/警告横幅、内联状态行和加载行。
 
 use crate::ui::ds::divider::Divider;
-use crate::ui::ds::spinner::Spinner;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use gpui_kit::*;
@@ -96,18 +95,4 @@ pub(crate) fn status_line(
     element.into_any_element()
 }
 
-pub(crate) fn loading_line(_shell: &Shell, message: String) -> AnyElement {
-    div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(spacing::N8))
-        .py(px(spacing::N32))
-        .child(Spinner::new())
-        .child(
-            Text::new(message)
-                .size(TextSize::Sm)
-                .tone(TextTone::Tertiary),
-        )
-        .into_any_element()
-}
+pub(crate) use crate::ui::ds::state::loading_line;

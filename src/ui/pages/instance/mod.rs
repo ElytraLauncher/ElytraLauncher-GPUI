@@ -12,17 +12,15 @@ use rust_i18n::t;
 use crate::app::model::versions::{VersionEntry, loader_title};
 use crate::app::settings::{DEFAULT_DIR_SENTINEL, GameDir};
 use crate::app::{Nav, PopupId, Shell};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::controls;
-use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::components::expander::{ExpandableCard, expandable_card};
 use crate::ui::components::game_dir_row::{GameDirRowSpec, game_dir_row};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::nav::{NavColumn, nav_column};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::expander::{ExpandableCard, expandable_card};
 use crate::ui::ds::menu::MenuItem;
+use crate::ui::ds::state::{EmptyState, empty_state};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::format::format_error_text;
 use crate::ui::theme::*;
 
@@ -268,7 +266,6 @@ impl Shell {
                     )
                     .child(
                         action_button(
-                            self,
                             "instance-empty-download",
                             Some(IconName::Download),
                             t!("launch.action.downloadGame").to_string(),

@@ -11,17 +11,15 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::app::settings::appearance::{ThemeField, hex_color};
 use crate::platform::tray;
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, button_sized, icon_action,
-};
 use crate::ui::components::color_picker::{ColorApply, ColorClose, color_picker_popup};
 use crate::ui::components::controls;
 use crate::ui::components::dialog;
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, button_sized, icon_action};
 use crate::ui::ds::segmented::{Segmented, SegmentedItem};
 use crate::ui::ds::surface::{Surface, color_swatch, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::theme_preview::{ThemeTileSpec, theme_editor_preview, theme_tile};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 use super::theme_copy;
@@ -165,15 +163,15 @@ impl Shell {
             .into_any_element();
         let mode_items = vec![
             SegmentedItem {
-                label: t!("settings.appearance.modeLight").to_string().into(),
+                label: t!("settings.appearance.modeLight").to_string(),
                 active: self.theme_mode == ThemeMode::Light,
             },
             SegmentedItem {
-                label: t!("settings.appearance.modeDark").to_string().into(),
+                label: t!("settings.appearance.modeDark").to_string(),
                 active: self.theme_mode == ThemeMode::Dark,
             },
             SegmentedItem {
-                label: t!("settings.appearance.modeSystem").to_string().into(),
+                label: t!("settings.appearance.modeSystem").to_string(),
                 active: self.theme_mode == ThemeMode::System,
             },
         ];
@@ -298,11 +296,11 @@ impl Shell {
         let current_hex = hex_color(current);
         let mode_items = vec![
             SegmentedItem {
-                label: t!("settings.appearance.editor.light").to_string().into(),
+                label: t!("settings.appearance.editor.light").to_string(),
                 active: editor.mode == ThemeMode::Light,
             },
             SegmentedItem {
-                label: t!("settings.appearance.editor.dark").to_string().into(),
+                label: t!("settings.appearance.editor.dark").to_string(),
                 active: editor.mode == ThemeMode::Dark,
             },
         ];
@@ -478,7 +476,6 @@ impl Shell {
             )
             .child(
                 button_sized(
-                    self,
                     "theme-editor-save",
                     ButtonTone::Primary,
                     ButtonSize::Md,

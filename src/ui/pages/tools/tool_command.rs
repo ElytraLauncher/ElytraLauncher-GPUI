@@ -9,10 +9,10 @@ use crate::tools::command::{self, COMMANDS, CommandDef, CommandField, FieldKind,
 use crate::tools::give::{enchant_name, localized};
 use crate::tools::give_data::{ENCHANTMENTS, GIVE_ITEMS};
 use crate::ui::components::controls;
-use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
-use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::ds::combobox::{Combobox, ComboboxOption};
+use crate::ui::ds::field::{FieldRow, field_row, number_input};
+use crate::ui::ds::segmented::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 

@@ -11,12 +11,10 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::app::model::versions::VersionEntry;
-use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::controls;
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::tag::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::theme::*;
 
 use elytra_domain::launcher::auto_tasks::model::{
@@ -32,7 +30,6 @@ impl Shell {
         let version_id = version.id.clone();
         let save_id = version.id.clone();
         let save = action_button(
-            self,
             "instance-auto-save",
             None,
             t!("settings.autoTasks.save").to_string(),
@@ -140,7 +137,6 @@ impl Shell {
                 }
                 let run_id = version_id.clone();
                 let run = action_button(
-                    self,
                     SharedString::from(format!("auto-run-global-{phase}")),
                     Some(IconName::Play),
                     t!("settings.autoTasks.runNow").to_string(),
@@ -223,7 +219,6 @@ impl Shell {
             ] {
                 add_buttons = add_buttons.child(
                     action_button(
-                        self,
                         SharedString::from(format!("auto-add-{phase}-{kind}")),
                         Some(IconName::Plus),
                         t!(key).to_string(),
@@ -240,7 +235,6 @@ impl Shell {
             rows.push(add_buttons.into_any_element());
             let run_id = version_id.clone();
             let run = action_button(
-                self,
                 SharedString::from(format!("auto-run-{phase}")),
                 Some(IconName::Play),
                 t!("settings.autoTasks.runNow").to_string(),
@@ -428,7 +422,6 @@ impl Shell {
                 BackupScope::Selected { worlds } => worlds.clone(),
             };
             let all = action_button(
-                self,
                 SharedString::from(format!("auto-backup-all-{phase}-{index}")),
                 None,
                 t!("settings.autoTasks.scopeAll").to_string(),
@@ -446,7 +439,6 @@ impl Shell {
             }));
             let worlds = self.instance_auto_worlds.clone();
             let pick = action_button(
-                self,
                 SharedString::from(format!("auto-backup-selected-{phase}-{index}")),
                 None,
                 t!("settings.autoTasks.scopeSelected").to_string(),

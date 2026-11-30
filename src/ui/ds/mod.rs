@@ -5,6 +5,8 @@ pub(crate) mod choice;
 pub(crate) mod collapsible;
 pub(crate) mod combobox;
 pub(crate) mod divider;
+pub(crate) mod expander;
+pub(crate) mod feedback;
 pub(crate) mod field;
 pub(crate) mod hover;
 pub(crate) mod icon;

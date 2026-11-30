@@ -9,15 +9,13 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::app::settings::{AutoTaskAction, BackupScope};
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::card::{SectionCard, SectionLevel, section_card, section_heading};
-use crate::ui::components::empty::empty_hint;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
 use crate::ui::ds::choice::{MarkerStyle, marker};
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::menu::{Menu, MenuItem};
+use crate::ui::ds::state::empty_hint;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -551,7 +549,6 @@ impl Shell {
         let pre_failure = self.settings.auto_tasks.pre_on_failure.clone();
         let abort_checked = pre_failure != "continue";
         let save_button = action_button(
-            self,
             "auto-save",
             None,
             t!("settings.autoTasks.save").to_string(),

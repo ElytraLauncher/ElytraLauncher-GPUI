@@ -12,11 +12,9 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::controls;
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 pub(crate) type ArgAddHandler = Rc<dyn Fn(&mut Shell, &mut Window, &mut Context<Shell>)>;
@@ -49,7 +47,6 @@ pub(crate) fn args_editor(
         on_remove,
     } = spec;
     let add = action_button(
-        shell,
         add_id,
         Some(IconName::Plus),
         t!("settings.jdk.addArg").to_string(),

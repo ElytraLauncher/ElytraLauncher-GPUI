@@ -10,17 +10,17 @@ use std::rc::Rc;
 
 use crate::app::Shell;
 use crate::app::community_detail::format_community_error;
-use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
-use crate::ui::components::feedback::loading_line;
 use crate::ui::components::loader_badge::loader_badge;
-use crate::ui::components::select::{SelectOption, drop_select};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::choice::{MarkerStyle, marker};
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::feedback::loading_line;
+use crate::ui::ds::select::{SelectOption, drop_select};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::tag::{Tag, TagTone};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 const RENDER_CAP: usize = 200;
@@ -308,7 +308,6 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
     }
 
     let cancel = button_sized(
-        shell,
         "cd-dialog-cancel",
         ButtonTone::Secondary,
         ButtonSize::Sm,
@@ -320,7 +319,6 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
     }))
     .child(t!("download.detail.modDepsCancel").to_string());
     let main_only = button_sized(
-        shell,
         "cd-dialog-main-only",
         ButtonTone::Secondary,
         ButtonSize::Sm,
@@ -332,7 +330,6 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
     }))
     .child(t!("download.detail.modDepsMainOnly").to_string());
     let download = button_sized(
-        shell,
         "cd-dialog-download",
         ButtonTone::Primary,
         ButtonSize::Sm,

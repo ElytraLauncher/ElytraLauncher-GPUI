@@ -17,15 +17,13 @@ use crate::app::Shell;
 use crate::app::model::resources::ResourceItem;
 use crate::app::model::versions::{VersionEntry, version_icon};
 use crate::ui::components::batch_action_bar::{BatchActionBarSpec, batch_action_bar};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::community_file_row::{CommunityFileRowSpec, community_file_row};
 use crate::ui::components::controls;
-use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::list_row::{ResourceRow, resource_row};
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::state::{EmptyState, empty_state};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, fmt_unix};
 use crate::ui::theme::*;
 
@@ -76,7 +74,7 @@ fn head_card(icon: IconName, title: String, actions: Option<AnyElement>, cx: &Ap
 }
 
 fn setup_action(
-    shell: &Shell,
+    _shell: &Shell,
     id: &'static str,
     icon: IconName,
     label: String,
@@ -84,7 +82,6 @@ fn setup_action(
     cx: &mut Context<Shell>,
 ) -> HoverRoot {
     action_button(
-        shell,
         id,
         Some(icon),
         label,

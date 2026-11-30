@@ -3,7 +3,7 @@
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::components::badge::{Badge, BadgeStyle, BadgeTone, badge};
+use crate::ui::ds::tag::{Badge, BadgeStyle, BadgeTone, badge};
 use crate::ui::theme::ThemeMode;
 
 pub(crate) fn loader_color(name: &str, dark: bool) -> u32 {

@@ -2,19 +2,18 @@
 
 use std::rc::Rc;
 
+use crate::ui::ds::choice::{MarkerStyle, marker};
 use crate::ui::ds::hover::HoverRoot;
-use crate::ui::ds::icon::Icon;
 use crate::ui::ds::slider::{Slider, SliderState};
-use crate::ui::ds::surface::{Surface, hover_row};
+use crate::ui::ds::surface::hover_row;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::ui::components::select::{PickHandler, SelectOption, drop_select};
+use crate::ui::ds::select::{PickHandler, SelectOption, drop_select};
 use crate::ui::theme::*;
 
-pub(crate) use crate::ui::components::input::{
+pub(crate) use crate::ui::ds::input::{
     text_area, text_field, text_field_clear, text_field_masked, text_field_sized,
 };
 
@@ -62,27 +61,7 @@ pub(crate) fn check_toggle(
     label: String,
     cx: &mut Context<Shell>,
 ) -> HoverRoot {
-    let mark = if checked {
-        Surface::brand()
-            .size(px(size::ICON_MD))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(radius::XS))
-            .child(
-                Icon::new(IconName::Check)
-                    .size(px(size::ICON_XS))
-                    .tone(TextTone::Brand),
-            )
-            .into_any_element()
-    } else {
-        Surface::outline()
-            .size(px(size::ICON_MD))
-            .flex_none()
-            .rounded(px(radius::XS))
-            .into_any_element()
-    };
+    let mark = marker(checked, size::ICON_MD, MarkerStyle::Check, cx);
     hover_row(id, cx)
         .flex()
         .items_center()

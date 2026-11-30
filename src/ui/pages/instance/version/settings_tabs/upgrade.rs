@@ -13,10 +13,10 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::app::model::versions::{VersionEntry, loader_title};
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
-use crate::ui::components::field::{FieldRow, field_row};
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::ds::field::{FieldRow, field_row};
 use crate::ui::pages::instance::{loader_icon_path, version_icon_source};
 use crate::ui::theme::*;
 
@@ -83,7 +83,6 @@ impl Shell {
             let commit_id = version.id.clone();
             let rollback_id = version.id.clone();
             let commit = action_button(
-                self,
                 "upgrade-commit",
                 None,
                 t!("settings.version.setup.upgrade.complete").to_string(),
@@ -96,7 +95,6 @@ impl Shell {
                 this.commit_pending_upgrade(&commit_id, cx);
             }));
             let rollback = action_button(
-                self,
                 "upgrade-rollback",
                 Some(IconName::RefreshCw),
                 t!("settings.version.setup.upgrade.rollback").to_string(),
@@ -400,7 +398,6 @@ impl Shell {
         let need_check = info.mod_count > 0 && report.is_none();
         let start_id = version.id.clone();
         let start = action_button(
-            self,
             "upgrade-start",
             Some(IconName::ArrowUp),
             if self.instance_upgrade_running {
@@ -493,7 +490,6 @@ impl Shell {
 
         let check_id = version.id.clone();
         let check = action_button(
-            self,
             "upgrade-check",
             Some(if report.is_some() {
                 IconName::Check

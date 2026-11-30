@@ -1,12 +1,12 @@
 use crate::app::settings::update::UpdateState;
 use crate::app::{Nav, Shell};
 use crate::ui::components::nav::nav_alert_dot;
-use crate::ui::components::tooltip::TooltipExt;
 use crate::ui::ds::hover::{self, HoverRoot, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::*;

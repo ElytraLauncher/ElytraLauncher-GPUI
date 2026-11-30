@@ -18,13 +18,11 @@ use std::sync::Arc;
 
 use crate::app::skin::studio::{StudioCape, StudioPhase, StudioSelection};
 use crate::app::{AuthMode, Shell};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
-use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::components::feedback::loading_line;
-use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::feedback::loading_line;
+use crate::ui::ds::segmented::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
+use crate::ui::ds::state::{EmptyState, empty_state};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::skin::avatar::head_from_base64;
 use crate::ui::theme::*;
 
@@ -172,7 +170,6 @@ impl Shell {
             };
             let can_apply = studio.can_apply();
             let mut apply = action_button(
-                self,
                 "studio-apply",
                 Some(IconName::Check),
                 label,
@@ -928,7 +925,6 @@ impl Shell {
             .into_any_element();
         let footer = vec![
             action_button(
-                self,
                 "studio-model-cancel",
                 None,
                 t!("common.action.cancel").to_string(),
@@ -940,7 +936,6 @@ impl Shell {
             .on_click(cx.listener(|this, _, _, cx| this.studio_close_model_dialog(cx)))
             .into_any_element(),
             action_button(
-                self,
                 "studio-model-confirm",
                 None,
                 t!("common.action.confirm").to_string(),

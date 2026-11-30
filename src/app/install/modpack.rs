@@ -18,8 +18,8 @@ use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::scan_versions;
 use crate::app::settings::download;
 use crate::app::{Shell, TaskTarget};
-use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::dialog;
+use crate::ui::ds::button::{ButtonTone, button as ui_button};
 use crate::ui::format::format_error_text;
 use crate::ui::theme::*;
 
@@ -421,7 +421,7 @@ impl Shell {
                     this.cancel_modpack_choice(cx);
                 }),
             ),
-            ui_button(self, "modpack-choice-new", ButtonTone::Secondary, false, cx)
+            ui_button("modpack-choice-new", ButtonTone::Secondary, false, cx)
                 .child(t!("download.modpackChoice.new").to_string())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.resolve_modpack_choice(false, cx);

@@ -13,18 +13,16 @@ use crate::tools::nbt::{
     villager_profession_name, villager_type_name,
 };
 use crate::tools::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES};
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::controls;
-use crate::ui::components::empty::empty_hint;
-use crate::ui::components::field::{FieldRow, field_row, number_input};
 use crate::ui::components::output::{OutputBlock, output_block};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
 use crate::ui::ds::combobox::{Combobox, ComboboxOption};
 use crate::ui::ds::divider::Divider;
+use crate::ui::ds::field::{FieldRow, field_row, number_input};
+use crate::ui::ds::state::empty_hint;
 use crate::ui::ds::surface::page_container;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 impl Shell {
@@ -388,7 +386,6 @@ impl Shell {
                     })
                     .collect();
                 let add_trade = action_button(
-                    self,
                     "entity-trade-add",
                     Some(IconName::Plus),
                     t!("tools.entity.addTrade").to_string(),

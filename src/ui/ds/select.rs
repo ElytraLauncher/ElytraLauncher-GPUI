@@ -7,6 +7,7 @@ use gpui_kit::base::{ElementExt as _, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::app::Shell;
 use crate::ui::ds::hover::{self, HoverStyle};
 use crate::ui::ds::icon::Icon;
 use crate::ui::ds::popover::Popover as AnimatedPopover;
@@ -394,4 +395,28 @@ impl RenderOnce for Select {
             .on_open_change(motion_handler)
             .content(content)
     }
+}
+
+/// 下拉选项回调（索引、Shell、上下文）。
+pub(crate) type PickHandler = Rc<dyn Fn(usize, &mut Shell, &mut Context<Shell>)>;
+
+/// 通用下拉：保留旧调用入口，内部仍由本模块的 `Select` 渲染。
+pub(crate) fn drop_select(
+    _shell: &Shell,
+    id: impl Into<SharedString>,
+    current: String,
+    options: Vec<SelectOption>,
+    on_pick: PickHandler,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    let id: SharedString = id.into();
+    let selected = options.iter().position(|option| option.label == current);
+    let shell = cx.entity();
+
+    Select::new(id, options, selected)
+        .placeholder(current)
+        .on_select(move |index, _window, cx| {
+            shell.update(cx, |shell, cx| on_pick(index, shell, cx));
+        })
+        .into_any_element()
 }

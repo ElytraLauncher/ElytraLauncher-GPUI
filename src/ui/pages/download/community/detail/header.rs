@@ -6,8 +6,8 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::app::model::community::{CommunityDetailState, community_project_text};
-use crate::ui::components::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::surface::Surface;
@@ -166,8 +166,8 @@ pub(super) fn card(
         .into_any_element()
 }
 
-fn detail_action_button(shell: &Shell, id: &'static str, cx: &Context<Shell>) -> HoverRoot {
-    button_sized(shell, id, ButtonTone::Secondary, ButtonSize::Md, false, cx)
+fn detail_action_button(_shell: &Shell, id: &'static str, cx: &Context<Shell>) -> HoverRoot {
+    button_sized(id, ButtonTone::Secondary, ButtonSize::Md, false, cx)
         .flex_1()
         .h(px(34.))
         .rounded(px(radius::MD))

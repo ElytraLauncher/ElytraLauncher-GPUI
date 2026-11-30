@@ -15,12 +15,10 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::app::maps::{MapPaintOverlay, TileSource};
 use crate::tools::biomes_data::biome_label;
-use crate::ui::components::button::{
-    ButtonSize, ButtonTone, IconActionTone, action_button, icon_action,
-};
 use crate::ui::components::controls;
 use crate::ui::components::map_canvas::map_canvas;
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 use super::panels::{map_empty, map_zoom_controls};
@@ -734,7 +732,6 @@ impl Shell {
         }
         body = body.child(
             action_button(
-                self,
                 "world-find",
                 Some(IconName::Search),
                 if state.find_busy {

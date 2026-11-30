@@ -5,16 +5,16 @@ use super::tags::{
 };
 use super::*;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::community_item::community_item;
 use crate::ui::components::controls;
-use crate::ui::components::empty::{EmptyState, empty_state};
-use crate::ui::components::feedback::{Alert, AlertTone, alert};
-use crate::ui::components::field::{FieldRow, field_row};
-use crate::ui::ds::state::StateView;
+use crate::ui::ds::button::{ButtonTone, button as ui_button};
+use crate::ui::ds::feedback::{Alert, AlertTone, alert};
+use crate::ui::ds::field::{FieldRow, field_row};
+use crate::ui::ds::state::{EmptyState, empty_state};
+use crate::ui::ds::state::{StateView, error_state};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use crate::ui::format::format_error_text;
+use crate::ui::format::{format_error_full, format_error_text};
 
 fn tag_supports(tag: &str, source: &str) -> bool {
     if tag.is_empty() || source == "all" {
@@ -246,7 +246,7 @@ pub(crate) fn page(
         cx,
     );
 
-    let search_button = ui_button(shell, "cs-search", ButtonTone::Primary, state.searching, cx)
+    let search_button = ui_button("cs-search", ButtonTone::Primary, state.searching, cx)
         .h(px(size::CONTROL_H))
         .min_w(px(88.))
         .px(px(spacing::N16))
@@ -267,7 +267,7 @@ pub(crate) fn page(
         } else {
             t!("download.search.submit").to_string()
         });
-    let reset_button = ui_button(shell, "cs-reset", ButtonTone::Secondary, false, cx)
+    let reset_button = ui_button("cs-reset", ButtonTone::Secondary, false, cx)
         .h(px(size::CONTROL_H))
         .min_w(px(88.))
         .px(px(spacing::N16))
@@ -278,7 +278,7 @@ pub(crate) fn page(
         })
         .child(t!("download.search.reset").to_string());
     let import_button = (tab == DownloadTab::Modpack).then(|| {
-        ui_button(shell, "cs-import-local", ButtonTone::Secondary, false, cx)
+        ui_button("cs-import-local", ButtonTone::Secondary, false, cx)
             .h(px(size::CONTROL_H))
             .min_w(px(88.))
             .px(px(spacing::N16))
@@ -408,10 +408,7 @@ pub(crate) fn page(
         );
 
     let result_body: AnyElement = if let Some(error) = &state.error {
-        alert(
-            shell,
-            Alert::banner(AlertTone::Danger, format_error_text(error)),
-        )
+        error_state(shell, format_error_full(error))
     } else if state.searching {
         StateView::loading(t!("download.search.searchingHint", category = tab.label()).to_string())
             .into_any_element()
@@ -566,7 +563,7 @@ fn pager_controls(page: u32, total_pages: u32, aggregate: bool, has_more: bool) 
 }
 
 fn pager(
-    shell: &Shell,
+    _shell: &Shell,
     tab: DownloadTab,
     page: u32,
     total_pages: u32,
@@ -583,7 +580,7 @@ fn pager(
     } else {
         format!("{page} / {total_pages}")
     };
-    let mut prev = ui_button(shell, "cs-prev", ButtonTone::Secondary, prev_disabled, cx)
+    let mut prev = ui_button("cs-prev", ButtonTone::Secondary, prev_disabled, cx)
         .h(px(size::BUTTON_H_SM))
         .child(t!("download.search.prev").to_string());
     if !prev_disabled {
@@ -597,7 +594,7 @@ fn pager(
             this.search_community_category(tab, cx);
         });
     }
-    let mut next = ui_button(shell, "cs-next", ButtonTone::Secondary, next_disabled, cx)
+    let mut next = ui_button("cs-next", ButtonTone::Secondary, next_disabled, cx)
         .h(px(size::BUTTON_H_SM))
         .child(t!("download.search.next").to_string());
     if !next_disabled {

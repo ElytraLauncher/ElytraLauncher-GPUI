@@ -9,9 +9,9 @@ use crate::app::model::versions::VersionEntry;
 use crate::app::{Shell, auto_memory_range, memory_info};
 use crate::tools::minecraft_languages_data::{MINECRAFT_LANGUAGES, minecraft_language_label};
 use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::controls;
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::ds::progress::{ProgressSegment, ProgressTone, StackedProgress};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -31,7 +31,6 @@ impl Shell {
         } else {
             let reset_id = version.id.clone();
             let reset = action_button(
-                self,
                 "instance-launch-reset",
                 Some(IconName::RefreshCw),
                 t!("settings.version.setup.launch.reset").to_string(),
@@ -55,7 +54,6 @@ impl Shell {
         let mut page = super::page_container();
         if follow {
             let customize = action_button(
-                self,
                 "instance-launch-customize",
                 None,
                 t!("settings.version.setup.launch.customize").to_string(),
@@ -455,7 +453,6 @@ impl Shell {
                     .child(div().w(px(320.)).child(java_select))
                     .child(
                         action_button(
-                            self,
                             "instance-launch-java-refresh",
                             Some(IconName::RefreshCw),
                             t!("settings.jdk.refresh").to_string(),

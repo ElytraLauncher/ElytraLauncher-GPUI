@@ -12,11 +12,11 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{InstallTaskState, Shell};
-use crate::ui::components::badge::BadgeTone;
-use crate::ui::components::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
-use crate::ui::components::empty::{EmptyState, empty_state};
 use crate::ui::components::task_steps::task_steps;
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonTone, IconActionTone, button as ui_button, icon_action};
+use crate::ui::ds::state::{EmptyState, empty_state};
+use crate::ui::ds::tag::BadgeTone;
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, format_error_text};
 use crate::ui::theme::*;
 
@@ -85,6 +85,7 @@ impl Shell {
             BadgeTone::Brand => TagTone::Brand,
             BadgeTone::Success => TagTone::Success,
             BadgeTone::Danger => TagTone::Danger,
+            BadgeTone::Warning => TagTone::Warning,
             BadgeTone::Neutral | BadgeTone::Color(_) => TagTone::Neutral,
         };
         Tag::tone(label, tone).into_any_element()
@@ -241,7 +242,6 @@ impl Shell {
                 .collect::<Vec<_>>()
                 .join(" / ");
             let resume = ui_button(
-                self,
                 "task-resume-interrupted",
                 ButtonTone::Primary,
                 self.interrupted_loading,
@@ -253,7 +253,6 @@ impl Shell {
             }))
             .child(t!("tasks.recovery.resumeAll").to_string());
             let dismiss = ui_button(
-                self,
                 "task-dismiss-interrupted",
                 ButtonTone::Secondary,
                 self.interrupted_loading,
@@ -493,7 +492,6 @@ impl Shell {
                 }
                 if let Some(waiting) = waiting {
                     let retry = ui_button(
-                        self,
                         SharedString::from(format!("task-retry-{index}")),
                         ButtonTone::Primary,
                         false,
@@ -505,7 +503,6 @@ impl Shell {
                     }))
                     .child(t!("tasks.waiting.retry").to_string());
                     let skip = ui_button(
-                        self,
                         SharedString::from(format!("task-skip-{index}")),
                         ButtonTone::Secondary,
                         false,
@@ -517,7 +514,6 @@ impl Shell {
                     }))
                     .child(t!("tasks.waiting.skip").to_string());
                     let cancel = ui_button(
-                        self,
                         SharedString::from(format!("task-waiting-cancel-{index}")),
                         ButtonTone::Secondary,
                         false,

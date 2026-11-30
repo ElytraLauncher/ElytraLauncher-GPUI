@@ -8,10 +8,10 @@ use rust_i18n::t;
 use crate::app::Shell;
 use crate::app::settings::update::UpdateState;
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::components::card;
 use crate::ui::components::controls;
 use crate::ui::components::link::text_link;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
 use crate::ui::ds::surface::{Surface, interactive_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
@@ -127,7 +127,6 @@ impl Shell {
                             .gap(px(spacing::N6))
                             .child(
                                 action_button(
-                                    self,
                                     "ab-quick-repo",
                                     None,
                                     t!("settings.about.repo").to_string(),
@@ -146,7 +145,6 @@ impl Shell {
                             )
                             .child(
                                 action_button(
-                                    self,
                                     "ab-quick-issues",
                                     None,
                                     t!("settings.about.issues").to_string(),
@@ -165,7 +163,6 @@ impl Shell {
                             )
                             .child(
                                 action_button(
-                                    self,
                                     "ab-quick-copy",
                                     Some(IconName::Copy),
                                     t!("settings.about.copyVersion").to_string(),

@@ -9,15 +9,15 @@ use rust_i18n::t;
 
 use crate::app::{PaintPickerPart, PopupId, Shell, SkinEditMode, SkinTool};
 use crate::ui::components::activation::ActivateExt;
-use crate::ui::components::button::{ButtonTone, button as ui_button};
 use crate::ui::components::controls;
-use crate::ui::components::tab::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
-use crate::ui::components::tooltip::TooltipExt;
+use crate::ui::ds::button::{ButtonTone, button as ui_button};
 use crate::ui::ds::divider::Divider;
 use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon_button::IconButton;
+use crate::ui::ds::segmented::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
 use crate::ui::ds::surface::{Surface, color_swatch};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 /// 部位标注（对齐 Tauri EDITOR_REGIONS：x/y/w/h 为 64 皮肤像素坐标）。
@@ -114,7 +114,6 @@ impl Shell {
             SkinTool::Hand => "tools.skinpainter.hand",
         };
         ui_button(
-            self,
             SharedString::from(format!("paint-tool-{id}")),
             if active {
                 ButtonTone::Primary
@@ -207,7 +206,7 @@ impl Shell {
             },
             cx,
         );
-        let import = ui_button(self, "paint-import", ButtonTone::Secondary, false, cx)
+        let import = ui_button("paint-import", ButtonTone::Secondary, false, cx)
             .gap(px(spacing::N6))
             .h(px(size::INPUT_H))
             .px(px(spacing::N14))
@@ -215,7 +214,7 @@ impl Shell {
             .activate(cx, |this, _, cx| this.import_skin_editor(cx))
             .child(Icon::new(IconName::Upload).size(px(size::ICON_SM)))
             .child(t!("tools.skinpainter.import").to_string());
-        let export = ui_button(self, "paint-export", ButtonTone::Primary, false, cx)
+        let export = ui_button("paint-export", ButtonTone::Primary, false, cx)
             .gap(px(spacing::N6))
             .h(px(size::INPUT_H))
             .px(px(spacing::N14))
@@ -1014,7 +1013,6 @@ impl Shell {
                     cx: &Context<Shell>|
          -> HoverRoot {
             ui_button(
-                self,
                 SharedString::from(format!("paint-flat-{id}")),
                 ButtonTone::Ghost,
                 false,
