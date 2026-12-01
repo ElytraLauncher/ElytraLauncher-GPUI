@@ -24,6 +24,7 @@ mod jdk;
 mod launch;
 mod log;
 mod online;
+mod update_dialog;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettingsTab {
     Launch,
@@ -149,7 +150,10 @@ impl Shell {
                     tab.label(),
                     active,
                 );
-                if tab == SettingsTab::About && self.update_state == UpdateState::Available {
+                if tab == SettingsTab::About
+                    && self.settings.update_notifications
+                    && self.update_state == UpdateState::Available
+                {
                     spec = spec.dot();
                 }
                 let element = nav_item_spec(self, spec, cx);

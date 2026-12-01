@@ -39,5 +39,6 @@ impl Shell {
         self.load_vanilla_list(cx);
         self.install_seedmap_consumers(cx);
         self.install_worldmap_consumers(cx);
+        self.check_launcher_update(cx);
     }
 }

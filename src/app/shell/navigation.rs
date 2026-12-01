@@ -42,6 +42,10 @@ impl Shell {
             self.close_community_download(cx);
             return;
         }
+        if self.update_download.open {
+            self.close_update_download_dialog(cx);
+            return;
+        }
         if self.skin.studio.model_dialog_open {
             self.skin.studio.model_dialog_open = false;
             cx.notify();

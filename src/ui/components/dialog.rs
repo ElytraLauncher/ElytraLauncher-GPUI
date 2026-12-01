@@ -21,6 +21,19 @@ pub(crate) fn overlay(
     id: &'static str,
     closing: bool,
     spec: DialogSpec,
+    window: &Window,
+    palette: &Palette,
+    dismiss: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    overlay_w(id, closing, spec, px(440.), window, palette, dismiss)
+}
+
+/// 同 [`overlay`]，宽度由调用方指定（文件清单等宽内容使用）。
+pub(crate) fn overlay_w(
+    id: &'static str,
+    closing: bool,
+    spec: DialogSpec,
+    width: Pixels,
     _window: &Window,
     _palette: &Palette,
     dismiss: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
@@ -35,7 +48,7 @@ pub(crate) fn overlay(
         if top { line.top_0() } else { line.bottom_0() }
     };
     let card = div()
-        .w(px(440.))
+        .w(width)
         .rounded(px(radius::LG))
         .shadow_lg()
         .overflow_hidden()

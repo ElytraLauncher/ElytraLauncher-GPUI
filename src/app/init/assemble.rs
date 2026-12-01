@@ -235,6 +235,8 @@ impl InitData {
             online_checking: false,
             update_state: UpdateState::Idle,
             update_info: None,
+            update_error: None,
+            update_download: Default::default(),
             versions,
             selected,
             sys_log: Vec::new(),

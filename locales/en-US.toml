@@ -30,6 +30,7 @@ refresh = "Refresh"
 add = "Add"
 open = "Open"
 cancelTask = "Cancel task"
+retry = "Retry"
 
 [common.tooltip]
 minimize = "Minimize"
@@ -935,6 +936,57 @@ networking = "Networking"
 loaders = "ModLoader"
 runtime = "Game data & runtime"
 
+[settings.about.updateDialog]
+title = "Download update %{version}"
+currentVersion = "Current version %{version}"
+loadFailed = "Could not load the update file list"
+noAssets = "This release has no downloadable files"
+showAll = "Show all platforms"
+currentPlatform = "Current platform"
+recommended = "Recommended"
+downloadDir = "Save to"
+changeDir = "Change"
+resetDir = "Reset to default"
+defaultDir = "Default directory"
+start = "Start download"
+queued = "Queued"
+downloading = "Downloading"
+paused = "Paused"
+done = "Download complete"
+failed = "Download failed"
+openFolder = "Open containing folder"
+pause = "Pause"
+resume = "Resume"
+cancel = "Cancel download"
+openRelease = "Open in browser"
+eta = "%{eta} remaining"
+manualHint = "Run the installer manually after downloading; closing this dialog does not stop the download."
+
+[settings.about.updateDialog.platform]
+windows = "Windows"
+macos = "macOS"
+linux = "Linux"
+other = "Other"
+
+[settings.about.updateDialog.arch]
+x64 = "x64"
+arm64 = "ARM64"
+universal = "Universal"
+x86 = "x86"
+other = "Unknown arch"
+
+[settings.about.updateDialog.kind]
+setup = "Installer"
+msi = "MSI"
+portable = "Portable"
+dmg = "Disk image"
+appimage = "AppImage"
+deb = "deb package"
+rpm = "rpm package"
+archive = "Archive"
+zip = "ZIP"
+other = "File"
+
 [settings.about.credits]
 mcim = "Modrinth / CurseForge mirror, Modrinth CDN, and Chinese summary translation."
 mcmodName = "MCMod.cn"
@@ -1421,6 +1473,15 @@ network = "Network request failed"
 http = "Network request failed"
 io = "File read/write failed"
 parse = "Failed to parse data"
+
+[errors.update]
+failed = "Update check failed"
+rateLimited = "GitHub API rate limited; try again later"
+missingVersion = "Release info is missing a version"
+timeout = "Update check timed out"
+parse = "Failed to parse update data: %{error}"
+http = "Request failed (HTTP %{status})"
+noRelease = "No downloadable release found"
 
 [errors.download]
 request = "Request failed"

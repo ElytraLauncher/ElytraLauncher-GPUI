@@ -9,7 +9,7 @@ use crate::app::model::versions::{VersionEntry, WorldEntry};
 use crate::app::settings::Settings;
 use crate::app::settings::appearance::ThemeEditor;
 use crate::app::settings::online::OnlineNodeCheck;
-use crate::app::settings::update::{LauncherUpdateInfo, UpdateState};
+use crate::app::settings::update::{LauncherUpdateInfo, UpdateDownloadState, UpdateState};
 use crate::ui::components::toast::toast_stack;
 use crate::ui::ds::input::{InputEvent, InputState, TextareaState};
 use crate::ui::ds::slider::{SliderEvent, SliderState};
@@ -411,6 +411,8 @@ pub(crate) struct Shell {
     pub(crate) online_checking: bool,
     pub(crate) update_state: UpdateState,
     pub(crate) update_info: Option<LauncherUpdateInfo>,
+    pub(crate) update_error: Option<String>,
+    pub(crate) update_download: UpdateDownloadState,
     pub(crate) versions: Vec<VersionEntry>,
     pub(crate) sys_log: Vec<String>,
     pub(crate) log_text: Option<String>,
@@ -712,6 +714,7 @@ impl Render for Shell {
                 div().into_any_element()
             })
             .child(self.community_download_dialog(cx))
+            .child(self.update_download_dialog(window, cx))
             .child(self.theme_delete_dialog(window, cx))
             .child(toast_stack(self, cx))
     }

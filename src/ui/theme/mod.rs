@@ -528,6 +528,7 @@ pub mod size {
     pub const LOG_VIEW_MAX_H: f32 = 340.0;
     pub const LOG_VIEW_MIN_H: f32 = 120.0;
     pub const HERO_ICON: f32 = 64.0;
+    pub const UPDATE_NOTICE_MAX_W: f32 = 260.0;
     pub const HINT_ROW_H: f32 = 26.0;
     pub const CARD_ICON: f32 = 52.0;
     pub const CARD_ICON_FEATURED: f32 = 60.0;

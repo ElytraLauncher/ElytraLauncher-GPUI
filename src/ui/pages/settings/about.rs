@@ -11,16 +11,21 @@ use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::card;
 use crate::ui::components::controls;
 use crate::ui::components::link::text_link;
-use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button, button_sized};
+use crate::ui::ds::spinner::Spinner;
 use crate::ui::ds::surface::{Surface, interactive_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
+use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
 impl Shell {
     pub(crate) fn settings_about_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let version = env!("CARGO_PKG_VERSION");
-        let repo = "https://github.com/nefelibetas/ElytraLauncher";
-        let issues = "https://github.com/nefelibetas/ElytraLauncher/issues";
+        let repo = "https://github.com/ElytraLauncher/ElytraLauncher-GPUI";
+        let issues = "https://github.com/ElytraLauncher/ElytraLauncher-GPUI/issues";
+        let releases = "https://github.com/ElytraLauncher/ElytraLauncher-GPUI/releases";
+        // 许可与安全文档仍在旧仓库，避免链接落空。
         let license = "https://github.com/nefelibetas/ElytraLauncher/blob/main/LICENSE";
         let third_party =
             "https://github.com/nefelibetas/ElytraLauncher/blob/main/THIRD-PARTY-NOTICES.md";
@@ -39,46 +44,139 @@ impl Shell {
             this.settings.save();
             cx.notify();
         }));
-        // 更新源尚未接入：当前只展示版本。若后续写入 update_info，则在当前版本
-        // label 内划掉旧版本并绿色标出新版本，label 作为更新入口。
-        let version_label = if self.update_state == UpdateState::Available
-            && let Some(info) = &self.update_info
-        {
-            Surface::muted()
+
+        let has_update = self.update_state == UpdateState::Available && self.update_info.is_some();
+        let version_text =
+            Text::new(t!("settings.about.version", version = version)).size(TextSize::Sm);
+        let mut version_label = Surface::muted()
+            .px(px(spacing::N8))
+            .py(px(spacing::N2))
+            .rounded(px(radius::FULL));
+        version_label = if has_update {
+            version_label
+                .border_color(rgba(Tone::Danger.color(cx)))
+                .child(version_text.tone(TextTone::Danger))
+        } else {
+            version_label.child(version_text.tone(TextTone::Secondary))
+        };
+
+        let checking = self.update_state == UpdateState::Checking;
+        let check_label = if checking {
+            t!("settings.about.checkingUpdate")
+        } else {
+            t!("settings.about.checkUpdate")
+        }
+        .to_string();
+        let check_icon: AnyElement = if checking {
+            Spinner::new()
+                .size(px(size::ICON_SM))
+                .tone(TextTone::Secondary)
+                .into_any_element()
+        } else {
+            Icon::new(IconName::RefreshCw)
+                .size(px(size::ICON_SM))
+                .into_any_element()
+        };
+        let check_update = button_sized(
+            "ab-quick-check-update",
+            ButtonTone::Secondary,
+            ButtonSize::Sm,
+            checking,
+            cx,
+        )
+        .child(check_icon)
+        .child(check_label)
+        .activate(cx, |this, _, cx| this.check_launcher_update(cx));
+
+        let update_status: AnyElement = match self.update_state {
+            UpdateState::Available => match self.update_info.as_ref() {
+                Some(info) => div()
+                    .flex()
+                    .items_center()
+                    .gap(px(spacing::N8))
+                    .min_w(px(0.))
+                    .child(
+                        Text::new(t!(
+                            "settings.about.newVersion",
+                            version = info.latest_version.clone()
+                        ))
+                        .tone(TextTone::Danger)
+                        .size(TextSize::Sm)
+                        .weight(FontWeight::SEMIBOLD)
+                        .max_w(px(size::UPDATE_NOTICE_MAX_W))
+                        .truncate(),
+                    )
+                    .child(
+                        button_sized(
+                            "ab-update-download",
+                            ButtonTone::Secondary,
+                            ButtonSize::Sm,
+                            false,
+                            cx,
+                        )
+                        .flat()
+                        .h(px(24.))
+                        .px(px(spacing::N8))
+                        .border_1()
+                        .border_color(rgba(Tone::Danger.color(cx)))
+                        .text_color(rgba(Tone::Danger.color(cx)))
+                        .child(t!("settings.about.downloadUpdate").to_string())
+                        .activate(cx, |this, _, cx| {
+                            this.open_update_download_dialog(cx);
+                        }),
+                    )
+                    .into_any_element(),
+                None => div().into_any_element(),
+            },
+            UpdateState::Latest => div()
                 .flex()
                 .items_center()
                 .gap(px(spacing::N4))
-                .px(px(spacing::N8))
-                .py(px(spacing::N2))
-                .rounded(px(radius::FULL))
                 .child(
-                    Text::new(t!("settings.about.versionPrefix"))
-                        .tone(TextTone::Secondary)
-                        .size(TextSize::Sm)
-                        .child(
-                            Text::new(version)
-                                .tone(TextTone::Tertiary)
-                                .size(TextSize::Sm)
-                                .line_through(),
-                        )
-                        .child(
-                            Text::new(info.latest_version.clone())
-                                .tone(TextTone::Success)
-                                .size(TextSize::Sm)
-                                .weight(FontWeight::SEMIBOLD),
-                        ),
+                    Icon::new(IconName::CircleCheck)
+                        .size(px(size::ICON_SM))
+                        .tone(TextTone::Success),
                 )
-        } else {
-            Surface::muted()
-                .px(px(spacing::N8))
-                .py(px(spacing::N2))
-                .rounded(px(radius::FULL))
                 .child(
-                    Text::new(t!("settings.about.version", version = version))
-                        .tone(TextTone::Secondary)
+                    Text::new(t!("settings.about.upToDate"))
+                        .tone(TextTone::Success)
                         .size(TextSize::Sm),
                 )
+                .into_any_element(),
+            UpdateState::None => Text::new(t!("settings.about.noRelease"))
+                .tone(TextTone::Tertiary)
+                .size(TextSize::Sm)
+                .into_any_element(),
+            UpdateState::Error => {
+                let detail = self
+                    .update_error
+                    .clone()
+                    .filter(|detail| !detail.is_empty())
+                    .unwrap_or_else(|| t!("settings.about.updateHint").to_string());
+                div()
+                    .id("ab-update-error")
+                    .max_w(px(size::UPDATE_NOTICE_MAX_W))
+                    .truncate()
+                    .child(
+                        Text::new(t!("settings.about.checkFailed"))
+                            .tone(TextTone::Danger)
+                            .size(TextSize::Sm),
+                    )
+                    .tip(detail)
+                    .into_any_element()
+            }
+            UpdateState::Idle | UpdateState::Checking => div().into_any_element(),
         };
+        let update_side = div()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap(px(spacing::N6))
+            .flex_none()
+            .min_w(px(0.))
+            .child(update_status)
+            .child(update_notify);
+
         let hero = Surface::card()
             .flex()
             .items_start()
@@ -108,9 +206,7 @@ impl Shell {
                                     .tone(TextTone::Primary)
                                     .size(TextSize::Xxxl),
                             )
-                            .child(version_label)
-                            .child(div().flex_1())
-                            .child(update_notify),
+                            .child(version_label),
                     )
                     .child(
                         Text::new(t!("settings.about.tagline"))
@@ -163,6 +259,24 @@ impl Shell {
                             )
                             .child(
                                 action_button(
+                                    "ab-quick-releases",
+                                    None,
+                                    t!("settings.about.releases").to_string(),
+                                    ButtonTone::Secondary,
+                                    ButtonSize::Sm,
+                                    false,
+                                    cx,
+                                )
+                                .activate(
+                                    cx,
+                                    move |_this, _, cx| {
+                                        cx.open_url(releases);
+                                        cx.notify();
+                                    },
+                                ),
+                            )
+                            .child(
+                                action_button(
                                     "ab-quick-copy",
                                     Some(IconName::Copy),
                                     t!("settings.about.copyVersion").to_string(),
@@ -184,9 +298,11 @@ impl Shell {
                                         cx.notify();
                                     },
                                 ),
-                            ),
+                            )
+                            .child(check_update),
                     ),
-            );
+            )
+            .child(update_side);
 
         let section_title = |title: String, desc: Option<String>| {
             card::section_heading(self, title, desc, card::SectionLevel::Section, None)
