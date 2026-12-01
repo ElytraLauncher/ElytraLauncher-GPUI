@@ -7,6 +7,7 @@ use crate::app::Shell;
 use gpui_kit::*;
 
 use crate::ui::ds::icon::{Icon, IconName};
+use crate::ui::ds::spinner::Spinner;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::{ElytraTheme, font, radius, spacing};
 
@@ -102,10 +103,11 @@ impl Styled for StateView {
 impl RenderOnce for StateView {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let (default_icon, tone) = match self.kind {
-            StateKind::Loading => (IconName::LoaderCircle, TextTone::Brand),
+            StateKind::Loading => (IconName::Loader, TextTone::Brand),
             StateKind::Empty => (IconName::Folder, TextTone::Tertiary),
             StateKind::Error => (IconName::CircleAlert, TextTone::Danger),
         };
+        let animated_loading = matches!(self.kind, StateKind::Loading) && self.icon.is_none();
         let icon = self.icon.unwrap_or(Some(default_icon));
         let mut view = div()
             .flex()
@@ -130,11 +132,12 @@ impl RenderOnce for StateView {
                 .border_color(rgba(palette.border_default));
         }
         if let Some(icon) = icon {
-            view = view.child(
-                Icon::new(icon)
-                    .size(px(self.icon_size.unwrap_or(22.0)))
-                    .tone(tone),
-            );
+            let size = px(self.icon_size.unwrap_or(22.0));
+            if animated_loading {
+                view = view.child(Spinner::new().size(size).tone(tone));
+            } else {
+                view = view.child(Icon::new(icon).size(size).tone(tone));
+            }
         }
         if let Some(title) = self.title.filter(|title| !title.is_empty()) {
             view = view.child(

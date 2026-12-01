@@ -13,6 +13,8 @@ use crate::ui::theme::*;
 impl Shell {
     /// 标题栏关闭：按旧版策略——托盘可用时询问/隐藏/退出；无托盘时直接退出。
     pub(crate) fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // 标题栏关闭不经过平台 close 回调；隐藏到托盘或退出前必须先落盘几何。
+        window_state::save(window.window_bounds());
         if self.allow_quit || !self.tray_available {
             self.allow_quit = true;
             cx.quit();

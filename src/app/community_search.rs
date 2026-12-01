@@ -146,6 +146,8 @@ impl Shell {
         let Some(state) = self.community_searches.get(index) else {
             return;
         };
+        // 查询、筛选、翻页都回到列表顶部，固定分页条不跟着旧位置跳动。
+        self.download_scroll.set_offset(point(px(0.), px(0.)));
         // 不因上一次请求未返回而丢弃新筛选：序号会淘汰旧响应；否则连点筛选会一直等旧查询。
         let query = state.input.read(cx).value().trim().to_string();
         let source = if tab == DownloadTab::Worlds {

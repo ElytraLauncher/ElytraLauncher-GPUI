@@ -57,10 +57,20 @@ impl Shell {
             tab => community::page(self, tab, window, cx),
         };
         let tab = self.dl_tab;
+        let community_list = tab.is_community();
+        let tab_content = div().min_w(px(0.)).flex().flex_col().flex_1();
+        // 社区页要在视口内自行滚动：允许收缩，否则列表会撑高整页把分页条挤出窗口。
+        let tab_content = if community_list {
+            tab_content.min_h_0()
+        } else {
+            tab_content
+        };
         let content = transition::switch_in(
             SharedString::from(format!("download-tab-{}", tab as u8)),
-            div().min_w(px(0.)).flex().flex_col().child(content),
-        );
+            tab_content.child(content),
+        )
+        .into_any_element();
+        // 社区列表自己滚动（分页条固定），外层不再包滚动容器，滚动条仍复用 download_scroll。
         let show_vanilla_footer =
             self.dl_tab == DownloadTab::Vanilla && self.install.vd_selected.is_some();
         page_container("download-page", cx)
@@ -89,8 +99,20 @@ impl Shell {
                             .flex()
                             .flex_col()
                             .flex_1()
+                            .h_full()
                             .min_h_0()
-                            .child(
+                            .child(if community_list {
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .h_full()
+                                    .min_h_0()
+                                    .w_full()
+                                    .pr(px(spacing::N24))
+                                    .child(content)
+                                    .into_any_element()
+                            } else {
                                 div()
                                     .id("download-body-scroll")
                                     .track_scroll(&self.download_scroll)
@@ -102,13 +124,16 @@ impl Shell {
                                     .child(
                                         div()
                                             .flex_none()
+                                            .flex()
+                                            .flex_col()
                                             .w_full()
                                             .min_h_full()
                                             .pr(px(spacing::N24))
                                             .child(content),
-                                    ),
-                            )
-                            .child(
+                                    )
+                                    .into_any_element()
+                            })
+                            .children((!community_list).then(|| {
                                 div()
                                     .absolute()
                                     .top_0()
@@ -120,8 +145,8 @@ impl Shell {
                                             .id("download-body-bar")
                                             .axis(ScrollbarAxis::Vertical)
                                             .viewport_from_layout(),
-                                    ),
-                            ),
+                                    )
+                            })),
                     )
                     .children(show_vanilla_footer.then(|| {
                         div()

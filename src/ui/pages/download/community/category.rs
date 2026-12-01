@@ -10,11 +10,13 @@ use crate::ui::components::controls;
 use crate::ui::ds::button::{ButtonTone, button as ui_button};
 use crate::ui::ds::feedback::{Alert, AlertTone, alert};
 use crate::ui::ds::field::{FieldRow, field_row};
+use crate::ui::ds::scroll::{Scrollbar, ScrollbarAxis};
 use crate::ui::ds::state::{EmptyState, empty_state};
 use crate::ui::ds::state::{StateView, error_state};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::{format_error_full, format_error_text};
+use crate::ui::theme::ElytraTheme;
 
 fn tag_supports(tag: &str, source: &str) -> bool {
     if tag.is_empty() || source == "all" {
@@ -370,12 +372,15 @@ pub(crate) fn page(
         ));
     }
 
-    let search_card = Surface::card()
+    let palette = ElytraTheme::global(cx).palette;
+    let search_section = div()
         .flex()
         .flex_col()
-        .w(px(available))
+        .flex_none()
+        .w_full()
         .min_w(px(0.))
-        .overflow_hidden()
+        .border_b_1()
+        .border_color(rgba(palette.border_default))
         .child(
             div().px(px(spacing::N16)).py(px(spacing::N12)).child(
                 Text::new(title)
@@ -407,6 +412,10 @@ pub(crate) fn page(
                 }),
         );
 
+    let fills_body =
+        state.error.is_some() || state.searching || !state.searched || state.results.is_empty();
+    let source_all = state.source == "all";
+
     let result_body: AnyElement = if let Some(error) = &state.error {
         error_state(shell, format_error_full(error))
     } else if state.searching {
@@ -425,7 +434,6 @@ pub(crate) fn page(
                 .icon(tab.icon()),
         )
     } else {
-        let source_all = state.source == "all";
         let loader = state.loader.clone();
         let game_version = state.game_version.clone();
         let rows: Vec<AnyElement> = state
@@ -456,6 +464,18 @@ pub(crate) fn page(
                 )
             })
             .collect();
+        div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .min_w(px(0.))
+            .gap(px(spacing::N2))
+            .p(px(spacing::N6))
+            .children(rows)
+            .into_any_element()
+    };
+
+    let footer = (!fills_body).then(|| {
         let total_pages = state.total.div_ceil(30).max(1) as u32;
         let pager_el = if source_all {
             pager(
@@ -487,14 +507,18 @@ pub(crate) fn page(
             count = state.total
         )
         .to_string();
-        let footer = div()
+        div()
             .relative()
             .flex()
+            .flex_none()
             .items_center()
             .justify_center()
+            .w_full()
             .min_h(px(46.))
             .px(px(spacing::N16))
             .py(px(spacing::N8))
+            .border_t_1()
+            .border_color(rgba(palette.border_default))
             .child(pager_el)
             .child(
                 div().absolute().right(px(spacing::N16)).child(
@@ -502,18 +526,9 @@ pub(crate) fn page(
                         .size(TextSize::Sm)
                         .tone(TextTone::Tertiary),
                 ),
-            );
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .min_w(px(0.))
-            .gap(px(spacing::N2))
-            .p(px(spacing::N6))
-            .children(rows)
-            .child(footer)
+            )
             .into_any_element()
-    };
+    });
 
     let partial_banner = state.partial_error.as_ref().map(|message| {
         alert(
@@ -522,24 +537,69 @@ pub(crate) fn page(
         )
     });
 
-    div()
+    let mut results_section = div()
         .flex()
         .flex_col()
-        .gap(px(spacing::N12))
+        .w_full()
+        .min_w(px(0.))
+        .children(partial_banner)
+        .child(result_body);
+    if fills_body {
+        results_section = results_section.flex_1();
+    }
+
+    Surface::card()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
         .w(px(available))
         .min_w(px(0.))
         .overflow_hidden()
-        .child(search_card)
+        .child(search_section)
         .child(
-            Surface::card()
+            div()
+                .relative()
                 .flex()
                 .flex_col()
-                .w(px(available))
-                .min_w(px(0.))
-                .overflow_hidden()
-                .children(partial_banner)
-                .child(result_body),
+                .flex_1()
+                .min_h_0()
+                .child(
+                    div()
+                        .id("community-list-scroll")
+                        .track_scroll(&shell.download_scroll)
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_none()
+                                .w_full()
+                                .min_h_full()
+                                .pr(px(spacing::N16))
+                                .child(results_section),
+                        ),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .child(
+                            Scrollbar::new(&shell.download_scroll)
+                                .id("community-list-bar")
+                                .axis(ScrollbarAxis::Vertical)
+                                .viewport_from_layout(),
+                        ),
+                ),
         )
+        .children(footer)
         .into_any_element()
 }
 

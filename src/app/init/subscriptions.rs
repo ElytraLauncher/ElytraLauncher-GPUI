@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::settings::download;
+use crate::platform::window_state;
 
 impl Shell {
     /// 挂载输入框、滑杆和账号状态订阅。构造完成后调用。
@@ -330,6 +331,14 @@ impl Shell {
                 },
             ));
         }
+        subs.push(cx.on_app_quit(|_, cx| {
+            if let Some(window) = cx.active_window() {
+                let _ = window.update(cx, |_, window, _| {
+                    window_state::save(window.window_bounds());
+                });
+            }
+            async {}
+        }));
         self._subs = subs;
     }
 }

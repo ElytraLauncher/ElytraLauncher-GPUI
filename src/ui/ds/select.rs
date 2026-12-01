@@ -94,6 +94,7 @@ struct Trigger {
     focus: FocusHandle,
     width: Entity<SelectWidth>,
     parent_view: EntityId,
+    state: Entity<SelectState>,
     on_key: KeyHandler,
 }
 
@@ -119,7 +120,31 @@ impl RenderOnce for Trigger {
             .border
             .unwrap_or((color::TRANSPARENT, color::TRANSPARENT));
 
+        // 触发器滚出祖先裁剪区后，延迟渲染的菜单会停在窗口边缘；这里在布局后收起。
+        let state = self.state.clone();
+        let parent_view = self.parent_view;
+        let visibility = canvas(
+            move |bounds, window, cx| {
+                if !state.read(cx).open || bounds.intersects(&window.content_mask().bounds) {
+                    return;
+                }
+                state.update(cx, |state, cx| {
+                    if state.open {
+                        state.open = false;
+                        cx.notify();
+                    }
+                });
+                cx.notify(parent_view);
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
+
         let trigger = hover::track(div().id(id.clone()), id.clone(), cx)
+            .relative()
             .track_focus(&self.focus)
             .tab_stop(true)
             .focusable()
@@ -163,7 +188,8 @@ impl RenderOnce for Trigger {
                 Icon::new(IconName::ChevronDown)
                     .size(px(font::SM))
                     .text_color(rgba(palette.text_tertiary)),
-            );
+            )
+            .child(visibility);
 
         hover::animate(trigger, id, style, cx)
     }
@@ -371,6 +397,7 @@ impl RenderOnce for Select {
             focus: trigger_focus.clone(),
             width: width.clone(),
             parent_view,
+            state: state.clone(),
             on_key: Rc::new(key_handler),
         };
 
