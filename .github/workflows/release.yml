@@ -3,8 +3,9 @@ name: Release
 # 唯一发布入口：推 v* tag。
 # workflow_dispatch 仅供手动重跑：产物只落 Actions artifacts，不创建/发布 Release。
 #
-#   check   验证门（复用 check.yml）
-#   prepare needs check：tag 上创建草稿 Release（唯一创建点，避免三平台并发竞争）
+# tag 只指向已合入 main 的提交，进 main 前必经 develop 与 CI 验证，发布不再重复跑验证门。
+#
+#   prepare  tag 上创建草稿 Release（唯一创建点，避免三平台并发竞争）
 #   build   needs prepare；三平台并行 cargo build --release：
 #             Windows  便携 zip
 #             Linux    tar.gz + deb + rpm + AppImage（ubuntu-22.04，锁定 glibc 2.35 下限）
@@ -26,13 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: 验证门
-    uses: ./.github/workflows/check.yml
-
   prepare:
     name: 创建草稿 Release
-    needs: check
     runs-on: ubuntu-22.04
     steps:
       - name: 创建草稿 Release（tag）
