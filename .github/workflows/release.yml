@@ -183,6 +183,9 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
+          # macos runner 工作卷空间紧张：tar.gz 已生成，两套 target 构建产物不再需要；
+          # 不清掉的话 hdiutil 创建 dmg 会报 "No space left on device"。
+          rm -rf target/aarch64-apple-darwin target/x86_64-apple-darwin
           rm -rf build/Elytra.iconset dist
           mkdir -p build/Elytra.iconset dist
 

@@ -4,6 +4,7 @@ version = "1.0.0"
 edition = "2024"
 publish = false
 description = "Minecraft launcher built with Rust and GPUI"
+license = "GPL-3.0-only"
 
 [[bin]]
 name = "ElytraLauncher"
@@ -74,6 +75,7 @@ assets = [
 	["target/release/ElytraLauncher", "usr/bin/elytra-launcher", "755"],
 	["packaging/linux/xyz.bridgefish.elytra.desktop", "usr/share/applications/xyz.bridgefish.elytra.desktop", "644"],
 	["packaging/icons/elytra-launcher-256.png", "usr/share/icons/hicolor/256x256/apps/elytra-launcher.png", "644"],
+	["LICENSE", "usr/share/doc/elytra-gpui/copyright", "644"],
 ]
 
 [package.metadata.generate-rpm]
@@ -83,4 +85,5 @@ assets = [
 	{ source = "target/release/ElytraLauncher", dest = "/usr/bin/elytra-launcher", mode = "755" },
 	{ source = "packaging/linux/xyz.bridgefish.elytra.desktop", dest = "/usr/share/applications/xyz.bridgefish.elytra.desktop", mode = "644" },
 	{ source = "packaging/icons/elytra-launcher-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/elytra-launcher.png", mode = "644" },
+	{ source = "LICENSE", dest = "/usr/share/licenses/elytra-launcher/LICENSE", mode = "644" },
 ]
