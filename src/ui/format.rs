@@ -32,6 +32,24 @@ pub(crate) fn format_error_full(raw: &str) -> String {
     }
 }
 
+/// 同 [`format_error_full`]，但细节里嵌套的 `@i18n:` 子错误也逐层翻译，
+/// 供弹窗细节区展示；协议标记不得露出到界面。
+pub(crate) fn format_error_chain(raw: &str) -> String {
+    let error = elytra_domain::error::CoreError::from_legacy(raw);
+    let summary = format_error_text(raw);
+    match error.detail().map(str::trim) {
+        Some(detail) if !detail.is_empty() => {
+            let rest = if detail.starts_with("@i18n:") {
+                format_error_chain(detail)
+            } else {
+                detail.to_string()
+            };
+            format!("{summary}\n{rest}")
+        }
+        _ => summary,
+    }
+}
+
 fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -133,7 +151,7 @@ pub(crate) fn fmt_datetime(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_error_full, format_error_text};
+    use super::{format_error_chain, format_error_full, format_error_text};
 
     #[test]
     fn keyed_network_error_is_localized() {
@@ -142,6 +160,18 @@ mod tests {
             "@i18n:errors.network\n请求失败\nerror sending request for url (https://example.com)",
         );
         assert_eq!(text, "网络请求失败");
+    }
+
+    #[test]
+    fn nested_keyed_chain_is_localized() {
+        rust_i18n::set_locale("zh-CN");
+        let text = format_error_chain(
+            "@i18n:errors.version.read\n获取 version json 失败\n@i18n:errors.network\n请求失败\nerror sending request for url (https://example.com)",
+        );
+        assert_eq!(
+            text,
+            "获取 version json 失败\n网络请求失败\nerror sending request for url (https://example.com)"
+        );
     }
 
     #[test]
