@@ -183,9 +183,14 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
-          # macos runner 工作卷空间紧张：tar.gz 已生成，两套 target 构建产物不再需要；
-          # 不清掉的话 hdiutil 创建 dmg 会报 "No space left on device"。
-          rm -rf target/aarch64-apple-darwin target/x86_64-apple-darwin
+          # macos runner 工作卷空间紧张：tar.gz 已生成，target、cargo 缓存与 Xcode 模拟器运行时
+          # 都不再需要；只删两个 target triple 仍可能不够，这里整目录清理并打印占用便于排查。
+          df -h /
+          du -sh target ~/.cargo 2>/dev/null || true
+          rm -rf target
+          rm -rf ~/.cargo/registry ~/.cargo/git
+          sudo rm -rf /Library/Developer/CoreSimulator/Profiles/Runtimes/* 2>/dev/null || true
+          df -h /
           rm -rf build/Elytra.iconset dist
           mkdir -p build/Elytra.iconset dist
 
