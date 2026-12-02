@@ -183,13 +183,9 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
-          # macos runner 工作卷空间紧张：tar.gz 已生成，target、cargo 缓存与 Xcode 模拟器运行时
-          # 都不再需要；只删两个 target triple 仍可能不够，这里整目录清理并打印占用便于排查。
-          df -h /
-          du -sh target ~/.cargo 2>/dev/null || true
+          # hdiutil 的临时卷按源目录估算，容量不足时报 No space left on device；
+          # 下方改用显式大小的镜像两阶段打包。target 与缓存构建后已无用。
           rm -rf target
-          rm -rf ~/.cargo/registry ~/.cargo/git
-          sudo rm -rf /Library/Developer/CoreSimulator/Profiles/Runtimes/* 2>/dev/null || true
           df -h /
           rm -rf build/Elytra.iconset dist
           mkdir -p build/Elytra.iconset dist
@@ -224,11 +220,21 @@ jobs:
           sed "s/__VERSION__/${V}/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
           codesign --force --deep --sign - "$APP"
 
-          mkdir -p dist/dmg
-          cp -R "$APP" dist/dmg/
-          ln -s /Applications dist/dmg/Applications
-          hdiutil create -volname "Elytra Launcher" -srcfolder dist/dmg -ov -format UDZO \
-            "artifacts/ElytraLauncher-${V}-macos-universal.dmg"
+          # hdiutil -srcfolder 的临时卷容量按源目录估算，app bundle 场景可能估小；
+          # 显式给足镜像大小（app 大小 + 200MB 余量），挂载复制后再压缩为 UDZO。
+          du -sh "$APP"
+          SIZE_MB=$(($(du -sm "$APP" | cut -f1) + 200))
+          rm -rf build/mnt
+          mkdir -p build/mnt
+          hdiutil create -size "${SIZE_MB}m" -fs HFS+ -volname "Elytra Launcher" \
+            -ov build/elytra-tmp.dmg
+          hdiutil attach build/elytra-tmp.dmg -mountpoint build/mnt
+          cp -R "$APP" build/mnt/
+          ln -s /Applications build/mnt/Applications
+          hdiutil detach build/mnt
+          hdiutil convert build/elytra-tmp.dmg -format UDZO -ov \
+            -o "artifacts/ElytraLauncher-${V}-macos-universal.dmg"
+          rm -f build/elytra-tmp.dmg
 
       - uses: actions/upload-artifact@v6
         with:

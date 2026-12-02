@@ -1,0 +1,116 @@
+name: macOS 构建（手动）
+
+# 只构建 macOS universal 并验证 dmg 打包：跳过验证门、不创建 / 发布 Release。
+# 用于快速验证 macOS 打包脚本；产物只落 Actions artifacts。
+# push 仅监听 ci/macos-build 分支，避免影响 develop 的全量流程。
+# 构建与打包步骤需与 release.yml 的 macOS 部分保持一致。
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/macos-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 构建 macos-universal
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: protoc（prost-wkt-types 构建依赖）
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ github.token }}
+      - uses: Swatinem/rust-cache@v2
+
+      - name: 读取版本号
+        id: ver
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 -E '^version = ' Cargo.toml | cut -d'"' -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: macOS 双架构构建 + lipo（universal）
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p build artifacts
+          lipo -create \
+            target/aarch64-apple-darwin/release/ElytraLauncher \
+            target/x86_64-apple-darwin/release/ElytraLauncher \
+            -output build/ElytraLauncher
+          # lipo 会破坏链接期 ad-hoc 签名；arm64 上未签名二进制无法启动，必须重签
+          codesign --force --sign - build/ElytraLauncher
+          tar -czf "artifacts/ElytraLauncher-${V}-macos-universal.tar.gz" \
+            -C build ElytraLauncher
+
+      - name: 打包 .app + dmg（macOS）
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          # hdiutil 的临时卷按源目录估算，容量不足时报 No space left on device；
+          # 下方改用显式大小的镜像两阶段打包。target 与缓存构建后已无用。
+          rm -rf target
+          df -h /
+          rm -rf build/Elytra.iconset dist
+          mkdir -p build/Elytra.iconset dist
+
+          # .icns 从 256px 源生成；512/1024 由 sips 放大，后续补高分辨率图标可消除模糊
+          sips -z 16 16 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_16x16.png >/dev/null
+          sips -z 32 32 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_16x16@2x.png >/dev/null
+          sips -z 32 32 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_32x32.png >/dev/null
+          sips -z 64 64 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_32x32@2x.png >/dev/null
+          sips -z 128 128 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_128x128.png >/dev/null
+          sips -z 256 256 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_128x128@2x.png >/dev/null
+          sips -z 256 256 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_256x256.png >/dev/null
+          sips -z 512 512 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_256x256@2x.png >/dev/null
+          sips -z 512 512 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_512x512.png >/dev/null
+          sips -z 1024 1024 packaging/icons/elytra-launcher-256.png \
+            --out build/Elytra.iconset/icon_512x512@2x.png >/dev/null
+          iconutil -c icns build/Elytra.iconset -o build/icon.icns
+
+          APP="dist/Elytra Launcher.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp build/ElytraLauncher "$APP/Contents/MacOS/ElytraLauncher"
+          cp build/icon.icns "$APP/Contents/Resources/icon.icns"
+          sed "s/__VERSION__/${V}/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+
+          # hdiutil -srcfolder 的临时卷容量按源目录估算，app bundle 场景可能估小；
+          # 显式给足镜像大小（app 大小 + 200MB 余量），挂载复制后再压缩为 UDZO。
+          du -sh "$APP"
+          SIZE_MB=$(($(du -sm "$APP" | cut -f1) + 200))
+          rm -rf build/mnt
+          mkdir -p build/mnt
+          hdiutil create -size "${SIZE_MB}m" -fs HFS+ -volname "Elytra Launcher" \
+            -ov build/elytra-tmp.dmg
+          hdiutil attach build/elytra-tmp.dmg -mountpoint build/mnt
+          cp -R "$APP" build/mnt/
+          ln -s /Applications build/mnt/Applications
+          hdiutil detach build/mnt
+          hdiutil convert build/elytra-tmp.dmg -format UDZO -ov \
+            -o "artifacts/ElytraLauncher-${V}-macos-universal.dmg"
+          rm -f build/elytra-tmp.dmg
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ElytraLauncher_${{ steps.ver.outputs.version }}_macos-manual
+          path: artifacts/*
+          if-no-files-found: error
