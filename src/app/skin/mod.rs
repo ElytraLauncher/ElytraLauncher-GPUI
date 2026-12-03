@@ -1,5 +1,4 @@
 use super::*;
-use crate::platform::dialogs;
 use crate::ui::skin::{skin3d, skins};
 
 pub(crate) mod studio;
@@ -170,6 +169,29 @@ impl SkinState {
             animation_generation: 0,
             studio: studio::StudioState::new(),
         }
+    }
+}
+
+/// 导出对话框起始目录：优先用户主目录，避免从无写权限的程序目录开始。
+fn export_directory() -> PathBuf {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .filter(|path| path.is_dir())
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_default()
+}
+
+/// 新保存对话框不会自动补扩展名；皮肤导出必须带 `.png`。
+fn png_export_path(path: PathBuf) -> PathBuf {
+    let is_png = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"));
+    if is_png {
+        path
+    } else {
+        path.with_extension("png")
     }
 }
 
@@ -378,25 +400,56 @@ impl Shell {
     }
 
     pub(crate) fn import_skin_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = dialogs::pick_file() else {
-            return;
-        };
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            this.update(cx, |this, cx| this.apply_skin_import(path, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    fn apply_skin_import(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         self.skin.pixels = skins::skin_pixels(&path);
         self.skin.undo.clear();
         self.skin.redo.clear();
         self.skin.stroke_started = false;
         self.rebuild_flat_image();
         self.rerender_paint3d();
-        self.push_sys_log(t!("tools.skinpainter.imported").to_string());
-        self.show_toast(t!("tools.skinpainter.imported").to_string(), cx);
+        let message = t!("tools.skinpainter.imported").to_string();
+        self.push_sys_log(message.clone());
+        self.show_toast(message, cx);
         cx.notify();
     }
 
     pub(crate) fn export_skin_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = dialogs::save_file("custom-skin.png") else {
-            return;
-        };
-        let Some(buffer) = image::RgbaImage::from_raw(64, 64, self.skin.pixels.clone()) else {
+        let directory = export_directory();
+        let rx = cx.prompt_for_new_path(&directory, Some("custom-skin.png"));
+        let pixels = self.skin.pixels.clone();
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = rx.await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.save_skin_export(png_export_path(path), pixels, cx)
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn save_skin_export(&mut self, path: PathBuf, pixels: Vec<u8>, cx: &mut Context<Self>) {
+        let Some(buffer) = image::RgbaImage::from_raw(64, 64, pixels) else {
             return;
         };
         match buffer.save(&path) {

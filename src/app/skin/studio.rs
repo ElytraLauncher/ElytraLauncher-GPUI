@@ -673,13 +673,31 @@ impl Shell {
         if self.skin.studio.apply_busy {
             return;
         }
-        let Some(path) = dialogs::pick_file() else {
-            return;
-        };
-        self.skin.studio.pending_skin = Some(path);
-        self.skin.studio.picked_model = None;
-        self.skin.studio.model_dialog_open = true;
-        cx.notify();
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                if this.skin.studio.apply_busy {
+                    return;
+                }
+                this.skin.studio.pending_skin = Some(path);
+                this.skin.studio.picked_model = None;
+                this.skin.studio.model_dialog_open = true;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub(crate) fn studio_close_model_dialog(&mut self, cx: &mut Context<Self>) {
@@ -814,22 +832,31 @@ impl Shell {
             .as_ref()
             .map(|account| format!("{}.png", account.name))
             .unwrap_or_else(|| "skin.png".to_string());
-        let Some(path) = dialogs::save_file(&name) else {
-            return;
-        };
-        let path = path.to_string_lossy().to_string();
-        match local_skins::export_png(&path, &self.skin.studio.official_skin) {
-            Ok(()) => self.show_toast(t!("skin.studio.skinSaved").to_string(), cx),
-            Err(error) => {
-                self.skin.studio.error = Some(
-                    t!(
-                        "skin.studio.saveFailed",
-                        error = format_error_text(&error.to_string())
-                    )
-                    .to_string(),
-                );
-            }
-        }
-        cx.notify();
+        let skin = self.skin.studio.official_skin.clone();
+        let directory = export_directory();
+        let rx = cx.prompt_for_new_path(&directory, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = rx.await else {
+                return;
+            };
+            let path = png_export_path(path).to_string_lossy().to_string();
+            this.update(cx, |this, cx| {
+                match local_skins::export_png(&path, &skin) {
+                    Ok(()) => this.show_toast(t!("skin.studio.skinSaved").to_string(), cx),
+                    Err(error) => {
+                        this.skin.studio.error = Some(
+                            t!(
+                                "skin.studio.saveFailed",
+                                error = format_error_text(&error.to_string())
+                            )
+                            .to_string(),
+                        );
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 }

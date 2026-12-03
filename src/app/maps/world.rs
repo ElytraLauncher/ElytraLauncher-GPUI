@@ -383,18 +383,21 @@ impl Shell {
     }
 
     pub(crate) fn worldmap_pick_folder(&mut self, cx: &mut Context<Self>) {
-        // 入口在下拉选项的 mouse_down 回调里；原生模态对话框会泵消息，
-        // 直接在事件派发中打开会重入 GPUI 导致崩溃。等当前事件与浮层收尾后再弹。
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
+        });
         cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(80))
-                .await;
-            this.update(cx, |this, cx| {
-                if let Some(folder) = crate::platform::dialogs::pick_folder() {
-                    this.worldmap_discover_folder(folder, cx);
-                }
-            })
-            .ok();
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(folder) = paths.into_iter().next() else {
+                return;
+            };
+            this.update(cx, |this, cx| this.worldmap_discover_folder(folder, cx))
+                .ok();
         })
         .detach();
     }
