@@ -175,6 +175,14 @@ mod tests {
     }
 
     #[test]
+    fn dotted_network_key_is_localized() {
+        let text = with_locale("zh-CN", || {
+            format_error_text("@i18n:errors.network.emptyBody\n响应内容为空")
+        });
+        assert_eq!(text, "服务器返回了空内容");
+    }
+
+    #[test]
     fn static_core_key_is_localized_in_en() {
         let text = with_locale("en-US", || {
             format_error_text("@i18n:errors.loader.javaMissing\n未检测到 Java 环境")
@@ -191,7 +199,7 @@ mod tests {
         });
         assert_eq!(
             text,
-            "获取 version json 失败\n网络请求失败\nerror sending request for url (https://example.com)"
+            "读取版本信息失败\n网络请求失败\nerror sending request for url (https://example.com)"
         );
     }
 
