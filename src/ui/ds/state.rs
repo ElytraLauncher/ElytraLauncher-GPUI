@@ -144,6 +144,9 @@ impl RenderOnce for StateView {
                 Text::new(title)
                     .size(TextSize::Sm)
                     .weight(FontWeight::MEDIUM)
+                    .w_full()
+                    .min_w(px(0.))
+                    .text_center()
                     .tone(if matches!(self.kind, StateKind::Error) {
                         TextTone::Primary
                     } else {
@@ -156,6 +159,9 @@ impl RenderOnce for StateView {
                 Text::new(detail)
                     .size(TextSize::Xs)
                     .line_height(font::LH_TIGHT)
+                    .w_full()
+                    .min_w(px(0.))
+                    .text_center()
                     .tone(if matches!(self.kind, StateKind::Error) {
                         TextTone::Danger
                     } else {

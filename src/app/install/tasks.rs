@@ -168,7 +168,17 @@ impl Shell {
         .detach();
     }
 
-    pub(crate) fn pause_install(&mut self, index: usize, cx: &mut Context<Self>) {
+    fn task_index(&self, task_id: &str) -> Option<usize> {
+        self.install
+            .tasks
+            .iter()
+            .position(|task| task.task_id.as_deref() == Some(task_id))
+    }
+
+    pub(crate) fn pause_install(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        let Some(index) = self.task_index(task_id) else {
+            return;
+        };
         let Some(task) = self.install.tasks.get(index) else {
             return;
         };
@@ -191,7 +201,10 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn resume_install(&mut self, index: usize, cx: &mut Context<Self>) {
+    pub(crate) fn resume_install(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        let Some(index) = self.task_index(task_id) else {
+            return;
+        };
         let Some(task) = self.install.tasks.get(index) else {
             return;
         };
@@ -243,17 +256,17 @@ impl Shell {
         self.show_toast(t!("tasks.resumed", name = title).to_string(), cx);
     }
 
-    pub(crate) fn dismiss_task(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index < self.install.tasks.len() {
+    pub(crate) fn dismiss_task(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        if let Some(index) = self.task_index(task_id) {
             self.install.tasks.remove(index);
             cx.notify();
         }
     }
 
-    pub(crate) fn dismiss_paused_install(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index >= self.install.tasks.len() {
+    pub(crate) fn dismiss_paused_install(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        let Some(index) = self.task_index(task_id) else {
             return;
-        }
+        };
         let task = self.install.tasks.remove(index);
         if let Some(task_id) = task.task_id.as_deref() {
             store::remove_snapshot(task_id);
@@ -266,10 +279,10 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn cancel_install(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index >= self.install.tasks.len() {
+    pub(crate) fn cancel_install(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        let Some(index) = self.task_index(task_id) else {
             return;
-        }
+        };
         let task = self.install.tasks.remove(index);
         task.cancel
             .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -295,16 +308,20 @@ impl Shell {
 
     pub(crate) fn decide_waiting_task(
         &mut self,
-        index: usize,
+        task_id: &str,
         action: &'static str,
         cx: &mut Context<Self>,
     ) {
+        let Some(index) = self.task_index(task_id) else {
+            return;
+        };
         let Some(task) = self.install.tasks.get(index) else {
             return;
         };
         let Some(task_id) = task.task_id.clone() else {
             return;
         };
+        let waiting = task.waiting.clone();
         let decision = match action {
             "retry" => WaitingDecision::Retry,
             "skip" => WaitingDecision::Skip,
@@ -313,13 +330,13 @@ impl Shell {
         };
         let _ = global().decide(&task_id, decision);
         if action == "cancel" {
-            if let Ok(mut waiting) = task.waiting.lock() {
+            if let Ok(mut waiting) = waiting.lock() {
                 *waiting = None;
             }
-            self.cancel_install(index, cx);
+            self.cancel_install(&task_id, cx);
             return;
         }
-        if let Ok(mut waiting) = task.waiting.lock() {
+        if let Ok(mut waiting) = waiting.lock() {
             *waiting = None;
         }
         cx.notify();

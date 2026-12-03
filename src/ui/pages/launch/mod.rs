@@ -264,7 +264,7 @@ impl Shell {
                 .into_any_element()
         };
         div()
-            .h(px(92.0))
+            .min_h(px(92.0))
             .flex()
             .flex_col()
             .items_center()
@@ -357,7 +357,10 @@ impl Shell {
                 Text::new(alert.summary.clone())
                     .tone(TextTone::Secondary)
                     .size(TextSize::Base)
-                    .line_height(font::LH_NORMAL),
+                    .line_height(font::LH_NORMAL)
+                    .w_full()
+                    .min_w(px(0.))
+                    .whitespace_normal(),
             )
             .children((!alert.detail.is_empty()).then(|| {
                 div().max_h(px(240.0)).overflow_y_scrollbar().child(
@@ -365,7 +368,10 @@ impl Shell {
                         Text::new(alert.detail.clone())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .line_height(font::LH_NORMAL),
+                            .line_height(font::LH_NORMAL)
+                            .w_full()
+                            .min_w(px(0.))
+                            .whitespace_normal(),
                     ),
                 )
             }))

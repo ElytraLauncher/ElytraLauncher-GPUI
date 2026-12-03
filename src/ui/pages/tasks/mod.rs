@@ -174,8 +174,10 @@ impl Shell {
                 let (status_text, status_tone, error_text) = self.task_status(task);
                 let canceled = task.cancel.load(Ordering::Relaxed);
                 let finished = task.done.load(Ordering::Relaxed);
+                let failed = !error_text.is_empty();
                 let paused = task.paused.load(Ordering::Relaxed);
                 let waiting = task.waiting.lock().ok().and_then(|value| value.clone());
+                let task_key = task.task_id.clone().unwrap_or_default();
                 let percent = if progress.percent > 0.0 {
                     progress.percent.clamp(0.0, 100.0)
                 } else if progress.total > 0 {
@@ -186,6 +188,8 @@ impl Shell {
                 let mut card = Surface::card()
                     .flex()
                     .flex_col()
+                    .w_full()
+                    .min_w(px(0.))
                     .gap(px(spacing::N6))
                     .p(px(spacing::N11))
                     .px(px(spacing::N14))
@@ -205,6 +209,8 @@ impl Shell {
                             )
                             .child(self.task_status_badge(status_text, status_tone))
                             .children(if paused {
+                                let resume_key = task_key.clone();
+                                let dismiss_key = task_key.clone();
                                 Some(
                                     div()
                                         .flex()
@@ -222,7 +228,7 @@ impl Shell {
                                             .tip(t!("tasks.resumeDownload"))
                                             .on_click(
                                                 cx.listener(move |this, _, _, cx| {
-                                                    this.resume_install(index, cx);
+                                                    this.resume_install(&resume_key, cx);
                                                 }),
                                             ),
                                         )
@@ -238,12 +244,57 @@ impl Shell {
                                             .tip(t!("tasks.dismissPaused"))
                                             .on_click(
                                                 cx.listener(move |this, _, _, cx| {
-                                                    this.dismiss_paused_install(index, cx);
+                                                    this.dismiss_paused_install(&dismiss_key, cx);
+                                                }),
+                                            ),
+                                        ),
+                                )
+                            } else if failed {
+                                // 失败任务已从领域 TaskManager 摘下，暂停/取消不可能再生效；
+                                // 只保留按快照重跑与关闭，避免点击后无任何反馈。
+                                let retry_key = task_key.clone();
+                                let close_key = task_key.clone();
+                                Some(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(spacing::N2))
+                                        .child(
+                                            icon_action(
+                                                self,
+                                                SharedString::from(format!("task-retry-{index}")),
+                                                IconName::Play,
+                                                IconActionTone::Neutral,
+                                                size::ICON_BOX_LG,
+                                                cx,
+                                            )
+                                            .tip(t!("tasks.waiting.retry"))
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    this.resume_install(&retry_key, cx);
+                                                }),
+                                            ),
+                                        )
+                                        .child(
+                                            icon_action(
+                                                self,
+                                                SharedString::from(format!("task-close-{index}")),
+                                                IconName::X,
+                                                IconActionTone::Neutral,
+                                                size::ICON_BOX_LG,
+                                                cx,
+                                            )
+                                            .tip(t!("common.action.close"))
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    this.dismiss_task(&close_key, cx);
                                                 }),
                                             ),
                                         ),
                                 )
                             } else if !finished && !canceled {
+                                let pause_key = task_key.clone();
+                                let cancel_key = task_key.clone();
                                 Some(
                                     div()
                                         .flex()
@@ -266,7 +317,7 @@ impl Shell {
                                                 )
                                                 .tip(t!("tasks.pause"))
                                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                                    this.pause_install(index, cx);
+                                                    this.pause_install(&pause_key, cx);
                                                 }))
                                             }),
                                         )
@@ -282,12 +333,13 @@ impl Shell {
                                             .tip(t!("common.action.cancelTask"))
                                             .on_click(
                                                 cx.listener(move |this, _, _, cx| {
-                                                    this.cancel_install(index, cx);
+                                                    this.cancel_install(&cancel_key, cx);
                                                 }),
                                             ),
                                         ),
                                 )
                             } else {
+                                let close_key = task_key.clone();
                                 Some(
                                     div().child(
                                         icon_action(
@@ -301,14 +353,14 @@ impl Shell {
                                         .tip(t!("common.action.close"))
                                         .on_click(
                                             cx.listener(move |this, _, _, cx| {
-                                                this.dismiss_task(index, cx);
+                                                this.dismiss_task(&close_key, cx);
                                             }),
                                         ),
                                     ),
                                 )
                             }),
                     );
-                if (!finished && !canceled) || paused {
+                if (!finished && !canceled) || paused || failed {
                     card = card.child(
                         div()
                             .flex()
@@ -354,6 +406,9 @@ impl Shell {
                     card = card.child(task_steps(self, &progress.steps, cx));
                 }
                 if let Some(waiting) = waiting {
+                    let retry_key = task_key.clone();
+                    let skip_key = task_key.clone();
+                    let cancel_key = task_key.clone();
                     let retry = ui_button(
                         SharedString::from(format!("task-retry-{index}")),
                         ButtonTone::Primary,
@@ -362,7 +417,7 @@ impl Shell {
                     )
                     .h(px(size::BUTTON_H_SM))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.decide_waiting_task(index, "retry", cx);
+                        this.decide_waiting_task(&retry_key, "retry", cx);
                     }))
                     .child(t!("tasks.waiting.retry").to_string());
                     let skip = ui_button(
@@ -373,7 +428,7 @@ impl Shell {
                     )
                     .h(px(size::BUTTON_H_SM))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.decide_waiting_task(index, "skip", cx);
+                        this.decide_waiting_task(&skip_key, "skip", cx);
                     }))
                     .child(t!("tasks.waiting.skip").to_string());
                     let cancel = ui_button(
@@ -384,7 +439,7 @@ impl Shell {
                     )
                     .h(px(size::BUTTON_H_SM))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.decide_waiting_task(index, "cancel", cx);
+                        this.decide_waiting_task(&cancel_key, "cancel", cx);
                     }))
                     .child(t!("tasks.waiting.cancel").to_string());
                     card = card.child(
@@ -392,6 +447,8 @@ impl Shell {
                             .flex()
                             .flex_col()
                             .gap(px(spacing::N6))
+                            .w_full()
+                            .min_w(px(0.))
                             .p(px(spacing::N10))
                             .rounded(px(radius::SM))
                             .child(
@@ -403,12 +460,18 @@ impl Shell {
                             .child(
                                 Text::new(t!("tasks.waiting.file", name = waiting.file_name))
                                     .tone(TextTone::Primary)
-                                    .size(TextSize::Sm),
+                                    .size(TextSize::Sm)
+                                    .w_full()
+                                    .min_w(px(0.))
+                                    .whitespace_normal(),
                             )
                             .child(
                                 Text::new(format_error_text(&waiting.error))
                                     .tone(TextTone::Danger)
-                                    .size(TextSize::Xs),
+                                    .size(TextSize::Xs)
+                                    .w_full()
+                                    .min_w(px(0.))
+                                    .whitespace_normal(),
                             )
                             .child(
                                 div()
@@ -425,7 +488,10 @@ impl Shell {
                     card = card.child(
                         Text::new(error_text)
                             .tone(TextTone::Danger)
-                            .size(TextSize::Xs),
+                            .size(TextSize::Xs)
+                            .w_full()
+                            .min_w(px(0.))
+                            .whitespace_normal(),
                     );
                 }
                 card.into_any_element()
@@ -445,6 +511,8 @@ impl Shell {
             div()
                 .id("tasks-scroll")
                 .flex_1()
+                .w_full()
+                .min_w(px(0.))
                 .min_h(px(0.))
                 .overflow_y_scrollbar()
                 .flex()

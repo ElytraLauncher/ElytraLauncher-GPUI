@@ -86,7 +86,10 @@ pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement 
                         Text::new(message)
                             .size(TextSize::Base)
                             .tone(TextTone::Primary)
-                            .line_height(1.45),
+                            .line_height(1.45)
+                            .w_full()
+                            .min_w(px(0.))
+                            .whitespace_normal(),
                     ),
                 )
                 .child(close);
