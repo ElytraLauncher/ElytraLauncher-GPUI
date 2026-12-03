@@ -59,10 +59,14 @@ pub(crate) fn alert(_shell: &Shell, spec: Alert) -> AnyElement {
     .rounded(px(0.))
     .border_0()
     .child(
-        div()
-            .flex_1()
-            .min_w(px(0.))
-            .child(Text::new(spec.message).size(TextSize::Sm).tone(tone)),
+        div().flex_1().min_w(px(0.)).child(
+            Text::new(spec.message)
+                .size(TextSize::Sm)
+                .tone(tone)
+                .w_full()
+                .min_w(px(0.))
+                .whitespace_normal(),
+        ),
     );
     if spec.bordered {
         element = element.relative().child(
@@ -84,11 +88,14 @@ pub(crate) fn status_line(
     message: String,
     action: Option<AnyElement>,
 ) -> AnyElement {
-    let mut element = div()
-        .flex()
-        .items_center()
-        .gap(px(spacing::N8))
-        .child(Text::new(message).size(TextSize::Sm).tone(text_tone(tone)));
+    let mut element = div().flex().items_center().gap(px(spacing::N8)).child(
+        Text::new(message)
+            .size(TextSize::Sm)
+            .tone(text_tone(tone))
+            .flex_1()
+            .min_w(px(0.))
+            .whitespace_normal(),
+    );
     if let Some(action) = action {
         element = element.child(action);
     }
