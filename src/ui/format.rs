@@ -145,6 +145,13 @@ mod tests {
     }
 
     #[test]
+    fn static_core_key_is_localized_in_en() {
+        rust_i18n::set_locale("en-US");
+        let text = format_error_text("@i18n:errors.loader.javaMissing\n未检测到 Java 环境");
+        assert_eq!(text, "No Java runtime detected");
+    }
+
+    #[test]
     fn keyed_error_full_keeps_detail() {
         rust_i18n::set_locale("zh-CN");
         let text = format_error_full(

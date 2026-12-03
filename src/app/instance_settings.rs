@@ -1657,7 +1657,13 @@ impl Shell {
             } else {
                 Err(failures
                     .iter()
-                    .map(|failure| format!("[{}] {}", failure.action, failure.message))
+                    .map(|failure| {
+                        format!(
+                            "[{}] {}",
+                            failure.action,
+                            format_error_text(&failure.message)
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join("\n"))
             };
