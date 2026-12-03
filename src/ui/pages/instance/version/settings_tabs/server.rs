@@ -15,7 +15,8 @@ impl Shell {
                     Text::new(label)
                         .tone(TextTone::Secondary)
                         .size(TextSize::Base)
-                        .w(px(72.))
+                        .flex_none()
+                        .min_w(px(56.))
                         .flex_none(),
                 )
                 .child(div().flex_1().min_w(px(0.)).child(input))

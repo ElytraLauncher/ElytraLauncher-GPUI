@@ -198,7 +198,7 @@ impl Shell {
                     .top_0()
                     .left_0()
                     .right_0()
-                    .h(px(320.0))
+                    .h(relative(0.46))
                     .bg(linear_gradient(
                         180.0,
                         LinearColorStop {
@@ -377,7 +377,9 @@ impl Shell {
             .into_any_element(),
         ];
         let card = Surface::card()
-            .w(px(440.0))
+            .w(relative(0.52))
+            .min_w(px(360.))
+            .max_w(px(520.))
             .rounded(px(radius::LG))
             .shadow_lg()
             .overflow_hidden()

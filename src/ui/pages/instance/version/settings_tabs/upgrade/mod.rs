@@ -219,7 +219,12 @@ impl Shell {
                 self,
                 FieldRow::new(
                     t!("settings.version.setup.upgrade.targetMc").to_string(),
-                    div().w(px(220.)).child(mc_select).into_any_element(),
+                    div()
+                        .flex_1()
+                        .min_w(px(180.))
+                        .max_w(px(260.))
+                        .child(mc_select)
+                        .into_any_element(),
                 )
                 .label_width(size::LABEL_W),
             ))
@@ -264,7 +269,12 @@ impl Shell {
                 self,
                 FieldRow::new(
                     t!("settings.version.setup.upgrade.loaderVersion").to_string(),
-                    div().w(px(220.)).child(select).into_any_element(),
+                    div()
+                        .flex_1()
+                        .min_w(px(180.))
+                        .max_w(px(260.))
+                        .child(select)
+                        .into_any_element(),
                 )
                 .label_width(size::LABEL_W),
             ));

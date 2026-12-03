@@ -275,7 +275,12 @@ impl Shell {
         let lang_card = self.settings_card(
             t!("common.language.title").to_string(),
             t!("common.language.desc").to_string(),
-            div().w(px(320.)).child(lang_select).into_any_element(),
+            div()
+                .w_full()
+                .max_w(px(420.))
+                .min_w(px(0.))
+                .child(lang_select)
+                .into_any_element(),
         );
         div()
             .flex()

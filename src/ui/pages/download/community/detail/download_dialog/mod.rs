@@ -397,8 +397,9 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 .child(download),
         );
     let card = div()
-        .w(px(560.))
-        .max_w(relative(0.92))
+        .w(relative(0.64))
+        .min_w(px(360.))
+        .max_w(px(640.))
         .max_h(relative(0.9))
         .flex()
         .flex_col()

@@ -127,7 +127,9 @@ pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement 
             .absolute()
             .top(px(size::TITLEBAR + 12.0))
             .right(px(12.0))
-            .w(px(320.0))
+            .w(relative(0.3))
+            .min_w(px(260.))
+            .max_w(px(360.))
             .flex()
             .flex_col()
             .children(items),

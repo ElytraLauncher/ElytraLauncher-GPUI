@@ -296,10 +296,17 @@ impl Shell {
                         cx,
                     ),
                 ))
-                .child(self.settings_field_row(
-                    t!("settings.jdk.memoryManagement").to_string(),
-                    div().w(px(240.)).child(gc_select).into_any_element(),
-                ))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.jdk.memoryManagement").to_string(),
+                        div()
+                            .flex_1()
+                            .min_w(px(180.))
+                            .max_w(px(300.))
+                            .child(gc_select)
+                            .into_any_element(),
+                    ),
+                )
                 .child(
                     div()
                         .flex()

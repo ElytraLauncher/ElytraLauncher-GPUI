@@ -212,14 +212,28 @@ impl Shell {
                             .into_any_element(),
                     ),
                 )
-                .child(self.settings_field_row(
-                    t!("settings.launch.gameLanguage").to_string(),
-                    div().w(px(280.)).child(lang_select).into_any_element(),
-                ))
-                .child(self.settings_field_row(
-                    t!("settings.launch.closeBehavior").to_string(),
-                    div().w(px(180.)).child(close_select).into_any_element(),
-                ))
+                .child(
+                    self.settings_field_row(
+                        t!("settings.launch.gameLanguage").to_string(),
+                        div()
+                            .flex_1()
+                            .min_w(px(200.))
+                            .max_w(px(360.))
+                            .child(lang_select)
+                            .into_any_element(),
+                    ),
+                )
+                .child(
+                    self.settings_field_row(
+                        t!("settings.launch.closeBehavior").to_string(),
+                        div()
+                            .w(relative(0.2))
+                            .min_w(px(140.))
+                            .max_w(px(220.))
+                            .child(close_select)
+                            .into_any_element(),
+                    ),
+                )
                 .child(
                     div()
                         .flex()

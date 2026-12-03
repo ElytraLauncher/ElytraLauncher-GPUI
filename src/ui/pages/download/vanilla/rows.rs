@@ -29,7 +29,7 @@ impl Shell {
         )
         .flex()
         .w_full()
-        .h(px(52.))
+        .min_h(px(52.))
         .mb(px(spacing::N2))
         .items_center()
         .gap(px(spacing::N12))

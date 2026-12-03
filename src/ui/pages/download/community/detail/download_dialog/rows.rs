@@ -279,8 +279,9 @@ pub(crate) fn version_control(
     if item.installed || item.candidates.is_empty() {
         return div()
             .flex_none()
-            .w(px(220.))
-            .min_w(px(0.))
+            .w(relative(0.3))
+            .min_w(px(140.))
+            .max_w(px(240.))
             .flex()
             .justify_end()
             .child(
@@ -328,8 +329,9 @@ pub(crate) fn version_control(
     let project_id = item.project_id.clone();
     div()
         .flex_none()
-        .w(px(220.))
-        .min_w(px(0.))
+        .w(relative(0.3))
+        .min_w(px(140.))
+        .max_w(px(240.))
         .child(drop_select(
             shell,
             SharedString::from(format!("cd-dep-version-{}", item.project_id)),

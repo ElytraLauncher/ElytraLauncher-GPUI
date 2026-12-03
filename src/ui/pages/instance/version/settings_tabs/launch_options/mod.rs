@@ -293,15 +293,27 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N6))
-                .child(div().w(px(96.)).child(controls::text_field(
-                    self,
-                    &self.instance.launch_width_input,
-                )))
+                .child(
+                    div()
+                        .w(relative(0.12))
+                        .min_w(px(76.))
+                        .max_w(px(120.))
+                        .child(controls::text_field(
+                            self,
+                            &self.instance.launch_width_input,
+                        )),
+                )
                 .child(div().text_size(px(font::SM)).child("×"))
-                .child(div().w(px(96.)).child(controls::text_field(
-                    self,
-                    &self.instance.launch_height_input,
-                )))
+                .child(
+                    div()
+                        .w(relative(0.12))
+                        .min_w(px(76.))
+                        .max_w(px(120.))
+                        .child(controls::text_field(
+                            self,
+                            &self.instance.launch_height_input,
+                        )),
+                )
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -343,7 +355,13 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(spacing::N8))
-                    .child(div().w(px(320.)).child(java_select))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(200.))
+                            .max_w(px(360.))
+                            .child(java_select),
+                    )
                     .child(
                         action_button(
                             "instance-launch-java-refresh",
@@ -377,7 +395,12 @@ impl Shell {
                     ))
                     .child(field(
                         t!("settings.launch.priority").to_string(),
-                        div().w(px(180.)).child(priority_select).into_any_element(),
+                        div()
+                            .w(relative(0.2))
+                            .min_w(px(140.))
+                            .max_w(px(220.))
+                            .child(priority_select)
+                            .into_any_element(),
                     ))
                     .child(field(
                         t!("settings.launch.windowSize").to_string(),
@@ -385,13 +408,24 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
-                            .child(div().w(px(180.)).child(win_select))
+                            .child(
+                                div()
+                                    .w(relative(0.2))
+                                    .min_w(px(140.))
+                                    .max_w(px(220.))
+                                    .child(win_select),
+                            )
                             .child(win_extra)
                             .into_any_element(),
                     ))
                     .child(field(
                         t!("settings.launch.gameLanguage").to_string(),
-                        div().w(px(280.)).child(language_select).into_any_element(),
+                        div()
+                            .flex_1()
+                            .min_w(px(200.))
+                            .max_w(px(360.))
+                            .child(language_select)
+                            .into_any_element(),
                     ))
                     .child(
                         div()
