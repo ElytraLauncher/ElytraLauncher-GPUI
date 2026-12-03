@@ -4,7 +4,7 @@ use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::launch::{LaunchAlert, LaunchAlertAction, LaunchAlertActionSpec};
 use crate::app::model::jdk::auto_scan;
 use crate::app::settings::download;
-use crate::ui::format::format_error_text;
+use crate::ui::format::{format_error_chain, format_error_text};
 use elytra_domain::task::files;
 use elytra_domain::task::store::{self, JobSpec};
 use elytra_domain::task::{WaitingDecision, global, spawn_install_jdk};
@@ -139,7 +139,7 @@ impl Shell {
                                 this.launch.alert = Some(LaunchAlert {
                                     title: t!("tasks.failureTitle").to_string(),
                                     summary: format!("{name}: {summary}"),
-                                    detail: error.clone(),
+                                    detail: format_error_chain(&error),
                                     copy: format!("{name}\n{error}"),
                                     actions: vec![LaunchAlertActionSpec {
                                         label: t!("tasks.openTaskCenter").to_string(),

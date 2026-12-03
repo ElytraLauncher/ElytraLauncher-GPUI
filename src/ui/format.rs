@@ -32,6 +32,24 @@ pub(crate) fn format_error_full(raw: &str) -> String {
     }
 }
 
+/// 同 [`format_error_full`]，但细节里嵌套的 `@i18n:` 子错误也逐层翻译，
+/// 供弹窗细节区展示；协议标记不得露出到界面。
+pub(crate) fn format_error_chain(raw: &str) -> String {
+    let error = elytra_domain::error::CoreError::from_legacy(raw);
+    let summary = format_error_text(raw);
+    match error.detail().map(str::trim) {
+        Some(detail) if !detail.is_empty() => {
+            let rest = if detail.starts_with("@i18n:") {
+                format_error_chain(detail)
+            } else {
+                detail.to_string()
+            };
+            format!("{summary}\n{rest}")
+        }
+        _ => summary,
+    }
+}
+
 fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -133,30 +151,57 @@ pub(crate) fn fmt_datetime(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_error_full, format_error_text};
+    use std::sync::Mutex;
+
+    use super::{format_error_chain, format_error_full, format_error_text};
+
+    /// locale 是进程级状态，并行测试必须串行切换，否则互相污染。
+    static LOCALE_LOCK: Mutex<()> = Mutex::new(());
+
+    fn with_locale(locale: &str, f: impl FnOnce() -> String) -> String {
+        let _guard = LOCALE_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+        rust_i18n::set_locale(locale);
+        f()
+    }
 
     #[test]
     fn keyed_network_error_is_localized() {
-        rust_i18n::set_locale("zh-CN");
-        let text = format_error_text(
-            "@i18n:errors.network\n请求失败\nerror sending request for url (https://example.com)",
-        );
+        let text = with_locale("zh-CN", || {
+            format_error_text(
+                "@i18n:errors.network\n请求失败\nerror sending request for url (https://example.com)",
+            )
+        });
         assert_eq!(text, "网络请求失败");
     }
 
     #[test]
     fn static_core_key_is_localized_in_en() {
-        rust_i18n::set_locale("en-US");
-        let text = format_error_text("@i18n:errors.loader.javaMissing\n未检测到 Java 环境");
+        let text = with_locale("en-US", || {
+            format_error_text("@i18n:errors.loader.javaMissing\n未检测到 Java 环境")
+        });
         assert_eq!(text, "No Java runtime detected");
     }
 
     #[test]
-    fn keyed_error_full_keeps_detail() {
-        rust_i18n::set_locale("zh-CN");
-        let text = format_error_full(
-            "@i18n:errors.login.failed\n登录失败\n用户名或密码错误。 Incorrect username or password.",
+    fn nested_keyed_chain_is_localized() {
+        let text = with_locale("zh-CN", || {
+            format_error_chain(
+                "@i18n:errors.version.read\n获取 version json 失败\n@i18n:errors.network\n请求失败\nerror sending request for url (https://example.com)",
+            )
+        });
+        assert_eq!(
+            text,
+            "获取 version json 失败\n网络请求失败\nerror sending request for url (https://example.com)"
         );
+    }
+
+    #[test]
+    fn keyed_error_full_keeps_detail() {
+        let text = with_locale("zh-CN", || {
+            format_error_full(
+                "@i18n:errors.login.failed\n登录失败\n用户名或密码错误。 Incorrect username or password.",
+            )
+        });
         assert_eq!(
             text,
             "登录失败\n用户名或密码错误。 Incorrect username or password."
