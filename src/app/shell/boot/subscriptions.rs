@@ -24,6 +24,29 @@ impl Shell {
                 }),
             );
         }
+        for (key, input) in &self.tools.command_target_inputs {
+            let model_key = key
+                .rsplit_once(':')
+                .map(|(head, _)| head.to_string())
+                .unwrap_or_else(|| key.clone());
+            subs.push(
+                cx.subscribe_in(input, window, move |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        this.sync_command_target(&model_key, cx);
+                    }
+                }),
+            );
+        }
+        for (key, area) in &self.tools.command_target_areas {
+            let model_key = key.clone();
+            subs.push(
+                cx.subscribe_in(area, window, move |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        this.sync_command_target(&model_key, cx);
+                    }
+                }),
+            );
+        }
         for input in [
             &self.tools.entity_query,
             &self.tools.entity_name,
@@ -31,6 +54,8 @@ impl Shell {
             &self.tools.entity_level,
             &self.tools.entity_buy,
             &self.tools.entity_buy_count,
+            &self.tools.entity_buy_b,
+            &self.tools.entity_buy_b_count,
             &self.tools.entity_sell,
             &self.tools.entity_sell_count,
             &self.tools.entity_max_uses,
@@ -254,6 +279,15 @@ impl Shell {
                 if matches!(event, InputEvent::Change) {
                     this.tools.motd_text = state.read(cx).value().to_string();
                     cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &self.tools.tool_status_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.check_server_status(cx);
                 }
             },
         ));

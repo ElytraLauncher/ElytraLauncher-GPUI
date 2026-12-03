@@ -192,6 +192,9 @@ impl Shell {
                 );
                 on_activate(element, cx, move |this, _, cx| {
                     this.close_all_transient_popups(cx);
+                    if index == TOOLS.len() - 1 {
+                        this.sync_tool_dl_tasks(cx);
+                    }
                     if this.tools.tab != index {
                         this.tools.prev = Some(this.tools.tab);
                         this.tools.tab = index;
