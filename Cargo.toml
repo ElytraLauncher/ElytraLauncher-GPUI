@@ -1,6 +1,6 @@
 [package]
 name = "elytra-gpui"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 publish = false
 description = "Minecraft launcher built with Rust and GPUI"
