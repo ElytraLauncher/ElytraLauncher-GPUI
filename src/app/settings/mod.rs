@@ -18,6 +18,13 @@ use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
 use self::appearance::{CUSTOM_THEME_PREFIX, CustomTheme};
+use self::auto_tasks::{from_domain_auto_tasks, split_args};
+use self::defaults::{default_abort, default_close_action, default_true};
+
+pub(crate) use self::auto_tasks::to_domain_auto_tasks;
+pub(crate) use self::config::{
+    DownloadConfig, ExternalConfig, GameDir, JdkConfig, LaunchConfig, OnlineConfig, PresetServer,
+};
 use crate::mc::minecraft_languages_data;
 use crate::ui::theme::{Palette, ThemeKind, ThemeMode};
 use elytra_domain::auth::external::{ExternalConfig as DomainExternalConfig, ExternalServer};
@@ -40,7 +47,6 @@ use elytra_domain::persist;
 
 /// 旧版持久化的默认目录哨兵名（展示层按语言映射）。
 pub const DEFAULT_DIR_SENTINEL: &str = "\u{5f53}\u{524d}\u{6587}\u{4ef6}\u{5939}";
-
 
 /// 自动任务步骤（id 为本地稳定标识，用于关联输入框实体）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -621,6 +627,4 @@ impl Settings {
     }
 
     // 目录管理方法见 directories.rs。
-
 }
-
