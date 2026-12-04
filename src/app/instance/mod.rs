@@ -6,7 +6,7 @@ use elytra_domain::game::version::dir::VersionServer;
 use futures::StreamExt;
 
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
-use crate::app::model::versions::{VersionEntry, scan_versions, scan_worlds};
+use crate::app::model::versions::{VersionEntry, scan_worlds};
 use crate::app::settings::download;
 use crate::mc::minecraft_languages_data::normalize_game_language;
 use crate::ui::format::format_error_text;
