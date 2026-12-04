@@ -393,4 +393,3 @@ pub fn color_picker_popup(
         )
         .into_any_element()
 }
-
