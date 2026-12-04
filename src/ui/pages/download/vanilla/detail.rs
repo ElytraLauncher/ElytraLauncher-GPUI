@@ -91,6 +91,10 @@ impl Shell {
             let selected = self.install.vd_loader_selected[index]
                 .and_then(|version_index| list.and_then(|list| list.get(version_index)).cloned());
             let has_versions = list.is_some_and(|list| !list.is_empty());
+            let empty = list.is_some_and(|list| list.is_empty());
+            if empty && selected.is_none() {
+                continue;
+            }
             let expanded = self.install.vd_loader_expanded[index];
             let closing = self.install.vd_loader_closing == Some(index);
             let subtitle = if failed {
