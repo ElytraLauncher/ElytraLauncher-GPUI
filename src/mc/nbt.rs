@@ -2,7 +2,7 @@
 
 use super::give::normalize_fragment;
 use super::nbt_data::{VILLAGER_PROFESSIONS, VILLAGER_TYPES};
-use crate::tools::give::{ItemMods, build_trade_item, localized, max_version};
+use crate::mc::give::{ItemMods, build_trade_item, localized, max_version};
 
 #[derive(Clone, Debug, Default)]
 pub struct VillagerTrade {

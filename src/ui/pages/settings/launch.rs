@@ -4,7 +4,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{Shell, auto_memory_range, memory_info};
-use crate::tools::minecraft_languages_data;
+use crate::mc::minecraft_languages_data;
 use crate::ui::theme::*;
 
 use crate::ui::components::controls;

@@ -6,13 +6,13 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::tools::give::{check_fragment, localized, max_version};
-use crate::tools::give_data::VERSION_OPTIONS;
-use crate::tools::nbt::{
+use crate::mc::give::{check_fragment, localized, max_version};
+use crate::mc::give_data::VERSION_OPTIONS;
+use crate::mc::nbt::{
     EntityFlags, VillagerOptions, VillagerTrade, build_entity_command, build_entity_fragment,
     villager_profession_name, villager_type_name,
 };
-use crate::tools::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES};
+use crate::mc::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES};
 use crate::ui::components::controls;
 use crate::ui::components::output::{OutputBlock, output_block};
 use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};

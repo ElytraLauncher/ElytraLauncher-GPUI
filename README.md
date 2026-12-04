@@ -50,13 +50,18 @@ cargo build --release                           # 发布 / 性能测量
 
 | 路径 | 职责 |
 |---|---|
-| `src/main.rs` | 入口、i18n、单实例、窗口与 GPUI 根节点 |
-| `src/app/` | 应用状态、设置、安装 / 启动适配、账号、地图与联机视图 |
+| `src/main.rs` | 进程入口：host、i18n、单实例与窗口创建 |
+| `src/app/` | 应用状态与功能模块；根状态在 `app/shell/` |
 | `src/app/install/` | 领域任务桥接、版本 / 整合包 / Loader 安装 |
+| `src/app/instance/` | 实例详情、文件 / Mod、服务器、日志与升级 |
+| `src/app/community/` | 社区搜索、详情与下载编排 |
+| `src/app/update/` | 启动器更新检查与下载 |
+| `src/app/online/` | 联机会话与节点探测 |
+| `src/ui/root.rs` | UI 根入口（`impl Render for Shell`） |
 | `src/ui/` | 页面、组件、主题、动画与皮肤软渲染 |
 | `src/ui/ds/` | 基于 `gpui_kit::base` 的设计系统原语 |
 | `src/platform/` | 单实例、窗口激活、系统文件对话框 |
-| `src/tools/` | 工具箱纯逻辑与静态数据 |
+| `src/mc/` | Minecraft 纯逻辑与静态数据 |
 | `locales/` | rust-i18n 文案（zh-CN / en-US） |
 | `assets/` | 图标、皮肤样本与静态资源 |
 

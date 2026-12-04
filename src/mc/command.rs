@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::tools::command_data::{GAMERULES, NamedEntry, POTION_EFFECTS};
-use crate::tools::gamerule_data;
-use crate::tools::give::{components_to_command, localized, normalize_fragment, parse_item_stack};
-use crate::tools::nbt_data::SUMMON_ENTITIES;
+use crate::mc::command_data::{GAMERULES, NamedEntry, POTION_EFFECTS};
+use crate::mc::gamerule_data;
+use crate::mc::give::{components_to_command, localized, normalize_fragment, parse_item_stack};
+use crate::mc::nbt_data::SUMMON_ENTITIES;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {
@@ -424,7 +424,7 @@ pub fn build(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::give::{EnchantInput, ItemMods, build_trade_item};
+    use crate::mc::give::{EnchantInput, ItemMods, build_trade_item};
 
     fn give_def() -> &'static CommandDef {
         COMMANDS.iter().find(|def| def.id == "give").unwrap()

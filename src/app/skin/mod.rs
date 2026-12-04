@@ -1,7 +1,24 @@
 use super::*;
+use crate::ui::skin::image::{build_skin_image, render_skin3d};
 use crate::ui::skin::{skin3d, skins};
+use crate::ui::texture::to_rgba_parts;
 
 pub(crate) mod studio;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum SkinTool {
+    Brush,
+    Eraser,
+    Fill,
+    Picker,
+    Hand,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum SkinEditMode {
+    Flat,
+    Model,
+}
 
 /// 自绘调色器的拖动区域。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

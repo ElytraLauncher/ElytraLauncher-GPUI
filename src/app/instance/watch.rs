@@ -7,8 +7,8 @@ use std::sync::mpsc::{Receiver, Sender};
 use elytra_domain::game::version::watch;
 use elytra_domain::task::EventSink;
 
-use super::*;
 use crate::app::model::versions::scan_versions;
+use crate::app::*;
 use crate::ui::pages::instance::DetailTab;
 
 enum WatchEvent {

@@ -14,7 +14,7 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::app::maps::{MapPaintOverlay, TileSource};
-use crate::tools::biomes_data::biome_label;
+use crate::mc::biomes_data::biome_label;
 use crate::ui::components::controls;
 use crate::ui::components::map_canvas::map_canvas;
 use crate::ui::ds::button::{ButtonSize, ButtonTone, IconActionTone, action_button, icon_action};

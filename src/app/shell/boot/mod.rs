@@ -2,7 +2,7 @@ mod assemble;
 mod data;
 mod subscriptions;
 
-use super::*;
+use crate::app::*;
 use crate::ui::theme::kit;
 
 impl Shell {

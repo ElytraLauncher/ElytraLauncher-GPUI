@@ -1,112 +1,6 @@
-//! 启动器更新检查与下载：优先读取新仓库 Release 的静态 `release.json`，缺失或损坏时回退 GitHub API。
-//! 下载复用领域 `tooldl` 任务；对话框关闭不中断下载。
-
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
-
-use elytra_domain::config::launcher_update::LauncherUpdateConfig;
-use elytra_domain::downloader::fetcher;
-use elytra_domain::error::CoreError;
-use elytra_domain::persist;
-use elytra_domain::task::EventSink;
-use elytra_domain::tooldl::{self, ToolDlSnapshot, ToolDlStatus};
-use elytra_domain::util;
-use gpui_kit::*;
-use rust_i18n::t;
-use serde_json::Value;
-
-use crate::app::Shell;
-use crate::ui::format::{format_error_full, format_error_text};
-
-const REPO: &str = "ElytraLauncher/ElytraLauncher-GPUI";
-const RELEASE_MANIFEST_URL: &str =
-    "https://github.com/ElytraLauncher/ElytraLauncher-GPUI/releases/latest/download/release.json";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
-const API_TIMEOUT: Duration = Duration::from_secs(4);
-const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-const DOWNLOAD_SEGMENTS: u32 = 8;
-
-#[derive(Debug, Clone)]
-pub(crate) struct LauncherUpdateInfo {
-    pub(crate) latest_version: String,
-    pub(crate) update_available: bool,
-    pub(crate) url: String,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct LauncherUpdateAsset {
-    pub(crate) name: String,
-    pub(crate) url: String,
-    pub(crate) size: u64,
-    pub(crate) platform: String,
-    pub(crate) arch: String,
-    pub(crate) kind: String,
-    pub(crate) recommended: bool,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct LauncherUpdatePlan {
-    pub(crate) version: String,
-    pub(crate) release_url: String,
-    pub(crate) platform: String,
-    pub(crate) download_dir: String,
-    pub(crate) default_download_dir: String,
-    pub(crate) assets: Vec<LauncherUpdateAsset>,
-}
-
-#[derive(Default)]
-pub(crate) struct UpdateDownloadState {
-    pub(crate) plan: Option<LauncherUpdatePlan>,
-    pub(crate) plan_loading: bool,
-    pub(crate) plan_error: Option<String>,
-    pub(crate) open: bool,
-    pub(crate) closing: bool,
-    pub(crate) show_all_platforms: bool,
-    pub(crate) selected_url: String,
-    pub(crate) task_id: Option<String>,
-    pub(crate) task: Option<ToolDlSnapshot>,
-    polling: bool,
-    poll_gen: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum UpdateState {
-    Idle,
-    Checking,
-    Available,
-    Latest,
-    None,
-    Error,
-}
-
-#[derive(serde::Deserialize)]
-struct ReleaseManifest {
-    version: String,
-    #[serde(default)]
-    url: String,
-    #[serde(default)]
-    assets: Vec<ManifestAsset>,
-}
-
-#[derive(serde::Deserialize)]
-struct ManifestAsset {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    url: String,
-    #[serde(default)]
-    size: u64,
-}
-
-struct NoopSink;
-
-impl EventSink for NoopSink {
-    fn send(&self, _event: &'static str, _payload: Value) {}
-}
+use super::*;
 
 impl Shell {
-    /// 手动或启动后静默检查共用；失败只更新状态与错误文案，不弹 toast。
     pub(crate) fn check_launcher_update(&mut self, cx: &mut Context<Self>) {
         if self.update_state == UpdateState::Checking {
             return;
@@ -276,131 +170,7 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn save_update_download_dir(&mut self, dir: String, cx: &mut Context<Self>) {
-        let config = LauncherUpdateConfig {
-            download_dir: dir.trim().to_string(),
-        };
-        let _ = persist::save_launcher_update_config(&config);
-        if let Some(plan) = self.update_download.plan.as_mut() {
-            plan.download_dir = if config.download_dir.is_empty() {
-                plan.default_download_dir.clone()
-            } else {
-                config.download_dir
-            };
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn pick_update_download_dir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.update_download.plan.is_none() {
-            return;
-        }
-        let rx = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: None,
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = rx.await else {
-                return;
-            };
-            let Some(path) = paths.first() else {
-                return;
-            };
-            let dir = path.display().to_string();
-            this.update(cx, |this, cx| this.save_update_download_dir(dir, cx))
-                .ok();
-        })
-        .detach();
-    }
-
-    pub(crate) fn reset_update_download_dir(&mut self, cx: &mut Context<Self>) {
-        self.save_update_download_dir(String::new(), cx);
-    }
-
-    pub(crate) fn start_update_download(&mut self, cx: &mut Context<Self>) {
-        let (Some(plan), Some(asset)) = (
-            self.update_download.plan.as_ref(),
-            self.selected_update_asset(),
-        ) else {
-            return;
-        };
-        let url = asset.url.clone();
-        let dir = plan.download_dir.clone();
-        let sink: Arc<dyn EventSink> = Arc::new(NoopSink);
-        let result =
-            util::block_on(async move { tooldl::enqueue(sink, vec![url], dir, DOWNLOAD_SEGMENTS) });
-        match result {
-            Ok(ids) => {
-                self.update_download.task_id = ids.into_iter().next();
-                self.update_download.task = None;
-                self.ensure_update_download_polling(cx);
-            }
-            Err(error) => {
-                let message = format_error_text(&error.to_string());
-                self.show_toast(message, cx);
-            }
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn pause_update_download(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.update_download.task_id.clone() else {
-            return;
-        };
-        if let Err(error) = tooldl::pause(&id) {
-            let message = format_error_text(&error.to_string());
-            self.show_toast(message, cx);
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn resume_update_download(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.update_download.task_id.clone() else {
-            return;
-        };
-        let sink: Arc<dyn EventSink> = Arc::new(NoopSink);
-        let result = util::block_on(async move { tooldl::resume(sink, &id) });
-        if let Err(error) = result {
-            let message = format_error_text(&error.to_string());
-            self.show_toast(message, cx);
-        }
-        self.ensure_update_download_polling(cx);
-        cx.notify();
-    }
-
-    pub(crate) fn cancel_update_download(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.update_download.task_id.clone() else {
-            return;
-        };
-        match tooldl::cancel(&id) {
-            Ok(()) => {
-                self.update_download.task_id = None;
-                self.update_download.task = None;
-                self.update_download.polling = false;
-                self.update_download.poll_gen = self.update_download.poll_gen.wrapping_add(1);
-            }
-            Err(error) => {
-                let message = format_error_text(&error.to_string());
-                self.show_toast(message, cx);
-            }
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn open_update_download_folder(&mut self, cx: &mut Context<Self>) {
-        let Some(task) = self.update_download.task.as_ref() else {
-            return;
-        };
-        let dir = Path::new(&task.dest)
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from(&task.save_dir));
-        cx.open_with_system(&dir);
-    }
-
-    fn selected_update_asset(&self) -> Option<&LauncherUpdateAsset> {
+    pub(crate) fn selected_update_asset(&self) -> Option<&LauncherUpdateAsset> {
         let plan = self.update_download.plan.as_ref()?;
         if self.update_download.selected_url.is_empty() {
             return plan.assets.first();
@@ -441,106 +211,8 @@ impl Shell {
         self.update_download.show_all_platforms = show_all;
         self.update_download.selected_url = selected;
     }
-
-    fn adopt_existing_update_task(&mut self, cx: &mut Context<Self>) {
-        if self.update_download.task_id.is_some() {
-            return;
-        }
-        let selected = self.update_download.selected_url.clone();
-        if selected.is_empty() {
-            return;
-        }
-        if let Some(task) = tooldl::list()
-            .into_iter()
-            .rev()
-            .find(|task| task.url == selected && task.status != ToolDlStatus::Cancelled)
-        {
-            self.update_download.task_id = Some(task.id.clone());
-            self.update_download.task = Some(task);
-            self.ensure_update_download_polling(cx);
-        }
-    }
-
-    fn ensure_update_download_polling(&mut self, cx: &mut Context<Self>) {
-        if self.update_download.polling || self.update_download.task_id.is_none() {
-            return;
-        }
-        self.update_download.polling = true;
-        let generation = self.update_download.poll_gen.wrapping_add(1);
-        self.update_download.poll_gen = generation;
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(250))
-                    .await;
-                let Ok(task_id) = this.update(cx, |this, _| {
-                    if this.update_download.poll_gen != generation {
-                        return None;
-                    }
-                    this.update_download.task_id.clone()
-                }) else {
-                    break;
-                };
-                let Some(task_id) = task_id else {
-                    break;
-                };
-                let snapshot = tooldl::list().into_iter().find(|task| task.id == task_id);
-                let mut keep = true;
-                let _ = this.update(cx, |this, cx| {
-                    if this.update_download.poll_gen != generation {
-                        keep = false;
-                        return;
-                    }
-                    match snapshot {
-                        Some(snapshot) => {
-                            let status = snapshot.status;
-                            this.update_download.task = Some(snapshot.clone());
-                            if status == ToolDlStatus::Cancelled {
-                                this.update_download.task_id = None;
-                                this.update_download.task = None;
-                                this.update_download.polling = false;
-                                keep = false;
-                            } else if matches!(status, ToolDlStatus::Done | ToolDlStatus::Error) {
-                                let title = if status == ToolDlStatus::Done {
-                                    t!("common.notify.downloadDone").to_string()
-                                } else {
-                                    t!("common.notify.downloadFailed").to_string()
-                                };
-                                let detail = snapshot
-                                    .error
-                                    .as_deref()
-                                    .map(format_error_text)
-                                    .unwrap_or_default();
-                                let body = if detail.is_empty() {
-                                    snapshot.file_name.clone()
-                                } else {
-                                    format!("{}\n{}", snapshot.file_name, detail)
-                                };
-                                this.show_toast(format!("{title}: {body}"), cx);
-                                this.notify_if_unfocused(title, body, cx);
-                                this.update_download.polling = false;
-                                keep = false;
-                            }
-                        }
-                        None => {
-                            this.update_download.task_id = None;
-                            this.update_download.task = None;
-                            this.update_download.polling = false;
-                            keep = false;
-                        }
-                    }
-                    cx.notify();
-                });
-                if !keep {
-                    break;
-                }
-            }
-        })
-        .detach();
-    }
 }
 
-/// 查询最新正式 Release：静态清单优先，缺失/损坏/网络失败时回退 GitHub API。
 async fn check() -> Result<Option<LauncherUpdateInfo>, CoreError> {
     if let Ok(Some(info)) = check_static_manifest().await {
         return Ok(Some(info));
@@ -582,6 +254,25 @@ async fn fetch_static_manifest() -> Result<Option<ReleaseManifest>, CoreError> {
     serde_json::from_str(&text)
         .map(Some)
         .map_err(|error| failed(t!("errors.update.parse", error = error.to_string())))
+}
+
+#[derive(serde::Deserialize)]
+struct ReleaseManifest {
+    version: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    assets: Vec<ManifestAsset>,
+}
+
+#[derive(serde::Deserialize)]
+struct ManifestAsset {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    size: u64,
 }
 
 fn manifest_to_info(manifest: ReleaseManifest) -> Result<LauncherUpdateInfo, CoreError> {

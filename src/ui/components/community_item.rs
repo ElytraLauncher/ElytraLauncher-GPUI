@@ -7,7 +7,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::model::community::community_project_text;
+use crate::app::community::community_project_text;
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
 use crate::ui::components::loader_badge::loader_badge;
 use crate::ui::ds::divider::Divider;

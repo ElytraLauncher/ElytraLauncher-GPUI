@@ -1,6 +1,6 @@
 use super::data::InitData;
-use super::*;
-use crate::app::settings::update::UpdateState;
+use crate::app::update::UpdateState;
+use crate::app::*;
 
 impl InitData {
     pub(super) fn into_shell(self, cx: &mut Context<Shell>) -> Shell {

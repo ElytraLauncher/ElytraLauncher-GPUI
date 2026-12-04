@@ -72,7 +72,7 @@ fn remove_dir_all_retry(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{TaskScope, version_in_scope};
+    use crate::app::install::task_target::{TaskScope, version_in_scope};
     use std::path::PathBuf;
 
     fn temp_game(tag: &str) -> PathBuf {

@@ -8,6 +8,13 @@ use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use std::time::Duration;
 
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum AuthMode {
+    Premium,
+    Offline,
+    External,
+}
+
 /// 微软登录后台事件：授权 URL、完成结果或启动失败。
 enum LoginEvent {
     AuthUrl(String),

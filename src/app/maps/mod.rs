@@ -15,8 +15,8 @@ use crate::ui::ds::input::InputState;
 use gpui_kit::*;
 
 use crate::app::Nav;
-use crate::app::rgba_to_render_image;
 use crate::app::tools::{SEEDMAP_TAB, WORLD_MAP_TAB};
+use crate::ui::texture::rgba_to_render_image;
 
 /// 单块瓦片覆盖的方块边长（elytra-map region 与 elytra-seedmap 瓦片一致）。
 pub(crate) const TILE_BLOCKS: f32 = 512.0;

@@ -17,10 +17,10 @@ GPUI 专属能力只放 `src/app` / `src/ui` / `src/platform`，不反向污染�
 ## Architecture & Data Flow
 
 ```
-GPUI Shell（src/app）
+GPUI Shell（src/app/shell 根状态）
   ├─ 页面状态 / Settings / 账号 / 启动适配
   ├─ install/task_bridge：领域 TaskManager 事件 → 任务中心 UI
-  └─ src/ui：页面、组件、主题、动画、皮肤软渲染
+  └─ src/ui（根入口 src/ui/root.rs）：页面、组件、主题、动画、皮肤软渲染
         │
         ▼
 elytra-domain：下载 / 版本 / Loader / 整合包 / 任务 / 持久化
@@ -97,17 +97,24 @@ cargo test -p elytra-dto --test shape
 
 | 路径 | 职责 |
 |---|---|
-| `src/main.rs` | 入口、i18n、单实例、窗口与 GPUI 根节点 |
-| `src/app/` | GPUI 应用状态、Settings、安装/启动适配、账号与页面状态 |
-| `src/app/install/` | 领域任务桥接、版本/整合包/Loader 安装、终态清理 |
-| `src/app/model/` | 版本、社区、资源、JDK 等页面模型 |
+| `src/main.rs` | 进程入口：host、日志、i18n、单实例与窗口创建 |
+| `src/assets.rs` | 编译期嵌入的应用资源 |
+| `src/app/` | 应用状态与行为模块；`mod.rs` 只做索引与 re-export |
+| `src/app/shell/` | `Shell` 根状态、初始化（`boot/`）、导航、浮层、对话框 |
+| `src/app/install/` | 领域任务桥接、任务状态/作用域、版本/整合包/Loader 安装 |
+| `src/app/instance/` | 实例详情、文件/Mod、服务器、日志、启动参数、自动任务、升级 |
+| `src/app/community/` | 社区分类状态、搜索、详情与下载编排 |
+| `src/app/update/` | 启动器更新检查与下载 |
+| `src/app/online/` | 联机会话与节点探测 |
+| `src/app/model/` | 版本、资源、JDK 等轻量页面模型 |
 | `src/app/settings/` | 设置持久化与下载配置同步 |
-| `src/app/launch/` | 启动流程、进程事件、失败提示 |
+| `src/app/launch/` | 启动流程、进程事件、内存范围、失败提示 |
+| `src/ui/root.rs` | UI 根入口：`impl Render for Shell` 与顶层对话框挂载 |
 | `src/ui/` | 页面、组件、主题、动画与皮肤软渲染 |
 | `src/ui/ds/` | 基于 `gpui_kit::base` 的设计系统原语与外观 |
 | `src/ui/components/dialog.rs` | 通用模态对话框（遮罩、动画、按钮） |
 | `src/platform/` | 原生系统集成：单实例、窗口激活、系统文件对话框 |
-| `src/tools/` | 工具箱纯逻辑与静态数据（指令、NBT、MOTD 等，无 domain 对应） |
+| `src/mc/` | Minecraft 纯逻辑与静态数据（指令、NBT、MOTD 等，无 domain 对应） |
 | `locales/` | rust-i18n 文案（zh-CN / en-US） |
 | `assets/` | 皮肤样本等资源 |
 | `elytra-domain` / `elytra-map` / `elytra-seedmap` / `elytra-online` | Git tag 引用的领域层 |

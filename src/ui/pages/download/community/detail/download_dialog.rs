@@ -9,7 +9,7 @@ use rust_i18n::t;
 use std::rc::Rc;
 
 use crate::app::Shell;
-use crate::app::community_detail::format_community_error;
+use crate::app::community::format_community_error;
 use crate::ui::components::loader_badge::loader_badge;
 use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::choice::{MarkerStyle, marker};

@@ -1,9 +1,9 @@
-use super::*;
 use crate::app::account;
-use crate::app::model::community::CommunityCategoryState;
+use crate::app::community::CommunityCategoryState;
 use crate::app::model::versions::{self, scan_worlds};
 use crate::app::settings::AutoTaskAction;
 use crate::app::settings::download;
+use crate::app::*;
 use crate::platform::tray;
 use crate::ui::pages::download::DownloadTab;
 use elytra_domain::jdk::model::JdkInfo;

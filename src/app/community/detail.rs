@@ -12,7 +12,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::model::community::{
+use crate::app::community::{
     CommunityDetailState, CommunityDownloadState, dependency_applies_to_target,
     has_declared_incompat, is_mod_loader, loader_accepts, major_version, required_project_ids,
     version_applies_to_target, version_matches_tab,

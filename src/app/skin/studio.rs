@@ -4,6 +4,7 @@
 use super::*;
 use crate::ui::format::format_error_text;
 use crate::ui::skin::{skin3d, skins};
+use crate::ui::texture::rgba_to_render_image;
 use base64::Engine as _;
 use elytra_domain::auth::account as ms_account;
 use elytra_domain::auth::skins as local_skins;

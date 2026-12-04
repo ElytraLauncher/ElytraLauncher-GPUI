@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::shell::popups::place_popup;
-use crate::tools::give::{enchant_name, hex_to_section_x, localized};
-use crate::tools::{command, give_data, nbt, nbt_data};
+use crate::mc::give::{enchant_name, hex_to_section_x, localized};
+use crate::mc::{command, give_data, nbt, nbt_data};
 use crate::ui::components::color_picker::AuxColorPicker;
 
 /// 地图类页签下标；与 `src/ui/pages/tools` 的 `TOOLS` 顺序一致。

@@ -50,13 +50,18 @@ cargo build --release                           # release / performance measurem
 
 | Path | Responsibility |
 |---|---|
-| `src/main.rs` | Entry, i18n, single instance, window and GPUI root |
-| `src/app/` | App state, settings, install / launch adaptation, accounts, maps and online views |
+| `src/main.rs` | Process entry: host, i18n, single instance and window creation |
+| `src/app/` | App state and feature modules; root state lives in `app/shell/` |
 | `src/app/install/` | Domain task bridge, version / modpack / loader installs |
+| `src/app/instance/` | Instance details, files / mods, server, logs and upgrades |
+| `src/app/community/` | Community search, details and download orchestration |
+| `src/app/update/` | Launcher update checks and downloads |
+| `src/app/online/` | Online sessions and node probing |
+| `src/ui/root.rs` | UI root entry (`impl Render for Shell`) |
 | `src/ui/` | Pages, components, theme, animations and software skin rendering |
 | `src/ui/ds/` | Design-system primitives on top of `gpui_kit::base` |
 | `src/platform/` | Single instance, window activation, system file dialogs |
-| `src/tools/` | Toolbox pure logic and static data |
+| `src/mc/` | Minecraft pure logic and static data |
 | `locales/` | rust-i18n strings (zh-CN / en-US) |
 | `assets/` | Icons, skin samples and static resources |
 

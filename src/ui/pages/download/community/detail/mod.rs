@@ -8,7 +8,7 @@ mod versions;
 use gpui_kit::*;
 
 use crate::app::Shell;
-use crate::app::model::community::{CommunityDetailState, required_project_ids, sorted_versions};
+use crate::app::community::{CommunityDetailState, required_project_ids, sorted_versions};
 use crate::ui::ds::surface::page_container;
 use crate::ui::theme::*;
 

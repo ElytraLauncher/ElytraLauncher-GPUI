@@ -11,8 +11,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::community_detail::format_community_error;
-use crate::app::model::community::{
+use crate::app::community::format_community_error;
+use crate::app::community::{
     CommunityDetailState, display_loaders, game_filter_options, loader_filter_options,
     shown_game_versions,
 };

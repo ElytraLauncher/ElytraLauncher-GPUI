@@ -7,7 +7,7 @@ use rust_i18n::t;
 
 use crate::app::model::versions::VersionEntry;
 use crate::app::{Shell, auto_memory_range, memory_info};
-use crate::tools::minecraft_languages_data::{MINECRAFT_LANGUAGES, minecraft_language_label};
+use crate::mc::minecraft_languages_data::{MINECRAFT_LANGUAGES, minecraft_language_label};
 use crate::ui::components::args_editor::{ArgsEditorSpec, args_editor};
 use crate::ui::components::controls;
 use crate::ui::components::setup_card::{SetupCardSpec, setup_card};

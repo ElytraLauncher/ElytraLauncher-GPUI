@@ -1,4 +1,4 @@
-use crate::app::settings::update::UpdateState;
+use crate::app::update::UpdateState;
 use crate::app::{Nav, Shell};
 use crate::ui::components::nav::nav_alert_dot;
 use crate::ui::ds::hover::{self, HoverRoot, HoverStyle};

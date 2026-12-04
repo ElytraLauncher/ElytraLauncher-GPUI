@@ -6,7 +6,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::settings::update::UpdateState;
+use crate::app::update::UpdateState;
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::card;
 use crate::ui::components::controls;

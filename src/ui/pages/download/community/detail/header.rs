@@ -5,7 +5,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::model::community::{CommunityDetailState, community_project_text};
+use crate::app::community::{CommunityDetailState, community_project_text};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar, source_badge};
 use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::divider::Divider;

@@ -1,6 +1,10 @@
+//! 启动流程：参数构建、进程事件与失败提示。
+
+pub(crate) mod memory;
+
 use super::*;
 use crate::app::settings::{download, to_domain_auto_tasks};
-use crate::tools::minecraft_languages_data;
+use crate::mc::minecraft_languages_data;
 use crate::ui::format::format_error_text;
 use elytra_domain::error::CoreError;
 use elytra_domain::jdk::model::JdkInfo;

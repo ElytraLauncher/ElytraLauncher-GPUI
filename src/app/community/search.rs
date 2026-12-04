@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use super::*;
-use crate::app::model::community::{
+use crate::app::community::{
     CommunityAggregateState, CommunityCategoryState, CommunityItem, merge_community_page,
     sort_community_items,
 };
+use crate::app::*;
 use crate::ui::pages::download::DownloadTab;
 use elytra_domain::game::community::{CommunitySearchPage, SearchQuery, search_community};
 use futures::StreamExt;

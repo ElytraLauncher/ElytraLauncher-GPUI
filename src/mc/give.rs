@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use rust_i18n::t;
 
-use crate::tools::give_data::{
+use crate::mc::give_data::{
     ATTRIBUTES, ENCHANTMENTS, GiveAttribute, GiveEnchant, LEGACY_ITEM_REFS, VERSION_OPTIONS,
 };
 

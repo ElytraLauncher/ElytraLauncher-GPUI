@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use gpui_kit::Window;
 use rust_i18n::t;
 
-use crate::app_assets;
+use crate::assets;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -48,7 +48,7 @@ fn menu() -> Option<Menu> {
 }
 
 fn icon() -> Option<Icon> {
-    let bytes = app_assets::embedded("assets/icon.png")?;
+    let bytes = assets::embedded("assets/icon.png")?;
     let image = image::load_from_memory(&bytes).ok()?.into_rgba8();
     let (width, height) = image.dimensions();
     Icon::from_rgba(image.into_raw(), width, height).ok()

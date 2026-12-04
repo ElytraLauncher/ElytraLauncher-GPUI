@@ -1,5 +1,5 @@
-use super::*;
 use crate::app::settings::download;
+use crate::app::*;
 use crate::platform::window_state;
 
 impl Shell {

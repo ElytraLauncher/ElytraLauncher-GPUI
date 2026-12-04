@@ -2,9 +2,7 @@
 
 pub(crate) mod appearance;
 pub(crate) mod download;
-pub(crate) mod online;
 mod preferences;
-pub(crate) mod update;
 
 use std::path::Path;
 
@@ -12,7 +10,7 @@ use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
 use self::appearance::{CUSTOM_THEME_PREFIX, CustomTheme};
-use crate::tools::minecraft_languages_data;
+use crate::mc::minecraft_languages_data;
 use crate::ui::theme::{Palette, ThemeKind, ThemeMode};
 use elytra_domain::auth::external::{ExternalConfig as DomainExternalConfig, ExternalServer};
 use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};

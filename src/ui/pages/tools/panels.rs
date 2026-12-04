@@ -8,7 +8,7 @@ use rust_i18n::t;
 
 use crate::app::maps::{MapCamera, MapView};
 use crate::app::{AuxColorTarget, PopupId, Shell};
-use crate::tools::motd::{
+use crate::mc::motd::{
     escape_server_properties, gradient_motd, parse_motd, strip_codes, visible_length,
 };
 use crate::ui::components::activation::ActivateExt;

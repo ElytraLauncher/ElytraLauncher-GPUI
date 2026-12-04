@@ -7,12 +7,12 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::{AuxColorTarget, Shell};
-use crate::tools::give::{
+use crate::mc::give::{
     AttributeInput, EnchantInput, ItemMods, attribute_name, build_give_command, build_trade_item,
     check_fragment, enchant_name, filtered_attributes, filtered_enchantments, hex_to_section_x,
     is_modern, localized, max_version,
 };
-use crate::tools::give_data::{GIVE_ITEMS, VERSION_OPTIONS};
+use crate::mc::give_data::{GIVE_ITEMS, VERSION_OPTIONS};
 use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;

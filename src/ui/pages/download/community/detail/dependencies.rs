@@ -8,8 +8,8 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::community_detail::format_community_error;
-use crate::app::model::community::{CommunityDetailState, required_project_ids};
+use crate::app::community::format_community_error;
+use crate::app::community::{CommunityDetailState, required_project_ids};
 use crate::ui::components::community_parts::{ProjectAvatarSpec, project_avatar};
 use crate::ui::ds::button::{IconActionTone, icon_action};
 use crate::ui::ds::divider::Divider;

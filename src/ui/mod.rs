@@ -1,7 +1,9 @@
-pub(crate) mod chrome;
 pub(crate) mod components;
 pub(crate) mod ds;
 pub(crate) mod format;
 pub(crate) mod pages;
+pub(crate) mod root;
 pub(crate) mod skin;
+pub(crate) mod texture;
 pub(crate) mod theme;
+pub(crate) mod titlebar;

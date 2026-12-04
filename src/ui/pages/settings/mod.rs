@@ -7,7 +7,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::settings::update::UpdateState;
+use crate::app::update::UpdateState;
 use crate::ui::components::activation::on_activate;
 use crate::ui::components::card::settings_card as card_component;
 use crate::ui::components::nav::{NavItemSpec, nav_item_spec};
