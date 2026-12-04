@@ -1,8 +1,8 @@
 use super::*;
 
 use crate::ui::components::color_picker::{
-    COLOR_PICKER_DOT, COLOR_PICKER_DOT_CORE, COLOR_PICKER_HANDLE_W, COLOR_PICKER_POPUP_W,
-    COLOR_PICKER_SV_H, COLOR_PICKER_SWATCH, COLOR_PICKER_TRACK_H,
+    COLOR_PICKER_POPUP_W, COLOR_PICKER_SWATCH, color_picker_hue_segments, color_picker_sv_marker,
+    color_picker_sv_surface, color_picker_track_handle, color_picker_track_surface,
 };
 
 impl Shell {
