@@ -487,7 +487,7 @@ impl Shell {
                     )))
                     .child(empty)
                     .children(step_cards)
-                    .child(add_menu)
+                    .child(div().mt(px(spacing::N8)).child(add_menu))
                     .into_any_element(),
             );
         }

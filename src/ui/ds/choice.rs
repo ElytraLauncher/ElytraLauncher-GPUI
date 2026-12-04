@@ -38,7 +38,7 @@ pub(crate) fn marker(checked: bool, size: f32, style: MarkerStyle, cx: &App) -> 
                     .flex_none()
                     .rounded(px(radius::XS))
                     .border_1()
-                    .border_color(rgba(palette.border_default))
+                    .border_color(rgba(palette.border_strong))
                     .into_any_element()
             }
         }

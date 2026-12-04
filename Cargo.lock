@@ -2487,6 +2487,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "image 0.25.10",
+ "log",
  "rfd",
  "rust-embed",
  "rust-i18n",

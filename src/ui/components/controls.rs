@@ -63,6 +63,7 @@ pub(crate) fn check_toggle(
 ) -> HoverRoot {
     let mark = marker(checked, size::ICON_MD, MarkerStyle::Check, cx);
     hover_row(id, cx)
+        .self_start()
         .flex()
         .items_center()
         .gap(px(spacing::N8))

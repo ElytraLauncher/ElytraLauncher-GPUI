@@ -4,6 +4,7 @@
 
 mod app;
 mod assets;
+mod logging;
 mod mc;
 mod platform;
 mod ui;
@@ -88,7 +89,7 @@ fn main() {
         },
         ..Default::default()
     });
-    elytra_domain::logging::init();
+    logging::init();
     let core_runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

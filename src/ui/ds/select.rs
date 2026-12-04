@@ -29,9 +29,10 @@ impl SelectOption {
     }
 
     pub(crate) fn with_desc(label: impl Into<SharedString>, desc: impl Into<SharedString>) -> Self {
+        let desc: SharedString = desc.into();
         Self {
             label: label.into(),
-            desc: Some(desc.into()),
+            desc: (!desc.is_empty()).then_some(desc),
         }
     }
 }
@@ -288,7 +289,7 @@ impl RenderOnce for Select {
                 let highlighted = state.read(cx).highlight;
                 let rows = options.iter().enumerate().map(|(index, option)| {
                     let is_selected = selected == Some(index);
-                    let active = is_selected || index == highlighted;
+                    let active = index == highlighted;
                     let move_state = state.clone();
                     let click_state = state.clone();
                     let on_select = on_select.clone();
@@ -446,4 +447,17 @@ pub(crate) fn drop_select(
             shell.update(cx, |shell, cx| on_pick(index, shell, cx));
         })
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SelectOption;
+
+    #[test]
+    fn empty_description_is_single_line() {
+        let option = SelectOption::with_desc("中文（简体）", "");
+        assert!(option.desc.is_none());
+        let option = SelectOption::with_desc("自动", "跟随系统");
+        assert!(option.desc.is_some());
+    }
 }

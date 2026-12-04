@@ -94,29 +94,36 @@ impl Shell {
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .gap(px(spacing::N12))
+                    .flex_col()
+                    .gap(px(spacing::N8))
                     .pt(px(spacing::N12))
                     .child(Divider::horizontal())
                     .child(
-                        Text::new(t!("settings.autoTasks.failureLabel"))
-                            .tone(TextTone::Secondary)
-                            .size(TextSize::Sm),
-                    )
-                    .child(radio(
-                        "auto-abort".into(),
-                        abort_checked,
-                        t!("settings.autoTasks.abortLaunch").to_string(),
-                        true,
-                        cx,
-                    ))
-                    .child(radio(
-                        "auto-continue".into(),
-                        !abort_checked,
-                        t!("settings.autoTasks.continueLaunch").to_string(),
-                        false,
-                        cx,
-                    )),
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(spacing::N12))
+                            .child(
+                                Text::new(t!("settings.autoTasks.failureLabel"))
+                                    .tone(TextTone::Secondary)
+                                    .size(TextSize::Sm),
+                            )
+                            .child(radio(
+                                "auto-abort".into(),
+                                abort_checked,
+                                t!("settings.autoTasks.abortLaunch").to_string(),
+                                true,
+                                cx,
+                            ))
+                            .child(radio(
+                                "auto-continue".into(),
+                                !abort_checked,
+                                t!("settings.autoTasks.continueLaunch").to_string(),
+                                false,
+                                cx,
+                            )),
+                    ),
             )
             .into_any_element();
         section_card(
