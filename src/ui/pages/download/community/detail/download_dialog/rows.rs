@@ -282,7 +282,7 @@ pub(crate) fn version_control(
         return div()
             .flex_none()
             .w(relative(0.3))
-            .min_w(px(140.))
+            .min_w(px(size::FIELD_MIN_W))
             .max_w(px(240.))
             .flex()
             .justify_end()
@@ -332,7 +332,7 @@ pub(crate) fn version_control(
     div()
         .flex_none()
         .w(relative(0.3))
-        .min_w(px(140.))
+        .min_w(px(size::FIELD_MIN_W))
         .max_w(px(240.))
         .child(drop_select(
             shell,

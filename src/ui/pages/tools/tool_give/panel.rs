@@ -96,7 +96,7 @@ impl Shell {
                     t!("tools.give.item").to_string(),
                     div()
                         .flex_1()
-                        .max_w(px(360.))
+                        .max_w(px(size::FIELD_MAX_W_XL))
                         .min_w(px(0.))
                         .child(item_picker)
                         .into_any_element(),
@@ -290,8 +290,8 @@ impl Shell {
                         .child(
                             div()
                                 .flex_1()
-                                .min_w(px(140.))
-                                .max_w(px(220.))
+                                .min_w(px(size::FIELD_MIN_W))
+                                .max_w(px(size::FIELD_MAX_W))
                                 .child(attr_select),
                         )
                         .child(number_input(self, &self.tools.give_attribute_amount, 80.))
@@ -485,7 +485,7 @@ impl Shell {
                     t!("tools.give.version").to_string(),
                     div()
                         .flex_1()
-                        .min_w(px(180.))
+                        .min_w(px(size::FIELD_MIN_W_MD))
                         .max_w(px(280.))
                         .child(version_select)
                         .into_any_element(),

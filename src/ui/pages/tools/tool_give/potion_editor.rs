@@ -191,16 +191,28 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
-                    .child(div().flex_1().min_w(px(140.)).max_w(px(240.)).child(base)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(240.))
+                            .child(base),
+                    ),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(spacing::N8))
-                    .child(div().flex_1().min_w(px(140.)).max_w(px(240.)).child(effect))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(240.))
+                            .child(effect),
+                    )
                     .child(
                         Text::new(t!("tools.potion.level").to_string())
                             .tone(TextTone::Secondary)
@@ -235,7 +247,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(custom)
                     .children(color_input)

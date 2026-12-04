@@ -174,7 +174,7 @@ impl Shell {
                         div()
                             .w(relative(0.2))
                             .min_w(px(160.))
-                            .max_w(px(260.))
+                            .max_w(px(size::FIELD_MAX_W_MD))
                             .child(gc_select)
                             .into_any_element(),
                     ))

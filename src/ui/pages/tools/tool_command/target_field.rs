@@ -116,7 +116,7 @@ impl Shell {
                 .map(|entity| {
                     let wrapper = match ratio {
                         Some(ratio) => div().w(relative(ratio)).min_w(px(64.)),
-                        None => div().flex_1().min_w(px(120.)),
+                        None => div().flex_1().min_w(px(size::FIELD_MIN_W_SM)),
                     };
                     wrapper
                         .child(Input::new(entity).h(px(size::INPUT_H)))
@@ -141,7 +141,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("distance_min", Some(0.14)))
                     .child(Text::new("..".to_string()).tone(TextTone::Tertiary))
@@ -163,7 +163,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("type", None)),
             );
@@ -217,7 +217,7 @@ impl Shell {
                         .tone(TextTone::Secondary)
                         .size(TextSize::Sm)
                         .flex_none()
-                        .min_w(px(56.)),
+                        .min_w(px(size::LABEL_W_XS)),
                 )
                 .child(input("limit", Some(0.12)))
                 .child(
@@ -272,7 +272,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("name", None))
                     .child(exclude_name),
@@ -287,7 +287,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("tag", None))
                     .child(exclude_tag),
@@ -356,7 +356,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(
                         div()
@@ -385,7 +385,7 @@ impl Shell {
                         .tone(TextTone::Secondary)
                         .size(TextSize::Sm)
                         .flex_none()
-                        .min_w(px(56.))
+                        .min_w(px(size::LABEL_W_XS))
                         .flex_none(),
                 )
                 .children(extra_area),

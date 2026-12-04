@@ -49,7 +49,7 @@ impl Shell {
                         div()
                             .flex_1()
                             .min_w(px(150.))
-                            .max_w(px(260.))
+                            .max_w(px(size::FIELD_MAX_W_MD))
                             .child(era_select)
                             .into_any_element(),
                     )
@@ -107,7 +107,7 @@ impl Shell {
                             .child(
                                 div()
                                     .flex_1()
-                                    .min_w(px(120.))
+                                    .min_w(px(size::FIELD_MIN_W_SM))
                                     .max_w(px(180.))
                                     .child(profession_select)
                                     .into_any_element(),

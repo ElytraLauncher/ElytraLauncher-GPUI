@@ -358,8 +358,8 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(200.))
-                            .max_w(px(360.))
+                            .min_w(px(size::FIELD_MIN_W_LG))
+                            .max_w(px(size::FIELD_MAX_W_XL))
                             .child(java_select),
                     )
                     .child(
@@ -397,8 +397,8 @@ impl Shell {
                         t!("settings.launch.priority").to_string(),
                         div()
                             .w(relative(0.2))
-                            .min_w(px(140.))
-                            .max_w(px(220.))
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(size::FIELD_MAX_W))
                             .child(priority_select)
                             .into_any_element(),
                     ))
@@ -411,8 +411,8 @@ impl Shell {
                             .child(
                                 div()
                                     .w(relative(0.2))
-                                    .min_w(px(140.))
-                                    .max_w(px(220.))
+                                    .min_w(px(size::FIELD_MIN_W))
+                                    .max_w(px(size::FIELD_MAX_W))
                                     .child(win_select),
                             )
                             .child(win_extra)
@@ -422,8 +422,8 @@ impl Shell {
                         t!("settings.launch.gameLanguage").to_string(),
                         div()
                             .flex_1()
-                            .min_w(px(200.))
-                            .max_w(px(360.))
+                            .min_w(px(size::FIELD_MIN_W_LG))
+                            .max_w(px(size::FIELD_MAX_W_XL))
                             .child(language_select)
                             .into_any_element(),
                     ))

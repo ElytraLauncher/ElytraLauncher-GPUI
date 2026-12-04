@@ -265,7 +265,7 @@ impl Shell {
             div()
                 .flex_none()
                 .w(relative(0.24))
-                .min_w(px(180.))
+                .min_w(px(size::FIELD_MIN_W_MD))
                 .max_w(px(320.))
                 .h_full()
                 .child(self.paint_fill_card(preview_panel))

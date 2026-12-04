@@ -111,7 +111,7 @@ impl Shell {
             .child(
                 div()
                     .flex_1()
-                    .min_w(px(120.))
+                    .min_w(px(size::FIELD_MIN_W_SM))
                     .max_w(px(280.))
                     .child(Input::new(input).h(px(size::INPUT_H))),
             )

@@ -511,6 +511,15 @@ pub mod size {
     pub const MEM_LABEL_H: f32 = 16.0;
     pub const MEM_BAR_H: f32 = 10.0;
     pub const SETTING_SELECT_W: f32 = 140.0;
+    pub const LABEL_W_XS: f32 = 56.0;
+    pub const FIELD_MIN_W_SM: f32 = 120.0;
+    pub const FIELD_MIN_W: f32 = 140.0;
+    pub const FIELD_MIN_W_MD: f32 = 180.0;
+    pub const FIELD_MIN_W_LG: f32 = 200.0;
+    pub const FIELD_MAX_W: f32 = 220.0;
+    pub const FIELD_MAX_W_MD: f32 = 260.0;
+    pub const FIELD_MAX_W_LG: f32 = 300.0;
+    pub const FIELD_MAX_W_XL: f32 = 360.0;
     pub const LABEL_W: f32 = 160.0;
     pub const LABEL_W_SM: f32 = 130.0;
     pub const SMALL_BUTTON: f32 = 28.0;

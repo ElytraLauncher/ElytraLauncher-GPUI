@@ -85,7 +85,7 @@ impl Shell {
                     t!("tools.entity.entity").to_string(),
                     div()
                         .flex_1()
-                        .max_w(px(360.))
+                        .max_w(px(size::FIELD_MAX_W_XL))
                         .min_w(px(0.))
                         .child(entity_picker)
                         .into_any_element(),
@@ -192,7 +192,7 @@ impl Shell {
                     .child(
                         Text::new(t!("tools.entity.extraNbt").to_string())
                             .flex_none()
-                            .min_w(px(56.))
+                            .min_w(px(size::LABEL_W_XS))
                             .flex_none()
                             .whitespace_nowrap()
                             .size(TextSize::Base)
@@ -221,7 +221,7 @@ impl Shell {
                     t!("tools.entity.version").to_string(),
                     div()
                         .flex_1()
-                        .min_w(px(180.))
+                        .min_w(px(size::FIELD_MIN_W_MD))
                         .max_w(px(280.))
                         .child(version_select)
                         .into_any_element(),

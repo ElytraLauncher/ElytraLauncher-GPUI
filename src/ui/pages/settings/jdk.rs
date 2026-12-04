@@ -303,8 +303,8 @@ impl Shell {
                         t!("settings.jdk.memoryManagement").to_string(),
                         div()
                             .flex_1()
-                            .min_w(px(180.))
-                            .max_w(px(300.))
+                            .min_w(px(size::FIELD_MIN_W_MD))
+                            .max_w(px(size::FIELD_MAX_W_LG))
                             .child(gc_select)
                             .into_any_element(),
                     ),

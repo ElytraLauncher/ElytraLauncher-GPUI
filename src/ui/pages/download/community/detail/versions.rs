@@ -120,7 +120,7 @@ pub(super) fn card(
         loader_select = Some(
             div()
                 .w(relative(0.18))
-                .min_w(px(120.))
+                .min_w(px(size::FIELD_MIN_W_SM))
                 .max_w(px(180.))
                 .flex_none()
                 .child(select)
@@ -163,7 +163,7 @@ pub(super) fn card(
     );
     let game_select = div()
         .w(relative(0.16))
-        .min_w(px(120.))
+        .min_w(px(size::FIELD_MIN_W_SM))
         .max_w(px(170.))
         .flex_none()
         .child(game_select)

@@ -37,7 +37,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(number_input(self, &self.tools.give_firework_flight, 64.))
                     .child(empty_hint(self, "1–3".to_string()))
@@ -194,9 +194,15 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
-                    .child(div().flex_1().min_w(px(120.)).max_w(px(220.)).child(shape)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::FIELD_MIN_W_SM))
+                            .max_w(px(size::FIELD_MAX_W))
+                            .child(shape),
+                    ),
             )
             .child(
                 div()
@@ -208,7 +214,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(
                         div()
@@ -233,7 +239,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(
                         div()

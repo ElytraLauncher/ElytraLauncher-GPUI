@@ -221,8 +221,8 @@ impl Shell {
                     t!("settings.version.setup.upgrade.targetMc").to_string(),
                     div()
                         .flex_1()
-                        .min_w(px(180.))
-                        .max_w(px(260.))
+                        .min_w(px(size::FIELD_MIN_W_MD))
+                        .max_w(px(size::FIELD_MAX_W_MD))
                         .child(mc_select)
                         .into_any_element(),
                 )
@@ -271,8 +271,8 @@ impl Shell {
                     t!("settings.version.setup.upgrade.loaderVersion").to_string(),
                     div()
                         .flex_1()
-                        .min_w(px(180.))
-                        .max_w(px(260.))
+                        .min_w(px(size::FIELD_MIN_W_MD))
+                        .max_w(px(size::FIELD_MAX_W_MD))
                         .child(select)
                         .into_any_element(),
                 )

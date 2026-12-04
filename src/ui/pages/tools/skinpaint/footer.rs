@@ -170,7 +170,7 @@ impl Shell {
             .items_center()
             .gap(px(spacing::N6))
             .w(relative(0.16))
-            .min_w(px(120.))
+            .min_w(px(size::FIELD_MIN_W_SM))
             .max_w(px(200.))
             .child(
                 Text::new("A")
