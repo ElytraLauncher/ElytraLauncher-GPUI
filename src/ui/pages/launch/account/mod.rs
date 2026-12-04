@@ -26,7 +26,9 @@ use crate::ui::pages::settings::SettingsTab;
 use crate::ui::skin::avatar::offline_head;
 use crate::ui::theme::*;
 
+mod actions;
 mod auth;
+mod body;
 mod card;
 mod history;
 
