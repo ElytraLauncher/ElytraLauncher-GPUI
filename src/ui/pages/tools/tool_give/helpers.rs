@@ -1,0 +1,66 @@
+use super::*;
+
+impl Shell {
+    pub(crate) fn give_mods(&self, cx: &Context<Self>) -> ItemMods {
+        let version = VERSION_OPTIONS[self.tools.give_version].value;
+        let max = max_version(version);
+        ItemMods {
+            color_code: self.tools.give_color.clone(),
+            custom_name: self.tools.give_name.read(cx).value().to_string(),
+            lore: self
+                .tools
+                .give_lore
+                .read(cx)
+                .value()
+                .lines()
+                .map(|line| line.to_string())
+                .collect(),
+            unbreakable: self.tools.give_unbreakable && max >= 8.0,
+            hide_tooltip: self.tools.give_hide_tooltip && max >= 8.0,
+            enchantments: self
+                .tools
+                .give_enchantments
+                .iter()
+                .map(|(id, level)| EnchantInput {
+                    id: id.clone(),
+                    level: *level,
+                })
+                .collect(),
+            attributes: self
+                .tools
+                .give_attributes
+                .iter()
+                .map(|(id, amount)| AttributeInput {
+                    id: id.clone(),
+                    amount: *amount,
+                })
+                .collect(),
+            raw_modern: if is_modern(version) {
+                self.tools.give_raw_modern.read(cx).value().to_string()
+            } else {
+                String::new()
+            },
+            raw_legacy: if is_modern(version) {
+                String::new()
+            } else {
+                self.tools.give_raw_legacy.read(cx).value().to_string()
+            },
+        }
+    }
+}
+
+pub(crate) fn section_color(code: &str) -> Option<u32> {
+    if let Some(rest) = code.strip_prefix("§x") {
+        let hex: String = rest.chars().filter(|ch| *ch != '§').collect();
+        if hex.len() == 6 {
+            return u32::from_str_radix(&hex, 16)
+                .ok()
+                .map(|rgb| (rgb << 8) | 0xFF);
+        }
+    }
+    let key = code.strip_prefix('§')?;
+    MC_COLORS
+        .iter()
+        .find(|(candidate, _)| *candidate == key)
+        .map(|(_, color)| *color)
+}

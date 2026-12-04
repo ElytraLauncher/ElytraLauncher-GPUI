@@ -12,7 +12,7 @@ use crate::mc::give::{
     check_fragment, enchant_name, filtered_attributes, filtered_enchantments, hex_to_section_x,
     is_modern, localized, max_version,
 };
-use crate::mc::give_data::{GIVE_ITEMS, VERSION_OPTIONS};
+use crate::mc::give_data::{GIVE_ITEMS, GiveItem, VERSION_OPTIONS};
 use crate::ui::components::color::color_swatch;
 use crate::ui::components::color_picker::color_picker_popup;
 use crate::ui::components::controls;
@@ -46,54 +46,14 @@ const MC_COLORS: [(&str, u32); 16] = [
     ("f", 0xFFFFFFFF),
 ];
 
-impl Shell {
-    fn give_mods(&self, cx: &Context<Self>) -> ItemMods {
-        let version = VERSION_OPTIONS[self.tools.give_version].value;
-        let max = max_version(version);
-        ItemMods {
-            color_code: self.tools.give_color.clone(),
-            custom_name: self.tools.give_name.read(cx).value().to_string(),
-            lore: self
-                .tools
-                .give_lore
-                .read(cx)
-                .value()
-                .lines()
-                .map(|line| line.to_string())
-                .collect(),
-            unbreakable: self.tools.give_unbreakable && max >= 8.0,
-            hide_tooltip: self.tools.give_hide_tooltip && max >= 8.0,
-            enchantments: self
-                .tools
-                .give_enchantments
-                .iter()
-                .map(|(id, level)| EnchantInput {
-                    id: id.clone(),
-                    level: *level,
-                })
-                .collect(),
-            attributes: self
-                .tools
-                .give_attributes
-                .iter()
-                .map(|(id, amount)| AttributeInput {
-                    id: id.clone(),
-                    amount: *amount,
-                })
-                .collect(),
-            raw_modern: if is_modern(version) {
-                self.tools.give_raw_modern.read(cx).value().to_string()
-            } else {
-                String::new()
-            },
-            raw_legacy: if is_modern(version) {
-                String::new()
-            } else {
-                self.tools.give_raw_legacy.read(cx).value().to_string()
-            },
-        }
-    }
+mod helpers;
 
+use helpers::section_color;
+
+mod color_section;
+mod output;
+
+impl Shell {
     pub(crate) fn tool_give_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let version = VERSION_OPTIONS[self.tools.give_version].value;
         let max = max_version(version);
@@ -177,152 +137,7 @@ impl Shell {
         let mut sections: Vec<AnyElement> = vec![item_section];
 
         if let Some(item) = selected_item {
-            // 名称颜色
-            let no_color_active = self.tools.give_color.is_empty();
-            let mut color_chips: Vec<AnyElement> = vec![
-                selectable_card("give-color-none", no_color_active, cx)
-                    .h(px(22.))
-                    .px(px(spacing::N8))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.tools.give_color.clear();
-                        cx.notify();
-                    }))
-                    .child(
-                        Text::new(t!("tools.give.noColor").to_string())
-                            .tone(if no_color_active {
-                                TextTone::Brand
-                            } else {
-                                TextTone::Secondary
-                            })
-                            .size(TextSize::Xs),
-                    )
-                    .into_any_element(),
-            ];
-            for (code, color) in MC_COLORS {
-                let active = self.tools.give_color == format!("§{code}");
-                color_chips.push(
-                    color_swatch(
-                        SharedString::from(format!("give-color-{code}")),
-                        color,
-                        active,
-                        size::ICON_XL,
-                        cx,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.tools.give_color = format!("§{code}");
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-                );
-            }
-            let hex_apply = selectable_card("give-hex-apply", false, cx)
-                .px(px(spacing::N8))
-                .py(px(spacing::N3))
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let hex = this.tools.give_hex.read(cx).value().to_string();
-                    if let Some(code) = hex_to_section_x(&hex) {
-                        this.tools.give_color = code;
-                    }
-                    cx.notify();
-                }))
-                .child(
-                    Text::new(t!("tools.give.applyColor").to_string())
-                        .tone(TextTone::Secondary)
-                        .size(TextSize::Sm),
-                );
-            let color_row = if max >= 16.0 {
-                field_row(
-                    self,
-                    FieldRow::tool(
-                        t!("tools.give.nameColor").to_string(),
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N6))
-                            .flex_wrap()
-                            .children(color_chips)
-                            .child({
-                                let anchor =
-                                    std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
-                                let anchor_canvas = canvas(
-                                    {
-                                        let anchor = anchor.clone();
-                                        move |bounds, _, _| anchor.set(bounds)
-                                    },
-                                    |_, _, _, _| {},
-                                )
-                                .size_full();
-                                let trigger = selectable_card("give-color-picker", false, cx)
-                                    .relative()
-                                    .size(px(size::ICON_XL))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(radius::XS))
-                                    .cursor_pointer()
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .top_0()
-                                            .left_0()
-                                            .size_full()
-                                            .child(anchor_canvas),
-                                    )
-                                    .on_click(cx.listener({
-                                        let anchor = anchor.clone();
-                                        move |this, _, window, cx| {
-                                            let raw =
-                                                this.tools.give_hex.read(cx).value().to_string();
-                                            let hex = raw.trim().trim_start_matches('#');
-                                            let current = u32::from_str_radix(hex, 16)
-                                                .ok()
-                                                .filter(|_| hex.len() == 6)
-                                                .map(|rgb| (rgb << 8) | 0xFF)
-                                                .unwrap_or(0xFFAA00FF);
-                                            if this.tools.aux_picker_target
-                                                == Some(AuxColorTarget::GiveColor)
-                                            {
-                                                this.close_aux_color_picker(cx);
-                                            } else {
-                                                this.open_aux_color_picker(
-                                                    AuxColorTarget::GiveColor,
-                                                    current,
-                                                    anchor.get(),
-                                                    window,
-                                                    cx,
-                                                );
-                                            }
-                                        }
-                                    }))
-                                    .child(Icon::new(IconName::Palette).size(px(size::ICON_SM)))
-                                    .into_any_element();
-                                div().relative().child(trigger)
-                            })
-                            .child(hex_apply)
-                            .into_any_element(),
-                    ),
-                )
-            } else {
-                field_row(
-                    self,
-                    FieldRow::tool(
-                        t!("tools.give.nameColor").to_string(),
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N6))
-                            .flex_wrap()
-                            .children(color_chips)
-                            .into_any_element(),
-                    ),
-                )
-            };
-            sections.push(color_row);
-
+            sections.push(self.give_color_section(max, cx));
             // 名称 + lore
             sections.push(field_row(
                 self,
@@ -672,132 +487,7 @@ impl Shell {
             }
             sections.push(attr_section.into_any_element());
 
-            // 输出
-            let mods = self.give_mods(cx);
-            let fragment = build_trade_item(item.id, 1, &mods, version, "");
-            let command = build_give_command(item.id, 1, &mods, version);
-            let raw_value = if modern {
-                self.tools.give_raw_modern.read(cx).value().to_string()
-            } else {
-                self.tools.give_raw_legacy.read(cx).value().to_string()
-            };
-            let raw_error = if raw_value.trim().is_empty() {
-                None
-            } else {
-                check_fragment(&raw_value)
-            };
-            let raw_area = if modern {
-                Textarea::new(&self.tools.give_raw_modern)
-            } else {
-                Textarea::new(&self.tools.give_raw_legacy)
-            };
-            sections.push(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::N8))
-                    .pt(px(spacing::N10))
-                    .child(Divider::horizontal().absolute().top_0().left_0())
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                Text::new(
-                                    t!(
-                                        "tools.give.stackFragment",
-                                        range = VERSION_OPTIONS[self.tools.give_version].range
-                                    )
-                                    .to_string(),
-                                )
-                                .tone(TextTone::Primary)
-                                .size(TextSize::Base)
-                                .weight(FontWeight::SEMIBOLD),
-                            )
-                            .child(copy_button(
-                                self,
-                                "give-copy-fragment",
-                                t!("common.action.copy").to_string(),
-                                fragment.clone(),
-                                Some(t!("tools.give.stackCopied").to_string()),
-                                cx,
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_start()
-                            .gap(px(spacing::N8))
-                            .child(
-                                Text::new(t!("tools.give.rawNbt").to_string())
-                                    .tone(TextTone::Secondary)
-                                    .size(TextSize::Base)
-                                    .w(px(80.))
-                                    .flex_none()
-                                    .pt(px(spacing::N4)),
-                            )
-                            .child(div().flex_1().min_w(px(0.)).child(raw_area)),
-                    )
-                    .child(if let Some(error) = raw_error {
-                        Text::new(error)
-                            .tone(TextTone::Danger)
-                            .size(TextSize::Sm)
-                            .into_any_element()
-                    } else {
-                        div().into_any_element()
-                    })
-                    .child(
-                        Text::new(fragment)
-                            .tone(TextTone::Primary)
-                            .size(TextSize::Sm)
-                            .line_height(font::LH_RELAXED)
-                            .px(px(spacing::N12))
-                            .py(px(spacing::N10))
-                            .rounded(px(radius::SM))
-                            .bg(rgba(color::OVERLAY_35))
-                            .font_family("Consolas"),
-                    )
-                    .child(
-                        div().mt(px(spacing::N4)).child(output_block(
-                            self,
-                            OutputBlock::new(
-                                t!(
-                                    "tools.give.fullCommand",
-                                    range = VERSION_OPTIONS[self.tools.give_version].range
-                                )
-                                .to_string(),
-                                command,
-                                t!("tools.give.outputEmpty").to_string(),
-                            )
-                            .copy(
-                                "give-copy-command",
-                                Some(t!("tools.give.commandCopied").to_string()),
-                            )
-                            .overlay()
-                            .no_separator(),
-                            cx,
-                        )),
-                    )
-                    .child(empty_hint(self, t!("tools.give.pasteHint").to_string()))
-                    .child(if !modern {
-                        empty_hint(self, t!("tools.give.legacyTagHint").to_string())
-                    } else {
-                        div().into_any_element()
-                    })
-                    .child(if max < 13.0 {
-                        empty_hint(self, t!("tools.give.legacyItemHint").to_string())
-                    } else {
-                        div().into_any_element()
-                    })
-                    .child(if !self.tools.give_attributes.is_empty() {
-                        empty_hint(self, t!("tools.give.attributeHint").to_string())
-                    } else {
-                        div().into_any_element()
-                    })
-                    .into_any_element(),
-            );
+            sections.push(self.give_output_section(item, version, modern, max, cx));
         } else {
             sections.push(empty_hint(
                 self,
@@ -862,20 +552,4 @@ impl Shell {
             })
             .into_any_element()
     }
-}
-
-fn section_color(code: &str) -> Option<u32> {
-    if let Some(rest) = code.strip_prefix("§x") {
-        let hex: String = rest.chars().filter(|ch| *ch != '§').collect();
-        if hex.len() == 6 {
-            return u32::from_str_radix(&hex, 16)
-                .ok()
-                .map(|rgb| (rgb << 8) | 0xFF);
-        }
-    }
-    let key = code.strip_prefix('§')?;
-    MC_COLORS
-        .iter()
-        .find(|(candidate, _)| *candidate == key)
-        .map(|(_, color)| *color)
 }

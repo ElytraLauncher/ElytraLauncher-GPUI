@@ -20,6 +20,9 @@ use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::format::{fmt_size, format_error_text};
 use crate::ui::theme::*;
 
+mod overview;
+mod status;
+
 fn fmt_speed(bytes_per_second: u64) -> String {
     format!("{}/s", fmt_size(bytes_per_second))
 }
@@ -41,147 +44,7 @@ fn fmt_eta(seconds: Option<u64>) -> String {
 }
 
 impl Shell {
-    fn task_status(&self, task: &InstallTaskState) -> (String, BadgeTone, String) {
-        let error = task.error.lock().ok().and_then(|value| value.clone());
-        let finished = task.done.load(Ordering::Relaxed);
-        let cancelled = task.cancel.load(Ordering::Relaxed);
-        if task.paused.load(Ordering::Relaxed) {
-            return (
-                t!("tasks.status.paused").to_string(),
-                BadgeTone::Neutral,
-                String::new(),
-            );
-        }
-        if let Some(error) = error {
-            return (
-                t!("tasks.status.failed").to_string(),
-                BadgeTone::Danger,
-                format_error_text(&error),
-            );
-        }
-        if finished {
-            return (
-                t!("tasks.status.done").to_string(),
-                BadgeTone::Success,
-                String::new(),
-            );
-        }
-        if cancelled {
-            return (
-                t!("tasks.status.cancelled").to_string(),
-                BadgeTone::Neutral,
-                String::new(),
-            );
-        }
-        (
-            t!("tasks.status.running").to_string(),
-            BadgeTone::Brand,
-            String::new(),
-        )
-    }
-
-    fn task_status_badge(&self, label: String, tone: BadgeTone) -> AnyElement {
-        let tone = match tone {
-            BadgeTone::Brand => TagTone::Brand,
-            BadgeTone::Success => TagTone::Success,
-            BadgeTone::Danger => TagTone::Danger,
-            BadgeTone::Warning => TagTone::Warning,
-            BadgeTone::Neutral | BadgeTone::Color(_) => TagTone::Neutral,
-        };
-        Tag::tone(label, tone).into_any_element()
-    }
-
     /// 任务总览统计块：整体进度、任务数、速度、ETA 与剩余文件数。
-    fn tasks_overview(
-        &self,
-        total_percent: f32,
-        total_done: u64,
-        total_all: u64,
-        total_speed: u64,
-        eta: Option<u64>,
-    ) -> AnyElement {
-        let stat = |label: String, value: String| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(spacing::N2))
-                .child(
-                    Text::new(label)
-                        .tone(TextTone::Tertiary)
-                        .size(TextSize::Xs)
-                        .weight(FontWeight::SEMIBOLD),
-                )
-                .child(
-                    Text::new(value)
-                        .tone(TextTone::Primary)
-                        .size(TextSize::Lg)
-                        .weight(FontWeight::BOLD),
-                )
-                .into_any_element()
-        };
-        Surface::card()
-            .flex()
-            .items_center()
-            .gap(px(spacing::N28))
-            .p(px(spacing::N16))
-            .px(px(spacing::N20))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(spacing::N14))
-                    .flex_1()
-                    .min_w(px(0.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N2))
-                            .child(
-                                Text::new(format!("{}", total_percent.floor() as u32))
-                                    .tone(TextTone::Brand)
-                                    .size(TextSize::Display)
-                                    .weight(FontWeight::BOLD),
-                            )
-                            .child(
-                                Text::new("%")
-                                    .tone(TextTone::Brand)
-                                    .size(TextSize::Md)
-                                    .weight(FontWeight::BOLD),
-                            ),
-                    )
-                    .child(
-                        div().flex().flex_1().min_w(px(60.)).child(
-                            ProgressBar::new("tasks-overview-progress", total_percent, 8.0)
-                                .tone(ProgressTone::Brand),
-                        ),
-                    )
-                    .child(
-                        Text::new(t!(
-                            "tasks.overview.count",
-                            count = self.install.tasks.len().to_string()
-                        ))
-                        .tone(TextTone::Tertiary)
-                        .size(TextSize::Sm),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(spacing::N24))
-                    .child(stat(
-                        t!("tasks.overview.speed").to_string(),
-                        fmt_speed(total_speed),
-                    ))
-                    .child(stat(t!("tasks.overview.eta").to_string(), fmt_eta(eta)))
-                    .child(stat(
-                        t!("tasks.overview.remainingFiles").to_string(),
-                        total_all.saturating_sub(total_done).to_string(),
-                    )),
-            )
-            .into_any_element()
-    }
-
     pub(crate) fn tasks_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut total_done = 0u64;
         let mut total_all = 0u64;
