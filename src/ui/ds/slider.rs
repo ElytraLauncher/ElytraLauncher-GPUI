@@ -6,6 +6,10 @@ use gpui_kit::*;
 
 pub(crate) use gpui_kit::base::slider::{SliderEvent, SliderState, SliderValue};
 
+const TRACK_H: f32 = 18.0;
+const BAR_H: f32 = 4.0;
+const THUMB: f32 = 14.0;
+
 #[derive(IntoElement)]
 pub(crate) struct Slider {
     state: Entity<SliderState>,
@@ -58,14 +62,14 @@ impl RenderOnce for Slider {
                 SliderTrack::new(&self.state)
                     .disabled(disabled)
                     .w_full()
-                    .h(px(18.0))
+                    .h(px(TRACK_H))
                     .flex()
                     .items_center()
                     .child(
                         SliderIndicator::new(&self.state)
                             .relative()
                             .w_full()
-                            .h(px(4.0))
+                            .h(px(BAR_H))
                             .rounded_full()
                             .bg(colors.border)
                             .child(
@@ -81,10 +85,10 @@ impl RenderOnce for Slider {
                                 SliderThumb::new(&self.state)
                                     .disabled(disabled)
                                     .absolute()
-                                    .top(px(-5.0))
+                                    .top(px(-(THUMB - BAR_H) / 2.0))
                                     .left(relative(ratio))
-                                    .ml(px(-7.0))
-                                    .size(px(14.0))
+                                    .ml(px(-(THUMB / 2.0)))
+                                    .size(px(THUMB))
                                     .rounded_full()
                                     .bg(colors.surface)
                                     .border_1()

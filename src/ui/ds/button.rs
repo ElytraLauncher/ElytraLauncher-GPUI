@@ -137,7 +137,7 @@ impl RenderOnce for Button {
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(6.0))
+            .gap(px(spacing::N6))
             .h(px(size::BUTTON_H))
             .px(px(spacing::N14))
             .rounded(px(radius::SM))

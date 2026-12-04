@@ -6,6 +6,8 @@ use crate::app::Shell;
 use crate::ui::ds::input::{Input, InputState};
 use crate::ui::theme::{ElytraTheme, font, size, spacing};
 
+const FIELD_ROW_MIN_H: f32 = 32.0;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FieldStyle {
     Setting,
@@ -111,7 +113,7 @@ impl RenderOnce for Field {
         if self.style == FieldStyle::Tool {
             row = row.mb(px(spacing::N8)).flex_wrap();
         } else {
-            row = row.min_h(px(32.));
+            row = row.min_h(px(FIELD_ROW_MIN_H));
         }
         row
     }

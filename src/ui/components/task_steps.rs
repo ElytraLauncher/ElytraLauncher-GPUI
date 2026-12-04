@@ -9,6 +9,11 @@ use gpui_kit::*;
 use crate::app::{InstallStep, Shell};
 use crate::ui::theme::*;
 
+const TRACK_W: f32 = 64.0;
+const TRACK_H: f32 = 3.0;
+const MINI_BAR_W: f32 = 34.0;
+const LIST_MAX_H: f32 = 180.0;
+
 /// 与 Tauri 任务页一致的固定业务顺序；未知步骤保持稳定排序。
 fn step_rank(kind: Option<&str>) -> u8 {
     match kind {
@@ -97,8 +102,8 @@ pub(crate) fn task_steps(_shell: &Shell, steps: &[InstallStep], cx: &App) -> Any
                 )
                 .children((status == "running").then(|| {
                     Surface::muted()
-                        .w(px(64.))
-                        .h(px(3.))
+                        .w(px(TRACK_W))
+                        .h(px(TRACK_H))
                         .flex_none()
                         .rounded(px(radius::FULL))
                         .border_0()
@@ -115,7 +120,7 @@ pub(crate) fn task_steps(_shell: &Shell, steps: &[InstallStep], cx: &App) -> Any
                     Text::new(format!("{}%", step_progress.floor() as u32))
                         .size(TextSize::Xxs)
                         .tone(TextTone::Tertiary)
-                        .w(px(34.))
+                        .w(px(MINI_BAR_W))
                         .text_right()
                 }))
                 .into_any_element()
@@ -124,7 +129,7 @@ pub(crate) fn task_steps(_shell: &Shell, steps: &[InstallStep], cx: &App) -> Any
     Surface::page()
         .flex()
         .flex_col()
-        .max_h(px(180.))
+        .max_h(px(LIST_MAX_H))
         .rounded(px(radius::SM))
         .border_0()
         .child(

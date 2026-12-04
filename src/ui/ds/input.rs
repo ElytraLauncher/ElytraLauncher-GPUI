@@ -107,14 +107,14 @@ impl RenderOnce for Input {
             .flex()
             .size_full()
             .items_center()
-            .gap(px(4.0))
+            .gap(px(spacing::N4))
             .text_size(px(font::SM))
             .text_color(rgba(palette.text_primary))
             .styles(|styles| styles.focused(|style| style.border_color(rgba(palette.brand))));
         if framed {
             frame = frame.rounded(px(radius::MD));
             if self.appearance {
-                frame = frame.bg(rgba(palette.surface_card)).px(px(8.0));
+                frame = frame.bg(rgba(palette.surface_card)).px(px(spacing::N8));
             }
             if self.bordered {
                 frame = frame.border_1().border_color(if focused {
@@ -142,11 +142,11 @@ impl RenderOnce for Input {
             frame = frame.child(
                 hover::root(id, style, cx)
                     .flex_shrink_0()
-                    .size(px(16.0))
+                    .size(px(size::ICON_MD))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(4.0))
+                    .rounded(px(radius::XS))
                     .cursor_pointer()
                     .text_color(rgba(if hovered {
                         hover_fg
@@ -156,7 +156,7 @@ impl RenderOnce for Input {
                     .on_click(move |_, window, cx| {
                         clear.update(cx, |state, cx| state.set_value("", window, cx));
                     })
-                    .child(Icon::new(IconName::X).size(px(12.0))),
+                    .child(Icon::new(IconName::X).size(px(size::ICON_XS))),
             );
         }
 
@@ -174,11 +174,11 @@ impl RenderOnce for Input {
             frame = frame.child(
                 hover::root(id, style, cx)
                     .flex_shrink_0()
-                    .size(px(16.0))
+                    .size(px(size::ICON_MD))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(4.0))
+                    .rounded(px(radius::XS))
                     .cursor_pointer()
                     .text_color(rgba(if hovered {
                         hover_fg
@@ -188,7 +188,7 @@ impl RenderOnce for Input {
                     .on_click(move |_, window, cx| {
                         toggle.update(cx, |state, cx| state.toggle_masked(window, cx));
                     })
-                    .child(Icon::new(icon).size(px(12.0))),
+                    .child(Icon::new(icon).size(px(size::ICON_XS))),
             );
         }
 
@@ -255,7 +255,7 @@ impl RenderOnce for Textarea {
         if framed {
             frame = frame
                 .rounded(px(radius::MD))
-                .p(px(8.0))
+                .p(px(spacing::N8))
                 .styles(|styles| styles.focused(|style| style.border_color(rgba(palette.brand))));
             if self.appearance {
                 frame = frame.bg(rgba(palette.surface_card));

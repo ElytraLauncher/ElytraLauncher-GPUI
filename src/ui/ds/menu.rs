@@ -15,6 +15,9 @@ type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 type KeyHandler = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
 pub(crate) type OpenHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
+const MENU_MIN_W: f32 = 160.0;
+const MENU_MAX_W: f32 = 240.0;
+
 pub(crate) struct MenuItem {
     label: SharedString,
     on_click: Option<MenuAction>,
@@ -253,8 +256,8 @@ impl RenderOnce for Menu {
                     .children(rows);
 
                 Surface::card()
-                    .min_w(px(160.0))
-                    .max_w(px(240.0))
+                    .min_w(px(MENU_MIN_W))
+                    .max_w(px(MENU_MAX_W))
                     .rounded(px(radius::SM))
                     .shadow_lg()
                     .child(list)

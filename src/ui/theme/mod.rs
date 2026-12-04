@@ -448,6 +448,7 @@ pub mod radius {
 }
 
 pub mod size {
+    pub const HAIRLINE: f32 = 1.0;
     pub const TITLEBAR: f32 = 48.0;
     pub const WINDOW_W: f32 = 1008.0;
     pub const WINDOW_H: f32 = 648.0;

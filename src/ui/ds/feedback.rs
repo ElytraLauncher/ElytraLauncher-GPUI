@@ -75,7 +75,7 @@ pub(crate) fn alert(_shell: &Shell, spec: Alert) -> AnyElement {
                 .left_0()
                 .right_0()
                 .bottom_0()
-                .h(px(1.))
+                .h(px(size::HAIRLINE))
                 .child(Divider::horizontal()),
         );
     }
