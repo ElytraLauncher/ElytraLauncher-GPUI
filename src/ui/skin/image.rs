@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 
-use crate::ui::skin::skin3d::render_skin_preview_animated;
+use crate::ui::skin::skin3d::{Pose, render_skin_preview_animated};
 use crate::ui::texture::swap_rb;
 
 /// 64×64 RGBA → 3D 预览图。
@@ -13,11 +13,10 @@ pub(crate) fn render_skin3d(
     yaw: f32,
     pitch: f32,
     slim: bool,
-    animation: usize,
-    phase: f32,
+    pose: Pose,
     unit: f32,
 ) -> Option<Arc<RenderImage>> {
-    let image = render_skin_preview_animated(pixels, yaw, pitch, unit, slim, animation, phase);
+    let image = render_skin_preview_animated(pixels, yaw, pitch, unit, slim, pose);
     let mut rgba = image.pixels;
     swap_rb(&mut rgba);
     let buffer = image::RgbaImage::from_raw(image.width, image.height, rgba)?;

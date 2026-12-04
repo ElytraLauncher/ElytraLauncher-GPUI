@@ -139,6 +139,7 @@ pub(super) fn build_player(
     legacy: bool,
     animation: usize,
     phase: f32,
+    hidden: u8,
 ) -> Vec<VoxelBox> {
     let arm_w = if slim { 3.0_f32 } else { 4.0_f32 };
     let arm_d = 4.0_f32;
@@ -229,7 +230,12 @@ pub(super) fn build_player(
         }
         _ => {}
     }
+    let parts = [1u8, 1, 2, 2, 4, 4, 8, 8, 16, 16, 32, 32];
     boxes
+        .into_iter()
+        .zip(parts)
+        .filter_map(|(part_box, part)| (hidden & part == 0).then_some(part_box))
+        .collect()
 }
 
 /// 头像专用模型：只保留头部本体与帽子层（Tauri `buildHead` 等价）。

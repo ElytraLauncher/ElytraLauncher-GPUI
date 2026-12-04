@@ -176,6 +176,66 @@ impl Shell {
                 &self.skin.alpha_slider,
                 false,
             )));
+        let part_buttons: Vec<AnyElement> = [
+            (1u8, "tools.skinpainter.parts.head"),
+            (2, "tools.skinpainter.parts.body"),
+            (4, "tools.skinpainter.parts.rightArm"),
+            (8, "tools.skinpainter.parts.leftArm"),
+            (16, "tools.skinpainter.parts.rightLeg"),
+            (32, "tools.skinpainter.parts.leftLeg"),
+        ]
+        .into_iter()
+        .map(|(bit, label_key)| {
+            let visible = self.skin.paint_hidden_parts & bit == 0;
+            selectable_card(SharedString::from(format!("paint-part-{bit}")), visible, cx)
+                .px(px(spacing::N10))
+                .py(px(spacing::N4))
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.skin.paint_hidden_parts ^= bit;
+                    this.rerender_paint3d();
+                    cx.notify();
+                }))
+                .child(
+                    Text::new(t!(label_key).to_string())
+                        .tone(if visible {
+                            TextTone::Brand
+                        } else {
+                            TextTone::Tertiary
+                        })
+                        .size(TextSize::Xs),
+                )
+                .into_any_element()
+        })
+        .collect();
+        let show_all = ui_button(
+            "paint-parts-all",
+            ButtonTone::Secondary,
+            self.skin.paint_hidden_parts == 0,
+            cx,
+        )
+        .py(px(spacing::N2))
+        .px(px(spacing::N8))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.skin.paint_hidden_parts = 0;
+            this.rerender_paint3d();
+            cx.notify();
+        }))
+        .child(t!("tools.skinpainter.allParts").to_string());
+        let parts_ui = div()
+            .flex()
+            .items_center()
+            .flex_wrap()
+            .gap(px(spacing::N4))
+            .child(
+                Text::new(t!("tools.skinpainter.showParts").to_string())
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Xs),
+            )
+            .children(part_buttons)
+            .child(show_all);
+
         let mut footer_bar = div()
             .flex()
             .items_center()
@@ -192,6 +252,8 @@ impl Shell {
                 .child(grid_toggle)
                 .child(regions_toggle)
                 .child(sep());
+        } else {
+            footer_bar = footer_bar.child(parts_ui).child(sep());
         }
         footer_bar = footer_bar
             .child(undo)

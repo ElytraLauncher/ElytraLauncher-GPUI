@@ -43,8 +43,11 @@ impl Shell {
             self.skin.paint_yaw,
             self.skin.paint_pitch,
             self.skin.slim,
-            self.skin.animation,
-            self.skin.animation_phase,
+            skin3d::Pose {
+                animation: self.skin.animation,
+                phase: self.skin.animation_phase,
+                hidden: self.skin.paint_hidden_parts,
+            },
             unit,
         );
     }
@@ -110,6 +113,7 @@ impl Shell {
                 pose: skin3d::Pose {
                     animation: self.skin.animation,
                     phase: self.skin.animation_phase,
+                    hidden: self.skin.paint_hidden_parts,
                 },
             },
         ) else {

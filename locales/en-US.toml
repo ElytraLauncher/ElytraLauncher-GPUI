@@ -1302,6 +1302,17 @@ undo = "Undo"
 redo = "Redo"
 clear = "Clear"
 
+showParts = "Visible parts"
+allParts = "All"
+
+[tools.skinpainter.parts]
+head = "Head"
+body = "Body"
+rightArm = "Right arm"
+leftArm = "Left arm"
+rightLeg = "Right leg"
+leftLeg = "Left leg"
+
 [tools.skinpainter.regions]
 head = "Head"
 hat = "Hat"

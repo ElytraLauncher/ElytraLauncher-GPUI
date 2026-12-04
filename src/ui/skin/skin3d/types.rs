@@ -9,6 +9,8 @@ pub struct SkinImage {
 pub struct Pose {
     pub animation: usize,
     pub phase: f32,
+    /// 按位隐藏身体部位（1=头, 2=身, 4=右臂, 8=左臂, 16=右腿, 32=左腿）。
+    pub hidden: u8,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct PickSpec {

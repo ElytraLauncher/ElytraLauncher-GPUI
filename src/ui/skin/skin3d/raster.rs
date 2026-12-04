@@ -82,7 +82,7 @@ pub(super) fn render_impl(
 ) -> SkinImage {
     render_boxes(
         pixels,
-        build_player(slim, false, pose.animation, pose.phase),
+        build_player(slim, false, pose.animation, pose.phase, pose.hidden),
         yaw,
         pitch,
         20.0,

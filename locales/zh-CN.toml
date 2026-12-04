@@ -1301,6 +1301,17 @@ undo = "撤销"
 redo = "重做"
 clear = "清空"
 hint = "左键绘制、右键擦除；透明像素在游戏中显示为透明"
+showParts = "显示部位"
+allParts = "全部"
+
+[tools.skinpainter.parts]
+head = "头"
+body = "身体"
+rightArm = "右臂"
+leftArm = "左臂"
+rightLeg = "右腿"
+leftLeg = "左腿"
+
 [tools.skinpainter.regions]
 head = "头"
 hat = "帽子层"

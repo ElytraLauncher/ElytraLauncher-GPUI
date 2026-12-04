@@ -15,7 +15,7 @@ use crate::ui::ds::divider::Divider;
 use crate::ui::ds::hover::HoverRoot;
 use crate::ui::ds::icon_button::IconButton;
 use crate::ui::ds::segmented::{SegmentedControl, SegmentedItem, SegmentedStyle, segmented};
-use crate::ui::ds::surface::{Surface, color_swatch};
+use crate::ui::ds::surface::{Surface, color_swatch, selectable_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;

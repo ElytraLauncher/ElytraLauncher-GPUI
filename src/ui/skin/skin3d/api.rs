@@ -21,7 +21,7 @@ pub fn render_full(
     fill: f32,
     cape: Option<&CapeRender<'_>>,
 ) -> SkinImage {
-    let mut boxes = build_player(slim, false, animation, phase);
+    let mut boxes = build_player(slim, false, animation, phase, 0);
     if let Some(cape) = cape {
         boxes.push(build_cape(cape.swing_deg));
     }
@@ -53,18 +53,9 @@ pub fn render_skin_preview_animated(
     pitch: f32,
     unit: f32,
     slim: bool,
-    animation: usize,
-    phase: f32,
+    pose: Pose,
 ) -> SkinImage {
-    render_impl(
-        pixels,
-        yaw,
-        pitch,
-        unit,
-        slim,
-        None,
-        Pose { animation, phase },
-    )
+    render_impl(pixels, yaw, pitch, unit, slim, None, pose)
 }
 
 /// 3D 直绘拾取：给定预览坐标（逻辑像素），返回皮肤像素与图层。
@@ -136,6 +127,14 @@ mod tests {
             .filter(|pixel| pixel[3] > 0)
             .count();
         assert!(visible > 1000, "expected visible pixels, got {visible}");
+    }
+
+    #[test]
+    fn hidden_parts_remove_their_boxes() {
+        let all = build_player(false, false, 0, 0.0, 0);
+        assert_eq!(all.len(), 12);
+        let hidden = build_player(false, false, 0, 0.0, 1 | 2 | 4 | 8 | 16 | 32);
+        assert!(hidden.is_empty(), "all parts hidden should leave no boxes");
     }
 
     #[test]

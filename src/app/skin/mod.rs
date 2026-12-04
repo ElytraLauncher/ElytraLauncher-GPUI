@@ -74,6 +74,8 @@ pub(crate) struct SkinState {
     pub(crate) paint_picker_drag: Option<PaintPickerPart>,
     /// 空格临时抓手前使用的工具。
     pub(crate) paint_tool_before_space: Option<SkinTool>,
+    /// 3D 预览隐藏的身体部位位掩码。
+    pub(crate) paint_hidden_parts: u8,
     /// 3D 动画相位（弧度）与任务代号；代号变化时旧循环自动退出。
     pub(crate) animation_phase: f32,
     pub(crate) animation_generation: u64,
@@ -136,7 +138,8 @@ impl SkinState {
             ((color >> 16) & 0xFF) as u8,
             ((color >> 8) & 0xFF) as u8,
         );
-        let paint_preview = render_skin3d(&pixels, 0.52, 0.26, false, 0, 0.0, 12.0);
+        let paint_preview =
+            render_skin3d(&pixels, 0.52, 0.26, false, skin3d::Pose::default(), 12.0);
         let image = build_skin_image(&pixels);
         let bounds = Rc::new(std::cell::Cell::new(Bounds {
             origin: point(px(0.), px(0.)),
@@ -186,6 +189,7 @@ impl SkinState {
             paint_alpha_bounds: Rc::new(std::cell::Cell::new(Bounds::default())),
             paint_picker_drag: None,
             paint_tool_before_space: None,
+            paint_hidden_parts: 0,
             animation_phase: 0.0,
             animation_generation: 0,
             studio: studio::StudioState::new(),
