@@ -99,16 +99,17 @@ cargo test -p elytra-dto --test shape
 |---|---|
 | `src/main.rs` | 进程入口：host、日志、i18n、单实例与窗口创建 |
 | `src/assets.rs` | 编译期嵌入的应用资源 |
-| `src/app/` | 应用状态与行为模块；`mod.rs` 只做索引与 re-export |
+| `src/app/` | 应用状态与行为模块；`mod.rs` 只做索引与 re-export，`Shell` 按功能组合子状态 |
 | `src/app/shell/` | `Shell` 根状态、初始化（`boot/`）、导航、浮层、对话框 |
 | `src/app/install/` | 领域任务桥接、任务状态/作用域、版本/整合包/Loader 安装 |
-| `src/app/instance/` | 实例详情、文件/Mod、服务器、日志、启动参数、自动任务、升级 |
-| `src/app/community/` | 社区分类状态、搜索、详情与下载编排 |
-| `src/app/update/` | 启动器更新检查与下载 |
+| `src/app/instance/` | 实例状态、详情、文件/Mod、服务器、日志、启动参数、自动任务、升级 |
+| `src/app/community/` | 社区状态、分类搜索、详情与下载编排 |
+| `src/app/update/` | 启动器更新状态、检查与下载 |
 | `src/app/online/` | 联机会话与节点探测 |
+| `src/app/download/` | 下载页状态 |
 | `src/app/model/` | 版本、资源、JDK 等轻量页面模型 |
-| `src/app/settings/` | 设置持久化与下载配置同步 |
-| `src/app/launch/` | 启动流程、进程事件、内存范围、失败提示 |
+| `src/app/settings/` | 设置持久化、配置默认值、自动任务转换、目录管理与下载配置 |
+| `src/app/launch/` | 启动状态、参数、进程事件、内存范围与失败提示 |
 | `src/ui/root.rs` | UI 根入口：`impl Render for Shell` 与顶层对话框挂载 |
 | `src/ui/` | 页面、组件、主题、动画与皮肤软渲染 |
 | `src/ui/ds/` | 基于 `gpui_kit::base` 的设计系统原语与外观 |

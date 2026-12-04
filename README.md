@@ -53,10 +53,11 @@ cargo build --release                           # 发布 / 性能测量
 | `src/main.rs` | 进程入口：host、i18n、单实例与窗口创建 |
 | `src/app/` | 应用状态与功能模块；根状态在 `app/shell/` |
 | `src/app/install/` | 领域任务桥接、版本 / 整合包 / Loader 安装 |
-| `src/app/instance/` | 实例详情、文件 / Mod、服务器、日志与升级 |
-| `src/app/community/` | 社区搜索、详情与下载编排 |
-| `src/app/update/` | 启动器更新检查与下载 |
+| `src/app/instance/` | 实例状态、详情、文件 / Mod、服务器、日志与升级 |
+| `src/app/community/` | 社区状态、搜索、详情与下载编排 |
+| `src/app/update/` | 启动器更新状态、检查与下载 |
 | `src/app/online/` | 联机会话与节点探测 |
+| `src/app/download/` | 下载页状态 |
 | `src/ui/root.rs` | UI 根入口（`impl Render for Shell`） |
 | `src/ui/` | 页面、组件、主题、动画与皮肤软渲染 |
 | `src/ui/ds/` | 基于 `gpui_kit::base` 的设计系统原语 |
