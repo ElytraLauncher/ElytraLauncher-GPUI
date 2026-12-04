@@ -29,6 +29,93 @@ pub const COLOR_PICKER_DOT_CORE: f32 = 4.0;
 pub const COLOR_PICKER_SWATCH: f32 = 18.0;
 pub const COLOR_PICKER_PREVIEW_H: f32 = 30.0;
 
+/// 取色器 SV 区底板；调用方负责叠加 canvas 与指针。
+pub fn color_picker_sv_surface(hue: f32) -> Div {
+    div()
+        .relative()
+        .w_full()
+        .h(px(COLOR_PICKER_SV_H))
+        .rounded(px(radius::SM))
+        .overflow_hidden()
+        .cursor_pointer()
+        .bg(linear_gradient(
+            90.,
+            linear_color_stop(hsla(0., 0., 1., 1.), 0.),
+            linear_color_stop(hsla(hue, 1., 0.5, 1.), 1.),
+        ))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .bg(linear_gradient(
+                    180.,
+                    linear_color_stop(hsla(0., 0., 0., 0.), 0.),
+                    linear_color_stop(hsla(0., 0., 0., 1.), 1.),
+                )),
+        )
+}
+
+pub fn color_picker_sv_marker(saturation: f32, value: f32) -> Div {
+    div()
+        .absolute()
+        .left(relative(saturation))
+        .top(relative(1.0 - value))
+        .ml(px(-(COLOR_PICKER_DOT / 2.0)))
+        .mt(px(-(COLOR_PICKER_DOT / 2.0)))
+        .size(px(COLOR_PICKER_DOT))
+        .rounded_full()
+        .border_2()
+        .border_color(rgba(0xFFFFFFFF))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .size(px(COLOR_PICKER_DOT_CORE))
+                .rounded_full()
+                .bg(rgba(0x000000FF)),
+        )
+}
+
+/// 色相/透明度滑轨底板；调用方叠加渐变、canvas 与指针。
+pub fn color_picker_track_surface() -> Div {
+    div()
+        .relative()
+        .w_full()
+        .h(px(COLOR_PICKER_TRACK_H))
+        .rounded(px(radius::XS))
+        .overflow_hidden()
+        .cursor_pointer()
+}
+
+pub fn color_picker_track_handle(fraction: f32) -> Div {
+    div()
+        .absolute()
+        .left(relative(fraction))
+        .top_0()
+        .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
+        .w(px(COLOR_PICKER_HANDLE_W))
+        .h_full()
+        .bg(rgba(0xFFFFFFFF))
+        .border_1()
+        .border_color(rgba(0x00000080))
+}
+
+pub fn color_picker_hue_segments() -> Vec<AnyElement> {
+    (0..48)
+        .map(|index| {
+            div()
+                .flex_1()
+                .h_full()
+                .bg(hsla(index as f32 / 47.0, 1., 0.5, 1.))
+                .into_any_element()
+        })
+        .collect()
+}
+
 pub struct AuxColorPicker {
     hsv: (f32, f32, f32),
     pub sv_bounds: Rc<Cell<Bounds<Pixels>>>,
@@ -122,7 +209,6 @@ pub fn color_picker_popup(
 ) -> AnyElement {
     let (hue, saturation, value) = picker.read(cx).hsv();
     let color = picker.read(cx).color();
-    let pure_hue = hsla(hue, 1.0, 0.5, 1.0);
     let hex = format!(
         "#{:02X}{:02X}{:02X}",
         (color >> 24) & 0xFF,
@@ -175,25 +261,7 @@ pub fn color_picker_popup(
                 .gap(px(spacing::N8))
                 .shadow_md()
                 .child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .h(px(COLOR_PICKER_SV_H))
-                        .rounded(px(radius::SM))
-                        .overflow_hidden()
-                        .cursor_pointer()
-                        .bg(linear_gradient(
-                            90.,
-                            linear_color_stop(hsla(0., 0., 1., 1.), 0.),
-                            linear_color_stop(pure_hue, 1.),
-                        ))
-                        .child(div().absolute().top_0().left_0().right_0().bottom_0().bg(
-                            linear_gradient(
-                                180.,
-                                linear_color_stop(hsla(0., 0., 0., 0.), 0.),
-                                linear_color_stop(hsla(0., 0., 0., 1.), 1.),
-                            ),
-                        ))
+                    color_picker_sv_surface(hue)
                         .child(
                             div()
                                 .absolute()
@@ -202,27 +270,7 @@ pub fn color_picker_popup(
                                 .size_full()
                                 .child(sv_canvas),
                         )
-                        .child(
-                            div()
-                                .absolute()
-                                .left(relative(saturation))
-                                .top(relative(1.0 - value))
-                                .ml(px(-(COLOR_PICKER_DOT / 2.0)))
-                                .mt(px(-(COLOR_PICKER_DOT / 2.0)))
-                                .size(px(COLOR_PICKER_DOT))
-                                .rounded_full()
-                                .border_2()
-                                .border_color(rgba(0xFFFFFFFF))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(
-                                    div()
-                                        .size(px(COLOR_PICKER_DOT_CORE))
-                                        .rounded_full()
-                                        .bg(rgba(0x000000FF)),
-                                ),
-                        )
+                        .child(color_picker_sv_marker(saturation, value))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener({
@@ -252,21 +300,9 @@ pub fn color_picker_popup(
                         ),
                 )
                 .child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .h(px(COLOR_PICKER_TRACK_H))
-                        .rounded(px(radius::XS))
-                        .overflow_hidden()
-                        .cursor_pointer()
+                    color_picker_track_surface()
                         .flex()
-                        .children((0..48).map(|index| {
-                            div()
-                                .flex_1()
-                                .h_full()
-                                .bg(hsla(index as f32 / 47.0, 1., 0.5, 1.))
-                                .into_any_element()
-                        }))
+                        .children(color_picker_hue_segments())
                         .child(
                             div()
                                 .absolute()
@@ -275,18 +311,7 @@ pub fn color_picker_popup(
                                 .size_full()
                                 .child(hue_canvas),
                         )
-                        .child(
-                            div()
-                                .absolute()
-                                .left(relative(hue))
-                                .top_0()
-                                .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
-                                .w(px(COLOR_PICKER_HANDLE_W))
-                                .h_full()
-                                .bg(rgba(0xFFFFFFFF))
-                                .border_1()
-                                .border_color(rgba(0x00000080)),
-                        )
+                        .child(color_picker_track_handle(hue))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener({

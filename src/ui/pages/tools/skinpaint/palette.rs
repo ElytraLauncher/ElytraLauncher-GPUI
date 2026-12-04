@@ -9,7 +9,6 @@ impl Shell {
     pub(crate) fn paint_palette_popup(&self, cx: &mut Context<Self>) -> AnyElement {
         // ── 底栏卡 ──
         let (hue, saturation, value) = self.skin.paint_hsv;
-        let pure_hue = hsla(hue, 1.0, 0.5, 1.0);
         let alpha_fraction = f32::from(self.skin.alpha) / 255.0;
         let rgb = self.skin.color & 0xFFFFFF00;
         let hex = format!(
@@ -39,31 +38,7 @@ impl Shell {
                 }
             })
         };
-        let sv_picker = div()
-            .relative()
-            .w_full()
-            .h(px(COLOR_PICKER_SV_H))
-            .rounded(px(radius::SM))
-            .overflow_hidden()
-            .cursor_pointer()
-            .bg(linear_gradient(
-                90.,
-                linear_color_stop(hsla(0., 0., 1., 1.), 0.),
-                linear_color_stop(pure_hue, 1.),
-            ))
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .bg(linear_gradient(
-                        180.,
-                        linear_color_stop(hsla(0., 0., 0., 0.), 0.),
-                        linear_color_stop(hsla(0., 0., 0., 1.), 1.),
-                    )),
-            )
+        let sv_picker = color_picker_sv_surface(hue)
             .child(
                 div()
                     .absolute()
@@ -72,27 +47,7 @@ impl Shell {
                     .size_full()
                     .child(sv_canvas),
             )
-            .child(
-                div()
-                    .absolute()
-                    .left(relative(saturation))
-                    .top(relative(1.0 - value))
-                    .ml(px(-(COLOR_PICKER_DOT / 2.0)))
-                    .mt(px(-(COLOR_PICKER_DOT / 2.0)))
-                    .size(px(COLOR_PICKER_DOT))
-                    .rounded_full()
-                    .border_2()
-                    .border_color(rgba(0xFFFFFFFF))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .size(px(COLOR_PICKER_DOT_CORE))
-                            .rounded_full()
-                            .bg(rgba(0x000000FF)),
-                    ),
-            )
+            .child(color_picker_sv_marker(saturation, value))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -108,24 +63,9 @@ impl Shell {
                     cx.notify();
                 }),
             );
-        let hue_strip: Vec<AnyElement> = (0..48)
-            .map(|index| {
-                div()
-                    .flex_1()
-                    .h_full()
-                    .bg(hsla(index as f32 / 47.0, 1., 0.5, 1.))
-                    .into_any_element()
-            })
-            .collect();
-        let hue_picker = div()
-            .relative()
-            .w_full()
-            .h(px(COLOR_PICKER_TRACK_H))
-            .rounded(px(radius::XS))
-            .overflow_hidden()
-            .cursor_pointer()
+        let hue_picker = color_picker_track_surface()
             .flex()
-            .children(hue_strip)
+            .children(color_picker_hue_segments())
             .child(
                 div()
                     .absolute()
@@ -134,18 +74,7 @@ impl Shell {
                     .size_full()
                     .child(hue_canvas),
             )
-            .child(
-                div()
-                    .absolute()
-                    .left(relative(hue))
-                    .top_0()
-                    .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
-                    .w(px(COLOR_PICKER_HANDLE_W))
-                    .h_full()
-                    .bg(rgba(0xFFFFFFFF))
-                    .border_1()
-                    .border_color(rgba(0x00000080)),
-            )
+            .child(color_picker_track_handle(hue))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -174,13 +103,7 @@ impl Shell {
                     .into_any_element()
             })
             .collect();
-        let alpha_picker = div()
-            .relative()
-            .w_full()
-            .h(px(COLOR_PICKER_TRACK_H))
-            .rounded(px(radius::XS))
-            .overflow_hidden()
-            .cursor_pointer()
+        let alpha_picker = color_picker_track_surface()
             .child(
                 div()
                     .absolute()
@@ -210,18 +133,7 @@ impl Shell {
                     .size_full()
                     .child(alpha_canvas),
             )
-            .child(
-                div()
-                    .absolute()
-                    .left(relative(alpha_fraction))
-                    .top_0()
-                    .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
-                    .w(px(COLOR_PICKER_HANDLE_W))
-                    .h_full()
-                    .bg(rgba(0xFFFFFFFF))
-                    .border_1()
-                    .border_color(rgba(0x00000080)),
-            )
+            .child(color_picker_track_handle(alpha_fraction))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
