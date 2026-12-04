@@ -6,6 +6,20 @@ use crate::app::model::versions::scan_versions;
 use crate::app::{Shell, TaskTarget};
 use crate::ui::format::format_error_text;
 
+fn same_upgrade_target(
+    current_mc: &str,
+    current_loader: &str,
+    current_loader_version: Option<&str>,
+    target_mc: &str,
+    target_loader: &str,
+    target_loader_version: &str,
+) -> bool {
+    current_mc == target_mc
+        && current_loader == target_loader
+        && (target_loader == "vanilla"
+            || current_loader_version.unwrap_or_default() == target_loader_version)
+}
+
 impl Shell {
     pub(crate) fn start_instance_upgrade(&mut self, version_id: &str, cx: &mut Context<Self>) {
         use elytra_domain::game::loader::{LoaderChoice, LoaderKind};
@@ -31,10 +45,14 @@ impl Shell {
         {
             return;
         }
-        let same_target = info.mc_version == target_mc
-            && info.loader == target_loader
-            && (target_loader == "vanilla"
-                || info.loader_version.clone().unwrap_or_default() == target_loader_version);
+        let same_target = same_upgrade_target(
+            &info.mc_version,
+            &info.loader,
+            info.loader_version.as_deref(),
+            &target_mc,
+            &target_loader,
+            &target_loader_version,
+        );
         if same_target {
             self.instance.upgrade_error =
                 Some(t!("settings.version.setup.upgrade.sameTarget").to_string());
@@ -355,5 +373,43 @@ impl Shell {
             self.load_instance_upgrade(version_id, cx);
         }
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_upgrade_target;
+
+    #[test]
+    fn vanilla_target_only_compares_mc_and_loader() {
+        assert!(same_upgrade_target(
+            "1.21", "vanilla", None, "1.21", "vanilla", ""
+        ));
+        assert!(!same_upgrade_target(
+            "1.21", "vanilla", None, "1.21.1", "vanilla", ""
+        ));
+    }
+
+    #[test]
+    fn modded_target_requires_matching_loader_version() {
+        assert!(same_upgrade_target(
+            "1.21",
+            "fabric",
+            Some("0.16.0"),
+            "1.21",
+            "fabric",
+            "0.16.0"
+        ));
+        assert!(!same_upgrade_target(
+            "1.21",
+            "fabric",
+            Some("0.15.0"),
+            "1.21",
+            "fabric",
+            "0.16.0"
+        ));
+        assert!(!same_upgrade_target(
+            "1.21", "fabric", None, "1.21", "fabric", "0.16.0"
+        ));
     }
 }
