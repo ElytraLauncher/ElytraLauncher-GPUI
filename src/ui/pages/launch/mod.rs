@@ -368,17 +368,20 @@ impl Shell {
                     .whitespace_normal(),
             )
             .children((!alert.detail.is_empty()).then(|| {
-                div().max_h(px(240.0)).overflow_y_scrollbar().child(
-                    Surface::page().w_full().p(px(spacing::N10)).child(
-                        Text::new(alert.detail.clone())
-                            .tone(TextTone::Tertiary)
-                            .size(TextSize::Xs)
-                            .line_height(font::LH_NORMAL)
-                            .w_full()
-                            .min_w(px(0.))
-                            .whitespace_normal(),
-                    ),
-                )
+                div()
+                    .max_h(px(ALERT_DETAIL_MAX_H))
+                    .overflow_y_scrollbar()
+                    .child(
+                        Surface::page().w_full().p(px(spacing::N10)).child(
+                            Text::new(alert.detail.clone())
+                                .tone(TextTone::Tertiary)
+                                .size(TextSize::Xs)
+                                .line_height(font::LH_NORMAL)
+                                .w_full()
+                                .min_w(px(0.))
+                                .whitespace_normal(),
+                        ),
+                    )
             }))
             .into_any_element();
 
