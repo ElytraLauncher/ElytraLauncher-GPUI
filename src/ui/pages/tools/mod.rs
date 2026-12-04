@@ -1,12 +1,12 @@
 //! 工具箱：左侧工具列表 + 右侧当前工具（对齐 Tauri Toolbox.vue）。
 
 mod panels;
+mod skinpaint;
 mod tool_command;
 mod tool_entity;
 mod tool_give;
 mod tool_seedmap;
-mod tool_skinpaint;
-mod tool_worldpreview;
+mod worldpreview;
 
 use crate::ui::ds::icon::IconName;
 use crate::ui::ds::transition;

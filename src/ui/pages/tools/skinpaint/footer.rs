@@ -1,0 +1,210 @@
+use super::*;
+
+impl Shell {
+    pub(crate) fn paint_footer(&self, cx: &mut Context<Self>) -> AnyElement {
+        let current_color = self.paint_current_color(cx);
+        let scale = self.paint_scale();
+        let size_select = div()
+            .w(px(88.))
+            .ml(px(spacing::N16))
+            .child(controls::select_field(
+                self,
+                "paint-size-select",
+                format!("{} px", self.skin.brush_size),
+                vec![
+                    ("1".to_string(), "1 px".to_string()),
+                    ("2".to_string(), "2 px".to_string()),
+                    ("3".to_string(), "3 px".to_string()),
+                ],
+                Rc::new(|index, this, cx| {
+                    this.skin.brush_size = index + 1;
+                    cx.notify();
+                }),
+                cx,
+            ));
+        let toggle = |id: &'static str,
+                      icon: IconName,
+                      active: bool,
+                      on_click: PaintAction,
+                      cx: &mut Context<Shell>| {
+            let tip = if id == "paint-grid-toggle" {
+                t!("tools.skinpainter.pixelGrid")
+            } else {
+                t!("tools.skinpainter.partLabels")
+            };
+            IconButton::new(id, icon)
+                .size(size::INPUT_H)
+                .active(active)
+                .tooltip(tip)
+                .on_click(cx.listener(move |this, _, _, cx| on_click(this, cx)))
+        };
+        let grid_toggle = toggle(
+            "paint-grid-toggle",
+            IconName::Grid3x3,
+            self.skin.show_grid,
+            Rc::new(|this, cx| {
+                this.skin.show_grid = !this.skin.show_grid;
+                this.rebuild_flat_image();
+                cx.notify();
+            }),
+            cx,
+        );
+        let regions_toggle = toggle(
+            "paint-regions-toggle",
+            IconName::Frame,
+            self.skin.show_regions,
+            Rc::new(|this, cx| {
+                this.skin.show_regions = !this.skin.show_regions;
+                cx.notify();
+            }),
+            cx,
+        );
+        let flat = |id: &'static str,
+                    icon: IconName,
+                    tip: &'static str,
+                    cx: &Context<Shell>|
+         -> HoverRoot {
+            ui_button(
+                SharedString::from(format!("paint-flat-{id}")),
+                ButtonTone::Ghost,
+                false,
+                cx,
+            )
+            .tip(t!(tip))
+            .size(px(size::INPUT_H))
+            .px(px(0.))
+            .child(Icon::new(icon).size(px(size::ICON_SM)))
+        };
+        let undo = flat("undo", IconName::Undo, "tools.skinpainter.undo", cx).activate(
+            cx,
+            |this, _, cx| {
+                this.undo_skin();
+                cx.notify();
+            },
+        );
+        let redo = flat("redo", IconName::Redo, "tools.skinpainter.redo", cx).activate(
+            cx,
+            |this, _, cx| {
+                this.redo_skin();
+                cx.notify();
+            },
+        );
+        let zoom_out = flat(
+            "zoom-out",
+            IconName::ZoomOut,
+            "tools.skinpainter.zoomOut",
+            cx,
+        )
+        .activate(cx, |this, _, cx| {
+            if this.skin.edit_mode == SkinEditMode::Model {
+                this.skin.paint_zoom = (this.skin.paint_zoom / 1.25).clamp(0.4, 4.0);
+            } else {
+                this.skin.auto_fit = false;
+                this.skin.canvas_scale = (this.skin.canvas_scale / 1.25).clamp(2.0, 32.0);
+                this.rebuild_flat_image();
+            }
+            cx.notify();
+        });
+        let zoom_in = flat("zoom-in", IconName::ZoomIn, "tools.skinpainter.zoomIn", cx).activate(
+            cx,
+            |this, _, cx| {
+                if this.skin.edit_mode == SkinEditMode::Model {
+                    this.skin.paint_zoom = (this.skin.paint_zoom * 1.25).clamp(0.4, 4.0);
+                } else {
+                    this.skin.auto_fit = false;
+                    this.skin.canvas_scale = (this.skin.canvas_scale * 1.25).clamp(2.0, 32.0);
+                    this.rebuild_flat_image();
+                }
+                cx.notify();
+            },
+        );
+        let fit = flat("fit", IconName::Maximize, "tools.skinpainter.fit", cx).activate(
+            cx,
+            |this, _, cx| {
+                if this.skin.edit_mode == SkinEditMode::Model {
+                    this.skin.paint_zoom = 1.0;
+                    this.skin.paint_pan = (0.0, 0.0);
+                } else {
+                    this.skin.auto_fit = true;
+                    let size = this.skin.bounds.get().size;
+                    this.skin.canvas_scale = (f32::from(size.width).min(f32::from(size.height))
+                        / 64.0)
+                        .floor()
+                        .clamp(2.0, 32.0);
+                    this.rebuild_flat_image();
+                }
+                cx.notify();
+            },
+        );
+        let zoom_label = Text::new(if self.skin.edit_mode == SkinEditMode::Model {
+            format!("{:.1}×", self.skin.paint_zoom)
+        } else {
+            format!("{}×", (scale).round() as u32)
+        })
+        .tone(TextTone::Secondary)
+        .size(TextSize::Sm)
+        .w(px(38.));
+        let sep = || Divider::vertical().h(px(20.));
+        let reset = flat(
+            "reset",
+            IconName::RotateCcw,
+            "tools.skinpainter.resetView",
+            cx,
+        )
+        .activate(cx, |this, _, cx| {
+            this.skin.paint_yaw = 0.52;
+            this.skin.paint_pitch = 0.26;
+            this.skin.paint_pan = (0.0, 0.0);
+            this.skin.paint_zoom = 1.0;
+            this.skin.animation = 0;
+            this.rerender_paint3d();
+            cx.notify();
+        });
+        let alpha = div()
+            .flex()
+            .items_center()
+            .gap(px(spacing::N6))
+            .w(px(150.))
+            .child(
+                Text::new("A")
+                    .tone(TextTone::Secondary)
+                    .size(TextSize::Sm)
+                    .flex_none(),
+            )
+            .child(div().flex_1().min_w(px(0.)).child(controls::slider_compact(
+                self,
+                &self.skin.alpha_slider,
+                false,
+            )));
+        let mut footer_bar = div()
+            .flex()
+            .items_center()
+            .gap(px(spacing::N8))
+            .h(px(64.))
+            .px(px(spacing::N8))
+            .child(current_color)
+            .child(alpha)
+            .child(size_select)
+            .child(sep());
+        // 网格/标注只对展开图有意义，3D 直绘时隐藏。
+        if self.skin.edit_mode == SkinEditMode::Flat {
+            footer_bar = footer_bar
+                .child(grid_toggle)
+                .child(regions_toggle)
+                .child(sep());
+        }
+        footer_bar = footer_bar
+            .child(undo)
+            .child(redo)
+            .child(div().flex_1())
+            .child(zoom_out)
+            .child(zoom_label)
+            .child(zoom_in);
+        footer_bar = if self.skin.edit_mode == SkinEditMode::Flat {
+            footer_bar.child(fit)
+        } else {
+            footer_bar.child(reset)
+        };
+        self.paint_card(footer_bar.into_any_element())
+    }
+}
