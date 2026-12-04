@@ -7,13 +7,13 @@ impl Shell {
             return;
         }
         let open = match id {
-            "rename" => self.rename_open,
-            "add" => self.add_open,
-            "version-rename" => self.version_rename_open,
-            "version-delete" => self.version_delete_target.is_some(),
-            "instance-delete" => self.instance_batch_delete.is_some(),
-            "delete" => self.pending_delete.is_some(),
-            "theme-delete" => self.theme_delete_target.is_some(),
+            "rename" => self.instance.rename_open,
+            "add" => self.instance.add_open,
+            "version-rename" => self.instance.version_rename_open,
+            "version-delete" => self.instance.version_delete_target.is_some(),
+            "instance-delete" => self.instance.batch_delete.is_some(),
+            "delete" => self.instance.pending_delete.is_some(),
+            "theme-delete" => self.theme.delete_target.is_some(),
             "relay" => self.accounts.relay_confirm_open,
             "quit" => self.close_confirm_open,
             _ => false,
@@ -30,13 +30,13 @@ impl Shell {
             this.update(cx, |this, cx| {
                 if this.dialog_closing == Some(id) {
                     match id {
-                        "rename" => this.rename_open = false,
-                        "add" => this.add_open = false,
-                        "version-rename" => this.version_rename_open = false,
-                        "version-delete" => this.version_delete_target = None,
-                        "instance-delete" => this.instance_batch_delete = None,
-                        "delete" => this.pending_delete = None,
-                        "theme-delete" => this.theme_delete_target = None,
+                        "rename" => this.instance.rename_open = false,
+                        "add" => this.instance.add_open = false,
+                        "version-rename" => this.instance.version_rename_open = false,
+                        "version-delete" => this.instance.version_delete_target = None,
+                        "instance-delete" => this.instance.batch_delete = None,
+                        "delete" => this.instance.pending_delete = None,
+                        "theme-delete" => this.theme.delete_target = None,
                         "relay" => this.accounts.relay_confirm_open = false,
                         "quit" => this.close_confirm_open = false,
                         _ => {}
@@ -52,11 +52,11 @@ impl Shell {
 
     /// 收起实例列表与下载细分面板（带收起动画，160ms 后移除）。
     pub(crate) fn close_instance_list(&mut self, cx: &mut Context<Self>) {
-        if !self.instance_expanded {
+        if !self.instance.expanded {
             return;
         }
-        self.instance_expanded = false;
-        self.instance_closing = true;
+        self.instance.expanded = false;
+        self.instance.closing = true;
         self.popup_closed(PopupId::InstanceList);
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -64,7 +64,7 @@ impl Shell {
                 .timer(std::time::Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                this.instance_closing = false;
+                this.instance.closing = false;
                 cx.notify();
             })
             .ok();
@@ -74,18 +74,18 @@ impl Shell {
 
     /// 收起下载设置的细分面板（带收起动画）。
     pub(crate) fn close_dl_detail(&mut self, cx: &mut Context<Self>) {
-        if !self.dl_detail_open {
+        if !self.download.detail_open {
             return;
         }
-        self.dl_detail_open = false;
-        self.dl_detail_closing = true;
+        self.download.detail_open = false;
+        self.download.detail_closing = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                this.dl_detail_closing = false;
+                this.download.detail_closing = false;
                 cx.notify();
             })
             .ok();
@@ -95,11 +95,11 @@ impl Shell {
 
     /// 收起目录菜单。
     pub(crate) fn close_dir_menu(&mut self, cx: &mut Context<Self>) {
-        if !self.dir_menu_open {
+        if !self.instance.dir_menu_open {
             return;
         }
-        self.dir_menu_open = false;
-        self.dir_menu_target = None;
+        self.instance.dir_menu_open = false;
+        self.instance.dir_menu_target = None;
         cx.notify();
     }
 
@@ -109,7 +109,7 @@ impl Shell {
             return;
         }
         self.accounts.offline_open = false;
-        self.chevron_key += 1;
+        self.theme.chevron_key += 1;
         self.accounts.offline_focused = false;
         cx.notify();
     }

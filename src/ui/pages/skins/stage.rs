@@ -275,7 +275,7 @@ impl Shell {
             .min_w(px(size::SKIN_STAGE_MIN_W))
             .max_w(px(size::SKIN_STAGE_MAX_W))
             .flex_none()
-            .rounded_bl(self.window_corners.bottom_left)
+            .rounded_bl(self.theme.window_corners.bottom_left)
             .overflow_hidden()
             .child(stage_interactive)
             .child(

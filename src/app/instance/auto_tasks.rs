@@ -46,14 +46,14 @@ impl Shell {
         let global = elytra_domain::persist::launch_options().auto_tasks;
         let instance =
             elytra_domain::persist::instance::read_auto_tasks(&self.game_dir, version_id);
-        self.instance_auto_global = global.clone();
-        self.instance_auto_custom = instance.is_some();
-        self.instance_auto_draft = instance.unwrap_or(global);
-        self.instance_auto_loaded_for = Some(version_id.to_string());
-        self.instance_auto_worlds = scan_worlds(&self.game_dir.join("versions").join(version_id));
-        self.instance_auto_running = None;
-        self.instance_auto_progress = None;
-        self.instance_auto_saved = false;
+        self.instance.auto_global = global.clone();
+        self.instance.auto_custom = instance.is_some();
+        self.instance.auto_draft = instance.unwrap_or(global);
+        self.instance.auto_loaded_for = Some(version_id.to_string());
+        self.instance.auto_worlds = scan_worlds(&self.game_dir.join("versions").join(version_id));
+        self.instance.auto_running = None;
+        self.instance.auto_progress = None;
+        self.instance.auto_saved = false;
         self.rebuild_instance_auto_inputs(window, cx);
         cx.notify();
     }
@@ -64,21 +64,21 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if custom && !self.instance_auto_custom {
-            self.instance_auto_draft = self.instance_auto_global.clone();
+        if custom && !self.instance.auto_custom {
+            self.instance.auto_draft = self.instance.auto_global.clone();
             self.rebuild_instance_auto_inputs(window, cx);
         }
-        self.instance_auto_custom = custom;
-        self.instance_auto_saved = false;
+        self.instance.auto_custom = custom;
+        self.instance.auto_saved = false;
         cx.notify();
     }
 
     fn rebuild_instance_auto_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.instance_auto_cmd_inputs.clear();
-        self.instance_auto_timeout_inputs.clear();
-        self.instance_auto_keep_inputs.clear();
+        self.instance.auto_cmd_inputs.clear();
+        self.instance.auto_timeout_inputs.clear();
+        self.instance.auto_keep_inputs.clear();
         for phase in 0..3 {
-            let steps = auto_phase(&self.instance_auto_draft, phase).to_vec();
+            let steps = auto_phase(&self.instance.auto_draft, phase).to_vec();
             for (index, step) in steps.iter().enumerate() {
                 match &step.action {
                     elytra_domain::launcher::auto_tasks::model::AutoTaskAction::Command {
@@ -87,11 +87,11 @@ impl Shell {
                     } => {
                         let command = command.clone();
                         let timeout = timeout_secs.to_string();
-                        self.instance_auto_cmd_inputs.insert(
+                        self.instance.auto_cmd_inputs.insert(
                             (phase, index),
                             cx.new(|cx| InputState::new(window, cx).default_value(command)),
                         );
-                        self.instance_auto_timeout_inputs.insert(
+                        self.instance.auto_timeout_inputs.insert(
                             (phase, index),
                             cx.new(|cx| InputState::new(window, cx).default_value(timeout)),
                         );
@@ -101,7 +101,7 @@ impl Shell {
                         ..
                     } => {
                         let keep = keep.to_string();
-                        self.instance_auto_keep_inputs.insert(
+                        self.instance.auto_keep_inputs.insert(
                             (phase, index),
                             cx.new(|cx| InputState::new(window, cx).default_value(keep)),
                         );
@@ -114,8 +114,8 @@ impl Shell {
 
     fn sync_instance_auto_inputs(&mut self, cx: &Context<Self>) {
         for phase in 0..3 {
-            for index in 0..auto_phase(&self.instance_auto_draft, phase).len() {
-                if let Some(input) = self.instance_auto_cmd_inputs.get(&(phase, index)) {
+            for index in 0..auto_phase(&self.instance.auto_draft, phase).len() {
+                if let Some(input) = self.instance.auto_cmd_inputs.get(&(phase, index)) {
                     let command = input.read(cx).value().to_string();
                     let timeout = self
                         .instance_auto_timeout_inputs
@@ -123,7 +123,7 @@ impl Shell {
                         .and_then(|input| input.read(cx).value().trim().parse::<u32>().ok())
                         .unwrap_or(120);
                     if let Some(step) =
-                        auto_phase_mut(&mut self.instance_auto_draft, phase).get_mut(index)
+                        auto_phase_mut(&mut self.instance.auto_draft, phase).get_mut(index)
                         && let elytra_domain::launcher::auto_tasks::model::AutoTaskAction::Command {
                             command: current,
                             timeout_secs,
@@ -133,7 +133,7 @@ impl Shell {
                         *timeout_secs = timeout;
                     }
                 }
-                if let Some(input) = self.instance_auto_keep_inputs.get(&(phase, index)) {
+                if let Some(input) = self.instance.auto_keep_inputs.get(&(phase, index)) {
                     let keep = input
                         .read(cx)
                         .value()
@@ -142,7 +142,7 @@ impl Shell {
                         .unwrap_or(5)
                         .clamp(1, 50);
                     if let Some(step) =
-                        auto_phase_mut(&mut self.instance_auto_draft, phase).get_mut(index)
+                        auto_phase_mut(&mut self.instance.auto_draft, phase).get_mut(index)
                         && let elytra_domain::launcher::auto_tasks::model::AutoTaskAction::BackupSaves {
                             keep: current,
                             ..
@@ -162,8 +162,8 @@ impl Shell {
         selected: bool,
         cx: &mut Context<Self>,
     ) {
-        let first_world = self.instance_auto_worlds.first().cloned();
-        if let Some(step) = auto_phase_mut(&mut self.instance_auto_draft, phase).get_mut(index)
+        let first_world = self.instance.auto_worlds.first().cloned();
+        if let Some(step) = auto_phase_mut(&mut self.instance.auto_draft, phase).get_mut(index)
             && let elytra_domain::launcher::auto_tasks::model::AutoTaskAction::BackupSaves {
                 scope,
                 ..
@@ -176,7 +176,7 @@ impl Shell {
             } else {
                 elytra_domain::launcher::auto_tasks::model::BackupScope::All
             };
-            self.instance_auto_saved = false;
+            self.instance.auto_saved = false;
         }
         cx.notify();
     }
@@ -188,7 +188,7 @@ impl Shell {
         world: &str,
         cx: &mut Context<Self>,
     ) {
-        if let Some(step) = auto_phase_mut(&mut self.instance_auto_draft, phase).get_mut(index)
+        if let Some(step) = auto_phase_mut(&mut self.instance.auto_draft, phase).get_mut(index)
             && let elytra_domain::launcher::auto_tasks::model::AutoTaskAction::BackupSaves {
                 scope,
                 ..
@@ -211,7 +211,7 @@ impl Shell {
             } else {
                 elytra_domain::launcher::auto_tasks::model::BackupScope::Selected { worlds }
             };
-            self.instance_auto_saved = false;
+            self.instance.auto_saved = false;
         }
         cx.notify();
     }
@@ -239,12 +239,12 @@ impl Shell {
                 timeout_secs: 120,
             },
         };
-        auto_phase_mut(&mut self.instance_auto_draft, phase).push(AutoTaskStep {
+        auto_phase_mut(&mut self.instance.auto_draft, phase).push(AutoTaskStep {
             enabled: true,
             action,
         });
         self.rebuild_instance_auto_inputs(window, cx);
-        self.instance_auto_saved = false;
+        self.instance.auto_saved = false;
         cx.notify();
     }
 
@@ -256,11 +256,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.sync_instance_auto_inputs(cx);
-        let steps = auto_phase_mut(&mut self.instance_auto_draft, phase);
+        let steps = auto_phase_mut(&mut self.instance.auto_draft, phase);
         if index < steps.len() {
             steps.remove(index);
             self.rebuild_instance_auto_inputs(window, cx);
-            self.instance_auto_saved = false;
+            self.instance.auto_saved = false;
         }
         cx.notify();
     }
@@ -273,7 +273,7 @@ impl Shell {
     ) {
         use elytra_domain::launcher::auto_tasks::ctx::AutoTaskCtx;
         use elytra_domain::launcher::auto_tasks::model::AutoTaskPhase;
-        if self.instance_auto_running.is_some() {
+        if self.instance.auto_running.is_some() {
             return;
         }
         let root = self.game_dir.clone();
@@ -291,8 +291,8 @@ impl Shell {
             _ => AutoTaskPhase::PostExit,
         };
         let version = version_id.to_string();
-        self.instance_auto_running = Some(phase);
-        self.instance_auto_progress = None;
+        self.instance.auto_running = Some(phase);
+        self.instance.auto_progress = None;
         cx.notify();
         let progress = Arc::new(std::sync::Mutex::new(None));
         let sink = AutoProgressSink {
@@ -341,11 +341,11 @@ impl Shell {
                 let latest = progress_poll.lock().ok().and_then(|mut slot| slot.take());
                 let still_running = this
                     .update(cx, |this, cx| {
-                        if this.instance_auto_running != Some(phase) {
+                        if this.instance.auto_running != Some(phase) {
                             return false;
                         }
                         if let Some(progress) = latest {
-                            this.instance_auto_progress = Some(progress);
+                            this.instance.auto_progress = Some(progress);
                             cx.notify();
                         }
                         true
@@ -362,8 +362,8 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.unknown").to_string()));
             this.update(cx, |this, cx| {
-                this.instance_auto_running = None;
-                this.instance_auto_progress = None;
+                this.instance.auto_running = None;
+                this.instance.auto_progress = None;
                 match result {
                     Ok(()) => {
                         let message = t!("settings.autoTasks.runDone").to_string();
@@ -392,7 +392,7 @@ impl Shell {
         match elytra_domain::persist::instance::write_auto_tasks(&self.game_dir, version_id, tasks)
         {
             Ok(()) => {
-                self.instance_auto_saved = true;
+                self.instance.auto_saved = true;
                 self.show_toast(t!("settings.autoTasks.savedInstance").to_string(), cx);
             }
             Err(error) => {

@@ -52,7 +52,7 @@ impl Shell {
                 let keep_going = this
                     .update(cx, |this, cx| {
                         if finished && done && !paused && !cancel && error.is_none() {
-                            this.jdk_list = auto_scan(Some(&this.game_dir.join("runtime")));
+                            this.jdk.list = auto_scan(Some(&this.game_dir.join("runtime")));
                             this.sync_jdk_cache();
                             let installed = this
                                 .jdk_list
@@ -67,7 +67,7 @@ impl Shell {
                                 let message =
                                     t!("settings.jdk.installedSelected", major = major.to_string())
                                         .to_string();
-                                this.jdk_notice = Some(message.clone());
+                                this.jdk.notice = Some(message.clone());
                                 this.show_toast(message.clone(), cx);
                                 this.notify_if_unfocused(
                                     t!("common.notify.taskDone").to_string(),

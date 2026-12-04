@@ -365,7 +365,7 @@ impl Shell {
         let Some(choice) = self.modpack_choice.as_ref() else {
             return div().into_any_element();
         };
-        let palette = &self.palette;
+        let palette = &self.theme.palette;
         let loader = choice
             .inspection
             .loader

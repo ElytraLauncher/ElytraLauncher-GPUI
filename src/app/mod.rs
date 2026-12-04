@@ -1,20 +1,13 @@
 //! 应用状态与按功能划分的行为模块。
 //! UI 根入口在 `crate::ui::root`，根状态在 `crate::app::shell::Shell`。
 
-use crate::app::community::{CommunityCategoryState, CommunityDetailState, CommunityDownloadState};
-use crate::app::model::resources::ResourceItem;
-use crate::app::model::versions::{VersionEntry, WorldEntry};
+use crate::app::model::versions::VersionEntry;
 use crate::app::online::OnlineNodeCheck;
 use crate::app::settings::Settings;
-use crate::app::settings::appearance::ThemeEditor;
 use crate::app::update::{LauncherUpdateInfo, UpdateDownloadState, UpdateState};
 use crate::ui::ds::input::{InputEvent, InputState, TextareaState};
 use crate::ui::ds::slider::{SliderEvent, SliderState};
-use elytra_domain::game::updates::{ModUpdate, UpgradeReport};
-use elytra_domain::game::version::upgrade::InstanceUpgradeInfo;
-use elytra_domain::jdk::model::JdkInfo;
 use elytra_domain::launcher::auto_tasks::model::AutoTasks;
-use elytra_domain::launcher::model::InstanceLaunchOptions;
 use gpui_kit::*;
 use rust_i18n::t;
 use std::cell::RefCell;
@@ -25,6 +18,7 @@ use std::sync::Arc;
 
 mod account;
 pub(crate) mod community;
+pub(crate) mod download;
 mod install;
 mod instance;
 pub(crate) mod launch;

@@ -567,7 +567,7 @@ pub(crate) fn page(
                 .child(
                     div()
                         .id("community-list-scroll")
-                        .track_scroll(&shell.download_scroll)
+                        .track_scroll(&shell.download.scroll)
                         .flex()
                         .flex_col()
                         .flex_1()
@@ -592,7 +592,7 @@ pub(crate) fn page(
                         .left_0()
                         .right_0()
                         .child(
-                            Scrollbar::new(&shell.download_scroll)
+                            Scrollbar::new(&shell.download.scroll)
                                 .id("community-list-bar")
                                 .axis(ScrollbarAxis::Vertical)
                                 .viewport_from_layout(),

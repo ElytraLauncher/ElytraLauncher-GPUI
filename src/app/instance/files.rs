@@ -24,50 +24,50 @@ impl Shell {
             .map(|item| item.name.clone())
             .collect();
         if force {
-            self.instance_file_detail_cache.remove(&key);
-            self.instance_file_detail_complete.remove(&key);
+            self.instance.file_detail_cache.remove(&key);
+            self.instance.file_detail_complete.remove(&key);
         }
-        let cached = self.instance_file_detail_cache.get(&key).cloned();
-        let complete = self.instance_file_detail_complete.contains(&key);
+        let cached = self.instance.file_detail_cache.get(&key).cloned();
+        let complete = self.instance.file_detail_complete.contains(&key);
         if let Some(cached) = cached {
-            self.instance_file_details = cached.clone();
-            self.instance_file_details_for = Some(key.clone());
-            self.instance_file_details_network_error = false;
-            self.instance_file_identify_failed.clear();
-            self.instance_file_identify_pending = files
+            self.instance.file_details = cached.clone();
+            self.instance.file_details_for = Some(key.clone());
+            self.instance.file_details_network_error = false;
+            self.instance.file_identify_failed.clear();
+            self.instance.file_identify_pending = files
                 .iter()
                 .filter(|file| !cached.contains_key(*file))
                 .cloned()
                 .collect();
-            self.instance_file_details_loading = !complete;
+            self.instance.file_details_loading = !complete;
             self.load_instance_detail_icons(cx);
             if complete {
-                self.instance_file_identify_pending.clear();
-                self.instance_file_details_loading = false;
+                self.instance.file_identify_pending.clear();
+                self.instance.file_details_loading = false;
                 cx.notify();
                 return;
             }
         } else {
-            let same_target = self.instance_file_details_for.as_deref() == Some(key.as_str());
+            let same_target = self.instance.file_details_for.as_deref() == Some(key.as_str());
             if !same_target {
-                self.instance_file_details.clear();
+                self.instance.file_details.clear();
             }
-            self.instance_file_details_for = Some(key.clone());
-            self.instance_file_details_loading = !files.is_empty();
-            self.instance_file_details_network_error = false;
-            self.instance_file_identify_failed.clear();
-            self.instance_file_identify_pending = files.iter().cloned().collect();
+            self.instance.file_details_for = Some(key.clone());
+            self.instance.file_details_loading = !files.is_empty();
+            self.instance.file_details_network_error = false;
+            self.instance.file_identify_failed.clear();
+            self.instance.file_identify_pending = files.iter().cloned().collect();
         }
         if files.is_empty() {
             self.instance_file_detail_cache
                 .insert(key.clone(), HashMap::new());
-            self.instance_file_detail_complete.insert(key);
-            self.instance_file_details_loading = false;
+            self.instance.file_detail_complete.insert(key);
+            self.instance.file_details_loading = false;
             cx.notify();
             return;
         }
-        self.instance_file_detail_gen = self.instance_file_detail_gen.wrapping_add(1);
-        let generation = self.instance_file_detail_gen;
+        self.instance.file_detail_gen = self.instance.file_detail_gen.wrapping_add(1);
+        let generation = self.instance.file_detail_gen;
         cx.notify();
 
         let dir = self.game_dir.join("versions").join(version_id).join(kind);
@@ -103,21 +103,21 @@ impl Shell {
                             .or_default()
                             .insert(file_name.clone(), detail.clone());
                     }
-                    if this.instance_file_detail_gen != generation
-                        || this.instance_file_details_for.as_deref() != Some(key.as_str())
+                    if this.instance.file_detail_gen != generation
+                        || this.instance.file_details_for.as_deref() != Some(key.as_str())
                     {
                         return;
                     }
-                    this.instance_file_identify_pending.remove(&file_name);
+                    this.instance.file_identify_pending.remove(&file_name);
                     match detail {
                         Some(detail) => {
                             if let Some(url) = detail.icon_url.clone() {
                                 this.load_community_icons(vec![url], cx);
                             }
-                            this.instance_file_details.insert(file_name, detail);
+                            this.instance.file_details.insert(file_name, detail);
                         }
                         None => {
-                            this.instance_file_identify_failed.insert(file_name);
+                            this.instance.file_identify_failed.insert(file_name);
                         }
                     }
                     cx.notify();
@@ -125,13 +125,13 @@ impl Shell {
                 .ok();
             }
             this.update(cx, |this, cx| {
-                if this.instance_file_detail_gen != generation {
+                if this.instance.file_detail_gen != generation {
                     return;
                 }
-                this.instance_file_detail_complete.insert(key.clone());
-                if this.instance_file_details_for.as_deref() == Some(key.as_str()) {
-                    this.instance_file_details_loading = false;
-                    this.instance_file_identify_pending.clear();
+                this.instance.file_detail_complete.insert(key.clone());
+                if this.instance.file_details_for.as_deref() == Some(key.as_str()) {
+                    this.instance.file_details_loading = false;
+                    this.instance.file_identify_pending.clear();
                     this.load_instance_detail_icons(cx);
                     cx.notify();
                 }

@@ -23,7 +23,7 @@ impl Shell {
             t!("settings.jdk.autoLabel").to_string(),
             t!("settings.jdk.autoDesc").to_string(),
         ))
-        .chain(self.jdk_list.iter().map(|jdk| {
+        .chain(self.jdk.list.iter().map(|jdk| {
             (
                 jdk.version.clone(),
                 t!(
@@ -36,16 +36,16 @@ impl Shell {
             )
         }))
         .collect();
-        let current_jdk = if self.jdk_auto {
+        let current_jdk = if self.jdk.auto {
             t!("settings.jdk.autoLabel").to_string()
         } else {
             self.jdk_list
                 .iter()
-                .find(|jdk| Some(&jdk.path) == self.jdk_selected.as_ref())
+                .find(|jdk| Some(&jdk.path) == self.jdk.selected.as_ref())
                 .map(|jdk| jdk.version.clone())
                 .unwrap_or_else(|| t!("settings.jdk.autoLabel").to_string())
         };
-        let known = self.jdk_list.clone();
+        let known = self.jdk.list.clone();
         let jdk_select = controls::select_field_desc(
             self,
             "jdk-select",
@@ -65,7 +65,7 @@ impl Shell {
             "jdk-refresh",
             IconName::RefreshCw,
             t!("settings.jdk.refresh").to_string(),
-            self.jdk_loading,
+            self.jdk.loading,
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| this.refresh_jdks(cx)),
             cx,
         );
@@ -73,7 +73,7 @@ impl Shell {
             "jdk-custom",
             IconName::FolderPlus,
             t!("settings.jdk.customDir").to_string(),
-            self.jdk_loading,
+            self.jdk.loading,
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
                 this.scan_custom_jdk_dir(cx)
             }),
@@ -83,18 +83,18 @@ impl Shell {
         let major_select = controls::select_field(
             self,
             "jdk-major",
-            format!("Java {}", self.jdk_download_major),
+            format!("Java {}", self.jdk.download_major),
             majors
                 .iter()
                 .map(|major| (major.to_string(), format!("Java {major}")))
                 .collect(),
             std::rc::Rc::new(move |index, this, cx| {
-                this.jdk_download_major = majors[index];
+                this.jdk.download_major = majors[index];
                 cx.notify();
             }),
             cx,
         );
-        let download_label = if self.jdk_loading {
+        let download_label = if self.jdk.loading {
             t!("settings.jdk.downloading").to_string()
         } else {
             t!("settings.jdk.download").to_string()
@@ -103,18 +103,18 @@ impl Shell {
             "jdk-download",
             IconName::Download,
             download_label,
-            self.jdk_loading,
+            self.jdk.loading,
             std::rc::Rc::new(|this: &mut Shell, cx: &mut Context<Shell>| {
-                this.start_jdk_install(this.jdk_download_major, cx);
+                this.start_jdk_install(this.jdk.download_major, cx);
             }),
             cx,
         );
-        let status: Option<AnyElement> = if self.jdk_loading {
+        let status: Option<AnyElement> = if self.jdk.loading {
             Some(loading_line(
                 self,
                 t!("settings.jdk.processing").to_string(),
             ))
-        } else if let Some(error) = &self.jdk_error {
+        } else if let Some(error) = &self.jdk.error {
             Some(status_line(
                 self,
                 AlertTone::Danger,

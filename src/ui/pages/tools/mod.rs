@@ -162,7 +162,7 @@ impl Shell {
                 .h_full()
                 .p(px(spacing::N20))
                 .px(px(spacing::N24))
-                .rounded_br(self.window_corners.bottom_right);
+                .rounded_br(self.theme.window_corners.bottom_right);
             let body = if matches!(index, 5..=7) {
                 body.overflow_hidden()
             } else {
@@ -223,7 +223,7 @@ impl Shell {
             .w(px(240.))
             .min_w(px(220.))
             .h_full()
-            .rounded_bl(self.window_corners.bottom_left)
+            .rounded_bl(self.theme.window_corners.bottom_left)
             .px(px(spacing::N12))
             .py(px(spacing::N16))
             .overflow_y_scroll()

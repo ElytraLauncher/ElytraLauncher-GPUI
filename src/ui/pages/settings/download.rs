@@ -70,8 +70,8 @@ impl Shell {
             }),
             cx,
         );
-        let detail_open = self.dl_detail_open;
-        let detail_closing = self.dl_detail_closing;
+        let detail_open = self.download.detail_open;
+        let detail_closing = self.download.detail_closing;
         let detail_toggle = IconButton::new("dl-detail-toggle", IconName::SlidersHorizontal)
             .tone(if detail_open {
                 IconButtonTone::Brand
@@ -82,11 +82,11 @@ impl Shell {
             .size(size::SMALL_BUTTON)
             .tooltip(t!("settings.download.adjustDetail"))
             .on_click(cx.listener(|this, _, _, cx| {
-                if this.dl_detail_open {
+                if this.download.detail_open {
                     this.close_dl_detail(cx);
                 } else {
-                    this.dl_detail_closing = false;
-                    this.dl_detail_open = true;
+                    this.download.detail_closing = false;
+                    this.download.detail_open = true;
                     cx.notify();
                 }
             }));
@@ -237,8 +237,8 @@ impl Shell {
             download_settings::sync(&this.game_dir);
             cx.notify();
         }));
-        let threads_slider = controls::slider(self, &self.threads_slider, false);
-        let speed_slider = controls::slider(self, &self.speed_slider, false);
+        let threads_slider = controls::slider(self, &self.download.threads_slider, false);
+        let speed_slider = controls::slider(self, &self.download.speed_slider, false);
         let speed_label = if dl.max_speed_kb == 0 {
             t!("settings.download.unlimited").to_string()
         } else if dl.max_speed_kb >= 1024 {
@@ -285,7 +285,7 @@ impl Shell {
                     }
                     Err(error) => {
                         let message = format_error_text(&error.to_string());
-                        this.download_error = Some(error.to_string());
+                        this.download.error = Some(error.to_string());
                         this.show_toast(message, cx);
                     }
                 }
@@ -302,7 +302,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| {
                         match elytra_domain::game::community::clear_curseforge_key() {
                             Ok(()) => {
-                                this.download_error = None;
+                                this.download.error = None;
                                 this.push_sys_log(
                                     t!("settings.download.curseforgeKey.cleared").to_string(),
                                 );
@@ -313,7 +313,7 @@ impl Shell {
                             }
                             Err(error) => {
                                 let message = format_error_text(&error.to_string());
-                                this.download_error = Some(error.to_string());
+                                this.download.error = Some(error.to_string());
                                 this.show_toast(message, cx);
                             }
                         }
@@ -529,7 +529,7 @@ impl Shell {
                 } else {
                     div().into_any_element()
                 })
-                .child(if let Some(error) = &self.download_error {
+                .child(if let Some(error) = &self.download.error {
                     status_line(self, AlertTone::Danger, format_error_text(error), None)
                 } else {
                     div().into_any_element()

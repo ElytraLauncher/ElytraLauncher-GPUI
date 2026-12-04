@@ -20,11 +20,11 @@ impl Shell {
             self.theme_editor_close_picker(cx);
             return;
         }
-        if self.theme_editor.is_some() {
+        if self.theme.editor.is_some() {
             self.close_theme_editor(cx);
             return;
         }
-        if self.theme_delete_target.is_some() {
+        if self.theme.delete_target.is_some() {
             self.close_dialog("theme-delete", cx);
             return;
         }
@@ -38,7 +38,7 @@ impl Shell {
             self.close_launch_alert(cx);
             return;
         }
-        if self.community_download.is_some() {
+        if self.community.download.is_some() {
             self.close_community_download(cx);
             return;
         }
@@ -51,7 +51,7 @@ impl Shell {
             cx.notify();
             return;
         }
-        if self.dir_menu_open || self.accounts.offline_open {
+        if self.instance.dir_menu_open || self.accounts.offline_open {
             self.close_all_menus(cx);
             return;
         }
@@ -59,21 +59,21 @@ impl Shell {
             self.cancel_modpack_choice(cx);
             return;
         }
-        if self.active == Nav::Download && self.community_detail.is_some() {
+        if self.active == Nav::Download && self.community.detail.is_some() {
             self.community_detail_back(cx);
             return;
         }
-        let modal = if self.rename_open {
+        let modal = if self.instance.rename_open {
             Some("rename")
-        } else if self.add_open {
+        } else if self.instance.add_open {
             Some("add")
-        } else if self.version_rename_open {
+        } else if self.instance.version_rename_open {
             Some("version-rename")
-        } else if self.version_delete_target.is_some() {
+        } else if self.instance.version_delete_target.is_some() {
             Some("version-delete")
-        } else if self.instance_batch_delete.is_some() {
+        } else if self.instance.batch_delete.is_some() {
             Some("instance-delete")
-        } else if self.pending_delete.is_some() {
+        } else if self.instance.pending_delete.is_some() {
             Some("delete")
         } else if self.accounts.relay_confirm_open {
             Some("relay")
@@ -84,15 +84,15 @@ impl Shell {
             self.close_dialog(id, cx);
             return;
         }
-        if self.active == Nav::InstanceManage && self.instance_detail {
-            self.instance_detail = false;
+        if self.active == Nav::InstanceManage && self.instance.detail {
+            self.instance.detail = false;
             self.active = Nav::Launch;
             self.refresh_launch_items_with_details(cx);
             cx.notify();
             return;
         }
-        if self.active == Nav::Launch && self.instance_detail {
-            self.instance_detail = false;
+        if self.active == Nav::Launch && self.instance.detail {
+            self.instance.detail = false;
             self.refresh_launch_items_with_details(cx);
             cx.notify();
             return;
@@ -106,8 +106,8 @@ impl Shell {
 
     /// 关闭全部弹出层（点击页面其他位置时调用）。
     pub(crate) fn apply_theme(&mut self, kind: ThemeKind, cx: &mut Context<Self>) {
-        self.custom_theme_id = None;
-        self.theme_kind = kind;
+        self.theme.custom_id = None;
+        self.theme.kind = kind;
         self.settings.set_theme(kind);
         self.settings.save();
         let to = *kind.palette(self.effective_theme_mode());
@@ -118,8 +118,8 @@ impl Shell {
         let Some(theme) = self.settings.custom_theme(id).cloned() else {
             return;
         };
-        self.custom_theme_id = Some(id.to_string());
-        self.theme_kind = theme.kind();
+        self.theme.custom_id = Some(id.to_string());
+        self.theme.kind = theme.kind();
         self.settings.set_custom_theme(id);
         self.settings.save();
         let to = theme.palette(self.effective_theme_mode());
@@ -131,7 +131,7 @@ impl Shell {
     }
 
     pub(crate) fn apply_theme_mode(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
-        self.theme_mode = mode;
+        self.theme.mode = mode;
         self.settings.set_theme_mode(mode);
         self.settings.save();
         let to = self.active_palette(self.effective_theme_mode());
@@ -139,9 +139,9 @@ impl Shell {
     }
 
     fn transition_palette(&mut self, to: Palette, cx: &mut Context<Self>) {
-        self.theme_anim = self.theme_anim.wrapping_add(1);
-        let generation = self.theme_anim;
-        let from = self.palette;
+        self.theme.anim = self.theme.anim.wrapping_add(1);
+        let generation = self.theme.anim;
+        let from = self.theme.palette;
 
         // 动画开始前先让 Base 与当前自绘色一致，避免第一帧跳变。
         kit_theme::sync(&from, self.effective_theme_mode(), cx);
@@ -154,15 +154,15 @@ impl Shell {
                 let eased = motion::ease(progress);
                 let alive = this.update(cx, |this, cx| {
                     // 快速连点时，旧动画在下一次 tick 自动退出，不覆盖新主题。
-                    if this.theme_anim != generation {
+                    if this.theme.anim != generation {
                         return false;
                     }
-                    this.palette = if progress >= 1.0 {
+                    this.theme.palette = if progress >= 1.0 {
                         to
                     } else {
                         lerp_palette(&from, &to, eased)
                     };
-                    kit_theme::sync(&this.palette, this.effective_theme_mode(), cx);
+                    kit_theme::sync(&this.theme.palette, this.effective_theme_mode(), cx);
                     cx.notify();
                     true
                 });

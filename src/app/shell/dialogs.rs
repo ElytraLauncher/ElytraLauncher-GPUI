@@ -14,26 +14,26 @@ use elytra_domain::game::version::{dir as version_dir, watch};
 
 impl Shell {
     pub(crate) fn delete_dialog(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some((_, name)) = self.pending_delete.clone() else {
+        let Some((_, name)) = self.instance.pending_delete.clone() else {
             return div().into_any_element();
         };
         let body = div()
             .text_size(px(font::SM))
-            .text_color(rgba(self.palette.text_secondary))
+            .text_color(rgba(self.theme.palette.text_secondary))
             .child(t!("settings.version.setup.deleteConfirm", name = name).to_string());
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("delete", cx);
                 }),
             ),
             dialog::confirm_button(
                 t!("settings.version.setup.delete").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
-                    if let Some((kind, name)) = this.pending_delete.clone() {
+                    if let Some((kind, name)) = this.instance.pending_delete.clone() {
                         this.delete_resource(&kind, &name);
                     }
                     this.close_dialog("delete", cx);
@@ -49,7 +49,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("delete", cx);
             }),
@@ -69,7 +69,7 @@ impl Shell {
                 div()
                     .text_size(px(font::SM))
                     .line_height(relative(1.5))
-                    .text_color(rgba(self.palette.text_secondary))
+                    .text_color(rgba(self.theme.palette.text_secondary))
                     .child(t!("settings.online.relayConfirmMsg").to_string()),
             )
             .into_any_element();
@@ -82,14 +82,14 @@ impl Shell {
                 footer: vec![
                     dialog::cancel_button(
                         t!("common.action.cancel").to_string(),
-                        &self.palette,
+                        &self.theme.palette,
                         cx.listener(|this, _, _, cx| {
                             this.close_dialog("relay", cx);
                         }),
                     ),
                     dialog::confirm_button(
                         t!("settings.online.relayConfirmOk").to_string(),
-                        &self.palette,
+                        &self.theme.palette,
                         cx.listener(|this, _, _, cx| {
                             this.settings.online.allow_relay = true;
                             this.settings.save();
@@ -100,7 +100,7 @@ impl Shell {
                 ],
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("relay", cx);
             }),
@@ -112,8 +112,8 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::N12))
-            .child(controls::text_field(self, &self.rename_state))
-            .child(if let Some(err) = self.rename_error.clone() {
+            .child(controls::text_field(self, &self.instance.rename_state))
+            .child(if let Some(err) = self.instance.rename_error.clone() {
                 div()
                     .text_size(px(font::XS))
                     .text_color(rgba(0xE5484DFF))
@@ -125,14 +125,14 @@ impl Shell {
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("rename", cx);
                 }),
             ),
             dialog::confirm_button(
                 t!("settings.version.setup.common.confirm").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     let name = this.rename_state.read(cx).value().trim().to_string();
                     let Some(path) = this.rename_target.clone() else {
@@ -143,7 +143,7 @@ impl Shell {
                         && dir.name == DEFAULT_DIR_SENTINEL
                         && name == t!("settings.version.select.defaultDirName")
                     {
-                        this.rename_error = None;
+                        this.instance.rename_error = None;
                         this.close_dialog("rename", cx);
                         return;
                     }
@@ -151,13 +151,13 @@ impl Shell {
                         Ok(()) => {
                             this.settings.save();
                             if this.game_dir.display().to_string() == path {
-                                this.game_dir_name = name;
+                                this.instance.game_dir_name = name;
                             }
-                            this.rename_error = None;
+                            this.instance.rename_error = None;
                             this.close_dialog("rename", cx);
                         }
                         Err(err) => {
-                            this.rename_error = Some(err);
+                            this.instance.rename_error = Some(err);
                             cx.notify();
                         }
                     }
@@ -173,7 +173,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("rename", cx);
             }),
@@ -185,7 +185,7 @@ impl Shell {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some((kind, names)) = self.instance_batch_delete.clone() else {
+        let Some((kind, names)) = self.instance.batch_delete.clone() else {
             return div().into_any_element();
         };
         let (title, target) = match kind.as_str() {
@@ -253,19 +253,19 @@ impl Shell {
         let body = div()
             .text_size(px(font::SM))
             .line_height(relative(font::LH_NORMAL))
-            .text_color(rgba(self.palette.text_secondary))
+            .text_color(rgba(self.theme.palette.text_secondary))
             .child(message);
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("instance-delete", cx);
                 }),
             ),
             dialog::confirm_button(
                 t!("settings.version.setup.common.delete").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("instance-delete", cx);
                     this.confirm_instance_delete(cx);
@@ -281,7 +281,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("instance-delete", cx);
             }),
@@ -296,14 +296,14 @@ impl Shell {
             .child(
                 div()
                     .text_size(px(font::SM))
-                    .text_color(rgba(self.palette.text_secondary))
-                    .child(self.add_path.clone()),
+                    .text_color(rgba(self.theme.palette.text_secondary))
+                    .child(self.instance.add_path.clone()),
             )
-            .child(controls::text_field(self, &self.add_state))
-            .child(if let Some(err) = self.add_error.clone() {
+            .child(controls::text_field(self, &self.instance.add_state))
+            .child(if let Some(err) = self.instance.add_error.clone() {
                 div()
                     .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.danger))
+                    .text_color(rgba(self.theme.palette.danger))
                     .child(err)
                     .into_any_element()
             } else {
@@ -312,30 +312,30 @@ impl Shell {
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("add", cx);
                 }),
             ),
             dialog::confirm_button(
                 t!("settings.version.setup.common.confirm").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
-                    let name = this.add_state.read(cx).value().trim().to_string();
-                    let path = this.add_path.clone();
+                    let name = this.instance.add_state.read(cx).value().trim().to_string();
+                    let path = this.instance.add_path.clone();
                     match this.settings.add_dir(&name, &path) {
                         Ok(()) => {
                             this.settings.save();
-                            this.add_error = None;
-                            this.dir_error = None;
+                            this.instance.add_error = None;
+                            this.instance.dir_error = None;
                             this.close_dialog("add", cx);
                             this.set_game_dir(std::path::PathBuf::from(path));
                             this.active = Nav::InstanceManage;
-                            this.instance_detail = false;
+                            this.instance.detail = false;
                             cx.notify();
                         }
                         Err(err) => {
-                            this.add_error = Some(err);
+                            this.instance.add_error = Some(err);
                             cx.notify();
                         }
                     }
@@ -351,7 +351,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("add", cx);
             }),
@@ -380,14 +380,14 @@ impl Shell {
         let footer = vec![
             dialog::cancel_button(
                 t!("launch.version.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("version-rename", cx);
                 }),
             ),
             dialog::confirm_button(
                 t!("launch.version.confirm").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     let new_name = this
                         .version_rename_state
@@ -395,11 +395,11 @@ impl Shell {
                         .value()
                         .trim()
                         .to_string();
-                    let Some(old_name) = this.version_rename_target.clone() else {
+                    let Some(old_name) = this.instance.version_rename_target.clone() else {
                         return;
                     };
                     if new_name.is_empty() {
-                        this.version_rename_error =
+                        this.instance.version_rename_error =
                             Some(t!("launch.version.nameRequired").to_string());
                         cx.notify();
                         return;
@@ -410,7 +410,7 @@ impl Shell {
                         return;
                     }
                     if !elytra_domain::util::is_simple_name(&new_name) {
-                        this.version_rename_error =
+                        this.instance.version_rename_error =
                             Some(t!("errors.version.badDirName").to_string());
                         cx.notify();
                         return;
@@ -443,7 +443,7 @@ impl Shell {
                                 });
                             this.ensure_launch_tab_for_selection();
                             this.refresh_launch_items();
-                            this.version_rename_error = None;
+                            this.instance.version_rename_error = None;
                             this.close_dialog("version-rename", cx);
                             this.push_sys_log(
                                 t!("logs.versionRenamed", name = new_name).to_string(),
@@ -471,7 +471,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("version-rename", cx);
             }),
@@ -483,30 +483,30 @@ impl Shell {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some(name) = self.version_delete_target.clone() else {
+        let Some(name) = self.instance.version_delete_target.clone() else {
             return div().into_any_element();
         };
         let body = div()
             .text_size(px(font::SM))
             .line_height(relative(font::LH_NORMAL))
-            .text_color(rgba(self.palette.text_secondary))
+            .text_color(rgba(self.theme.palette.text_secondary))
             .child(t!("settings.version.select.deleteConfirm", name = name).to_string());
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("version-delete", cx);
                 }),
             ),
             dialog::confirm_button(
                 t!("settings.version.setup.delete").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     if this.dialog_closing.is_some() {
                         return;
                     }
-                    let Some(name) = this.version_delete_target.clone() else {
+                    let Some(name) = this.instance.version_delete_target.clone() else {
                         return;
                     };
                     let previous = this
@@ -574,7 +574,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("version-delete", cx);
             }),
@@ -639,7 +639,7 @@ impl Shell {
                         div()
                             .w(px(90.))
                             .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
+                            .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.mcVersion").to_string()),
                     )
                     .child(
@@ -657,7 +657,7 @@ impl Shell {
                         div()
                             .w(px(90.))
                             .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
+                            .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.kind").to_string()),
                     )
                     .child(div().w(px(160.)).child(kind_select)),
@@ -671,7 +671,7 @@ impl Shell {
                         div()
                             .w(px(90.))
                             .text_size(px(font::SM))
-                            .text_color(rgba(self.palette.text_secondary))
+                            .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.version").to_string()),
                     )
                     .child(div().w(px(200.)).child(version_select)),
@@ -681,14 +681,14 @@ impl Shell {
                 div()
                     .text_size(px(font::XS))
                     .line_height(relative(1.5))
-                    .text_color(rgba(self.palette.danger))
+                    .text_color(rgba(self.theme.palette.danger))
                     .child(format_error_text(&error)),
             );
         }
         let footer = vec![
             dialog::cancel_button(
                 t!("settings.version.setup.common.cancel").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.close_dialog("loader", cx);
                 }),
@@ -699,7 +699,7 @@ impl Shell {
                 } else {
                     t!("settings.loader.install").to_string()
                 },
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     this.install_loader_version(cx);
                 }),
@@ -714,7 +714,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("loader", cx);
             }),

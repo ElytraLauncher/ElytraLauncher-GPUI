@@ -7,7 +7,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.instance_server_loaded_for.as_deref() == Some(version_id) {
+        if self.instance.server_loaded_for.as_deref() == Some(version_id) {
             return;
         }
         let cfg = elytra_domain::game::version::dir::version_server_section(version_id)
@@ -20,8 +20,8 @@ impl Shell {
             .update(cx, |state, cx| state.set_value(server, window, cx));
         self.instance_port_input
             .update(cx, |state, cx| state.set_value(port, window, cx));
-        self.instance_server_loaded_for = Some(version_id.to_string());
-        self.instance_server_saved = false;
+        self.instance.server_loaded_for = Some(version_id.to_string());
+        self.instance.server_saved = false;
         cx.notify();
     }
 
@@ -30,16 +30,16 @@ impl Shell {
         version_id: &str,
         cx: &mut Context<Self>,
     ) {
-        self.instance_server_save_gen = self.instance_server_save_gen.wrapping_add(1);
-        let generation = self.instance_server_save_gen;
-        self.instance_server_saved = false;
+        self.instance.server_save_gen = self.instance.server_save_gen.wrapping_add(1);
+        let generation = self.instance.server_save_gen;
+        self.instance.server_saved = false;
         let version_id = version_id.to_string();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(400))
                 .await;
             this.update(cx, |this, cx| {
-                if this.instance_server_save_gen != generation {
+                if this.instance.server_save_gen != generation {
                     return;
                 }
                 let server = this
@@ -71,16 +71,16 @@ impl Shell {
                     this.push_sys_log(message.clone());
                     this.show_toast(message, cx);
                 } else {
-                    this.instance_server_saved = true;
-                    this.instance_server_save_gen = this.instance_server_save_gen.wrapping_add(1);
-                    let saved_generation = this.instance_server_save_gen;
+                    this.instance.server_saved = true;
+                    this.instance.server_save_gen = this.instance.server_save_gen.wrapping_add(1);
+                    let saved_generation = this.instance.server_save_gen;
                     cx.spawn(async move |this, cx| {
                         cx.background_executor()
                             .timer(std::time::Duration::from_millis(1500))
                             .await;
                         this.update(cx, |this, cx| {
-                            if this.instance_server_save_gen == saved_generation {
-                                this.instance_server_saved = false;
+                            if this.instance.server_save_gen == saved_generation {
+                                this.instance.server_saved = false;
                                 cx.notify();
                             }
                         })

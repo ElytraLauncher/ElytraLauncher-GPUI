@@ -160,8 +160,8 @@ impl Shell {
         let mut cards = div().flex().flex_col().gap(px(spacing::N16)).w_full();
         cards = cards.child(latest_card);
         for (label, icon, versions, index) in groups {
-            let expanded = self.dl_expanded[index];
-            let closing = self.dl_closing == Some(index);
+            let expanded = self.download.expanded[index];
+            let closing = self.download.closing == Some(index);
             let body: AnyElement = if expanded || closing {
                 if versions.is_empty() {
                     div()
@@ -172,7 +172,7 @@ impl Shell {
                 } else {
                     let total = versions.len();
                     let visible_height = (total as f32 * 54.0).min(360.0);
-                    let limit = self.dl_visible[index].min(total);
+                    let limit = self.download.visible[index].min(total);
                     let rows: Vec<AnyElement> = versions
                         .iter()
                         .take(limit)
@@ -254,16 +254,16 @@ impl Shell {
                     outer_scroll: None,
                 },
                 move |this, _, cx| {
-                    if this.dl_expanded[index] {
-                        this.dl_expanded[index] = false;
-                        this.dl_closing = Some(index);
+                    if this.download.expanded[index] {
+                        this.download.expanded[index] = false;
+                        this.download.closing = Some(index);
                         cx.spawn(async move |this, cx| {
                             cx.background_executor()
                                 .timer(std::time::Duration::from_millis(160))
                                 .await;
                             this.update(cx, |this, cx| {
-                                if this.dl_closing == Some(index) {
-                                    this.dl_closing = None;
+                                if this.download.closing == Some(index) {
+                                    this.download.closing = None;
                                     cx.notify();
                                 }
                             })
@@ -271,8 +271,8 @@ impl Shell {
                         })
                         .detach();
                     } else {
-                        this.dl_expanded[index] = true;
-                        this.dl_closing = None;
+                        this.download.expanded[index] = true;
+                        this.download.closing = None;
                     }
                     cx.notify();
                 },
@@ -578,7 +578,7 @@ impl Shell {
                     body_id: SharedString::from(format!("vd-loader-body-{index}")),
                     max_body_height: Some(320.),
                     body_scrollable: true,
-                    outer_scroll: Some(self.download_scroll.clone()),
+                    outer_scroll: Some(self.download.scroll.clone()),
                 },
                 move |this, _, cx| {
                     if this.install.vd_loaders[index].is_none()

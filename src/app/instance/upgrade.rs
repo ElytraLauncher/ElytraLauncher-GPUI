@@ -2,41 +2,41 @@ use super::*;
 
 impl Shell {
     pub(crate) fn load_instance_upgrade(&mut self, version_id: &str, cx: &mut Context<Self>) {
-        self.instance_upgrade_loading = true;
-        self.instance_upgrade_error = None;
-        self.instance_upgrade_report = None;
-        self.instance_upgrade_disable_unknown = false;
+        self.instance.upgrade_loading = true;
+        self.instance.upgrade_error = None;
+        self.instance.upgrade_report = None;
+        self.instance.upgrade_disable_unknown = false;
         match elytra_domain::game::version::upgrade::upgrade_info(version_id) {
             Ok(info) => {
-                self.instance_upgrade_target_mc = self
+                self.instance.upgrade_target_mc = self
                     .install
                     .vanilla_latest_release
                     .clone()
                     .unwrap_or_else(|| info.mc_version.clone());
-                self.instance_upgrade_target_loader = match info.loader.as_str() {
+                self.instance.upgrade_target_loader = match info.loader.as_str() {
                     "fabric" | "forge" | "neoforge" | "quilt" => info.loader.clone(),
                     _ => "vanilla".to_string(),
                 };
-                self.instance_upgrade_loader_version =
-                    if self.instance_upgrade_target_loader == "vanilla" {
+                self.instance.upgrade_loader_version =
+                    if self.instance.upgrade_target_loader == "vanilla" {
                         String::new()
                     } else {
                         info.loader_version.clone().unwrap_or_default()
                     };
-                self.instance_upgrade_info = Some(info);
+                self.instance.upgrade_info = Some(info);
             }
             Err(error) => {
-                self.instance_upgrade_info = None;
-                self.instance_upgrade_error = Some(format_error_text(&error.to_string()));
+                self.instance.upgrade_info = None;
+                self.instance.upgrade_error = Some(format_error_text(&error.to_string()));
             }
         }
-        self.instance_upgrade_loading = false;
+        self.instance.upgrade_loading = false;
         if self.install.vanilla_versions.is_empty() && !self.install.vanilla_loading {
             self.load_vanilla_list(cx);
         }
-        let loader = self.instance_upgrade_target_loader.clone();
-        let mc = self.instance_upgrade_target_mc.clone();
-        if loader != "vanilla" && self.instance_upgrade_loader_versions.is_empty() && !mc.is_empty()
+        let loader = self.instance.upgrade_target_loader.clone();
+        let mc = self.instance.upgrade_target_mc.clone();
+        if loader != "vanilla" && self.instance.upgrade_loader_versions.is_empty() && !mc.is_empty()
         {
             self.load_instance_upgrade_loader_versions(&loader, &mc, cx);
         }
@@ -53,9 +53,9 @@ impl Shell {
             fabric_versions, forge_versions, neoforge_versions, quilt_versions,
         };
         if loader == "vanilla" || mc.is_empty() {
-            self.instance_upgrade_loader_versions.clear();
-            self.instance_upgrade_loader_version.clear();
-            self.instance_upgrade_loader_loading = false;
+            self.instance.upgrade_loader_versions.clear();
+            self.instance.upgrade_loader_version.clear();
+            self.instance.upgrade_loader_loading = false;
             cx.notify();
             return;
         }
@@ -65,9 +65,9 @@ impl Shell {
             .filter(|info| info.loader == loader)
             .and_then(|info| info.loader_version.clone())
             .unwrap_or_default();
-        self.instance_upgrade_loader_loading = true;
-        self.instance_upgrade_loader_versions.clear();
-        self.instance_upgrade_loader_version.clear();
+        self.instance.upgrade_loader_loading = true;
+        self.instance.upgrade_loader_versions.clear();
+        self.instance.upgrade_loader_version.clear();
         cx.notify();
         let expected_loader = loader.to_string();
         let expected_mc = mc.to_string();
@@ -99,26 +99,26 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.loader.meta").to_string()));
             this.update(cx, |this, cx| {
-                if this.instance_upgrade_target_loader != expected_loader
-                    || this.instance_upgrade_target_mc != expected_mc
+                if this.instance.upgrade_target_loader != expected_loader
+                    || this.instance.upgrade_target_mc != expected_mc
                 {
                     return;
                 }
-                this.instance_upgrade_loader_loading = false;
+                this.instance.upgrade_loader_loading = false;
                 match result {
                     Ok(list) => {
-                        this.instance_upgrade_loader_version = if list.contains(&preferred) {
+                        this.instance.upgrade_loader_version = if list.contains(&preferred) {
                             preferred.clone()
                         } else {
                             list.first().cloned().unwrap_or_default()
                         };
-                        this.instance_upgrade_loader_versions = list;
-                        this.instance_upgrade_error = None;
+                        this.instance.upgrade_loader_versions = list;
+                        this.instance.upgrade_error = None;
                     }
                     Err(error) => {
-                        this.instance_upgrade_loader_versions.clear();
-                        this.instance_upgrade_loader_version.clear();
-                        this.instance_upgrade_error = Some(format_error_text(&error));
+                        this.instance.upgrade_loader_versions.clear();
+                        this.instance.upgrade_loader_version.clear();
+                        this.instance.upgrade_error = Some(format_error_text(&error));
                     }
                 }
                 cx.notify();
@@ -133,21 +133,21 @@ impl Shell {
         version_id: &str,
         cx: &mut Context<Self>,
     ) {
-        if self.instance_upgrade_checking {
+        if self.instance.upgrade_checking {
             return;
         }
-        let loader = self.instance_upgrade_target_loader.clone();
-        let mc = self.instance_upgrade_target_mc.clone();
-        if mc.is_empty() || (loader != "vanilla" && self.instance_upgrade_loader_version.is_empty())
+        let loader = self.instance.upgrade_target_loader.clone();
+        let mc = self.instance.upgrade_target_mc.clone();
+        if mc.is_empty() || (loader != "vanilla" && self.instance.upgrade_loader_version.is_empty())
         {
             return;
         }
-        self.instance_upgrade_checking = true;
-        self.instance_upgrade_error = None;
+        self.instance.upgrade_checking = true;
+        self.instance.upgrade_error = None;
         cx.notify();
         let mods_dir = self.game_dir.join("versions").join(version_id).join("mods");
         let loader_version =
-            (loader != "vanilla").then(|| self.instance_upgrade_loader_version.clone());
+            (loader != "vanilla").then(|| self.instance.upgrade_loader_version.clone());
         let expected_loader = loader.clone();
         let expected_mc = mc.clone();
         let expected_version = loader_version.clone().unwrap_or_default();
@@ -177,25 +177,25 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.unknown").to_string()));
             this.update(cx, |this, cx| {
-                if this.instance_upgrade_target_loader != expected_loader
-                    || this.instance_upgrade_target_mc != expected_mc
+                if this.instance.upgrade_target_loader != expected_loader
+                    || this.instance.upgrade_target_mc != expected_mc
                     || (expected_loader != "vanilla"
-                        && this.instance_upgrade_loader_version != expected_version)
+                        && this.instance.upgrade_loader_version != expected_version)
                 {
-                    this.instance_upgrade_checking = false;
-                    this.instance_upgrade_report = None;
+                    this.instance.upgrade_checking = false;
+                    this.instance.upgrade_report = None;
                     cx.notify();
                     return;
                 }
-                this.instance_upgrade_checking = false;
+                this.instance.upgrade_checking = false;
                 match result {
                     Ok(report) => {
-                        this.instance_upgrade_report = Some(report);
-                        this.instance_upgrade_error = None;
+                        this.instance.upgrade_report = Some(report);
+                        this.instance.upgrade_error = None;
                     }
                     Err(error) => {
-                        this.instance_upgrade_report = None;
-                        this.instance_upgrade_error = Some(format_error_text(&error));
+                        this.instance.upgrade_report = None;
+                        this.instance.upgrade_error = Some(format_error_text(&error));
                     }
                 }
                 cx.notify();
@@ -210,21 +210,21 @@ impl Shell {
         use elytra_domain::game::version::upgrade::{UpgradeTarget, prepare};
         use elytra_domain::task::{DownloadTask, spawn_download};
 
-        if self.instance_upgrade_running {
+        if self.instance.upgrade_running {
             return;
         }
-        let Some(info) = self.instance_upgrade_info.clone() else {
+        let Some(info) = self.instance.upgrade_info.clone() else {
             return;
         };
         if info.busy || info.pending.is_some() {
-            self.instance_upgrade_error =
+            self.instance.upgrade_error =
                 Some(t!("settings.version.setup.upgrade.pendingInProgress").to_string());
             cx.notify();
             return;
         }
-        let target_mc = self.instance_upgrade_target_mc.clone();
-        let target_loader = self.instance_upgrade_target_loader.clone();
-        let target_loader_version = self.instance_upgrade_loader_version.clone();
+        let target_mc = self.instance.upgrade_target_mc.clone();
+        let target_loader = self.instance.upgrade_target_loader.clone();
+        let target_loader_version = self.instance.upgrade_loader_version.clone();
         if target_mc.is_empty() || (target_loader != "vanilla" && target_loader_version.is_empty())
         {
             return;
@@ -234,13 +234,13 @@ impl Shell {
             && (target_loader == "vanilla"
                 || info.loader_version.clone().unwrap_or_default() == target_loader_version);
         if same_target {
-            self.instance_upgrade_error =
+            self.instance.upgrade_error =
                 Some(t!("settings.version.setup.upgrade.sameTarget").to_string());
             cx.notify();
             return;
         }
-        if info.mod_count > 0 && self.instance_upgrade_report.is_none() {
-            self.instance_upgrade_error =
+        if info.mod_count > 0 && self.instance.upgrade_report.is_none() {
+            self.instance.upgrade_error =
                 Some(t!("settings.version.setup.upgrade.needCheck").to_string());
             cx.notify();
             return;
@@ -252,24 +252,24 @@ impl Shell {
             .find(|version| version.id == target_mc)
             .map(|version| version.url.clone())
         else {
-            self.instance_upgrade_error =
+            self.instance.upgrade_error =
                 Some(t!("settings.version.setup.upgrade.noTargetUrl").to_string());
             cx.notify();
             return;
         };
         use elytra_domain::game::updates::UpgradeModStatus;
         let mut disable_mods = Vec::new();
-        if let Some(report) = &self.instance_upgrade_report {
+        if let Some(report) = &self.instance.upgrade_report {
             disable_mods = report
                 .mods
                 .iter()
                 .filter(|item| {
-                    (self.instance_upgrade_disable_incompatible
+                    (self.instance.upgrade_disable_incompatible
                         && matches!(
                             item.status,
                             UpgradeModStatus::Incompatible | UpgradeModStatus::Update
                         ))
-                        || (self.instance_upgrade_disable_unknown
+                        || (self.instance.upgrade_disable_unknown
                             && matches!(item.status, UpgradeModStatus::Unknown))
                 })
                 .map(|item| item.file_name.clone())
@@ -280,8 +280,8 @@ impl Shell {
             loader: target_loader.clone(),
             loader_version: (target_loader != "vanilla").then_some(target_loader_version.clone()),
         };
-        self.instance_upgrade_running = true;
-        self.instance_upgrade_error = None;
+        self.instance.upgrade_running = true;
+        self.instance.upgrade_error = None;
         cx.notify();
         let version_id = version_id.to_string();
         let prepare_id = version_id.clone();
@@ -351,18 +351,18 @@ impl Shell {
                             this.show_toast(message, cx);
                         }
                         Err(error) => {
-                            this.instance_upgrade_running = false;
+                            this.instance.upgrade_running = false;
                             let message = format_error_text(&error.to_string());
-                            this.instance_upgrade_error = Some(message.clone());
+                            this.instance.upgrade_error = Some(message.clone());
                             this.show_toast(message, cx);
                             let _ = elytra_domain::game::version::upgrade::rollback(&version_id);
                         }
                     }
                 }
                 Err(error) => {
-                    this.instance_upgrade_running = false;
+                    this.instance.upgrade_running = false;
                     let message = format_error_text(&error);
-                    this.instance_upgrade_error = Some(message.clone());
+                    this.instance.upgrade_error = Some(message.clone());
                     this.show_toast(message, cx);
                 }
             })
@@ -391,7 +391,7 @@ impl Shell {
                 let keep_going = this
                     .update(cx, |this, cx| {
                         if finished {
-                            this.instance_upgrade_running = false;
+                            this.instance.upgrade_running = false;
                             if paused {
                                 cx.notify();
                                 return false;
@@ -417,13 +417,13 @@ impl Shell {
                                         this.refresh_after_upgrade(&result.new_version, cx);
                                     }
                                     Err(error) => {
-                                        if this.instance_detail
+                                        if this.instance.detail
                                             && let Some(current) = this.current_version_id()
                                         {
                                             this.load_instance_upgrade(&current, cx);
                                         }
                                         let message = format_error_text(&error.to_string());
-                                        this.instance_upgrade_error = Some(message.clone());
+                                        this.instance.upgrade_error = Some(message.clone());
                                         this.show_toast(message, cx);
                                     }
                                 }
@@ -431,7 +431,7 @@ impl Shell {
                                 let _ =
                                     elytra_domain::game::version::upgrade::rollback(&version_id);
                                 if let Some(error) = error.as_deref() {
-                                    this.instance_upgrade_error = Some(format_error_text(error));
+                                    this.instance.upgrade_error = Some(format_error_text(error));
                                 }
                                 let message =
                                     t!("settings.version.setup.upgrade.rolledBack").to_string();
@@ -454,7 +454,7 @@ impl Shell {
     }
 
     pub(crate) fn commit_pending_upgrade(&mut self, version_id: &str, cx: &mut Context<Self>) {
-        if self.instance_upgrade_running {
+        if self.instance.upgrade_running {
             return;
         }
         let version_id = version_id.to_string();
@@ -480,13 +480,13 @@ impl Shell {
                     this.refresh_after_upgrade(&result.new_version, cx);
                 }
                 Err(error) => {
-                    if this.instance_detail
+                    if this.instance.detail
                         && let Some(current) = this.current_version_id()
                     {
                         this.load_instance_upgrade(&current, cx);
                     }
                     let message = format_error_text(&error);
-                    this.instance_upgrade_error = Some(message.clone());
+                    this.instance.upgrade_error = Some(message.clone());
                     this.show_toast(message, cx);
                     cx.notify();
                 }
@@ -497,7 +497,7 @@ impl Shell {
     }
 
     pub(crate) fn rollback_pending_upgrade(&mut self, version_id: &str, cx: &mut Context<Self>) {
-        if self.instance_upgrade_running {
+        if self.instance.upgrade_running {
             return;
         }
         let version_id = version_id.to_string();
@@ -519,13 +519,13 @@ impl Shell {
                     this.refresh_after_upgrade(&result.restored_version, cx);
                 }
                 Err(error) => {
-                    if this.instance_detail
+                    if this.instance.detail
                         && let Some(current) = this.current_version_id()
                     {
                         this.load_instance_upgrade(&current, cx);
                     }
                     let message = format_error_text(&error);
-                    this.instance_upgrade_error = Some(message.clone());
+                    this.instance.upgrade_error = Some(message.clone());
                     this.show_toast(message, cx);
                     cx.notify();
                 }
@@ -544,12 +544,12 @@ impl Shell {
             .or((!self.versions.is_empty()).then_some(0));
         self.ensure_launch_tab_for_selection();
         self.refresh_launch_items();
-        if self.instance_detail {
+        if self.instance.detail {
             self.refresh_detail_items();
-            self.instance_upgrade_info = None;
-            self.instance_launch_loaded_for = None;
-            self.instance_auto_loaded_for = None;
-            self.instance_log = None;
+            self.instance.upgrade_info = None;
+            self.instance.launch_loaded_for = None;
+            self.instance.auto_loaded_for = None;
+            self.instance.log = None;
             self.load_instance_upgrade(version_id, cx);
         }
         cx.notify();

@@ -900,7 +900,7 @@ impl Shell {
         let shell = cx.entity();
         let chevron = {
             let chevron = Icon::new(IconName::ChevronDown).size(px(size::ICON_SM));
-            let key = self.chevron_key;
+            let key = self.theme.chevron_key;
             if key == 0 {
                 chevron.into_any_element()
             } else {
@@ -952,7 +952,7 @@ impl Shell {
                     if open {
                         this.close_all_transient_popups(cx);
                         this.accounts.offline_open = true;
-                        this.chevron_key += 1;
+                        this.theme.chevron_key += 1;
                         this.ensure_offline_heads(cx);
                     } else {
                         this.close_offline(cx);

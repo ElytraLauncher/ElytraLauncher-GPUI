@@ -22,7 +22,7 @@ pub(crate) use tab::DownloadTab;
 
 impl Shell {
     pub(crate) fn download_page(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.community_detail.is_some() {
+        if self.community.detail.is_some() {
             return community::detail_page(self, window, cx);
         }
         let nav = card_container("download-nav", cx)
@@ -33,7 +33,7 @@ impl Shell {
             .min_w(px(size::PAGE_NAV_MIN_W))
             .max_w(px(size::PAGE_NAV_MAX_W))
             .h_full()
-            .rounded_bl(self.window_corners.bottom_left)
+            .rounded_bl(self.theme.window_corners.bottom_left)
             .px(px(spacing::N12))
             .py(px(spacing::N16))
             .child(self.download_tab(DownloadTab::Vanilla, cx))
@@ -52,11 +52,11 @@ impl Shell {
                     .map(|tab| self.download_tab(tab, cx)),
             );
 
-        let content = match self.dl_tab {
+        let content = match self.download.tab {
             DownloadTab::Vanilla => self.download_vanilla_page(window, cx),
             tab => community::page(self, tab, window, cx),
         };
-        let tab = self.dl_tab;
+        let tab = self.download.tab;
         let community_list = tab.is_community();
         let tab_content = div().min_w(px(0.)).flex().flex_col().flex_1();
         // 社区页要在视口内自行滚动：允许收缩，否则列表会撑高整页把分页条挤出窗口。
@@ -72,7 +72,7 @@ impl Shell {
         .into_any_element();
         // 社区列表自己滚动（分页条固定），外层不再包滚动容器，滚动条仍复用 download_scroll。
         let show_vanilla_footer =
-            self.dl_tab == DownloadTab::Vanilla && self.install.vd_selected.is_some();
+            self.download.tab == DownloadTab::Vanilla && self.install.vd_selected.is_some();
         page_container("download-page", cx)
             .flex()
             .flex_1()
@@ -115,7 +115,7 @@ impl Shell {
                             } else {
                                 div()
                                     .id("download-body-scroll")
-                                    .track_scroll(&self.download_scroll)
+                                    .track_scroll(&self.download.scroll)
                                     .flex()
                                     .flex_col()
                                     .flex_1()
@@ -141,7 +141,7 @@ impl Shell {
                                     .left_0()
                                     .right_0()
                                     .child(
-                                        Scrollbar::new(&self.download_scroll)
+                                        Scrollbar::new(&self.download.scroll)
                                             .id("download-body-bar")
                                             .axis(ScrollbarAxis::Vertical)
                                             .viewport_from_layout(),
@@ -163,7 +163,7 @@ impl Shell {
     }
 
     fn download_tab(&self, tab: DownloadTab, cx: &mut Context<Self>) -> AnyElement {
-        let active = self.dl_tab == tab;
+        let active = self.download.tab == tab;
         let row = selectable_card(
             SharedString::from(format!("dl-tab-{}", tab.label())),
             active,
@@ -182,8 +182,8 @@ impl Shell {
             .px(px(spacing::N12))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.dl_tab = tab;
-                this.download_scroll.set_offset(point(px(0.), px(0.)));
+                this.download.tab = tab;
+                this.download.scroll.set_offset(point(px(0.), px(0.)));
                 if this.install.vanilla_versions.is_empty() && !this.install.vanilla_loading {
                     this.load_vanilla_list(cx);
                 }

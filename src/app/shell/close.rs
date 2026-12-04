@@ -109,7 +109,7 @@ impl Shell {
     ) -> AnyElement {
         let mut footer = vec![dialog::cancel_button(
             t!("common.closePrompt.cancel").to_string(),
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("quit", cx);
             }),
@@ -117,7 +117,7 @@ impl Shell {
         if self.tray_available {
             footer.push(dialog::cancel_button(
                 t!("common.closePrompt.tray").to_string(),
-                &self.palette,
+                &self.theme.palette,
                 cx.listener(|this, _, window, cx| {
                     if this.close_remember {
                         this.settings.launch.close_action = "tray".into();
@@ -131,7 +131,7 @@ impl Shell {
         }
         footer.push(dialog::confirm_button(
             t!("common.closePrompt.exit").to_string(),
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 if this.close_remember {
                     this.settings.launch.close_action = "exit".into();
@@ -149,7 +149,7 @@ impl Shell {
                 div()
                     .text_size(px(font::SM))
                     .line_height(relative(font::LH_NORMAL))
-                    .text_color(rgba(self.palette.text_secondary))
+                    .text_color(rgba(self.theme.palette.text_secondary))
                     .child(t!("common.closePrompt.message").to_string()),
             )
             .child(
@@ -175,7 +175,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("quit", cx);
             }),

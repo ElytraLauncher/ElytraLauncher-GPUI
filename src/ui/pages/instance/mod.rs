@@ -35,7 +35,7 @@ impl Shell {
     }
 
     pub(crate) fn instance_page(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.instance_detail {
+        if self.instance.detail {
             return self.instance_detail_panel(cx);
         }
         div()
@@ -123,15 +123,15 @@ impl Shell {
                     on_menu_open_change: Some(on_menu_open_change),
                 },
                 cx.listener(move |this, _, _, cx| {
-                    if this.dir_menu_open
-                        && this.dir_menu_target.as_deref() == Some(select_path.as_str())
+                    if this.instance.dir_menu_open
+                        && this.instance.dir_menu_target.as_deref() == Some(select_path.as_str())
                     {
                         return;
                     }
-                    this.dir_error = None;
+                    this.instance.dir_error = None;
                     if !active {
                         this.set_game_dir(std::path::PathBuf::from(select_path.clone()));
-                        this.instance_detail = false;
+                        this.instance.detail = false;
                     }
                     this.close_dir_menu(cx);
                     cx.notify();
@@ -180,11 +180,11 @@ impl Shell {
                                     this.dir_error = None;
                                     this.add_state
                                         .update(cx, |state, cx| state.set_value(name, window, cx));
-                                    this.add_open = true;
+                                    this.instance.add_open = true;
                                 }
                                 Ok(Ok(None)) => {}
-                                Ok(Err(error)) => this.dir_error = Some(error.to_string()),
-                                Err(error) => this.dir_error = Some(error.to_string()),
+                                Ok(Err(error)) => this.instance.dir_error = Some(error.to_string()),
+                                Err(error) => this.instance.dir_error = Some(error.to_string()),
                             }
                             cx.notify();
                         })
@@ -200,7 +200,7 @@ impl Shell {
                 )
                 .into_any_element(),
         );
-        if let Some(error) = self.dir_error.clone() {
+        if let Some(error) = self.instance.dir_error.clone() {
             children.push(
                 Text::new(format_error_text(&error))
                     .tone(TextTone::Danger)
@@ -224,7 +224,7 @@ impl Shell {
     }
 
     fn instance_version_list(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let query = self.instance_search.read(cx).value().trim().to_lowercase();
+        let query = self.instance.search.read(cx).value().trim().to_lowercase();
         let filtered: Vec<(usize, VersionEntry)> = self
             .versions
             .iter()
@@ -239,7 +239,7 @@ impl Shell {
             .flex_1()
             .min_w(px(0.))
             .min_h_0()
-            .rounded_br(self.window_corners.bottom_right)
+            .rounded_br(self.theme.window_corners.bottom_right)
             .pl(px(spacing::N24))
             .pr(px(spacing::N32))
             .py(px(spacing::N20))
@@ -286,7 +286,7 @@ impl Shell {
         page = page.child(
             div()
                 .w_full()
-                .child(controls::text_field(self, &self.instance_search)),
+                .child(controls::text_field(self, &self.instance.search)),
         );
         if filtered.is_empty() {
             page = page.child(
@@ -300,7 +300,7 @@ impl Shell {
                         EmptyState::text(
                             t!(
                                 "settings.version.select.noMatch",
-                                query = self.instance_search.read(cx).value().trim()
+                                query = self.instance.search.read(cx).value().trim()
                             )
                             .to_string(),
                         )
@@ -315,7 +315,7 @@ impl Shell {
             .map(|(index, version)| self.instance_version_row(index, &version, cx))
             .collect();
         let count = rows.len();
-        let expanded = self.instance_expanded;
+        let expanded = self.instance.expanded;
         page.child(expandable_card(
             self,
             ExpandableCard {
@@ -327,7 +327,7 @@ impl Shell {
                 leading: None,
                 actions: None,
                 expanded,
-                closing: self.instance_closing,
+                closing: self.instance.closing,
                 show_chevron: true,
                 body: div().flex().flex_col().children(rows).into_any_element(),
                 body_id: SharedString::from("instance-card-body"),
@@ -336,11 +336,11 @@ impl Shell {
                 outer_scroll: None,
             },
             |this, _, cx| {
-                if this.instance_expanded {
+                if this.instance.expanded {
                     this.close_instance_list(cx);
                 } else if this.open_popup(PopupId::InstanceList, cx) {
-                    this.instance_expanded = true;
-                    this.instance_closing = false;
+                    this.instance.expanded = true;
+                    this.instance.closing = false;
                     cx.notify();
                 }
             },
@@ -375,10 +375,10 @@ impl Shell {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, _, cx| {
             this.selected = Some(setup_index);
-            this.detail_tab = DetailTab::Mods;
+            this.instance.detail_tab = DetailTab::Mods;
             this.refresh_detail_items();
             this.load_instance_file_details(&setup_version_id, "mods", false, cx);
-            this.instance_detail = true;
+            this.instance.detail = true;
             cx.notify();
         }));
         let delete = icon_action(
@@ -391,7 +391,7 @@ impl Shell {
         )
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.version_delete_target = Some(delete_id.clone());
+            this.instance.version_delete_target = Some(delete_id.clone());
             cx.notify();
         }));
         let actions = div()
@@ -422,7 +422,7 @@ impl Shell {
                 this.ensure_launch_tab_for_selection();
                 this.refresh_launch_items();
                 this.active = Nav::Launch;
-                this.instance_detail = false;
+                this.instance.detail = false;
                 cx.notify();
             }))),
             cx,
@@ -438,15 +438,15 @@ impl Shell {
                 self.set_game_dir(std::path::PathBuf::from(next.path));
             } else {
                 self.game_dir = std::path::PathBuf::new();
-                self.game_dir_name.clear();
+                self.instance.game_dir_name.clear();
                 self.versions.clear();
                 self.selected = None;
-                self.detail_items.clear();
-                self.world_entries.clear();
+                self.instance.detail_items.clear();
+                self.instance.world_entries.clear();
             }
         }
         self.close_dir_menu(cx);
-        self.dir_error = None;
+        self.instance.dir_error = None;
         self.show_toast(
             t!("settings.version.select.deleted", name = path).to_string(),
             cx,
@@ -455,14 +455,14 @@ impl Shell {
     }
 
     fn toggle_dir_menu(&mut self, path: &str, cx: &mut Context<Self>) {
-        if self.dir_menu_open && self.dir_menu_target.as_deref() == Some(path) {
+        if self.instance.dir_menu_open && self.instance.dir_menu_target.as_deref() == Some(path) {
             self.close_dir_menu(cx);
             return;
         }
         self.close_all_transient_popups(cx);
-        self.dir_menu_target = Some(path.to_string());
-        self.dir_menu_open = true;
-        self.dir_error = None;
+        self.instance.dir_menu_target = Some(path.to_string());
+        self.instance.dir_menu_open = true;
+        self.instance.dir_error = None;
         cx.notify();
     }
 
@@ -474,12 +474,12 @@ impl Shell {
         let rename =
             MenuItem::new(t!("settings.version.select.rename")).on_click(move |window, cx| {
                 rename_shell.update(cx, |this, cx| {
-                    this.rename_target = Some(rename_path.clone());
+                    this.instance.rename_target = Some(rename_path.clone());
                     this.close_all_transient_popups(cx);
-                    this.rename_open = true;
-                    this.rename_error = None;
+                    this.instance.rename_open = true;
+                    this.instance.rename_error = None;
                     this.close_dir_menu(cx);
-                    this.rename_state.update(cx, |state, cx| {
+                    this.instance.rename_state.update(cx, |state, cx| {
                         state.set_value(rename_name.clone(), window, cx);
                     });
                     cx.notify();
@@ -512,7 +512,7 @@ impl Shell {
             MenuItem::new(t!("settings.version.select.refresh")).on_click(move |_, cx| {
                 refresh_shell.update(cx, |this, cx| {
                     this.set_game_dir(PathBuf::from(refresh_path.clone()));
-                    this.dir_error = None;
+                    this.instance.dir_error = None;
                     cx.notify();
                 });
             });

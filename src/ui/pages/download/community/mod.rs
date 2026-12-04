@@ -12,7 +12,7 @@ pub(crate) fn page(
     window: &mut Window,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    if shell.community_detail.is_some() {
+    if shell.community.detail.is_some() {
         detail::page(shell, window, cx)
     } else {
         category::page(shell, tab, window, cx)

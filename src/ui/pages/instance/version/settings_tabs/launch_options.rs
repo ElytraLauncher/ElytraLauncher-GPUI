@@ -25,7 +25,7 @@ impl Shell {
         version: &VersionEntry,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let follow = self.instance_launch_draft.is_none();
+        let follow = self.instance.launch_draft.is_none();
         let header_actions = if follow {
             None
         } else {
@@ -90,7 +90,7 @@ impl Shell {
             return page.into_any_element();
         }
 
-        let Some(draft) = self.instance_launch_draft.clone() else {
+        let Some(draft) = self.instance.launch_draft.clone() else {
             return page.into_any_element();
         };
         let field = |label: String, control: AnyElement| {
@@ -115,7 +115,7 @@ impl Shell {
             "__auto__".to_string(),
             t!("settings.jdk.autoLabel").to_string(),
         )];
-        for jdk in &self.jdk_list {
+        for jdk in &self.jdk.list {
             java_options.push((
                 jdk.path.clone(),
                 format!("{} · {}", jdk.version, jdk.vendor),
@@ -139,7 +139,7 @@ impl Shell {
             },
             java_options,
             std::rc::Rc::new(move |index, this, cx| {
-                if let Some(draft) = this.instance_launch_draft.as_mut() {
+                if let Some(draft) = this.instance.launch_draft.as_mut() {
                     draft.java = if index == 0 {
                         JdkSelection::Auto
                     } else {
@@ -147,7 +147,7 @@ impl Shell {
                             path: java_paths.get(index).cloned().unwrap_or_default(),
                         }
                     };
-                    this.instance_launch_saved = false;
+                    this.instance.launch_saved = false;
                     this.schedule_instance_launch_save(cx);
                 }
                 cx.notify();
@@ -181,14 +181,14 @@ impl Shell {
                 ),
             ],
             std::rc::Rc::new(|index, this, cx| {
-                if let Some(draft) = this.instance_launch_draft.as_mut() {
+                if let Some(draft) = this.instance.launch_draft.as_mut() {
                     draft.process_priority = match index {
                         0 => ProcessPriority::Low,
                         2 => ProcessPriority::High,
                         3 => ProcessPriority::RealTime,
                         _ => ProcessPriority::Normal,
                     };
-                    this.instance_launch_saved = false;
+                    this.instance.launch_saved = false;
                     this.schedule_instance_launch_save(cx);
                 }
                 cx.notify();
@@ -210,13 +210,13 @@ impl Shell {
                 ("1".into(), t!("settings.launch.windowCustom").to_string()),
             ],
             std::rc::Rc::new(|index, this, cx| {
-                if let Some(draft) = this.instance_launch_draft.as_mut() {
+                if let Some(draft) = this.instance.launch_draft.as_mut() {
                     draft.window_size = if index == 1 {
                         WindowSize::Custom(1280, 720)
                     } else {
                         WindowSize::Default
                     };
-                    this.instance_launch_saved = false;
+                    this.instance.launch_saved = false;
                     this.schedule_instance_launch_save(cx);
                 }
                 cx.notify();
@@ -242,11 +242,11 @@ impl Shell {
             minecraft_language_label(&language),
             language_options,
             std::rc::Rc::new(move |index, this, cx| {
-                if let Some(draft) = this.instance_launch_draft.as_mut() {
+                if let Some(draft) = this.instance.launch_draft.as_mut() {
                     if let Some(code) = language_codes.get(index) {
                         draft.game_language = code.clone();
                     }
-                    this.instance_launch_saved = false;
+                    this.instance.launch_saved = false;
                     this.schedule_instance_launch_save(cx);
                 }
                 cx.notify();
@@ -276,7 +276,7 @@ impl Shell {
                 ("Custom".into(), t!("settings.jdk.gc.custom").to_string()),
             ],
             std::rc::Rc::new(|index, this, cx| {
-                if let Some(draft) = this.instance_launch_draft.as_mut() {
+                if let Some(draft) = this.instance.launch_draft.as_mut() {
                     draft.gc_type = match index {
                         0 => GcType::PreferZgc,
                         1 => GcType::PreferGenerationalZgc,
@@ -284,7 +284,7 @@ impl Shell {
                         4 => GcType::Custom,
                         _ => GcType::TunedG1Gc,
                     };
-                    this.instance_launch_saved = false;
+                    this.instance.launch_saved = false;
                     this.schedule_instance_launch_save(cx);
                 }
                 cx.notify();
@@ -302,9 +302,9 @@ impl Shell {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            if let Some(draft) = this.instance_launch_draft.as_mut() {
+            if let Some(draft) = this.instance.launch_draft.as_mut() {
                 draft.verify_ssl = !draft.verify_ssl;
-                this.instance_launch_saved = false;
+                this.instance.launch_saved = false;
                 this.schedule_instance_launch_save(cx);
             }
             cx.notify();
@@ -316,9 +316,9 @@ impl Shell {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            if let Some(draft) = this.instance_launch_draft.as_mut() {
+            if let Some(draft) = this.instance.launch_draft.as_mut() {
                 draft.pre_launch_memory_optimize = !draft.pre_launch_memory_optimize;
-                this.instance_launch_saved = false;
+                this.instance.launch_saved = false;
                 this.schedule_instance_launch_save(cx);
             }
             cx.notify();
@@ -330,9 +330,9 @@ impl Shell {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            if let Some(draft) = this.instance_launch_draft.as_mut() {
+            if let Some(draft) = this.instance.launch_draft.as_mut() {
                 draft.disable_launch_wrapper = !draft.disable_launch_wrapper;
-                this.instance_launch_saved = false;
+                this.instance.launch_saved = false;
                 this.schedule_instance_launch_save(cx);
             }
             cx.notify();
@@ -344,9 +344,9 @@ impl Shell {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            if let Some(draft) = this.instance_launch_draft.as_mut() {
+            if let Some(draft) = this.instance.launch_draft.as_mut() {
                 draft.disable_lwjgl_unsafe_agent = !draft.disable_lwjgl_unsafe_agent;
-                this.instance_launch_saved = false;
+                this.instance.launch_saved = false;
                 this.schedule_instance_launch_save(cx);
             }
             cx.notify();
@@ -358,9 +358,9 @@ impl Shell {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            if let Some(draft) = this.instance_launch_draft.as_mut() {
+            if let Some(draft) = this.instance.launch_draft.as_mut() {
                 draft.use_high_performance_gpu = !draft.use_high_performance_gpu;
-                this.instance_launch_saved = false;
+                this.instance.launch_saved = false;
                 this.schedule_instance_launch_save(cx);
             }
             cx.notify();
@@ -375,7 +375,7 @@ impl Shell {
         .on_click(cx.listener(|this, _, _, cx| {
             this.toggle_instance_launch_auto_memory(cx);
         }));
-        let mem_slider = controls::slider(self, &self.instance_launch_mem_slider, mem_auto);
+        let mem_slider = controls::slider(self, &self.instance.launch_mem_slider, mem_auto);
         let (auto_min, auto_max) = auto_memory_range();
         let (mem_total, mem_avail) = memory_info();
         let (mem_min, mem_max) = match draft.memory {
@@ -402,23 +402,23 @@ impl Shell {
                 .gap(px(spacing::N6))
                 .child(div().w(px(96.)).child(controls::text_field(
                     self,
-                    &self.instance_launch_width_input,
+                    &self.instance.launch_width_input,
                 )))
                 .child(div().text_size(px(font::SM)).child("×"))
                 .child(div().w(px(96.)).child(controls::text_field(
                     self,
-                    &self.instance_launch_height_input,
+                    &self.instance.launch_height_input,
                 )))
                 .into_any_element()
         } else {
             div().into_any_element()
         };
-        let save_state = if self.instance_launch_saving {
+        let save_state = if self.instance.launch_saving {
             Text::new(t!("settings.version.setup.launch.saving"))
                 .tone(TextTone::Tertiary)
                 .size(TextSize::Xs)
                 .into_any_element()
-        } else if self.instance_launch_saved {
+        } else if self.instance.launch_saved {
             Text::new(t!("settings.version.setup.launch.saved"))
                 .tone(TextTone::Success)
                 .size(TextSize::Xs)
@@ -458,7 +458,7 @@ impl Shell {
                             t!("settings.jdk.refresh").to_string(),
                             ButtonTone::Secondary,
                             ButtonSize::Sm,
-                            self.jdk_loading,
+                            self.jdk.loading,
                             cx,
                         )
                         .on_click(cx.listener(|this, _, _, cx| this.refresh_jdks(cx))),
@@ -480,7 +480,7 @@ impl Shell {
                     .gap(px(spacing::N12))
                     .child(field(
                         t!("settings.launch.windowTitle").to_string(),
-                        controls::text_field(self, &self.instance_launch_title_input),
+                        controls::text_field(self, &self.instance.launch_title_input),
                     ))
                     .child(field(
                         t!("settings.launch.priority").to_string(),
@@ -634,9 +634,9 @@ impl Shell {
                         args_editor(
                             self,
                             ArgsEditorSpec {
-                                input: &self.instance_jvm_arg_input,
+                                input: &self.instance.jvm_arg_input,
                                 items: &draft.jvm_args,
-                                scroll: &self.instance_jvm_args_scroll,
+                                scroll: &self.instance.jvm_args_scroll,
                                 add_id: "instance-jvm-add",
                                 list_id: "instance-jvm-list",
                                 remove_prefix: "instance-jvm-remove",
@@ -661,9 +661,9 @@ impl Shell {
                         args_editor(
                             self,
                             ArgsEditorSpec {
-                                input: &self.instance_game_arg_input,
+                                input: &self.instance.game_arg_input,
                                 items: &draft.game_args,
-                                scroll: &self.instance_game_args_scroll,
+                                scroll: &self.instance.game_args_scroll,
                                 add_id: "instance-game-add",
                                 list_id: "instance-game-list",
                                 remove_prefix: "instance-game-remove",

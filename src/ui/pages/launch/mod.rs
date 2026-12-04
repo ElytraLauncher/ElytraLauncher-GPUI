@@ -53,7 +53,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .overflow_y_scrollbar()
-                    .rounded_bl(self.window_corners.bottom_left)
+                    .rounded_bl(self.theme.window_corners.bottom_left)
                     .px(px(spacing::N24))
                     .py(px(spacing::N20))
                     .on_mouse_down(
@@ -85,7 +85,7 @@ impl Shell {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .rounded_br(self.window_corners.bottom_right)
+                    .rounded_br(self.theme.window_corners.bottom_right)
                     .p(px(spacing::N16))
                     .on_mouse_down(
                         MouseButton::Left,
@@ -441,7 +441,7 @@ impl Shell {
                 footer,
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| this.close_launch_alert(cx)),
         )
     }

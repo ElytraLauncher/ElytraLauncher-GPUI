@@ -91,7 +91,7 @@ impl Shell {
                 } else {
                     self.refresh_launch_items();
                 }
-                if self.active == Nav::InstanceManage && self.instance_detail {
+                if self.active == Nav::InstanceManage && self.instance.detail {
                     self.refresh_detail_items();
                 }
             }
@@ -99,8 +99,8 @@ impl Shell {
                 if self.current_version_id().as_deref() != Some(version.as_str()) {
                     return;
                 }
-                let current_kind = if self.active == Nav::InstanceManage && self.instance_detail {
-                    Some(self.detail_tab.dir_name())
+                let current_kind = if self.active == Nav::InstanceManage && self.instance.detail {
+                    Some(self.instance.detail_tab.dir_name())
                 } else if self.active == Nav::Launch {
                     Some(self.launch_tab.dir_name())
                 } else {
@@ -112,17 +112,17 @@ impl Shell {
                 if !changed {
                     return;
                 }
-                if self.active == Nav::InstanceManage && self.instance_detail {
+                if self.active == Nav::InstanceManage && self.instance.detail {
                     self.refresh_detail_items();
-                    if self.detail_tab == DetailTab::Mods {
-                        self.instance_updates.clear();
-                        self.instance_updates_checked = false;
+                    if self.instance.detail_tab == DetailTab::Mods {
+                        self.instance.updates.clear();
+                        self.instance.updates_checked = false;
                         self.load_instance_file_details(&version, "mods", true, cx);
                     } else if matches!(
-                        self.detail_tab,
+                        self.instance.detail_tab,
                         DetailTab::Resourcepacks | DetailTab::Shaderpacks | DetailTab::Datapacks
                     ) {
-                        let kind = self.detail_tab.dir_name();
+                        let kind = self.instance.detail_tab.dir_name();
                         self.load_instance_file_details(&version, kind, true, cx);
                     }
                 } else if self.active == Nav::Launch {

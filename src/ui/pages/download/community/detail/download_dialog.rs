@@ -26,10 +26,10 @@ use crate::ui::theme::*;
 const RENDER_CAP: usize = 200;
 
 pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement {
-    let Some(state) = shell.community_download.as_ref() else {
+    let Some(state) = shell.community.download.as_ref() else {
         return div().into_any_element();
     };
-    let closing = shell.community_download_closing;
+    let closing = shell.community.download_closing;
     let project_name = shell
         .community_detail
         .as_ref()
@@ -244,7 +244,7 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 required_open,
                 None,
                 cx.listener(|this, _, _, cx| {
-                    if let Some(state) = this.community_download.as_mut() {
+                    if let Some(state) = this.community.download.as_mut() {
                         state.required_open = !state.required_open;
                     }
                     cx.notify();
@@ -294,7 +294,7 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
                 optional_open,
                 Some(actions),
                 cx.listener(|this, _, _, cx| {
-                    if let Some(state) = this.community_download.as_mut() {
+                    if let Some(state) = this.community.download.as_mut() {
                         state.optional_open = !state.optional_open;
                     }
                     cx.notify();

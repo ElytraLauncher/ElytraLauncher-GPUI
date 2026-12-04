@@ -57,7 +57,7 @@ impl Shell {
                         mode_button(
                             "instance-auto-global",
                             t!("settings.autoTasks.useGlobal").to_string(),
-                            !self.instance_auto_custom,
+                            !self.instance.auto_custom,
                             cx,
                         )
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -68,7 +68,7 @@ impl Shell {
                         mode_button(
                             "instance-auto-custom",
                             t!("settings.autoTasks.useCustom").to_string(),
-                            self.instance_auto_custom,
+                            self.instance.auto_custom,
                             cx,
                         )
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -78,17 +78,17 @@ impl Shell {
                     .child(div().flex_1())
                     .child(
                         Text::new({
-                            if self.instance_auto_running.is_some() {
+                            if self.instance.auto_running.is_some() {
                                 t!("settings.autoTasks.running").to_string()
-                            } else if self.instance_auto_saved {
+                            } else if self.instance.auto_saved {
                                 t!("settings.autoTasks.savedInstance").to_string()
-                            } else if self.instance_auto_custom {
+                            } else if self.instance.auto_custom {
                                 t!("settings.autoTasks.hintCustom").to_string()
                             } else {
                                 t!("settings.autoTasks.hintGlobal").to_string()
                             }
                         })
-                        .tone(if self.instance_auto_saved {
+                        .tone(if self.instance.auto_saved {
                             TextTone::Success
                         } else {
                             TextTone::Tertiary
@@ -115,12 +115,12 @@ impl Shell {
                 "settings.autoTasks.phases.postExit.desc",
             ),
         ];
-        if !self.instance_auto_custom {
+        if !self.instance.auto_custom {
             for (phase, (label, desc)) in phase_meta.into_iter().enumerate() {
-                let steps = auto_phase_slice(&self.instance_auto_global, phase).to_vec();
+                let steps = auto_phase_slice(&self.instance.auto_global, phase).to_vec();
                 let mut rows: Vec<AnyElement> = Vec::new();
-                if self.instance_auto_running == Some(phase)
-                    && let Some((index, total, action, message)) = &self.instance_auto_progress
+                if self.instance.auto_running == Some(phase)
+                    && let Some((index, total, action, message)) = &self.instance.auto_progress
                 {
                     rows.push(auto_progress_line(*index, *total, action, message));
                 }
@@ -142,7 +142,7 @@ impl Shell {
                     t!("settings.autoTasks.runNow").to_string(),
                     ButtonTone::Secondary,
                     ButtonSize::Sm,
-                    self.instance_auto_running.is_some(),
+                    self.instance.auto_running.is_some(),
                     cx,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -182,10 +182,10 @@ impl Shell {
         }
 
         for (phase, (label, desc)) in phase_meta.into_iter().enumerate() {
-            let steps = auto_phase_slice(&self.instance_auto_draft, phase).to_vec();
+            let steps = auto_phase_slice(&self.instance.auto_draft, phase).to_vec();
             let mut rows: Vec<AnyElement> = Vec::new();
-            if self.instance_auto_running == Some(phase)
-                && let Some((index, total, action, message)) = &self.instance_auto_progress
+            if self.instance.auto_running == Some(phase)
+                && let Some((index, total, action, message)) = &self.instance.auto_progress
             {
                 rows.push(auto_progress_line(*index, *total, action, message));
             }
@@ -240,7 +240,7 @@ impl Shell {
                 t!("settings.autoTasks.runNow").to_string(),
                 ButtonTone::Secondary,
                 ButtonSize::Sm,
-                self.instance_auto_running.is_some(),
+                self.instance.auto_running.is_some(),
                 cx,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -266,25 +266,25 @@ impl Shell {
         let abort = controls::check_toggle(
             self,
             SharedString::from("instance-auto-abort"),
-            self.instance_auto_draft.pre_on_failure == AutoTaskFailure::Abort,
+            self.instance.auto_draft.pre_on_failure == AutoTaskFailure::Abort,
             t!("settings.autoTasks.abortLaunch").to_string(),
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.instance_auto_draft.pre_on_failure = AutoTaskFailure::Abort;
-            this.instance_auto_saved = false;
+            this.instance.auto_draft.pre_on_failure = AutoTaskFailure::Abort;
+            this.instance.auto_saved = false;
             cx.notify();
         }));
         let proceed = controls::check_toggle(
             self,
             SharedString::from("instance-auto-continue"),
-            self.instance_auto_draft.pre_on_failure == AutoTaskFailure::Continue,
+            self.instance.auto_draft.pre_on_failure == AutoTaskFailure::Continue,
             t!("settings.autoTasks.continueLaunch").to_string(),
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.instance_auto_draft.pre_on_failure = AutoTaskFailure::Continue;
-            this.instance_auto_saved = false;
+            this.instance.auto_draft.pre_on_failure = AutoTaskFailure::Continue;
+            this.instance.auto_saved = false;
             cx.notify();
         }));
         page.child(setup_card(
@@ -330,10 +330,10 @@ impl Shell {
             cx,
         )
         .on_click(cx.listener(move |this, _, _, cx| {
-            if let Some(step) = auto_phase_mut(&mut this.instance_auto_draft, phase).get_mut(index)
+            if let Some(step) = auto_phase_mut(&mut this.instance.auto_draft, phase).get_mut(index)
             {
                 step.enabled = !step.enabled;
-                this.instance_auto_saved = false;
+                this.instance.auto_saved = false;
             }
             cx.notify();
         }));
@@ -387,7 +387,7 @@ impl Shell {
                     ),
             );
         if let AutoTaskAction::Command { .. } = &step.action
-            && let Some(command) = self.instance_auto_cmd_inputs.get(&(phase, index))
+            && let Some(command) = self.instance.auto_cmd_inputs.get(&(phase, index))
         {
             let mut row = div().flex().items_center().gap(px(spacing::N8)).child(
                 div()
@@ -395,7 +395,7 @@ impl Shell {
                     .min_w(px(0.))
                     .child(Input::new(command).h(px(28.))),
             );
-            if let Some(timeout) = self.instance_auto_timeout_inputs.get(&(phase, index)) {
+            if let Some(timeout) = self.instance.auto_timeout_inputs.get(&(phase, index)) {
                 row = row.child(
                     div()
                         .flex()
@@ -437,7 +437,7 @@ impl Shell {
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.set_instance_auto_backup_scope(phase, index, false, cx);
             }));
-            let worlds = self.instance_auto_worlds.clone();
+            let worlds = self.instance.auto_worlds.clone();
             let pick = action_button(
                 SharedString::from(format!("auto-backup-selected-{phase}-{index}")),
                 None,
@@ -488,7 +488,7 @@ impl Shell {
                 }
                 editor = editor.child(world_rows);
             }
-            if let Some(input) = self.instance_auto_keep_inputs.get(&(phase, index)) {
+            if let Some(input) = self.instance.auto_keep_inputs.get(&(phase, index)) {
                 editor = editor.child(
                     div()
                         .flex()

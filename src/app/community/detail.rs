@@ -22,7 +22,7 @@ use crate::ui::pages::download::DownloadTab;
 
 impl Shell {
     pub(crate) fn community_detail_title(&self) -> Option<String> {
-        let detail = self.community_detail.as_ref()?;
+        let detail = self.community.detail.as_ref()?;
         let show_zh = self.settings.download.translate_mode == "zh";
         Some(match (show_zh, detail.project.title_zh.as_deref()) {
             (true, Some(title_zh)) => format!("{title_zh} ({})", detail.project.title),
@@ -50,8 +50,8 @@ impl Shell {
             major_version(&game_version)
         };
         let icon = project.icon_url.clone();
-        self.community_download = None;
-        self.community_detail = Some(CommunityDetailState::new(
+        self.community.download = None;
+        self.community.detail = Some(CommunityDetailState::new(
             project,
             source,
             tab,
@@ -70,7 +70,7 @@ impl Shell {
         dependency: &CommunityDependencyItem,
         cx: &mut Context<Self>,
     ) {
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return;
         };
         let source = detail.source;
@@ -98,8 +98,8 @@ impl Shell {
         let icon = dependency.icon_url.clone();
         let mut next = CommunityDetailState::new(project, source, tab, loader, game);
         next.history = history;
-        self.community_download = None;
-        self.community_detail = Some(next);
+        self.community.download = None;
+        self.community.detail = Some(next);
         if let Some(icon) = icon {
             self.load_community_icons(vec![icon], cx);
         }
@@ -109,22 +109,22 @@ impl Shell {
 
     /// 详情返回：弹栈恢复依赖链上一层；栈空则回到资源列表。弹窗打开时优先关闭弹窗。
     pub(crate) fn community_detail_back(&mut self, cx: &mut Context<Self>) {
-        if self.community_download.is_some() {
+        if self.community.download.is_some() {
             self.close_community_download(cx);
             return;
         }
-        let Some(mut detail) = self.community_detail.take() else {
+        let Some(mut detail) = self.community.detail.take() else {
             return;
         };
         if let Some(snapshot) = detail.history.pop() {
             detail.restore(snapshot);
-            self.community_detail = Some(detail);
+            self.community.detail = Some(detail);
         }
         cx.notify();
     }
 
     pub(crate) fn select_community_version(&mut self, version_id: String, cx: &mut Context<Self>) {
-        let Some(detail) = self.community_detail.as_mut() else {
+        let Some(detail) = self.community.detail.as_mut() else {
             return;
         };
         if detail.selected_version.as_deref() == Some(version_id.as_str()) {
@@ -145,14 +145,14 @@ impl Shell {
     }
 
     pub(crate) fn set_community_loader_filter(&mut self, loader: String, cx: &mut Context<Self>) {
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.loader_filter = loader;
             cx.notify();
         }
     }
 
     pub(crate) fn set_community_game_filter(&mut self, game: String, cx: &mut Context<Self>) {
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.game_filter = game;
             cx.notify();
         }
@@ -171,7 +171,7 @@ impl Shell {
     }
 
     pub(crate) fn load_community_detail_versions(&mut self, refresh: bool, cx: &mut Context<Self>) {
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return;
         };
         let source = detail.source;
@@ -179,7 +179,7 @@ impl Shell {
         let tab = detail.tab;
         let seq = detail.versions_seq.wrapping_add(1);
         let selected = detail.selected_version.clone();
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.versions_seq = seq;
             detail.versions_loading = true;
             detail.versions_error = None;
@@ -202,7 +202,7 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.network").to_string()));
             this.update(cx, |this, cx| {
-                let Some(detail) = this.community_detail.as_mut() else {
+                let Some(detail) = this.community.detail.as_mut() else {
                     return;
                 };
                 if detail.versions_seq != seq {
@@ -241,14 +241,14 @@ impl Shell {
     }
 
     pub(crate) fn load_community_detail_deps(&mut self, force: bool, cx: &mut Context<Self>) {
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return;
         };
         if detail.tab != DownloadTab::Mod {
             return;
         }
         let Some(file) = detail.selected_file().cloned() else {
-            if let Some(detail) = self.community_detail.as_mut() {
+            if let Some(detail) = self.community.detail.as_mut() {
                 detail.deps.clear();
                 detail.deps_loading = false;
                 detail.deps_error = None;
@@ -262,7 +262,7 @@ impl Shell {
         let version_id = file.version_id.clone();
         let seq = detail.deps_seq.wrapping_add(1);
         let translate = self.settings.download.translate_mode == "zh";
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.deps_seq = seq;
             if ids.is_empty() {
                 detail.deps.clear();
@@ -291,7 +291,7 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.network").to_string()));
             this.update(cx, |this, cx| {
-                let Some(detail) = this.community_detail.as_mut() else {
+                let Some(detail) = this.community.detail.as_mut() else {
                     return;
                 };
                 if detail.deps_seq != seq
@@ -323,7 +323,7 @@ impl Shell {
     }
 
     pub(crate) fn load_community_detail_conflicts(&mut self, _force: bool, cx: &mut Context<Self>) {
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return;
         };
         if detail.tab != DownloadTab::Mod {
@@ -333,7 +333,7 @@ impl Shell {
             return;
         };
         let Some((target_version, target_mc, target_loader)) = self.community_target() else {
-            if let Some(detail) = self.community_detail.as_mut() {
+            if let Some(detail) = self.community.detail.as_mut() {
                 detail.conflicts = None;
                 detail.conflicts_loading = false;
                 detail.conflict_error = None;
@@ -344,7 +344,7 @@ impl Shell {
         if !version_applies_to_target(&file, &target_mc, &target_loader)
             || !has_declared_incompat(&file)
         {
-            if let Some(detail) = self.community_detail.as_mut() {
+            if let Some(detail) = self.community.detail.as_mut() {
                 detail.conflicts = None;
                 detail.conflicts_loading = false;
                 detail.conflict_error = None;
@@ -362,7 +362,7 @@ impl Shell {
             .join("versions")
             .join(&target_version)
             .join("mods");
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.conflict_seq = seq;
             detail.conflicts = None;
             detail.conflict_error = None;
@@ -392,7 +392,7 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.network").to_string()));
             this.update(cx, |this, cx| {
-                let Some(detail) = this.community_detail.as_mut() else {
+                let Some(detail) = this.community.detail.as_mut() else {
                     return;
                 };
                 if detail.conflict_seq != seq
@@ -420,7 +420,7 @@ impl Shell {
 
     /// 详情页下载按钮：先做实例兼容性校验，Mod 再进入依赖解析弹窗。
     pub(crate) fn submit_community_download(&mut self, cx: &mut Context<Self>) {
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return;
         };
         if detail.download_busy {
@@ -437,7 +437,7 @@ impl Shell {
         let tab = detail.tab;
         if tab == DownloadTab::Modpack {
             let project = detail.project.clone();
-            if let Some(detail) = self.community_detail.as_mut() {
+            if let Some(detail) = self.community.detail.as_mut() {
                 detail.download_busy = true;
             }
             self.start_community_modpack(file, project, cx);
@@ -513,7 +513,7 @@ impl Shell {
             return;
         };
         let title = detail.project.title.clone();
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.download_busy = true;
         }
         self.start_community_file_task(
@@ -563,10 +563,10 @@ impl Shell {
         target_loader: String,
         cx: &mut Context<Self>,
     ) {
-        if let Some(detail) = self.community_detail.as_mut() {
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.download_busy = true;
         }
-        self.community_download = Some(CommunityDownloadState {
+        self.community.download = Some(CommunityDownloadState {
             version,
             target_version,
             target_mc,
@@ -582,7 +582,7 @@ impl Shell {
             optional_open: true,
             seq: 0,
         });
-        self.community_download_closing = false;
+        self.community.download_closing = false;
         self.resolve_community_download_plan(true, cx);
         cx.notify();
     }
@@ -592,13 +592,13 @@ impl Shell {
         initial: bool,
         cx: &mut Context<Self>,
     ) {
-        let Some(state) = self.community_download.as_ref() else {
+        let Some(state) = self.community.download.as_ref() else {
             return;
         };
         if (initial && state.loading) || (!initial && state.updating) || state.submitting {
             return;
         }
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return;
         };
         let source = detail.source;
@@ -609,7 +609,7 @@ impl Shell {
         let target_loader = state.target_loader.clone();
         let overrides = state.overrides.clone();
         let seq = state.seq.wrapping_add(1);
-        if let Some(state) = self.community_download.as_mut() {
+        if let Some(state) = self.community.download.as_mut() {
             state.seq = seq;
             state.error = None;
             if initial {
@@ -649,7 +649,7 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.network").to_string()));
             this.update(cx, |this, cx| {
-                let Some(state) = this.community_download.as_mut() else {
+                let Some(state) = this.community.download.as_mut() else {
                     return;
                 };
                 if state.seq != seq {
@@ -682,7 +682,7 @@ impl Shell {
     }
 
     pub(crate) fn toggle_community_optional(&mut self, project_id: String, cx: &mut Context<Self>) {
-        let Some(state) = self.community_download.as_mut() else {
+        let Some(state) = self.community.download.as_mut() else {
             return;
         };
         if !state.selected_optional.insert(project_id.clone()) {
@@ -697,7 +697,7 @@ impl Shell {
         version_id: String,
         cx: &mut Context<Self>,
     ) {
-        let Some(state) = self.community_download.as_mut() else {
+        let Some(state) = self.community.download.as_mut() else {
             return;
         };
         if state.updating || state.loading || state.submitting {
@@ -708,7 +708,7 @@ impl Shell {
     }
 
     pub(crate) fn select_all_community_optional(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.community_download.as_mut() else {
+        let Some(state) = self.community.download.as_mut() else {
             return;
         };
         let Some(plan) = state.plan.as_ref() else {
@@ -730,14 +730,14 @@ impl Shell {
     }
 
     pub(crate) fn clear_community_optional(&mut self, cx: &mut Context<Self>) {
-        if let Some(state) = self.community_download.as_mut() {
+        if let Some(state) = self.community.download.as_mut() {
             state.selected_optional.clear();
             cx.notify();
         }
     }
 
     pub(crate) fn close_community_download(&mut self, cx: &mut Context<Self>) {
-        if self.community_download_closing
+        if self.community.download_closing
             || self
                 .community_download
                 .as_ref()
@@ -745,20 +745,20 @@ impl Shell {
         {
             return;
         }
-        if self.community_download.is_none() {
+        if self.community.download.is_none() {
             return;
         }
-        self.community_download_closing = true;
+        self.community.download_closing = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                if this.community_download_closing {
-                    this.community_download_closing = false;
-                    this.community_download = None;
-                    if let Some(detail) = this.community_detail.as_mut() {
+                if this.community.download_closing {
+                    this.community.download_closing = false;
+                    this.community.download = None;
+                    if let Some(detail) = this.community.detail.as_mut() {
                         detail.download_busy = false;
                     }
                 }
@@ -770,7 +770,7 @@ impl Shell {
     }
 
     pub(crate) fn start_community_mod_files(&mut self, main_only: bool, cx: &mut Context<Self>) {
-        let Some(state) = self.community_download.as_ref() else {
+        let Some(state) = self.community.download.as_ref() else {
             return;
         };
         if state.submitting {
@@ -785,12 +785,12 @@ impl Shell {
             .as_ref()
             .map(|detail| detail.project.title.clone())
             .unwrap_or_else(|| state.version.filename.clone());
-        if let Some(state) = self.community_download.as_mut() {
+        if let Some(state) = self.community.download.as_mut() {
             state.submitting = true;
         }
         self.start_community_file_task(target_version, files, title, cx);
-        self.community_download = None;
-        if let Some(detail) = self.community_detail.as_mut() {
+        self.community.download = None;
+        if let Some(detail) = self.community.detail.as_mut() {
             detail.download_busy = false;
         }
         self.show_toast(t!("download.detail.submitted").to_string(), cx);
@@ -798,7 +798,7 @@ impl Shell {
     }
 
     fn build_community_mod_files(&self, main_only: bool) -> Option<Vec<DownloadFileItem>> {
-        let state = self.community_download.as_ref()?;
+        let state = self.community.download.as_ref()?;
         let plan = state.plan.as_ref()?;
         if !main_only
             && (!plan.errors.is_empty()
@@ -881,7 +881,7 @@ impl Shell {
     }
 
     pub(crate) fn community_required_items(&self) -> Vec<&CommunityDependencyItem> {
-        let Some(detail) = self.community_detail.as_ref() else {
+        let Some(detail) = self.community.detail.as_ref() else {
             return Vec::new();
         };
         let Some(file) = detail.selected_file() else {

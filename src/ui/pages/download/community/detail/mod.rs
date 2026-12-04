@@ -15,7 +15,7 @@ use crate::ui::theme::*;
 pub(crate) use download_dialog::community_download_dialog;
 
 pub(crate) fn page(shell: &Shell, _window: &mut Window, cx: &mut Context<Shell>) -> AnyElement {
-    let Some(detail) = shell.community_detail.as_ref() else {
+    let Some(detail) = shell.community.detail.as_ref() else {
         return div().into_any_element();
     };
     let release_only = shell.settings.download.show_release_only;

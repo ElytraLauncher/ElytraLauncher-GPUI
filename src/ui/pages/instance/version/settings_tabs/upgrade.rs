@@ -31,7 +31,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut page = super::page_container();
-        if self.instance_upgrade_loading {
+        if self.instance.upgrade_loading {
             return page
                 .child(
                     Text::new(t!("common.status.loading"))
@@ -40,18 +40,18 @@ impl Shell {
                 )
                 .into_any_element();
         }
-        if let Some(error) = &self.instance_upgrade_error {
+        if let Some(error) = &self.instance.upgrade_error {
             page = page.child(
                 Text::new(error.clone())
                     .tone(TextTone::Danger)
                     .size(TextSize::Sm),
             );
         }
-        let Some(info) = self.instance_upgrade_info.clone() else {
+        let Some(info) = self.instance.upgrade_info.clone() else {
             return page.into_any_element();
         };
         let pending = info.pending.clone();
-        let busy = info.busy || self.instance_upgrade_running;
+        let busy = info.busy || self.instance.upgrade_running;
         let current_loader = if info.loader == "vanilla" {
             t!("settings.version.setup.upgrade.noLoader").to_string()
         } else {
@@ -148,9 +148,9 @@ impl Shell {
             ));
         }
 
-        let target_mc = self.instance_upgrade_target_mc.clone();
-        let target_loader = self.instance_upgrade_target_loader.clone();
-        let loader_version = self.instance_upgrade_loader_version.clone();
+        let target_mc = self.instance.upgrade_target_mc.clone();
+        let target_loader = self.instance.upgrade_target_loader.clone();
+        let loader_version = self.instance.upgrade_loader_version.clone();
         let target_meta = self
             .install
             .vanilla_versions
@@ -179,17 +179,17 @@ impl Shell {
             || loader_min_version(&target_loader).is_none_or(|min| version_gte(&target_mc, min));
         let target_incomplete = target_mc.is_empty()
             || (target_loader != "vanilla" && loader_version.is_empty())
-            || self.instance_upgrade_loader_loading
+            || self.instance.upgrade_loader_loading
             || target_meta.is_none();
-        let report = self.instance_upgrade_report.clone();
+        let report = self.instance.upgrade_report.clone();
         let can_check = !target_incomplete
             && !busy
             && pending.is_none()
-            && !self.instance_upgrade_checking
+            && !self.instance.upgrade_checking
             && loader_supported;
         let can_start = can_check
             && !same_target
-            && !self.instance_upgrade_running
+            && !self.instance.upgrade_running
             && (info.mod_count == 0 || report.is_some());
 
         let mc_label = if target_mc.is_empty() {
@@ -212,9 +212,9 @@ impl Shell {
             Rc::new(|index, this, cx| {
                 if let Some(version) = this.install.vanilla_versions.get(index) {
                     let mc = version.id.clone();
-                    this.instance_upgrade_target_mc = mc.clone();
-                    this.instance_upgrade_report = None;
-                    let loader = this.instance_upgrade_target_loader.clone();
+                    this.instance.upgrade_target_mc = mc.clone();
+                    this.instance.upgrade_report = None;
+                    let loader = this.instance.upgrade_target_loader.clone();
                     this.load_instance_upgrade_loader_versions(&loader, &mc, cx);
                 }
                 cx.notify();
@@ -241,8 +241,8 @@ impl Shell {
                 .py(px(spacing::N6))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if this.instance_upgrade_target_loader == value
-                        || this.instance_upgrade_running
+                    if this.instance.upgrade_target_loader == value
+                        || this.instance.upgrade_running
                         || this
                             .instance_upgrade_info
                             .as_ref()
@@ -250,9 +250,9 @@ impl Shell {
                     {
                         return;
                     }
-                    this.instance_upgrade_target_loader = value.to_string();
-                    this.instance_upgrade_report = None;
-                    let mc = this.instance_upgrade_target_mc.clone();
+                    this.instance.upgrade_target_loader = value.to_string();
+                    this.instance.upgrade_report = None;
+                    let mc = this.instance.upgrade_target_mc.clone();
                     this.load_instance_upgrade_loader_versions(value, &mc, cx);
                     cx.notify();
                 }))
@@ -291,7 +291,7 @@ impl Shell {
                 .label_width(size::LABEL_W),
             ));
         if target_loader != "vanilla" {
-            let label = if self.instance_upgrade_loader_loading {
+            let label = if self.instance.upgrade_loader_loading {
                 t!("settings.loader.fetching").to_string()
             } else if loader_version.is_empty() {
                 t!("settings.version.setup.upgrade.chooseLoaderVersion").to_string()
@@ -310,9 +310,9 @@ impl Shell {
                 label,
                 options,
                 Rc::new(|index, this, cx| {
-                    if let Some(version) = this.instance_upgrade_loader_versions.get(index) {
-                        this.instance_upgrade_loader_version = version.clone();
-                        this.instance_upgrade_report = None;
+                    if let Some(version) = this.instance.upgrade_loader_versions.get(index) {
+                        this.instance.upgrade_loader_version = version.clone();
+                        this.instance.upgrade_report = None;
                     }
                     cx.notify();
                 }),
@@ -339,14 +339,14 @@ impl Shell {
                 t!("settings.version.setup.upgrade.manifestFailed").to_string(),
                 true,
             ))
-        } else if self.instance_upgrade_loader_loading {
+        } else if self.instance.upgrade_loader_loading {
             Some((
                 t!("settings.version.setup.upgrade.loaderLoading").to_string(),
                 false,
             ))
         } else if target_loader != "vanilla"
             && !target_mc.is_empty()
-            && self.instance_upgrade_loader_versions.is_empty()
+            && self.instance.upgrade_loader_versions.is_empty()
         {
             status_warning = true;
             Some((
@@ -400,7 +400,7 @@ impl Shell {
         let start = action_button(
             "upgrade-start",
             Some(IconName::ArrowUp),
-            if self.instance_upgrade_running {
+            if self.instance.upgrade_running {
                 t!("settings.version.setup.upgrade.starting").to_string()
             } else {
                 t!("settings.version.setup.upgrade.start").to_string()
@@ -496,7 +496,7 @@ impl Shell {
             } else {
                 IconName::RefreshCw
             }),
-            if self.instance_upgrade_checking {
+            if self.instance.upgrade_checking {
                 t!("settings.version.setup.upgrade.checking").to_string()
             } else if report.is_some() {
                 t!("settings.version.setup.upgrade.recheck").to_string()
@@ -514,24 +514,24 @@ impl Shell {
         let disable_incompatible = controls::check_toggle(
             self,
             SharedString::from("upgrade-disable-incompatible"),
-            self.instance_upgrade_disable_incompatible,
+            self.instance.upgrade_disable_incompatible,
             t!("settings.version.setup.upgrade.disableIncompatible").to_string(),
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.instance_upgrade_disable_incompatible =
-                !this.instance_upgrade_disable_incompatible;
+            this.instance.upgrade_disable_incompatible =
+                !this.instance.upgrade_disable_incompatible;
             cx.notify();
         }));
         let disable_unknown = controls::check_toggle(
             self,
             SharedString::from("upgrade-disable-unknown"),
-            self.instance_upgrade_disable_unknown,
+            self.instance.upgrade_disable_unknown,
             t!("settings.version.setup.upgrade.disableUnknown").to_string(),
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.instance_upgrade_disable_unknown = !this.instance_upgrade_disable_unknown;
+            this.instance.upgrade_disable_unknown = !this.instance.upgrade_disable_unknown;
             cx.notify();
         }));
         if info.mod_count > 0 {
@@ -593,7 +593,7 @@ impl Shell {
                         .into_any_element()
                 });
                 let has_issues = report.incompatible > 0 || report.update > 0;
-                if has_issues && !self.instance_upgrade_disable_incompatible {
+                if has_issues && !self.instance.upgrade_disable_incompatible {
                     mods_body = mods_body.child(warning_line(
                         t!("settings.version.setup.upgrade.warningNoDisableShort").to_string(),
                         cx,

@@ -117,7 +117,7 @@ impl Shell {
             .min_w(px(0.))
             .min_h_0()
             .h_full()
-            .rounded_br(self.window_corners.bottom_right)
+            .rounded_br(self.theme.window_corners.bottom_right)
             .px(px(spacing::N24))
             .pt(px(size::SETTINGS_BODY_PY))
             .pb(px(size::SETTINGS_BODY_PY));
@@ -179,7 +179,7 @@ impl Shell {
             .min_w(px(size::PAGE_NAV_MIN_W))
             .max_w(px(size::PAGE_NAV_MAX_W))
             .h_full()
-            .rounded_bl(self.window_corners.bottom_left)
+            .rounded_bl(self.theme.window_corners.bottom_left)
             .px(px(spacing::N8))
             .py(px(spacing::N12))
             .children(tabs)

@@ -162,7 +162,7 @@ pub(crate) fn nav_column(shell: &Shell, spec: NavColumn) -> AnyElement {
         .left_0()
         .right_0()
         .bottom_0()
-        .rounded_bl(shell.window_corners.bottom_left)
+        .rounded_bl(shell.theme.window_corners.bottom_left)
         .border_r_1();
     let surface = Surface::card()
         .flex()

@@ -215,7 +215,7 @@ impl Shell {
     fn instance_settings_nav(&self, version: &VersionEntry, cx: &mut Context<Self>) -> AnyElement {
         let mut children: Vec<AnyElement> = Vec::new();
         for tab in DetailTab::all() {
-            let active = self.detail_tab == tab;
+            let active = self.instance.detail_tab == tab;
             let tab_id = tab as u8;
             let id = SharedString::from(format!("settings-nav-{tab_id}"));
             let (hovered, _) = hover::status(id.clone(), cx);
@@ -277,7 +277,7 @@ impl Shell {
     }
 
     fn instance_settings_body(&self, version: &VersionEntry, cx: &mut Context<Self>) -> AnyElement {
-        let content = match self.detail_tab {
+        let content = match self.instance.detail_tab {
             DetailTab::Mods => self.settings_mods_page(version, cx),
             DetailTab::Saves => self.settings_saves_page(version, cx),
             DetailTab::Resourcepacks | DetailTab::Shaderpacks | DetailTab::Datapacks => {
@@ -303,7 +303,7 @@ impl Shell {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .rounded_br(self.window_corners.bottom_right)
+                    .rounded_br(self.theme.window_corners.bottom_right)
                     .child(content),
             ))
             .into_any_element()
@@ -337,10 +337,10 @@ impl Shell {
         {
             self.selected = Some(index);
         }
-        self.detail_tab = DetailTab::Mods;
+        self.instance.detail_tab = DetailTab::Mods;
         self.refresh_detail_items();
         self.load_instance_file_details(version_id, "mods", false, cx);
-        self.instance_detail = true;
+        self.instance.detail = true;
         self.active = Nav::InstanceManage;
         cx.notify();
     }
@@ -462,11 +462,11 @@ impl Shell {
                 self.detail_icon_button("detail-rename", IconName::Pencil, cx_ref)
                     .tip(t!("launch.action.rename"))
                     .on_click(cx_ref.listener(move |this, _, window, cx| {
-                        this.version_rename_target = Some(rename_id.clone());
-                        this.version_rename_error = None;
+                        this.instance.version_rename_target = Some(rename_id.clone());
+                        this.instance.version_rename_error = None;
                         this.close_all_transient_popups(cx);
-                        this.version_rename_open = true;
-                        this.version_rename_state.update(cx, |state, cx| {
+                        this.instance.version_rename_open = true;
+                        this.instance.version_rename_state.update(cx, |state, cx| {
                             state.set_value(rename_id.clone(), window, cx);
                         });
                         cx.notify();
@@ -643,7 +643,7 @@ impl Shell {
             let kind = tab.dir_name().to_string();
             let details_key = format!("{}/{}", version.id, kind);
             let details_fresh =
-                self.instance_file_details_for.as_deref() == Some(details_key.as_str());
+                self.instance.file_details_for.as_deref() == Some(details_key.as_str());
             let translated = self.settings.download.translate_mode == "zh";
             let items: Vec<AnyElement> = self
                 .detail_items
@@ -651,7 +651,7 @@ impl Shell {
                 .map(|item| {
                     let name = item.name.clone();
                     let detail = details_fresh
-                        .then(|| self.instance_file_details.get(&name))
+                        .then(|| self.instance.file_details.get(&name))
                         .flatten();
                     let title = detail
                         .and_then(|detail| {
@@ -677,9 +677,9 @@ impl Shell {
                         meta.push(t!("settings.version.setup.mods.disabledBadge").to_string());
                     }
                     let pending =
-                        details_fresh && self.instance_file_identify_pending.contains(&name);
+                        details_fresh && self.instance.file_identify_pending.contains(&name);
                     let failed =
-                        details_fresh && self.instance_file_identify_failed.contains(&name);
+                        details_fresh && self.instance.file_identify_failed.contains(&name);
                     community_file_row(
                         self,
                         CommunityFileRowSpec {
@@ -704,8 +704,8 @@ impl Shell {
                     )
                 })
                 .collect();
-            if self.detail_items.is_empty() {
-                if details_fresh && self.instance_file_details_loading {
+            if self.instance.detail_items.is_empty() {
+                if details_fresh && self.instance.file_details_loading {
                     loading_line(
                         self,
                         t!(if tab == LaunchTab::Mods {
@@ -731,7 +731,7 @@ impl Shell {
                 }
             } else {
                 let mut children: Vec<AnyElement> = Vec::new();
-                if details_fresh && self.instance_file_details_network_error {
+                if details_fresh && self.instance.file_details_network_error {
                     children.push(
                         Text::new(
                             t!(if tab == LaunchTab::Mods {

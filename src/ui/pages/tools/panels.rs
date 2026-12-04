@@ -679,7 +679,7 @@ impl Shell {
                 self,
                 &self.tools.tool_dl_urls_input,
                 84.,
-                self.dl_urls_focused,
+                self.download.urls_focused,
             ))
             .child(
                 div()

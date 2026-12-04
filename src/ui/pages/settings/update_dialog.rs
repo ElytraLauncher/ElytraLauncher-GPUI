@@ -198,7 +198,7 @@ impl Shell {
         }
         footer.push(dialog::cancel_button(
             t!("common.action.close").to_string(),
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| this.close_update_download_dialog(cx)),
         ));
 
@@ -214,7 +214,7 @@ impl Shell {
             },
             px(DIALOG_WIDTH),
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| this.close_update_download_dialog(cx)),
         )
     }

@@ -29,7 +29,7 @@ impl Shell {
         let themes: Vec<AnyElement> = ThemeKind::all()
             .into_iter()
             .map(|kind| {
-                let active = self.custom_theme_id.is_none() && self.theme_kind == kind;
+                let active = self.theme.custom_id.is_none() && self.theme.kind == kind;
                 let (label, desc) = theme_copy(kind);
                 let colors = kind.palette(self.effective_theme_mode());
                 theme_tile(
@@ -56,7 +56,7 @@ impl Shell {
             .clone()
             .into_iter()
             .map(|theme| {
-                let active = self.custom_theme_id.as_deref() == Some(theme.id.as_str());
+                let active = self.theme.custom_id.as_deref() == Some(theme.id.as_str());
                 let colors = theme.palette(self.effective_theme_mode());
                 let id = theme.id.clone();
                 let edit_id = theme.id.clone();
@@ -91,7 +91,7 @@ impl Shell {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
-                    this.theme_delete_target = Some(delete_id.clone());
+                    this.theme.delete_target = Some(delete_id.clone());
                     cx.notify();
                 }));
                 let ops = div()
@@ -164,15 +164,15 @@ impl Shell {
         let mode_items = vec![
             SegmentedItem {
                 label: t!("settings.appearance.modeLight").to_string(),
-                active: self.theme_mode == ThemeMode::Light,
+                active: self.theme.mode == ThemeMode::Light,
             },
             SegmentedItem {
                 label: t!("settings.appearance.modeDark").to_string(),
-                active: self.theme_mode == ThemeMode::Dark,
+                active: self.theme.mode == ThemeMode::Dark,
             },
             SegmentedItem {
                 label: t!("settings.appearance.modeSystem").to_string(),
-                active: self.theme_mode == ThemeMode::System,
+                active: self.theme.mode == ThemeMode::System,
             },
         ];
         let shell = cx.entity();
@@ -185,7 +185,7 @@ impl Shell {
                 };
                 shell.update(cx, |this, cx| {
                     if mode == ThemeMode::System {
-                        this.system_dark = matches!(
+                        this.theme.system_dark = matches!(
                             window.appearance(),
                             gpui_kit::WindowAppearance::Dark
                                 | gpui_kit::WindowAppearance::VibrantDark
@@ -205,7 +205,7 @@ impl Shell {
                     .size(TextSize::Base),
             )
             .child(mode_group);
-        let custom_hint = self.custom_theme_id.is_some().then(|| {
+        let custom_hint = self.theme.custom_id.is_some().then(|| {
             Text::new(t!("settings.appearance.modeCustomHint"))
                 .tone(TextTone::Tertiary)
                 .size(TextSize::Xs)
@@ -288,7 +288,7 @@ impl Shell {
     }
 
     pub(crate) fn custom_theme_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(editor) = self.theme_editor.as_ref() else {
+        let Some(editor) = self.theme.editor.as_ref() else {
             return div().into_any_element();
         };
         let draft = editor.draft.palette(editor.mode);
@@ -530,7 +530,7 @@ impl Shell {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some(id) = self.theme_delete_target.as_deref() else {
+        let Some(id) = self.theme.delete_target.as_deref() else {
             return div().into_any_element();
         };
         let name = self
@@ -551,17 +551,17 @@ impl Shell {
                 footer: vec![
                     dialog::cancel_button(
                         t!("common.action.cancel").to_string(),
-                        &self.palette,
+                        &self.theme.palette,
                         cx.listener(|this, _, _, cx| {
                             this.close_dialog("theme-delete", cx);
                         }),
                     ),
                     dialog::confirm_button(
                         t!("common.action.delete").to_string(),
-                        &self.palette,
+                        &self.theme.palette,
                         cx.listener(|this, _, _, cx| {
-                            if let Some(id) = this.theme_delete_target.clone() {
-                                let active = this.custom_theme_id.as_deref() == Some(id.as_str());
+                            if let Some(id) = this.theme.delete_target.clone() {
+                                let active = this.theme.custom_id.as_deref() == Some(id.as_str());
                                 this.settings.remove_custom_theme(&id);
                                 this.settings.save();
                                 if active {
@@ -574,7 +574,7 @@ impl Shell {
                 ],
             },
             window,
-            &self.palette,
+            &self.theme.palette,
             cx.listener(|this, _, _, cx| {
                 this.close_dialog("theme-delete", cx);
             }),

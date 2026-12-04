@@ -15,8 +15,8 @@ use rust_i18n::t;
 /// 标题栏坐在品牌色背景上，前景固定为白色系，不随正文色在明暗主题间翻转。
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let community_detail = self.active == Nav::Download && self.community_detail.is_some();
-        let theme_page = self.active == Nav::Settings && self.theme_editor.is_some();
+        let community_detail = self.active == Nav::Download && self.community.detail.is_some();
+        let theme_page = self.active == Nav::Settings && self.theme.editor.is_some();
         let detail = self.active.is_detail() || community_detail || theme_page;
         let detail_title = if theme_page {
             let editing = self
@@ -31,7 +31,7 @@ impl Shell {
         } else if community_detail {
             self.community_detail_title()
                 .unwrap_or_else(|| t!("nav.download").to_string())
-        } else if self.active == Nav::InstanceManage && self.instance_detail {
+        } else if self.active == Nav::InstanceManage && self.instance.detail {
             t!("launch.instanceSettings").to_string()
         } else {
             self.active.label()
@@ -54,7 +54,7 @@ impl Shell {
                         this.community_detail_back(cx);
                     } else {
                         this.active = Nav::Launch;
-                        this.instance_detail = false;
+                        this.instance.detail = false;
                         this.refresh_launch_items();
                         cx.notify();
                     }
@@ -112,8 +112,8 @@ impl Shell {
             .h(px(size::TITLEBAR))
             .px(px(spacing::N12))
             .gap(px(spacing::N16))
-            .rounded_tl(self.window_corners.top_left)
-            .rounded_tr(self.window_corners.top_right)
+            .rounded_tl(self.theme.window_corners.top_left)
+            .rounded_tr(self.theme.window_corners.top_right)
             .bg(linear_gradient(
                 135.0,
                 LinearColorStop {
@@ -206,7 +206,7 @@ impl Shell {
             this.active = nav;
             // 顶部导航永远进入页面本身；实例设置只能从版本详情进入。
             if nav == Nav::InstanceManage || nav == Nav::Launch {
-                this.instance_detail = false;
+                this.instance.detail = false;
             }
             if nav == Nav::Download
                 && this.install.vanilla_versions.is_empty()

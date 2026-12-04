@@ -136,18 +136,18 @@ async fn aggregate_page(
 impl Shell {
     pub(crate) fn community_state(&self, tab: DownloadTab) -> Option<&CommunityCategoryState> {
         tab.community_index()
-            .and_then(|index| self.community_searches.get(index))
+            .and_then(|index| self.community.searches.get(index))
     }
 
     pub(crate) fn search_community_category(&mut self, tab: DownloadTab, cx: &mut Context<Self>) {
         let Some(index) = tab.community_index() else {
             return;
         };
-        let Some(state) = self.community_searches.get(index) else {
+        let Some(state) = self.community.searches.get(index) else {
             return;
         };
         // 查询、筛选、翻页都回到列表顶部，固定分页条不跟着旧位置跳动。
-        self.download_scroll.set_offset(point(px(0.), px(0.)));
+        self.download.scroll.set_offset(point(px(0.), px(0.)));
         // 不因上一次请求未返回而丢弃新筛选：序号会淘汰旧响应；否则连点筛选会一直等旧查询。
         let query = state.input.read(cx).value().trim().to_string();
         let source = if tab == DownloadTab::Worlds {
@@ -189,7 +189,7 @@ impl Shell {
         };
         let seq = state.search_seq.wrapping_add(1);
         let translate = self.settings.download.translate_mode == "zh";
-        if let Some(state) = self.community_searches.get_mut(index) {
+        if let Some(state) = self.community.searches.get_mut(index) {
             state.searching = true;
             state.searched = true;
             state.error = None;
@@ -253,7 +253,7 @@ impl Shell {
                 .unwrap_or_else(|_| Err(t!("errors.network").to_string()));
             this.update(cx, |this, cx| {
                 let mut icon_urls = Vec::new();
-                if let Some(state) = this.community_searches.get_mut(index)
+                if let Some(state) = this.community.searches.get_mut(index)
                     && state.search_seq == seq
                 {
                     state.searching = false;
@@ -320,7 +320,7 @@ impl Shell {
         let Some(index) = tab.community_index() else {
             return;
         };
-        if let Some(state) = self.community_searches.get_mut(index) {
+        if let Some(state) = self.community.searches.get_mut(index) {
             state
                 .input
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -375,13 +375,13 @@ const COMMUNITY_ICON_CACHE_MAX: usize = 256;
 impl Shell {
     /// 命中缓存时同步刷新 LRU；渲染阶段只读 Shell，因此顺序用 RefCell 维护。
     pub(crate) fn community_icon(&self, url: &str) -> Option<Arc<RenderImage>> {
-        let image = self.community_icons.get(url)?.clone();
+        let image = self.community.icons.get(url)?.clone();
         self.touch_community_icon(url);
         Some(image)
     }
 
     fn touch_community_icon(&self, url: &str) {
-        let mut order = self.community_icon_lru.borrow_mut();
+        let mut order = self.community.icon_lru.borrow_mut();
         if order.back().is_some_and(|entry| entry == url) {
             return;
         }
@@ -392,14 +392,14 @@ impl Shell {
     }
 
     fn cache_community_icon(&mut self, url: String, image: Arc<RenderImage>) {
-        self.community_icons.insert(url.clone(), image);
+        self.community.icons.insert(url.clone(), image);
         self.touch_community_icon(&url);
-        while self.community_icon_lru.borrow().len() > COMMUNITY_ICON_CACHE_MAX {
-            let evicted = self.community_icon_lru.borrow_mut().pop_front();
+        while self.community.icon_lru.borrow().len() > COMMUNITY_ICON_CACHE_MAX {
+            let evicted = self.community.icon_lru.borrow_mut().pop_front();
             let Some(evicted) = evicted else {
                 break;
             };
-            self.community_icons.remove(&evicted);
+            self.community.icons.remove(&evicted);
         }
     }
 }
@@ -411,12 +411,12 @@ impl Shell {
         for url in urls {
             if url.is_empty()
                 || !url.starts_with("http")
-                || self.community_icons.contains_key(&url)
-                || self.community_icon_pending.contains(&url)
+                || self.community.icons.contains_key(&url)
+                || self.community.icon_pending.contains(&url)
             {
                 continue;
             }
-            self.community_icon_pending.insert(url.clone());
+            self.community.icon_pending.insert(url.clone());
             pending.push(url);
         }
         if pending.is_empty() {
@@ -461,7 +461,7 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             while let Some((url, image)) = rx.next().await {
                 this.update(cx, |this, cx| {
-                    this.community_icon_pending.remove(&url);
+                    this.community.icon_pending.remove(&url);
                     if let Some(image) = image {
                         this.cache_community_icon(url, image);
                     }

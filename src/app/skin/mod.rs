@@ -228,7 +228,7 @@ impl Shell {
                 if alpha == 0 {
                     let checker = ((x / (scale * 4)) + (y / (scale * 4))).is_multiple_of(2);
                     // 棋盘跟随主题底色：深色主题用暗灰，浅色主题用浅灰。
-                    let base = self.palette.canvas_checker;
+                    let base = self.theme.palette.canvas_checker;
                     let base_r = ((base >> 24) & 0xFF) as u8;
                     let base_g = ((base >> 16) & 0xFF) as u8;
                     let base_b = ((base >> 8) & 0xFF) as u8;

@@ -6,10 +6,10 @@ impl Shell {
         version: &VersionEntry,
         cx: &mut Context<Self>,
     ) {
-        if self.instance_updates_checking {
+        if self.instance.updates_checking {
             return;
         }
-        self.instance_updates_checking = true;
+        self.instance.updates_checking = true;
         cx.notify();
         let mods_dir = self
             .game_dir
@@ -33,8 +33,8 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let updates = rx.await.unwrap_or_default();
             this.update(cx, |this, cx| {
-                this.instance_updates_checking = false;
-                this.instance_updates_checked = true;
+                this.instance.updates_checking = false;
+                this.instance.updates_checked = true;
                 if updates.is_empty() {
                     this.show_toast(t!("settings.version.setup.mods.noUpdate").to_string(), cx);
                 } else {
@@ -47,8 +47,8 @@ impl Shell {
                         cx,
                     );
                 }
-                this.instance_updates = updates;
-                this.instance_updates_for = Some(version_id.clone());
+                this.instance.updates = updates;
+                this.instance.updates_for = Some(version_id.clone());
                 cx.notify();
             })
             .ok();
@@ -60,7 +60,7 @@ impl Shell {
         let targets: Vec<elytra_domain::game::updates::ModUpdate> = self
             .instance_updates
             .iter()
-            .filter(|update| self.instance_selected.contains(&update.file_name))
+            .filter(|update| self.instance.selected_versions.contains(&update.file_name))
             .cloned()
             .collect();
         if targets.is_empty() {
@@ -87,9 +87,9 @@ impl Shell {
             .join(&version_id)
             .join("mods");
         for update in &targets {
-            self.instance_updating.insert(update.file_name.clone());
+            self.instance.updating.insert(update.file_name.clone());
         }
-        self.instance_selected.clear();
+        self.instance.selected_versions.clear();
         cx.notify();
         let names: Vec<String> = targets
             .iter()
@@ -118,7 +118,7 @@ impl Shell {
             let error = rx.await.unwrap_or_default();
             this.update(cx, |this, cx| {
                 for name in &names {
-                    this.instance_updating.remove(name);
+                    this.instance.updating.remove(name);
                 }
                 this.instance_updates
                     .retain(|update| !names.contains(&update.file_name));
@@ -149,7 +149,7 @@ impl Shell {
         let targets: Vec<(String, bool)> = self
             .detail_items
             .iter()
-            .filter(|item| self.instance_selected.contains(&item.name))
+            .filter(|item| self.instance.selected_versions.contains(&item.name))
             .map(|item| (item.name.clone(), item.enabled))
             .collect();
         if targets.is_empty() {
@@ -196,7 +196,7 @@ impl Shell {
                 cx,
             );
         }
-        self.instance_selected.clear();
+        self.instance.selected_versions.clear();
         self.refresh_detail_items();
         if let Some(id) = self.current_version_id() {
             self.load_instance_file_details(&id, "mods", true, cx);

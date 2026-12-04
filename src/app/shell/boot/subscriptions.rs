@@ -90,7 +90,7 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe_in(
-            &self.cf_key_input,
+            &self.download.cf_key_input,
             window,
             |_, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -99,7 +99,7 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe_in(
-            &self.detail_search,
+            &self.instance.detail_search,
             window,
             |_, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -108,7 +108,7 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe_in(
-            &self.instance_search,
+            &self.instance.search,
             window,
             |_, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -117,12 +117,12 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe_in(
-            &self.instance_server_input,
+            &self.instance.server_input,
             window,
             |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change)
                     && this.active == Nav::InstanceManage
-                    && this.detail_tab == DetailTab::Server
+                    && this.instance.detail_tab == DetailTab::Server
                     && let Some(version_id) = this.current_version_id()
                 {
                     this.schedule_instance_server_save(&version_id, cx);
@@ -130,12 +130,12 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe_in(
-            &self.instance_port_input,
+            &self.instance.port_input,
             window,
             |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change)
                     && this.active == Nav::InstanceManage
-                    && this.detail_tab == DetailTab::Server
+                    && this.instance.detail_tab == DetailTab::Server
                     && let Some(version_id) = this.current_version_id()
                 {
                     this.schedule_instance_server_save(&version_id, cx);
@@ -153,16 +153,16 @@ impl Shell {
             );
         }
         for input in [
-            &self.instance_launch_title_input,
-            &self.instance_launch_width_input,
-            &self.instance_launch_height_input,
+            &self.instance.launch_title_input,
+            &self.instance.launch_width_input,
+            &self.instance.launch_height_input,
         ] {
             subs.push(
                 cx.subscribe_in(input, window, |this, _, event: &InputEvent, _, cx| {
                     if matches!(event, InputEvent::Change)
                         && this.active == Nav::InstanceManage
-                        && this.detail_tab == DetailTab::LaunchOptions
-                        && this.instance_launch_draft.is_some()
+                        && this.instance.detail_tab == DetailTab::LaunchOptions
+                        && this.instance.launch_draft.is_some()
                     {
                         this.schedule_instance_launch_save(cx);
                     }
@@ -170,24 +170,24 @@ impl Shell {
             );
         }
         subs.push(cx.subscribe_in(
-            &self.instance_jvm_arg_input,
+            &self.instance.jvm_arg_input,
             window,
             |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. })
                     && this.active == Nav::InstanceManage
-                    && this.detail_tab == DetailTab::LaunchOptions
+                    && this.instance.detail_tab == DetailTab::LaunchOptions
                 {
                     this.add_instance_jvm_arg(window, cx);
                 }
             },
         ));
         subs.push(cx.subscribe_in(
-            &self.instance_game_arg_input,
+            &self.instance.game_arg_input,
             window,
             |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. })
                     && this.active == Nav::InstanceManage
-                    && this.detail_tab == DetailTab::LaunchOptions
+                    && this.instance.detail_tab == DetailTab::LaunchOptions
                 {
                     this.add_instance_game_arg(window, cx);
                 }
@@ -217,7 +217,7 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe(
-            &self.threads_slider,
+            &self.download.threads_slider,
             |this, _state, event: &SliderEvent, cx| {
                 if let SliderEvent::Change(value) = event {
                     this.settings.download.concurrency = value.end().round() as u32;
@@ -237,7 +237,7 @@ impl Shell {
             },
         ));
         subs.push(cx.subscribe(
-            &self.speed_slider,
+            &self.download.speed_slider,
             |this, _state, event: &SliderEvent, cx| {
                 if let SliderEvent::Change(value) = event {
                     this.settings.download.max_speed_kb = (value.end().round() as u32 / 256) * 256;

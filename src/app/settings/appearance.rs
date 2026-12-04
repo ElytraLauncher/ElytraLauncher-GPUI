@@ -237,7 +237,7 @@ impl Shell {
                 .as_deref()
                 .and_then(|active| self.settings.custom_theme(active))
                 .map(|source| CustomTheme::from_existing(id.clone(), source))
-                .unwrap_or_else(|| CustomTheme::from_builtin(id.clone(), self.theme_kind));
+                .unwrap_or_else(|| CustomTheme::from_builtin(id.clone(), self.theme.kind));
             let n = id
                 .strip_prefix(CUSTOM_THEME_PREFIX)
                 .and_then(|suffix| suffix.parse::<usize>().ok())
@@ -246,12 +246,12 @@ impl Shell {
             draft.desc = rust_i18n::t!("settings.appearance.customDesc").to_string();
             (draft, false)
         };
-        self.theme_editor = Some(ThemeEditor::new(window, cx, draft, editing, mode));
+        self.theme.editor = Some(ThemeEditor::new(window, cx, draft, editing, mode));
         cx.notify();
     }
 
     pub(crate) fn save_theme_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(editor) = self.theme_editor.as_ref() else {
+        let Some(editor) = self.theme.editor.as_ref() else {
             return;
         };
         let name = editor.name.read(cx).value().trim().to_string();
@@ -269,15 +269,15 @@ impl Shell {
     }
 
     pub(crate) fn close_theme_editor(&mut self, cx: &mut Context<Self>) {
-        if self.theme_editor.is_none() {
+        if self.theme.editor.is_none() {
             return;
         }
-        self.theme_editor = None;
+        self.theme.editor = None;
         cx.notify();
     }
 
     pub(crate) fn theme_editor_select_field(&mut self, field: ThemeField, cx: &mut Context<Self>) {
-        let Some(editor) = self.theme_editor.as_mut() else {
+        let Some(editor) = self.theme.editor.as_mut() else {
             return;
         };
         editor.field = field;
@@ -290,7 +290,7 @@ impl Shell {
     }
 
     pub(crate) fn theme_editor_set_mode(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
-        let Some(editor) = self.theme_editor.as_mut() else {
+        let Some(editor) = self.theme.editor.as_mut() else {
             return;
         };
         editor.mode = mode;
@@ -302,7 +302,7 @@ impl Shell {
     }
 
     pub(crate) fn theme_editor_apply_picker(&mut self, color: u32, cx: &mut Context<Self>) {
-        let Some(editor) = self.theme_editor.as_mut() else {
+        let Some(editor) = self.theme.editor.as_mut() else {
             return;
         };
         let field = editor.field;
@@ -313,7 +313,7 @@ impl Shell {
     }
 
     pub(crate) fn theme_editor_close_picker(&mut self, cx: &mut Context<Self>) {
-        let Some(editor) = self.theme_editor.as_mut() else {
+        let Some(editor) = self.theme.editor.as_mut() else {
             return;
         };
         editor.picker_open = false;
@@ -321,7 +321,7 @@ impl Shell {
     }
 
     pub(crate) fn theme_editor_reset_field(&mut self, cx: &mut Context<Self>) {
-        let Some(editor) = self.theme_editor.as_mut() else {
+        let Some(editor) = self.theme.editor.as_mut() else {
             return;
         };
         let color = editor.field.get(editor.draft.base_palette(editor.mode));

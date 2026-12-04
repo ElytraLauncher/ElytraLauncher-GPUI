@@ -16,7 +16,7 @@ impl Shell {
         self.settings.ensure_dir(&path_text);
         self.settings.activate_dir(&path_text);
         self.settings.save();
-        self.game_dir_name = self
+        self.instance.game_dir_name = self
             .settings
             .dir_name_of(&path_text)
             .unwrap_or_default()
@@ -163,13 +163,13 @@ impl Shell {
         );
         self.ensure_launch_tab_for_selection();
         let Some(dir) = self.current_version_dir() else {
-            self.detail_items.clear();
-            self.world_entries.clear();
+            self.instance.detail_items.clear();
+            self.instance.world_entries.clear();
             return;
         };
         if self.launch_tab == LaunchTab::Saves {
-            self.detail_items.clear();
-            self.world_entries = versions::scan_world_entries(&dir);
+            self.instance.detail_items.clear();
+            self.instance.world_entries = versions::scan_world_entries(&dir);
         } else {
             self.world_entries.clear();
             self.detail_items = resources::scan_resources(&dir, self.launch_tab.dir_name());
@@ -182,15 +182,15 @@ impl Shell {
                 .and_then(|index| self.versions.get(index))
                 .map(|version| version.id.clone()),
         );
-        self.instance_selected.clear();
+        self.instance.selected_versions.clear();
         let Some(dir) = self.current_version_dir() else {
-            self.detail_items.clear();
-            self.world_entries.clear();
+            self.instance.detail_items.clear();
+            self.instance.world_entries.clear();
             return;
         };
-        if self.detail_tab == DetailTab::Saves {
-            self.detail_items.clear();
-            self.world_entries = versions::scan_world_entries(&dir);
+        if self.instance.detail_tab == DetailTab::Saves {
+            self.instance.detail_items.clear();
+            self.instance.world_entries = versions::scan_world_entries(&dir);
         } else {
             self.world_entries.clear();
             self.detail_items = resources::scan_resources(&dir, self.detail_tab.dir_name());
@@ -288,12 +288,12 @@ impl Shell {
 
     /// 刷新 JDK 列表：后台扫描，空结果保留旧缓存。
     pub(crate) fn refresh_jdks(&mut self, cx: &mut Context<Self>) {
-        if self.jdk_loading {
+        if self.jdk.loading {
             return;
         }
-        self.jdk_loading = true;
-        self.jdk_error = None;
-        self.jdk_notice = None;
+        self.jdk.loading = true;
+        self.jdk.error = None;
+        self.jdk.notice = None;
         cx.notify();
         let game_dir = self.game_dir.clone();
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -304,21 +304,21 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let list = rx.await.unwrap_or_default();
             this.update(cx, |this, cx| {
-                this.jdk_loading = false;
+                this.jdk.loading = false;
                 if list.is_empty() {
-                    this.jdk_error = Some(t!("settings.jdk.empty").to_string());
+                    this.jdk.error = Some(t!("settings.jdk.empty").to_string());
                 } else {
-                    this.jdk_list = list;
-                    this.jdk_error = None;
+                    this.jdk.list = list;
+                    this.jdk.error = None;
                     this.sync_jdk_cache();
-                    if !this.jdk_auto {
-                        let path = this.jdk_selected.clone();
+                    if !this.jdk.auto {
+                        let path = this.jdk.selected.clone();
                         let found = path
                             .as_deref()
-                            .and_then(|path| this.jdk_list.iter().find(|jdk| jdk.path == path));
+                            .and_then(|path| this.jdk.list.iter().find(|jdk| jdk.path == path));
                         if found.is_none() {
-                            this.jdk_auto = true;
-                            this.jdk_selected = None;
+                            this.jdk.auto = true;
+                            this.jdk.selected = None;
                             this.settings.jdk.auto = true;
                             this.settings.jdk.path = None;
                             this.settings.save();
@@ -334,12 +334,12 @@ impl Shell {
 
     /// 选系统文件夹扫描 JDK，结果并入列表。
     pub(crate) fn scan_custom_jdk_dir(&mut self, cx: &mut Context<Self>) {
-        if self.jdk_loading {
+        if self.jdk.loading {
             return;
         }
-        self.jdk_loading = true;
-        self.jdk_error = None;
-        self.jdk_notice = None;
+        self.jdk.loading = true;
+        self.jdk.error = None;
+        self.jdk.notice = None;
         cx.notify();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
@@ -353,25 +353,25 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let selected = rx.await.ok().flatten();
             this.update(cx, |this, cx| {
-                this.jdk_loading = false;
+                this.jdk.loading = false;
                 match selected {
                     None => {}
                     Some((text, Ok(scanned))) => {
                         if scanned.is_empty() {
-                            this.jdk_error =
+                            this.jdk.error =
                                 Some(t!("settings.jdk.noneInDir", dir = text).to_string());
                         } else {
-                            this.jdk_list = scanned;
-                            this.jdk_error = None;
+                            this.jdk.list = scanned;
+                            this.jdk.error = None;
                             this.sync_jdk_cache();
-                            if !this.jdk_auto {
-                                let path = this.jdk_selected.clone();
+                            if !this.jdk.auto {
+                                let path = this.jdk.selected.clone();
                                 let found = path.as_deref().and_then(|path| {
-                                    this.jdk_list.iter().find(|jdk| jdk.path == path)
+                                    this.jdk.list.iter().find(|jdk| jdk.path == path)
                                 });
                                 if found.is_none() {
-                                    this.jdk_auto = true;
-                                    this.jdk_selected = None;
+                                    this.jdk.auto = true;
+                                    this.jdk.selected = None;
                                     this.settings.jdk.auto = true;
                                     this.settings.jdk.path = None;
                                     this.settings.save();
@@ -380,13 +380,13 @@ impl Shell {
                             this.push_sys_log(
                                 t!(
                                     "settings.jdk.scanDone",
-                                    count = this.jdk_list.len().to_string()
+                                    count = this.jdk.list.len().to_string()
                                 )
                                 .to_string(),
                             );
                         }
                     }
-                    Some((_, Err(error))) => this.jdk_error = Some(error),
+                    Some((_, Err(error))) => this.jdk.error = Some(error),
                 }
                 cx.notify();
             })
@@ -396,8 +396,8 @@ impl Shell {
     }
 
     pub(crate) fn select_jdk_auto(&mut self) {
-        self.jdk_auto = true;
-        self.jdk_selected = None;
+        self.jdk.auto = true;
+        self.jdk.selected = None;
         self.settings.jdk.auto = true;
         self.settings.jdk.path = None;
         self.settings.save();
@@ -407,8 +407,8 @@ impl Shell {
     }
 
     pub(crate) fn select_jdk(&mut self, info: jdk::JdkInfo) {
-        self.jdk_auto = false;
-        self.jdk_selected = Some(info.path.clone());
+        self.jdk.auto = false;
+        self.jdk.selected = Some(info.path.clone());
         self.settings.jdk.auto = false;
         self.settings.jdk.path = Some(info.path.clone());
         self.settings.save();
@@ -418,10 +418,10 @@ impl Shell {
     }
 
     pub(crate) fn sync_jdk_cache(&mut self) {
-        self.settings.jdk.scanned = self.jdk_list.clone();
+        self.settings.jdk.scanned = self.jdk.list.clone();
         self.settings.save();
         let _ = elytra_domain::jdk::config::save_cache(&elytra_domain::jdk::model::JdkScanCache {
-            jdks: self.jdk_list.clone(),
+            jdks: self.jdk.list.clone(),
         });
     }
 

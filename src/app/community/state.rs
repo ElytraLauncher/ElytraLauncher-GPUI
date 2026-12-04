@@ -1,6 +1,8 @@
 //! 社区分类搜索状态：每个资源分类独立保存筛选、页码与结果。
 
-use std::collections::{HashMap, HashSet};
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 use crate::ui::ds::input::InputState;
 use elytra_domain::game::community::{
@@ -12,6 +14,17 @@ use rust_i18n::t;
 
 use crate::app::Shell;
 use crate::ui::pages::download::DownloadTab;
+
+/// 社区页的 UI 状态：各分类搜索、详情、下载确认与图标缓存。
+pub(crate) struct CommunityState {
+    pub searches: Vec<CommunityCategoryState>,
+    pub detail: Option<CommunityDetailState>,
+    pub download: Option<CommunityDownloadState>,
+    pub download_closing: bool,
+    pub icons: HashMap<String, Arc<RenderImage>>,
+    pub icon_lru: RefCell<VecDeque<String>>,
+    pub icon_pending: HashSet<String>,
+}
 
 #[derive(Clone)]
 pub(crate) struct CommunityItem {
