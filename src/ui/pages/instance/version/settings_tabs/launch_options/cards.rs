@@ -171,7 +171,12 @@ impl Shell {
                     ))
                     .child(field(
                         t!("settings.jdk.memoryManagement").to_string(),
-                        div().w(px(200.)).child(gc_select).into_any_element(),
+                        div()
+                            .w(relative(0.2))
+                            .min_w(px(160.))
+                            .max_w(px(260.))
+                            .child(gc_select)
+                            .into_any_element(),
                     ))
                     .child(
                         div()

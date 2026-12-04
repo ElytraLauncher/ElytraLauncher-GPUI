@@ -80,7 +80,13 @@ impl Shell {
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.kind").to_string()),
                     )
-                    .child(div().w(px(160.)).child(kind_select)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(140.))
+                            .max_w(px(260.))
+                            .child(kind_select),
+                    ),
             )
             .child(
                 div()
@@ -94,7 +100,13 @@ impl Shell {
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.version").to_string()),
                     )
-                    .child(div().w(px(200.)).child(version_select)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(160.))
+                            .max_w(px(300.))
+                            .child(version_select),
+                    ),
             );
         if let Some(error) = self.install.loader_error.clone() {
             body = body.child(

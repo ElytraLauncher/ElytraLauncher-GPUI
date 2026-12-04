@@ -195,7 +195,9 @@ impl Shell {
                     self.settings_field_row(
                         t!("settings.launch.priority").to_string(),
                         div()
-                            .w(px(size::SETTING_SELECT_W))
+                            .w(relative(0.2))
+                            .min_w(px(size::SETTING_SELECT_W))
+                            .max_w(px(220.))
                             .child(priority_select)
                             .into_any_element(),
                     ),
@@ -207,7 +209,13 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
-                            .child(div().w(px(size::SETTING_SELECT_W)).child(win_select))
+                            .child(
+                                div()
+                                    .w(relative(0.2))
+                                    .min_w(px(size::SETTING_SELECT_W))
+                                    .max_w(px(220.))
+                                    .child(win_select),
+                            )
                             .child(win_extra)
                             .into_any_element(),
                     ),

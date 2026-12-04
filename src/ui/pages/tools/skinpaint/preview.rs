@@ -264,7 +264,9 @@ impl Shell {
         } else {
             div()
                 .flex_none()
-                .w(px(210.))
+                .w(relative(0.24))
+                .min_w(px(180.))
+                .max_w(px(320.))
                 .h_full()
                 .child(self.paint_fill_card(preview_panel))
         };
