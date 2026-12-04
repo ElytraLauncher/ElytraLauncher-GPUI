@@ -1,4 +1,18 @@
-use super::*;
+use crate::app::Shell;
+use crate::app::update::UpdateState;
+use crate::ui::components::activation::ActivateExt;
+use crate::ui::components::controls;
+use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
+use crate::ui::ds::spinner::Spinner;
+use crate::ui::ds::surface::Surface;
+use crate::ui::ds::text::{Text, TextSize, TextTone};
+use crate::ui::ds::tone::Tone;
+use crate::ui::ds::tooltip::TooltipExt;
+use crate::ui::theme::*;
+use gpui_kit::*;
+use rust_i18n::t;
 
 pub(crate) struct AboutUpdate {
     pub version_label: AnyElement,

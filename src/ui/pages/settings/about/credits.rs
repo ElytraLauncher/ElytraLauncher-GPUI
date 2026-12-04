@@ -1,168 +1,17 @@
-//! 设置页：左侧导航 + 各设置面板（对齐原版 Settings.vue 结构）。
-
-use crate::ui::ds::icon::Icon;
-use crate::ui::ds::icon::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::update::UpdateState;
-use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::card;
-use crate::ui::components::controls;
 use crate::ui::components::link::text_link;
-use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button, button_sized};
-use crate::ui::ds::spinner::Spinner;
+use crate::ui::ds::icon::Icon;
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::surface::{Surface, interactive_card};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
-use crate::ui::ds::tone::Tone;
-use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
-mod update;
-
 impl Shell {
-    pub(crate) fn settings_about_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let version = env!("CARGO_PKG_VERSION");
-        let repo = "https://github.com/ElytraLauncher/ElytraLauncher-GPUI";
-        let issues = "https://github.com/ElytraLauncher/ElytraLauncher-GPUI/issues";
-        let releases = "https://github.com/ElytraLauncher/ElytraLauncher-GPUI/releases";
-        // 许可与安全文档仍在旧仓库，避免链接落空。
-        let license = "https://github.com/nefelibetas/ElytraLauncher/blob/main/LICENSE";
-        let third_party =
-            "https://github.com/nefelibetas/ElytraLauncher/blob/main/THIRD-PARTY-NOTICES.md";
-        let security = "https://github.com/nefelibetas/ElytraLauncher/blob/main/SECURITY.md";
-
-        let copy_info = format!("Elytra Launcher {version}");
-        let update = self.about_update(cx);
-
-        let hero = Surface::card()
-            .flex()
-            .items_start()
-            .gap(px(spacing::N16))
-            .px(px(spacing::N24))
-            .py(px(spacing::N20))
-            .rounded(px(radius::LG))
-            .child(
-                img("assets/icon.png")
-                    .size(px(size::HERO_ICON))
-                    .rounded(px(radius::XL)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(spacing::N10))
-                            .w_full()
-                            .child(
-                                Text::new("Elytra Launcher")
-                                    .tone(TextTone::Primary)
-                                    .size(TextSize::Xxxl),
-                            )
-                            .child(update.version_label),
-                    )
-                    .child(
-                        Text::new(t!("settings.about.tagline"))
-                            .tone(TextTone::Secondary)
-                            .size(TextSize::Base)
-                            .mt(px(spacing::N4))
-                            .mb(px(spacing::N10)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .w_full()
-                            .gap(px(spacing::N6))
-                            .child(
-                                action_button(
-                                    "ab-quick-repo",
-                                    None,
-                                    t!("settings.about.repo").to_string(),
-                                    ButtonTone::Secondary,
-                                    ButtonSize::Sm,
-                                    false,
-                                    cx,
-                                )
-                                .activate(
-                                    cx,
-                                    move |_this, _, cx| {
-                                        cx.open_url(repo);
-                                        cx.notify();
-                                    },
-                                ),
-                            )
-                            .child(
-                                action_button(
-                                    "ab-quick-issues",
-                                    None,
-                                    t!("settings.about.issues").to_string(),
-                                    ButtonTone::Secondary,
-                                    ButtonSize::Sm,
-                                    false,
-                                    cx,
-                                )
-                                .activate(
-                                    cx,
-                                    move |_this, _, cx| {
-                                        cx.open_url(issues);
-                                        cx.notify();
-                                    },
-                                ),
-                            )
-                            .child(
-                                action_button(
-                                    "ab-quick-releases",
-                                    None,
-                                    t!("settings.about.releases").to_string(),
-                                    ButtonTone::Secondary,
-                                    ButtonSize::Sm,
-                                    false,
-                                    cx,
-                                )
-                                .activate(
-                                    cx,
-                                    move |_this, _, cx| {
-                                        cx.open_url(releases);
-                                        cx.notify();
-                                    },
-                                ),
-                            )
-                            .child(
-                                action_button(
-                                    "ab-quick-copy",
-                                    Some(IconName::Copy),
-                                    t!("settings.about.copyVersion").to_string(),
-                                    ButtonTone::Secondary,
-                                    ButtonSize::Sm,
-                                    false,
-                                    cx,
-                                )
-                                .activate(
-                                    cx,
-                                    move |this, _, cx| {
-                                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
-                                            copy_info.clone(),
-                                        ));
-                                        this.show_toast(
-                                            t!("settings.about.copied").to_string(),
-                                            cx,
-                                        );
-                                        cx.notify();
-                                    },
-                                ),
-                            )
-                            .child(update.check_update),
-                    ),
-            )
-            .child(update.update_side);
-
+    pub(crate) fn about_credits(&self, cx: &mut Context<Self>) -> AnyElement {
         let section_title = |title: String, desc: Option<String>| {
             card::section_heading(self, title, desc, card::SectionLevel::Section, None)
         };
@@ -470,84 +319,16 @@ impl Shell {
             false,
             cx,
         );
-
-        let license_card = Surface::card()
-            .flex()
-            .flex_col()
-            .gap(px(spacing::N8))
-            .px(px(spacing::N18))
-            .py(px(spacing::N16))
-            .rounded(px(radius::LG))
-            .child(section_title(
-                t!("settings.about.license.title").to_string(),
-                None,
-            ))
-            .child(
-                Text::new(t!("settings.about.license.copyright"))
-                    .tone(TextTone::Secondary)
-                    .size(TextSize::Base)
-                    .flex()
-                    .flex_wrap()
-                    .items_baseline()
-                    .gap(px(spacing::N10))
-                    .child(
-                        Text::new(t!("settings.about.license.gpl"))
-                            .tone(TextTone::Primary)
-                            .weight(FontWeight::SEMIBOLD),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(spacing::N10))
-                    .child(link_btn(
-                        t!("settings.about.license.licenseLink").to_string(),
-                        license,
-                        cx,
-                    ))
-                    .child(link_btn(
-                        t!("settings.about.license.thirdParty").to_string(),
-                        third_party,
-                        cx,
-                    ))
-                    .child(link_btn(
-                        t!("settings.about.license.security").to_string(),
-                        security,
-                        cx,
-                    )),
-            )
-            .child(
-                Text::new(t!("settings.about.license.icons"))
-                    .tone(TextTone::Tertiary)
-                    .size(TextSize::Xs)
-                    .line_height(font::LH_NORMAL),
-            )
-            .child(
-                Text::new(t!("settings.about.license.disclaimer"))
-                    .tone(TextTone::Tertiary)
-                    .size(TextSize::Xs)
-                    .line_height(font::LH_NORMAL),
-            );
-
         div()
             .flex()
             .flex_col()
-            .gap(px(spacing::N18))
-            .pb(px(spacing::N8))
-            .child(hero)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(spacing::N8))
-                    .child(section_title(
-                        t!("settings.about.specialThanks").to_string(),
-                        Some(t!("settings.about.specialThanksNote").to_string()),
-                    ))
-                    .child(pcl2)
-                    .child(hmcl),
-            )
+            .gap(px(spacing::N8))
+            .child(section_title(
+                t!("settings.about.specialThanks").to_string(),
+                Some(t!("settings.about.specialThanksNote").to_string()),
+            ))
+            .child(pcl2)
+            .child(hmcl)
             .child(
                 div()
                     .flex()
@@ -592,7 +373,6 @@ impl Shell {
                     ))
                     .child(grid(runtime_cards)),
             )
-            .child(license_card)
             .into_any_element()
     }
 }
