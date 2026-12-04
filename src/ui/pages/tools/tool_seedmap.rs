@@ -26,6 +26,7 @@ const COORDS_MIN_W: f32 = 88.0;
 const STATUS_MIN_W: f32 = 240.0;
 const STATUS_MAX_W: f32 = 340.0;
 const STATUS_MAX_H: f32 = 300.0;
+const LEGEND_DOT_SIZE: f32 = 7.0;
 
 impl Shell {
     pub(crate) fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -266,7 +267,7 @@ impl Shell {
                                     .absolute()
                                     .left(px(sx - 4.0))
                                     .top(px(sy - 4.0))
-                                    .size(px(8.))
+                                    .size(px(size::STATUS_DOT))
                                     .rounded_full()
                                     .bg(rgba(structure_color(&kind)))
                                     .border_1()
@@ -367,7 +368,7 @@ impl Shell {
                     .gap(px(spacing::N4))
                     .child(
                         div()
-                            .size(px(7.))
+                            .size(px(LEGEND_DOT_SIZE))
                             .rounded_full()
                             .bg(rgba(structure_color(kind))),
                     )

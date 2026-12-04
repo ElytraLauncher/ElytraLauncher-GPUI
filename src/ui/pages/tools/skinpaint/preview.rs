@@ -1,6 +1,8 @@
 use super::*;
 
 const PREVIEW_MAX_W: f32 = 320.0;
+const SKIN_BASE_W: f32 = 160.0;
+const SKIN_BASE_H: f32 = 288.0;
 
 impl Shell {
     pub(crate) fn paint_preview(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -15,15 +17,15 @@ impl Shell {
         )
         .size_full();
         let preview_size = preview_bounds.get().size;
-        let preview_base = (f32::from(preview_size.width) / 160.0)
-            .min(f32::from(preview_size.height) / 288.0)
+        let preview_base = (f32::from(preview_size.width) / SKIN_BASE_W)
+            .min(f32::from(preview_size.height) / SKIN_BASE_H)
             * self.skin.paint_zoom.max(0.1);
         let preview_image = self.skin.paint_preview.clone().map(|image| {
             let image = img(ImageSource::Render(image)).object_fit(ObjectFit::Contain);
             let image = if f32::from(preview_size.width) > 0.0 {
                 image
-                    .w(px(160.0 * preview_base))
-                    .h(px(288.0 * preview_base))
+                    .w(px(SKIN_BASE_W * preview_base))
+                    .h(px(SKIN_BASE_H * preview_base))
             } else {
                 image.w_full().h_full()
             };

@@ -53,12 +53,12 @@ impl Shell {
         let mut body = div()
             .flex()
             .flex_col()
-            .gap(px(10.))
+            .gap(px(spacing::N10))
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
                             .w(px(LABEL_W))
@@ -76,7 +76,7 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
                             .w(px(LABEL_W))
@@ -96,7 +96,7 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
                             .w(px(LABEL_W))

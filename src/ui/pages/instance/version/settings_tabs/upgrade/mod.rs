@@ -422,7 +422,7 @@ impl Shell {
             )
             .child(
                 img(icon_source)
-                    .size(px(52.))
+                    .size(px(size::CARD_ICON))
                     .flex_none()
                     .rounded(px(radius::MD))
                     .object_fit(ObjectFit::Contain),

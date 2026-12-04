@@ -107,7 +107,7 @@ impl Shell {
                             .min_w(px(0.))
                             .children(favicon.map(|icon| {
                                 img(ImageSource::Render(icon))
-                                    .size(px(48.))
+                                    .size(px(size::ICON_2XL))
                                     .flex_none()
                                     .rounded(px(radius::SM))
                                     .into_any_element()

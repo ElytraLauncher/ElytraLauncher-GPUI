@@ -1,5 +1,7 @@
 use super::*;
 
+const EMPTY_ICON_SIZE: f32 = 44.0;
+
 pub(crate) fn map_zoom_controls(
     shell: &Shell,
     view: &MapView,
@@ -86,7 +88,7 @@ pub(crate) fn map_empty(_shell: &Shell, icon: IconName, title: String, hint: Str
         .justify_center()
         .gap(px(spacing::N8))
         .p(px(spacing::N24))
-        .child(Icon::new(icon).size(px(44.)))
+        .child(Icon::new(icon).size(px(EMPTY_ICON_SIZE)))
         .child(
             Text::new(title)
                 .tone(TextTone::Secondary)

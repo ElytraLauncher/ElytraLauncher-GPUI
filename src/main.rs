@@ -166,10 +166,41 @@ mod tests {
     }
 
     #[test]
-    fn no_raw_layout_dimensions_outside_pixel_assets() {
-        const ALLOWED: &[&str] = &[
-            "src/ui/pages/skins/wardrobe/cards.rs",
-            "src/ui/pages/tools/skinpaint/preview.rs",
+    fn no_raw_layout_dimensions() {
+        const PROPS: &[&str] = &[
+            ".w(px(",
+            ".h(px(",
+            ".size(px(",
+            ".min_w(px(",
+            ".max_w(px(",
+            ".min_h(px(",
+            ".max_h(px(",
+            ".gap(px(",
+            ".gap_x(px(",
+            ".gap_y(px(",
+            ".p(px(",
+            ".px(px(",
+            ".py(px(",
+            ".pt(px(",
+            ".pb(px(",
+            ".pl(px(",
+            ".pr(px(",
+            ".m(px(",
+            ".mx(px(",
+            ".my(px(",
+            ".mt(px(",
+            ".mb(px(",
+            ".ml(px(",
+            ".mr(px(",
+            ".top(px(",
+            ".right(px(",
+            ".bottom(px(",
+            ".left(px(",
+            ".rounded(px(",
+            ".rounded_tl(px(",
+            ".rounded_tr(px(",
+            ".rounded_bl(px(",
+            ".rounded_br(px(",
         ];
 
         fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
@@ -190,29 +221,21 @@ mod tests {
                     .unwrap_or(&path)
                     .to_string_lossy()
                     .replace('\\', "/");
-                if ALLOWED.contains(&relative.as_str()) {
-                    continue;
-                }
                 let Ok(text) = std::fs::read_to_string(&path) else {
                     continue;
                 };
                 for (index, line) in text.lines().enumerate() {
                     let code = line.split("//").next().unwrap_or("");
-                    let fixed = [
-                        ".w(px(",
-                        ".h(px(",
-                        ".min_w(px(",
-                        ".max_w(px(",
-                        ".min_h(px(",
-                        ".max_h(px(",
-                    ]
-                    .iter()
-                    .any(|needle| {
+                    let fixed = PROPS.iter().any(|needle| {
                         code.match_indices(needle).any(|(offset, _)| {
-                            code[offset + needle.len()..]
-                                .chars()
-                                .next()
-                                .is_some_and(|ch| ch.is_ascii_digit() && ch != '0')
+                            let rest = &code[offset + needle.len()..];
+                            let Some(end) = rest.find(')') else {
+                                return false;
+                            };
+                            rest[..end]
+                                .trim()
+                                .parse::<f32>()
+                                .is_ok_and(|value| value != 0.0)
                         })
                     });
                     if fixed {
@@ -228,7 +251,7 @@ mod tests {
         scan(&root.join("src/app"), root, &mut hits);
         assert!(
             hits.is_empty(),
-            "布局宽高（含 min/max）请改用 theme::size 或局部常量；纯像素资产文件加入 allowlist：\n{}",
+            "布局尺寸/间距/偏移请改用 theme token 或局部常量：\n{}",
             hits.join("\n")
         );
     }

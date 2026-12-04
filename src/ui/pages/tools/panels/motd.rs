@@ -2,6 +2,7 @@ use super::*;
 
 const LABEL_W: f32 = 48.0;
 const TEXTAREA_MIN_H: f32 = 72.0;
+const PREVIEW_SIZE: f32 = 30.0;
 
 impl Shell {
     pub(crate) fn motd_preview(&self) -> AnyElement {
@@ -272,7 +273,7 @@ impl Shell {
                 div()
                     .relative()
                     .id(id)
-                    .size(px(30.))
+                    .size(px(PREVIEW_SIZE))
                     .cursor_pointer()
                     .child(
                         Surface::outline()

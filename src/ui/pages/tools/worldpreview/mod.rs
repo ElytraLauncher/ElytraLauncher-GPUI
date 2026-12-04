@@ -155,7 +155,7 @@ impl Shell {
                                             .tone(TextTone::Warning),
                                     ),
                             )
-                            .child(Icon::new(IconName::MapPin).size(px(18.)))
+                            .child(Icon::new(IconName::MapPin).size(px(size::ICON_XL)))
                             .into_any_element()
                     },
                 )

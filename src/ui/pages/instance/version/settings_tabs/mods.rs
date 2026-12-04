@@ -1,5 +1,7 @@
 use super::*;
 
+const TAB_INDICATOR_RADIUS: f32 = 1.0;
+
 impl Shell {
     pub(crate) fn settings_mods_page(
         &self,
@@ -49,7 +51,7 @@ impl Shell {
             .py(px(spacing::N10))
             .child(
                 Icon::new(IconName::Search)
-                    .size(px(14.))
+                    .size(px(size::ICON_SM))
                     .text_color(rgba(Tone::Neutral.color(cx))),
             )
             .child(
@@ -92,7 +94,7 @@ impl Shell {
                         .right(px(spacing::N12))
                         .bottom_0()
                         .h(px(size::FOCUS_LINE_H))
-                        .rounded(px(1.))
+                        .rounded(px(TAB_INDICATOR_RADIUS))
                         .bg(rgba(Tone::Brand.color(cx)))
                 }))
         };

@@ -66,7 +66,7 @@ impl Shell {
                     },
                     |head| {
                         img(ImageSource::Render(head))
-                            .size(px(20.0))
+                            .size(px(size::ICON_BOX))
                             .flex_none()
                             .rounded(px(radius::SM))
                             .into_any_element()
@@ -195,7 +195,7 @@ impl Shell {
                             },
                             |head| {
                                 img(ImageSource::Render(head))
-                                    .size(px(20.0))
+                                    .size(px(size::ICON_BOX))
                                     .flex_none()
                                     .rounded(px(radius::XS))
                                     .into_any_element()

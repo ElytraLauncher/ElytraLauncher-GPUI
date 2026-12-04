@@ -5,6 +5,8 @@ use crate::ui::components::color_picker::{
     color_picker_sv_surface, color_picker_track_handle, color_picker_track_surface,
 };
 
+const PALETTE_BOTTOM: f32 = 74.0;
+
 impl Shell {
     pub(crate) fn paint_palette_popup(&self, cx: &mut Context<Self>) -> AnyElement {
         // ── 底栏卡 ──
@@ -153,7 +155,7 @@ impl Shell {
             .id("paint-picker-popup")
             .occlude()
             .absolute()
-            .bottom(px(74.))
+            .bottom(px(PALETTE_BOTTOM))
             .left(px(spacing::N10))
             .w(px(COLOR_PICKER_POPUP_W))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_skin_palette(cx)))

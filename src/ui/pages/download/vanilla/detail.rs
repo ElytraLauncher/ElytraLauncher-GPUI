@@ -1,6 +1,8 @@
 use super::*;
 
 const DIR_INPUT_MAX_W: f32 = 300.0;
+const HEADER_ICON_SIZE: f32 = 28.0;
+const LOADER_ICON_SIZE: f32 = 32.0;
 
 impl Shell {
     pub(crate) fn vanilla_detail(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -43,7 +45,7 @@ impl Shell {
             )
             .child(
                 img(header_icon)
-                    .size(px(28.))
+                    .size(px(HEADER_ICON_SIZE))
                     .rounded(px(radius::XS))
                     .object_fit(ObjectFit::Contain),
             )
@@ -134,7 +136,7 @@ impl Shell {
                 })
                 .into_any_element();
             let leading = img(LOADER_ICONS[index])
-                .size(px(32.))
+                .size(px(LOADER_ICON_SIZE))
                 .rounded(px(radius::XS))
                 .object_fit(ObjectFit::Contain)
                 .into_any_element();
@@ -199,7 +201,7 @@ impl Shell {
                             }))
                             .child(
                                 img(LOADER_ICONS[index])
-                                    .size(px(24.))
+                                    .size(px(size::ICON_BOX_LG))
                                     .rounded(px(radius::XS))
                                     .object_fit(ObjectFit::Contain),
                             )

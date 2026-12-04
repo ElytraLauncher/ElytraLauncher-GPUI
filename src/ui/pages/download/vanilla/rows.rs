@@ -3,6 +3,7 @@ use super::*;
 const START_BUTTON_H: f32 = 40.0;
 const START_BUTTON_PX: f32 = 40.0;
 const ROW_MIN_H: f32 = 52.0;
+const ROW_ICON_SIZE: f32 = 36.0;
 
 impl Shell {
     pub(crate) fn vanilla_card_title(&self, title: String) -> AnyElement {
@@ -44,7 +45,7 @@ impl Shell {
         }))
         .child(
             img(icon)
-                .size(px(36.))
+                .size(px(ROW_ICON_SIZE))
                 .rounded(px(radius::XS))
                 .object_fit(ObjectFit::Contain),
         )

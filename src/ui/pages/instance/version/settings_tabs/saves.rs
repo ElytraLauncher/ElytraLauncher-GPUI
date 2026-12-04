@@ -1,5 +1,7 @@
 use super::*;
 
+const WORLD_ICON_SIZE: f32 = 36.0;
+
 impl Shell {
     pub(crate) fn settings_saves_page(
         &self,
@@ -37,12 +39,12 @@ impl Shell {
                 let selected = self.instance.selected_versions.contains(&name);
                 let leading: AnyElement = match &world.icon {
                     Some(icon) => img(icon.clone())
-                        .size(px(36.))
+                        .size(px(WORLD_ICON_SIZE))
                         .rounded(px(radius::MD))
                         .object_fit(ObjectFit::Cover)
                         .into_any_element(),
                     None => Surface::brand()
-                        .size(px(36.))
+                        .size(px(WORLD_ICON_SIZE))
                         .flex_none()
                         .flex()
                         .items_center()

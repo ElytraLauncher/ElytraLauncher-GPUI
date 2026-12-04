@@ -1,5 +1,7 @@
 use super::*;
 
+const PIXEL_PAD_Y: f32 = 1.0;
+
 impl Shell {
     fn skin_apply_at(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
         let bounds = self.skin.bounds.get();
@@ -67,8 +69,8 @@ impl Shell {
                                 .absolute()
                                 .top_0()
                                 .left_0()
-                                .px(px(3.))
-                                .py(px(1.))
+                                .px(px(spacing::N3))
+                                .py(px(PIXEL_PAD_Y))
                                 .rounded(px(radius::XXS))
                                 .bg(rgba(color))
                                 .text_size(px(font::XS))

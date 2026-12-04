@@ -21,6 +21,11 @@ const EXHAUST_H: f32 = 3.0;
 const EXHAUST_RADIUS: f32 = 2.0;
 const ROCKET_MIN_H: f32 = 92.0;
 const ALERT_DETAIL_MAX_H: f32 = 240.0;
+const HERO_ICON_SIZE: f32 = 34.0;
+const STEP_CHECK_SIZE: f32 = 13.0;
+const STEP_DOT_SIZE: f32 = 6.0;
+const ALERT_SECTION_GAP: f32 = 22.0;
+const ROCKET_LANDED_OFFSET: f32 = -6.0;
 
 impl Shell {
     pub(crate) fn launch_page(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -153,7 +158,7 @@ impl Shell {
             .flex()
             .flex_col()
             .justify_center()
-            .gap(px(22.0))
+            .gap(px(ALERT_SECTION_GAP))
             .child(
                 div()
                     .flex()
@@ -229,14 +234,14 @@ impl Shell {
         let rocket = div()
             .child(
                 Icon::new(IconName::Rocket)
-                    .size(px(34.0))
+                    .size(px(HERO_ICON_SIZE))
                     .text_color(rgba(brand))
                     .rotate(radians(-std::f32::consts::FRAC_PI_4)),
             )
             .into_any_element();
         let rocket = if done {
             div()
-                .mt(px(-6.0))
+                .mt(px(ROCKET_LANDED_OFFSET))
                 .opacity(0.55)
                 .child(rocket)
                 .into_any_element()
@@ -306,7 +311,7 @@ impl Shell {
 
     fn launch_step_dot(&self, index: usize, status: StepStatus, cx: &App) -> AnyElement {
         let container = div()
-            .size(px(16.0))
+            .size(px(size::ICON_MD))
             .flex_none()
             .flex()
             .items_center()
@@ -314,12 +319,12 @@ impl Shell {
         match status {
             StepStatus::Done => container
                 .text_color(rgba(Tone::Success.color(cx)))
-                .child(Icon::new(IconName::Check).size(px(13.0)))
+                .child(Icon::new(IconName::Check).size(px(STEP_CHECK_SIZE)))
                 .into_any_element(),
             StepStatus::Running => container
                 .child(
                     div()
-                        .size(px(6.0))
+                        .size(px(STEP_DOT_SIZE))
                         .rounded_full()
                         .bg(rgba(Tone::Brand.color(cx)))
                         .with_animation(
@@ -337,7 +342,7 @@ impl Shell {
             StepStatus::Pending => container
                 .child(
                     div()
-                        .size(px(6.0))
+                        .size(px(STEP_DOT_SIZE))
                         .rounded_full()
                         .bg(rgba(Tone::Neutral.color(cx))),
                 )

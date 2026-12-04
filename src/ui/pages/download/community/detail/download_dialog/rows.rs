@@ -3,6 +3,7 @@ use super::*;
 const INDENT_W: f32 = 13.0;
 const ROW_MIN_H: f32 = 34.0;
 const VERSION_CONTROL_MAX_W: f32 = 240.0;
+const DEPENDENCY_INDENT: f32 = 34.0;
 
 pub(crate) fn meta_row(_shell: &Shell, label: String, value: String) -> AnyElement {
     div()
@@ -156,7 +157,7 @@ pub(crate) fn dependency_row(
         .px(px(spacing::N10))
         .py(px(spacing::N8));
     if optional && !is_root {
-        row = row.pl(px(34.));
+        row = row.pl(px(DEPENDENCY_INDENT));
     }
     if item.installed {
         row = row.bg(rgba(Tone::Neutral.color(cx) & 0xFFFFFF14));
