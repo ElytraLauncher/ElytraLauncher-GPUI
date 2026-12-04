@@ -82,23 +82,21 @@ impl Shell {
             .iter()
             .enumerate()
         {
-            if main_loader.is_some_and(|main| index < 4 && index != main) {
+            if !self.install.loader_visible(index, main_loader) {
                 continue;
             }
             let name = name.to_string();
             let list = self.install.vd_loaders[index].as_ref();
             let loading = self.install.vd_loader_loading[index];
+            let failed = self.install.vd_loader_failed[index];
             let selected = self.install.vd_loader_selected[index]
                 .and_then(|version_index| list.and_then(|list| list.get(version_index)).cloned());
             let has_versions = list.is_some_and(|list| !list.is_empty());
-            let empty = list.is_some_and(|list| list.is_empty());
-            // 已加载且无版本、也未选中的加载器直接隐藏；加载中保留占位，选中项即使列表为空也保留以便移除。
-            if empty && selected.is_none() {
-                continue;
-            }
             let expanded = self.install.vd_loader_expanded[index];
             let closing = self.install.vd_loader_closing == Some(index);
-            let subtitle = if let Some(version) = &selected {
+            let subtitle = if failed {
+                t!("download.vanilla.loaderFailed").to_string()
+            } else if let Some(version) = &selected {
                 format!("{name} {version}")
             } else if loading {
                 t!("download.vanilla.loaderLoading").to_string()
@@ -160,6 +158,24 @@ impl Shell {
                     )
                     .into_any_element()
             });
+            let refresh = failed.then(|| {
+                div()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        IconButton::new(
+                            SharedString::from(format!("vd-loader-refresh-{index}")),
+                            IconName::RefreshCw,
+                        )
+                        .size(24.)
+                        .tooltip(t!("common.action.refresh"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.fetch_vd_loader(index, cx);
+                        })),
+                    )
+                    .into_any_element()
+            });
+            let actions = if failed { refresh } else { clear };
             let body: AnyElement = if (expanded || closing) && has_versions {
                 let rows = list
                     .into_iter()
@@ -227,7 +243,7 @@ impl Shell {
                     subtitle: Some(subtitle_row),
                     count: None,
                     leading: Some(leading),
-                    actions: clear,
+                    actions,
                     expanded,
                     closing,
                     show_chevron: has_versions,
@@ -238,11 +254,7 @@ impl Shell {
                     outer_scroll: Some(self.download.scroll.clone()),
                 },
                 move |this, _, cx| {
-                    if this.install.vd_loaders[index].is_none()
-                        && !this.install.vd_loader_loading[index]
-                    {
-                        this.fetch_vd_loader(index, cx);
-                    } else if this.install.vd_loaders[index]
+                    if this.install.vd_loaders[index]
                         .as_ref()
                         .is_some_and(|list| !list.is_empty())
                     {
@@ -255,12 +267,26 @@ impl Shell {
                 cx,
             ));
         }
-
-        let error = self.install.vd_error.clone();
         let no_loaders = cards.is_empty();
-        let mut content = div()
+        let body: AnyElement = if no_loaders {
+            empty_state(
+                self,
+                EmptyState::page(t!("download.vanilla.noLoaderAvailable").to_string())
+                    .icon(IconName::Puzzle)
+                    .grow(),
+            )
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::N8))
+                .children(cards)
+                .into_any_element()
+        };
+        div()
             .w_full()
             .min_w(px(0.))
+            .min_h_full()
             .flex()
             .flex_col()
             .gap(px(spacing::N12))

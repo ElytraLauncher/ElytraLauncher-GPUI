@@ -3,6 +3,7 @@ use super::*;
 mod cleanup;
 pub(crate) mod community;
 mod loader;
+mod loader_policy;
 pub(crate) mod modpack;
 pub(crate) mod state;
 pub(crate) mod task_bridge;
@@ -42,12 +43,17 @@ pub(crate) struct InstallState {
     pub(crate) vd_loader_expanded: [bool; 5],
     pub(crate) vd_loader_closing: Option<usize>,
     pub(crate) vd_loader_loading: [bool; 5],
-    pub(crate) vd_loader_busy: bool,
+    pub(crate) vd_loader_failed: [bool; 5],
     pub(crate) vd_install_busy: bool,
-    pub(crate) vd_error: Option<String>,
 }
 
 impl InstallState {
+    pub(crate) fn loader_visible(&self, index: usize, main_loader: Option<usize>) -> bool {
+        self.vd_selected
+            .as_deref()
+            .is_some_and(|mc| loader_policy::loader_visible(index, mc, main_loader))
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
         let loader_mc_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("settings.loader.mcPlaceholder").to_string())
@@ -77,9 +83,8 @@ impl InstallState {
             vd_loader_expanded: std::array::from_fn(|_| false),
             vd_loader_closing: None,
             vd_loader_loading: std::array::from_fn(|_| false),
-            vd_loader_busy: false,
+            vd_loader_failed: std::array::from_fn(|_| false),
             vd_install_busy: false,
-            vd_error: None,
         }
     }
 }
@@ -176,10 +181,10 @@ impl Shell {
         self.install.vd_loader_expanded = std::array::from_fn(|_| false);
         self.install.vd_loader_closing = None;
         self.install.vd_loader_loading = std::array::from_fn(|_| false);
+        self.install.vd_loader_failed = std::array::from_fn(|_| false);
         self.install
             .vd_dir_input
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.install.vd_error = None;
         cx.notify();
     }
 
@@ -203,7 +208,6 @@ impl Shell {
             .map(|version| version.url.clone())
         else {
             let message = t!("errors.versionInstall.notFound", version = mc).to_string();
-            self.install.vd_error = Some(message.clone());
             self.show_toast(message, cx);
             cx.notify();
             return false;
@@ -270,7 +274,6 @@ impl Shell {
     ) -> bool {
         download::sync(&self.game_dir);
         self.install.vd_install_busy = true;
-        self.install.vd_error = None;
         let target = task
             .version_dir_name
             .clone()
@@ -292,7 +295,6 @@ impl Shell {
             Err(error) => {
                 self.install.vd_install_busy = false;
                 let message = format_error_text(&error.to_string());
-                self.install.vd_error = Some(message.clone());
                 self.show_toast(message, cx);
                 false
             }
@@ -351,7 +353,7 @@ impl Shell {
         self.install.vd_loader_expanded = std::array::from_fn(|_| false);
         self.install.vd_loader_closing = None;
         self.install.vd_loader_loading = std::array::from_fn(|_| false);
-        self.install.vd_error = None;
+        self.install.vd_loader_failed = std::array::from_fn(|_| false);
         self.update_vd_dir_name(window, cx);
         for index in 0..5 {
             self.fetch_vd_loader(index, cx);
@@ -364,12 +366,14 @@ impl Shell {
         let Some(mc) = self.install.vd_selected.clone() else {
             return;
         };
+        if !loader_policy::loader_supported(index, &mc) {
+            return;
+        }
         if self.install.vd_loader_loading[index] {
             return;
         }
         self.install.vd_loader_loading[index] = true;
-        self.install.vd_loader_busy = true;
-        self.install.vd_error = None;
+        self.install.vd_loader_failed[index] = false;
         cx.notify();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
@@ -411,15 +415,16 @@ impl Shell {
                 .unwrap_or_else(|_| Err(t!("errors.loader.meta").to_string()));
             this.update(cx, |this, cx| {
                 this.install.vd_loader_loading[index] = false;
-                this.install.vd_loader_busy = this.install.vd_loader_loading.iter().any(|v| *v);
                 match result {
                     Ok(list) => {
                         this.install.vd_loaders[index] = Some(list);
+                        this.install.vd_loader_failed[index] = false;
                     }
-                    Err(error) => {
-                        // 与 Tauri 一致：失败落空列表，避免点击卡片意外触发隐式重试。
-                        this.install.vd_loaders[index] = Some(Vec::new());
-                        this.install.vd_error = Some(error);
+                    Err(_) => {
+                        // 保留卡片和继续操作入口，失败只提示 toast；重试必须点刷新按钮。
+                        this.install.vd_loaders[index] = None;
+                        this.install.vd_loader_failed[index] = true;
+                        this.show_toast(t!("errors.loader.meta").to_string(), cx);
                     }
                 }
                 cx.notify();
