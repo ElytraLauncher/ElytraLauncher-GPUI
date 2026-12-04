@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::components::color::rgb_to_hsv;
 use crate::ui::skin::image::{build_skin_image, render_skin3d};
 use crate::ui::skin::{skin3d, skins};
 use crate::ui::texture::to_rgba_parts;
@@ -81,52 +82,6 @@ pub(crate) struct SkinState {
     pub(crate) animation_generation: u64,
     /// 衣柜（皮肤/披风）页面状态。
     pub(crate) studio: studio::StudioState,
-}
-
-/// RGB(0..255) → HSV(0..1)。
-fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
-    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let delta = max - min;
-    let hue = if delta <= f32::EPSILON {
-        0.0
-    } else if max == r {
-        (((g - b) / delta).rem_euclid(6.0)) / 6.0
-    } else if max == g {
-        ((b - r) / delta + 2.0) / 6.0
-    } else {
-        ((r - g) / delta + 4.0) / 6.0
-    };
-    let saturation = if max <= f32::EPSILON {
-        0.0
-    } else {
-        delta / max
-    };
-    (hue.clamp(0.0, 1.0), saturation, max)
-}
-
-/// HSV(0..1) → RGB(0..255)。
-fn hsv_to_rgb(hue: f32, saturation: f32, value: f32) -> (u8, u8, u8) {
-    let hue = hue.rem_euclid(1.0) * 6.0;
-    let sector = hue.floor() as i32;
-    let fraction = hue - hue.floor();
-    let p = value * (1.0 - saturation);
-    let q = value * (1.0 - saturation * fraction);
-    let t = value * (1.0 - saturation * (1.0 - fraction));
-    let (r, g, b) = match sector {
-        0 => (value, t, p),
-        1 => (q, value, p),
-        2 => (p, value, t),
-        3 => (p, q, value),
-        4 => (t, p, value),
-        _ => (value, p, q),
-    };
-    (
-        (r * 255.0).round() as u8,
-        (g * 255.0).round() as u8,
-        (b * 255.0).round() as u8,
-    )
 }
 
 impl SkinState {

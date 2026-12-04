@@ -7,6 +7,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
+use crate::ui::components::color::{hsv_to_rgb, picker_fraction, rgb_to_hsv};
 use crate::ui::ds::button::{ButtonSize, ButtonTone, button_sized};
 use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
@@ -159,33 +160,9 @@ impl AuxColorPicker {
             PickerPart::Sv => self.sv_bounds.get(),
             PickerPart::Hue => self.hue_bounds.get(),
         };
-        let width = f32::from(bounds.size.width);
-        let height = f32::from(bounds.size.height);
-        if width <= 0.0 || height <= 0.0 {
+        let Some((nx, ny)) = picker_fraction(bounds, position, window.scale_factor()) else {
             return;
-        }
-        let x = f32::from(position.x);
-        let y = f32::from(position.y);
-        let origin_x = f32::from(bounds.origin.x);
-        let origin_y = f32::from(bounds.origin.y);
-        let scale = window.scale_factor();
-        let candidates = [
-            (origin_x, origin_y, width, height),
-            (
-                origin_x / scale,
-                origin_y / scale,
-                width / scale,
-                height / scale,
-            ),
-            (0.0, 0.0, width, height),
-        ];
-        let (ox, oy, w, h) = candidates
-            .iter()
-            .copied()
-            .find(|(ox, oy, w, h)| x >= *ox && x <= *ox + *w && y >= *oy && y <= *oy + *h)
-            .unwrap_or(candidates[0]);
-        let nx = ((x - ox) / w).clamp(0.0, 1.0);
-        let ny = ((y - oy) / h).clamp(0.0, 1.0);
+        };
         match part {
             PickerPart::Sv => {
                 self.hsv.1 = nx;
@@ -417,46 +394,3 @@ pub fn color_picker_popup(
         .into_any_element()
 }
 
-pub fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
-    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let delta = max - min;
-    let hue = if delta <= f32::EPSILON {
-        0.0
-    } else if max == r {
-        (((g - b) / delta).rem_euclid(6.0)) / 6.0
-    } else if max == g {
-        ((b - r) / delta + 2.0) / 6.0
-    } else {
-        ((r - g) / delta + 4.0) / 6.0
-    };
-    let saturation = if max <= f32::EPSILON {
-        0.0
-    } else {
-        delta / max
-    };
-    (hue.clamp(0.0, 1.0), saturation, max)
-}
-
-pub fn hsv_to_rgb(hue: f32, saturation: f32, value: f32) -> (u8, u8, u8) {
-    let hue = hue.rem_euclid(1.0) * 6.0;
-    let sector = hue.floor() as i32;
-    let fraction = hue - hue.floor();
-    let p = value * (1.0 - saturation);
-    let q = value * (1.0 - saturation * fraction);
-    let t = value * (1.0 - saturation * (1.0 - fraction));
-    let (r, g, b) = match sector {
-        0 => (value, t, p),
-        1 => (q, value, p),
-        2 => (p, value, t),
-        3 => (p, q, value),
-        4 => (t, p, value),
-        _ => (value, p, q),
-    };
-    (
-        (r * 255.0).round() as u8,
-        (g * 255.0).round() as u8,
-        (b * 255.0).round() as u8,
-    )
-}
