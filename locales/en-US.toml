@@ -1392,6 +1392,7 @@ redo = "Redo"
 clear = "Clear"
 showParts = "Visible parts"
 allParts = "All"
+altSolo = "Alt+click to isolate this part"
 
 [tools.skinpainter.parts]
 head = "Head"

@@ -1392,6 +1392,7 @@ clear = "清空"
 hint = "左键绘制、右键擦除；透明像素在游戏中显示为透明"
 showParts = "显示部位"
 allParts = "全部"
+altSolo = "Alt+点击仅看该部位"
 
 [tools.skinpainter.parts]
 head = "头"
