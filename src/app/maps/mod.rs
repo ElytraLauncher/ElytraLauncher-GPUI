@@ -91,7 +91,9 @@ mod tests {
 
     use gpui_kit::RenderImage;
 
-    use super::{MapTile, MapView, TileKey};
+    use gpui_kit::{Bounds, Pixels, point, px, size};
+
+    use super::{MapCamera, MapFit, MapTile, MapView, TileKey};
 
     #[test]
     fn release_clears_tiles_and_returns_images() {
@@ -125,5 +127,55 @@ mod tests {
         let generation = view.generation();
         assert!(view.release().is_empty(), "空缓存重复释放应为 no-op");
         assert_eq!(view.generation(), generation, "空缓存不应推进代际");
+    }
+    fn viewport() -> Bounds<Pixels> {
+        Bounds::new(point(px(10.), px(20.)), size(px(100.), px(80.)))
+    }
+
+    #[test]
+    fn screen_to_block_uses_viewport_center() {
+        let camera = MapCamera {
+            x: 5.0,
+            z: -3.0,
+            scale: 2.0,
+        };
+        assert_eq!(
+            camera.screen_to_block(viewport(), point(px(60.), px(60.))),
+            (5.0, -3.0)
+        );
+        assert_eq!(
+            camera.screen_to_block(viewport(), point(px(70.), px(80.))),
+            (10.0, 7.0)
+        );
+    }
+
+    #[test]
+    fn zoom_keeps_block_under_cursor() {
+        let camera = MapCamera {
+            x: 0.0,
+            z: 0.0,
+            scale: 1.0,
+        };
+        let cursor = point(px(75.), px(60.));
+        let before = camera.screen_to_block(viewport(), cursor);
+        let zoomed = camera.zoomed_at(viewport(), cursor, 2.0, 0.25, 4.0);
+        assert_eq!(zoomed.scale, 2.0);
+        assert_eq!(zoomed.screen_to_block(viewport(), cursor), before);
+    }
+
+    #[test]
+    fn fit_centers_regions_and_clamps_scale() {
+        let fit = MapFit::from_regions(&[(0, 0), (1, 1)]).expect("regions");
+        let camera = fit.fit(viewport(), 0.25, 4.0);
+        assert_eq!((camera.x, camera.z), (512.0, 512.0));
+        assert_eq!(camera.scale, 0.25);
+    }
+
+    #[test]
+    fn lod_steps_down_with_zoom() {
+        assert_eq!(TileKey::lod_for_scale(1.0), 0);
+        assert_eq!(TileKey::lod_for_scale(0.5), 1);
+        assert_eq!(TileKey::lod_for_scale(0.25), 2);
+        assert_eq!(TileKey::lod_for_scale(0.1), 2);
     }
 }

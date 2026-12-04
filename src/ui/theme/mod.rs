@@ -1,9 +1,6 @@
 //! 设计 token：主题、间距、圆角、尺寸、字号、动效。
 //! 组件只引用 token，不写裸数值；新增视觉参数先在这里定义。
 
-// 设计档位先于页面迁移定义，允许暂时没有调用方。
-#![allow(dead_code)]
-
 pub(crate) mod kit;
 
 use gpui_kit::{App, Global};
@@ -13,21 +10,19 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug)]
 pub struct ElytraTheme {
     pub palette: Palette,
-    pub mode: ThemeMode,
 }
 
 impl Global for ElytraTheme {}
 
 impl ElytraTheme {
     pub(crate) fn global(cx: &App) -> Self {
-        cx.try_global::<Self>().copied().unwrap_or(Self {
-            palette: GRASS,
-            mode: ThemeMode::Light,
-        })
+        cx.try_global::<Self>()
+            .copied()
+            .unwrap_or(Self { palette: GRASS })
     }
 
-    pub(crate) fn set(cx: &mut App, palette: Palette, mode: ThemeMode) {
-        cx.set_global(Self { palette, mode });
+    pub(crate) fn set(cx: &mut App, palette: Palette) {
+        cx.set_global(Self { palette });
     }
 }
 
@@ -316,10 +311,6 @@ impl ThemeMode {
             _ => ThemeMode::Light,
         }
     }
-
-    pub fn all() -> [ThemeMode; 3] {
-        [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System]
-    }
 }
 
 pub(crate) fn lerp_color(a: u32, b: u32, t: f32) -> u32 {
@@ -444,7 +435,6 @@ pub mod spacing {
     pub const N24: f32 = 24.0;
     pub const N28: f32 = 28.0;
     pub const N32: f32 = 32.0;
-    pub const N40: f32 = 40.0;
 }
 
 pub mod radius {
@@ -480,8 +470,6 @@ pub mod size {
     pub const SKIN_STAGE_MAX_W: f32 = 520.0;
     pub const THEME_EDITOR_RAIL_MIN_W: f32 = 300.0;
     pub const THEME_EDITOR_RAIL_MAX_W: f32 = 420.0;
-    pub const THEME_PREVIEW_SIDEBAR_MIN_W: f32 = 84.0;
-    pub const THEME_PREVIEW_SIDEBAR_MAX_W: f32 = 132.0;
     pub const LOGO_H: f32 = 30.0;
     pub const WINDOW_CONTROL: f32 = 30.0;
     pub const AVATAR: f32 = 96.0;
@@ -517,24 +505,18 @@ pub mod size {
     pub const ROW_H: f32 = 28.0;
     pub const MEM_LABEL_H: f32 = 16.0;
     pub const MEM_BAR_H: f32 = 10.0;
-    pub const ARG_LIST_OFFSET: f32 = 96.0;
     pub const SETTING_SELECT_W: f32 = 140.0;
-    pub const SETTING_SELECT_W_LG: f32 = 150.0;
     pub const LABEL_W: f32 = 160.0;
     pub const LABEL_W_SM: f32 = 130.0;
     pub const SMALL_BUTTON: f32 = 28.0;
-    pub const HINT_OFFSET: f32 = 126.0;
     pub const VALUE_W: f32 = 86.0;
-    pub const LOG_VIEW_MAX_H: f32 = 340.0;
     pub const LOG_VIEW_MIN_H: f32 = 120.0;
     pub const HERO_ICON: f32 = 64.0;
     pub const UPDATE_NOTICE_MAX_W: f32 = 260.0;
-    pub const HINT_ROW_H: f32 = 26.0;
     pub const CARD_ICON: f32 = 52.0;
     pub const CARD_ICON_FEATURED: f32 = 60.0;
     pub const CREDIT_ICON_BOX: f32 = 32.0;
     pub const CONTROL_H: f32 = 34.0;
-    pub const ICON_BOX_2XL: f32 = 56.0;
 }
 
 pub mod font {

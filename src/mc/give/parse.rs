@@ -277,3 +277,49 @@ pub fn parse_item_stack(raw: &str) -> Option<ParsedItemStack> {
     }
     (!stack.id.is_empty()).then_some(stack)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_strips_only_balanced_outer_braces() {
+        assert_eq!(normalize_fragment(" {a:{b:1}} "), "a:{b:1}");
+        assert_eq!(normalize_fragment("{a} extra"), "{a} extra");
+        assert_eq!(normalize_fragment("{a}{b}"), "{a}{b}");
+    }
+
+    #[test]
+    fn check_fragment_rejects_unbalanced_input() {
+        assert!(check_fragment("{a:[1,2]}").is_none());
+        assert!(check_fragment("{a:[1,2}").is_some());
+        assert!(check_fragment("{a:\"unterminated}").is_some());
+        assert!(check_fragment("[]").is_none());
+    }
+
+    #[test]
+    fn components_convert_named_keys_and_keep_nested_values() {
+        assert_eq!(
+            components_to_command(r#"{"minecraft:custom_model_data":7,foo:[1,2]}"#),
+            "minecraft:custom_model_data=7,foo=[1,2]"
+        );
+    }
+
+    #[test]
+    fn parses_legacy_stack_fields() {
+        let stack = parse_item_stack(
+            r#"{id:"minecraft:stone",Count:3b,Damage:2s,tag:{display:{Name:"x"}}}"#,
+        )
+        .expect("legacy stack");
+        assert_eq!(stack.id, "stone");
+        assert_eq!(stack.count, Some(3));
+        assert_eq!(stack.damage, Some(2));
+        assert_eq!(stack.legacy_tags.as_deref(), Some(r#"display:{Name:"x"}"#));
+    }
+
+    #[test]
+    fn missing_id_is_not_a_stack() {
+        assert!(parse_item_stack("{Count:1b}").is_none());
+        assert!(parse_item_stack("   ").is_none());
+    }
+}

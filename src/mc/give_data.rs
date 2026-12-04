@@ -1,10 +1,11 @@
-#![allow(dead_code)]
 //! /give 生成器数据表（由 Tauri 版 give.ts 转换，勿手改）。
 
 pub struct GiveItem {
     pub id: &'static str,
     pub name: &'static str,
     pub name_en: &'static str,
+    /// 数据表保留分类字段，当前 UI 未直接使用。
+    #[allow(dead_code)]
     pub cat: &'static str,
 }
 
@@ -27,6 +28,8 @@ pub struct GiveAttribute {
 pub struct GiveVersionOption {
     pub value: &'static str,
     pub label: &'static str,
+    /// 数据表保留英文标签，当前 UI 未直接使用。
+    #[allow(dead_code)]
     pub label_en: &'static str,
     pub range: &'static str,
     pub max: f32,

@@ -96,3 +96,18 @@ pub(crate) fn reset_all(cx: &mut App) {
         cx.refresh_windows();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::ElementId;
+
+    use super::element_key;
+
+    #[test]
+    fn element_key_is_stable_and_distinct() {
+        let first: ElementId = "hover-test".into();
+        let second: ElementId = "hover-other".into();
+        assert_eq!(element_key(&first), element_key(&first));
+        assert_ne!(element_key(&first), element_key(&second));
+    }
+}

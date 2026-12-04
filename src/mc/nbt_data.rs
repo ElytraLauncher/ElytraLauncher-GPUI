@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! 生物 NBT 生成数据表（由 Tauri 版 nbt.ts / commands.ts 转换，勿手改）。
 
 pub struct NamedEntry {
