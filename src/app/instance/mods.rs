@@ -58,7 +58,8 @@ impl Shell {
 
     pub(crate) fn update_selected_mods(&mut self, cx: &mut Context<Self>) {
         let targets: Vec<elytra_domain::game::updates::ModUpdate> = self
-            .instance_updates
+            .instance
+            .updates
             .iter()
             .filter(|update| self.instance.selected_versions.contains(&update.file_name))
             .cloned()
@@ -120,7 +121,8 @@ impl Shell {
                 for name in &names {
                     this.instance.updating.remove(name);
                 }
-                this.instance_updates
+                this.instance
+                    .updates
                     .retain(|update| !names.contains(&update.file_name));
                 if let Some(error) = error {
                     let message = format_error_text(&error);
@@ -147,6 +149,7 @@ impl Shell {
             return;
         };
         let targets: Vec<(String, bool)> = self
+            .instance
             .detail_items
             .iter()
             .filter(|item| self.instance.selected_versions.contains(&item.name))

@@ -22,9 +22,11 @@ impl Shell {
         self.instance.launch_height_input.update(cx, |state, cx| {
             state.set_value(height.to_string(), window, cx)
         });
-        self.instance_jvm_arg_input
+        self.instance
+            .jvm_arg_input
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.instance_game_arg_input
+        self.instance
+            .game_arg_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.refresh_instance_launch_mem_slider(options, cx);
         self.instance.launch_syncing = false;
@@ -53,7 +55,8 @@ impl Shell {
 
     pub(crate) fn add_instance_jvm_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self
-            .instance_jvm_arg_input
+            .instance
+            .jvm_arg_input
             .read(cx)
             .value()
             .trim()
@@ -68,7 +71,8 @@ impl Shell {
             return;
         }
         draft.jvm_args.push(text);
-        self.instance_jvm_arg_input
+        self.instance
+            .jvm_arg_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.instance.launch_saved = false;
         self.schedule_instance_launch_save(cx);
@@ -77,7 +81,8 @@ impl Shell {
 
     pub(crate) fn add_instance_game_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self
-            .instance_game_arg_input
+            .instance
+            .game_arg_input
             .read(cx)
             .value()
             .trim()
@@ -92,7 +97,8 @@ impl Shell {
             return;
         }
         draft.game_args.push(text);
-        self.instance_game_arg_input
+        self.instance
+            .game_arg_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.instance.launch_saved = false;
         self.schedule_instance_launch_save(cx);
@@ -295,7 +301,8 @@ impl Shell {
         };
         draft.game_language = normalize_game_language(&draft.game_language);
         draft.window_title = self
-            .instance_launch_title_input
+            .instance
+            .launch_title_input
             .read(cx)
             .value()
             .trim()
@@ -303,7 +310,8 @@ impl Shell {
         if let WindowSize::Custom(width, height) = draft.window_size {
             let _ = (width, height);
             let width = self
-                .instance_launch_width_input
+                .instance
+                .launch_width_input
                 .read(cx)
                 .value()
                 .trim()
@@ -311,7 +319,8 @@ impl Shell {
                 .unwrap_or(1280)
                 .clamp(320, 7680);
             let height = self
-                .instance_launch_height_input
+                .instance
+                .launch_height_input
                 .read(cx)
                 .value()
                 .trim()

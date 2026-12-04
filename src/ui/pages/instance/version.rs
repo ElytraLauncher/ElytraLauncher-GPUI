@@ -296,7 +296,10 @@ impl Shell {
             .min_w(px(0.))
             .h_full()
             .child(transition::switch_in(
-                SharedString::from(format!("instance-settings-{}", self.detail_tab as u8)),
+                SharedString::from(format!(
+                    "instance-settings-{}",
+                    self.instance.detail_tab as u8
+                )),
                 page_container("instance-settings-body", cx)
                     .min_w_0()
                     .pr(px(spacing::N8))
@@ -548,6 +551,7 @@ impl Shell {
 
         let content = if tab == LaunchTab::Saves {
             let worlds: Vec<AnyElement> = self
+                .instance
                 .world_entries
                 .iter()
                 .map(|world| {
@@ -646,6 +650,7 @@ impl Shell {
                 self.instance.file_details_for.as_deref() == Some(details_key.as_str());
             let translated = self.settings.download.translate_mode == "zh";
             let items: Vec<AnyElement> = self
+                .instance
                 .detail_items
                 .iter()
                 .map(|item| {

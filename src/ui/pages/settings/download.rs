@@ -246,7 +246,13 @@ impl Shell {
         } else {
             format!("{} KB/s", dl.max_speed_kb)
         };
-        let key_ready = !self.cf_key_input.read(cx).value().trim().is_empty();
+        let key_ready = !self
+            .download
+            .cf_key_input
+            .read(cx)
+            .value()
+            .trim()
+            .is_empty();
         let key_source = elytra_domain::game::community::curseforge_key_source();
         let key_source_label = match key_source {
             CurseForgeKeySource::User => {
@@ -266,7 +272,13 @@ impl Shell {
             .px(px(spacing::N12))
             .flex_none()
             .on_click(cx.listener(|this, _, window, cx| {
-                let key = this.cf_key_input.read(cx).value().trim().to_string();
+                let key = this
+                    .download
+                    .cf_key_input
+                    .read(cx)
+                    .value()
+                    .trim()
+                    .to_string();
                 if key.is_empty() {
                     return;
                 }
@@ -274,8 +286,9 @@ impl Shell {
                     Ok(()) => {
                         this.settings.download.curseforge_key.clear();
                         this.settings.save();
-                        this.download_error = None;
-                        this.cf_key_input
+                        this.download.error = None;
+                        this.download
+                            .cf_key_input
                             .update(cx, |state, cx| state.set_value("", window, cx));
                         this.push_sys_log(t!("settings.download.curseforgeKey.saved").to_string());
                         this.show_toast(
@@ -333,7 +346,10 @@ impl Shell {
                 div()
                     .flex_1()
                     .min_w(px(0.))
-                    .child(controls::text_field_masked(self, &self.cf_key_input)),
+                    .child(controls::text_field_masked(
+                        self,
+                        &self.download.cf_key_input,
+                    )),
             )
             .child(save_key);
         let key_field = if let Some(clear_key) = clear_key {

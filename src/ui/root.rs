@@ -22,7 +22,7 @@ impl Shell {
             Nav::Launch => self.launch_page(window, cx),
             Nav::Download => self.download_page(window, cx),
             Nav::Tasks => self.tasks_page(cx),
-            Nav::Settings if self.theme_editor.is_some() => self.custom_theme_page(cx),
+            Nav::Settings if self.theme.editor.is_some() => self.custom_theme_page(cx),
             Nav::Settings => self.settings_page(cx),
             Nav::Tools => self.tools_page(cx),
             Nav::InstanceManage => self.instance_page(window, cx),
@@ -30,11 +30,11 @@ impl Shell {
         };
         // 详情页/子页与列表页共用同一个 Nav，用视图层级补进动画 key，
         // 让进入和退出详情同样播放切换过渡。
-        let view = if self.theme_editor.is_some() {
+        let view = if self.theme.editor.is_some() {
             3
-        } else if self.community_detail.is_some() {
+        } else if self.community.detail.is_some() {
             1
-        } else if self.instance_detail {
+        } else if self.instance.detail {
             2
         } else {
             0
@@ -49,7 +49,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.window_corners = window_corner_radii(window, px(radius::LG));
+        self.theme.window_corners = window_corner_radii(window, px(radius::LG));
         self.viewport_width = f32::from(window.viewport_size().width);
         let weak = cx.entity().downgrade();
         let back_listener = canvas(
@@ -90,13 +90,13 @@ impl Render for Shell {
             .size_full()
             .track_focus(&self.focus_handle)
             .font_family(ui_font_family())
-            .bg(rgba(self.palette.surface_page))
-            .rounded_tl(self.window_corners.top_left)
-            .rounded_tr(self.window_corners.top_right)
-            .rounded_bl(self.window_corners.bottom_left)
-            .rounded_br(self.window_corners.bottom_right)
+            .bg(rgba(self.theme.palette.surface_page))
+            .rounded_tl(self.theme.window_corners.top_left)
+            .rounded_tr(self.theme.window_corners.top_right)
+            .rounded_bl(self.theme.window_corners.bottom_left)
+            .rounded_br(self.theme.window_corners.bottom_right)
             .overflow_hidden()
-            .text_color(rgba(self.palette.text_secondary))
+            .text_color(rgba(self.theme.palette.text_secondary))
             .capture_any_mouse_down(|_, window, cx| {
                 window.blur(cx);
             })
@@ -122,32 +122,32 @@ impl Render for Shell {
                     this.navigate_back(cx);
                 }
             }))
-            .child(if self.rename_open {
+            .child(if self.instance.rename_open {
                 self.rename_dialog(window, cx)
             } else {
                 div().into_any_element()
             })
-            .child(if self.add_open {
+            .child(if self.instance.add_open {
                 self.add_dir_dialog(window, cx)
             } else {
                 div().into_any_element()
             })
-            .child(if self.version_rename_open {
+            .child(if self.instance.version_rename_open {
                 self.version_rename_dialog(window, cx)
             } else {
                 div().into_any_element()
             })
-            .child(if self.version_delete_target.is_some() {
+            .child(if self.instance.version_delete_target.is_some() {
                 self.version_delete_dialog(window, cx)
             } else {
                 div().into_any_element()
             })
-            .child(if self.instance_batch_delete.is_some() {
+            .child(if self.instance.batch_delete.is_some() {
                 self.instance_delete_dialog(window, cx)
             } else {
                 div().into_any_element()
             })
-            .child(if self.pending_delete.is_some() {
+            .child(if self.instance.pending_delete.is_some() {
                 self.delete_dialog(window, cx)
             } else {
                 div().into_any_element()

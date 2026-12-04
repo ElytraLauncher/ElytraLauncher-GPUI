@@ -21,8 +21,11 @@ mod launch_options;
 mod logs;
 mod mods;
 mod server;
+mod state;
 mod upgrade;
 mod watch;
+
+pub(crate) use state::InstanceState;
 
 impl Shell {
     pub(crate) fn activate_detail_tab(
@@ -32,9 +35,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.detail_tab = tab;
-        self.instance_selected.clear();
-        self.instance_batch_delete = None;
+        self.instance.detail_tab = tab;
+        self.instance.selected_versions.clear();
+        self.instance.batch_delete = None;
         match tab {
             DetailTab::Mods => {
                 self.refresh_detail_items();
@@ -81,8 +84,8 @@ impl Shell {
     }
 
     pub(crate) fn toggle_instance_selection(&mut self, name: &str) {
-        if !self.instance_selected.remove(name) {
-            self.instance_selected.insert(name.to_string());
+        if !self.instance.selected_versions.remove(name) {
+            self.instance.selected_versions.insert(name.to_string());
         }
     }
 
@@ -95,18 +98,18 @@ impl Shell {
         if names.is_empty() {
             return;
         }
-        self.instance_batch_delete = Some((kind.to_string(), names));
+        self.instance.batch_delete = Some((kind.to_string(), names));
         cx.notify();
     }
 
     pub(crate) fn confirm_instance_delete(&mut self, cx: &mut Context<Self>) {
-        let Some((kind, names)) = self.instance_batch_delete.take() else {
+        let Some((kind, names)) = self.instance.batch_delete.take() else {
             return;
         };
         let Some(version_dir) = self.current_version_dir() else {
             return;
         };
-        self.instance_selected.clear();
+        self.instance.selected_versions.clear();
         self.refresh_detail_items();
         let reload_version = self.current_version_id();
         let version_dir = version_dir.to_path_buf();

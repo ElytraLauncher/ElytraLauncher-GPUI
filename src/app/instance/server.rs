@@ -16,9 +16,11 @@ impl Shell {
             .unwrap_or_default();
         let server = cfg.server.unwrap_or_default();
         let port = cfg.port.map(|port| port.to_string()).unwrap_or_default();
-        self.instance_server_input
+        self.instance
+            .server_input
             .update(cx, |state, cx| state.set_value(server, window, cx));
-        self.instance_port_input
+        self.instance
+            .port_input
             .update(cx, |state, cx| state.set_value(port, window, cx));
         self.instance.server_loaded_for = Some(version_id.to_string());
         self.instance.server_saved = false;
@@ -43,13 +45,15 @@ impl Shell {
                     return;
                 }
                 let server = this
-                    .instance_server_input
+                    .instance
+                    .server_input
                     .read(cx)
                     .value()
                     .trim()
                     .to_string();
                 let port = this
-                    .instance_port_input
+                    .instance
+                    .port_input
                     .read(cx)
                     .value()
                     .trim()

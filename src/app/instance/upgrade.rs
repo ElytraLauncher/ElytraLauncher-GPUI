@@ -60,7 +60,8 @@ impl Shell {
             return;
         }
         let preferred = self
-            .instance_upgrade_info
+            .instance
+            .upgrade_info
             .as_ref()
             .filter(|info| info.loader == loader)
             .and_then(|info| info.loader_version.clone())

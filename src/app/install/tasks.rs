@@ -55,7 +55,8 @@ impl Shell {
                             this.jdk.list = auto_scan(Some(&this.game_dir.join("runtime")));
                             this.sync_jdk_cache();
                             let installed = this
-                                .jdk_list
+                                .jdk
+                                .list
                                 .iter()
                                 .find(|jdk| {
                                     jdk.version == major.to_string()

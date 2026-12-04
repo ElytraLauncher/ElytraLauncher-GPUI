@@ -73,7 +73,8 @@ fn bound_select(
                 return;
             };
             if let Some(state) = this
-                .community_searches
+                .community
+                .searches
                 .get_mut(tab.community_index().unwrap_or(0))
             {
                 match key {
@@ -256,7 +257,8 @@ pub(crate) fn page(
         .flex_none()
         .activate(cx, move |this, _, cx| {
             if let Some(state) = this
-                .community_searches
+                .community
+                .searches
                 .get_mut(tab.community_index().unwrap_or(0))
             {
                 state.page = 1;
@@ -646,7 +648,8 @@ fn pager(
     if !prev_disabled {
         prev = prev.activate(cx, move |this, _, cx| {
             if let Some(state) = this
-                .community_searches
+                .community
+                .searches
                 .get_mut(tab.community_index().unwrap_or(0))
             {
                 state.page = state.page.saturating_sub(1).max(1);
@@ -660,7 +663,8 @@ fn pager(
     if !next_disabled {
         next = next.activate(cx, move |this, _, cx| {
             if let Some(state) = this
-                .community_searches
+                .community
+                .searches
                 .get_mut(tab.community_index().unwrap_or(0))
             {
                 state.page = state.page.saturating_add(1);

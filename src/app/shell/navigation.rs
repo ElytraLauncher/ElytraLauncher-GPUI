@@ -13,7 +13,8 @@ impl Shell {
         }
         self.last_back = Some(now);
         if self
-            .theme_editor
+            .theme
+            .editor
             .as_ref()
             .is_some_and(|editor| editor.picker_open)
         {

@@ -118,7 +118,8 @@ impl Shell {
                 if let Some(input) = self.instance.auto_cmd_inputs.get(&(phase, index)) {
                     let command = input.read(cx).value().to_string();
                     let timeout = self
-                        .instance_auto_timeout_inputs
+                        .instance
+                        .auto_timeout_inputs
                         .get(&(phase, index))
                         .and_then(|input| input.read(cx).value().trim().parse::<u32>().ok())
                         .unwrap_or(120);
@@ -387,8 +388,9 @@ impl Shell {
     pub(crate) fn save_instance_auto_tasks(&mut self, version_id: &str, cx: &mut Context<Self>) {
         self.sync_instance_auto_inputs(cx);
         let tasks = self
-            .instance_auto_custom
-            .then_some(&self.instance_auto_draft);
+            .instance
+            .auto_custom
+            .then_some(&self.instance.auto_draft);
         match elytra_domain::persist::instance::write_auto_tasks(&self.game_dir, version_id, tasks)
         {
             Ok(()) => {

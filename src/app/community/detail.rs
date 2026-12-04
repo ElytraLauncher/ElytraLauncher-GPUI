@@ -739,7 +739,8 @@ impl Shell {
     pub(crate) fn close_community_download(&mut self, cx: &mut Context<Self>) {
         if self.community.download_closing
             || self
-                .community_download
+                .community
+                .download
                 .as_ref()
                 .is_some_and(|state| state.submitting)
         {
@@ -781,7 +782,8 @@ impl Shell {
         };
         let target_version = state.target_version.clone();
         let title = self
-            .community_detail
+            .community
+            .detail
             .as_ref()
             .map(|detail| detail.project.title.clone())
             .unwrap_or_else(|| state.version.filename.clone());
@@ -815,7 +817,8 @@ impl Shell {
             .map(|name| (normalize_mod_filename(name), name.clone()))
             .collect();
         let known: HashSet<String> = self
-            .community_detail
+            .community
+            .detail
             .as_ref()
             .map(|detail| {
                 detail

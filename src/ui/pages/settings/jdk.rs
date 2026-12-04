@@ -39,7 +39,8 @@ impl Shell {
         let current_jdk = if self.jdk.auto {
             t!("settings.jdk.autoLabel").to_string()
         } else {
-            self.jdk_list
+            self.jdk
+                .list
                 .iter()
                 .find(|jdk| Some(&jdk.path) == self.jdk.selected.as_ref())
                 .map(|jdk| jdk.version.clone())
@@ -122,7 +123,8 @@ impl Shell {
                 None,
             ))
         } else {
-            self.jdk_notice
+            self.jdk
+                .notice
                 .as_ref()
                 .map(|notice| status_line(self, AlertTone::Info, notice.clone(), None))
         };

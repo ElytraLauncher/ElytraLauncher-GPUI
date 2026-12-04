@@ -31,7 +31,8 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
     };
     let closing = shell.community.download_closing;
     let project_name = shell
-        .community_detail
+        .community
+        .detail
         .as_ref()
         .map(|detail| detail.project.title.clone())
         .unwrap_or_else(|| state.version.filename.clone());
@@ -569,13 +570,15 @@ fn dependency_row(
 ) -> AnyElement {
     let is_root = !optional || item.root_optional.as_deref() == Some(item.project_id.as_str());
     let selected = shell
-        .community_download
+        .community
+        .download
         .as_ref()
         .is_some_and(|state| state.selected_optional.contains(&item.project_id));
     let group_error = optional
         && is_root
         && shell
-            .community_download
+            .community
+            .download
             .as_ref()
             .and_then(|state| state.plan.as_ref())
             .is_some_and(|plan| {

@@ -10,6 +10,7 @@ impl Shell {
     ) {
         let key = format!("{version_id}/{kind}");
         let files: Vec<String> = self
+            .instance
             .detail_items
             .iter()
             .filter(|item| {
@@ -59,7 +60,8 @@ impl Shell {
             self.instance.file_identify_pending = files.iter().cloned().collect();
         }
         if files.is_empty() {
-            self.instance_file_detail_cache
+            self.instance
+                .file_detail_cache
                 .insert(key.clone(), HashMap::new());
             self.instance.file_detail_complete.insert(key);
             self.instance.file_details_loading = false;
@@ -98,7 +100,8 @@ impl Shell {
             while let Some((file_name, detail)) = rx.next().await {
                 this.update(cx, |this, cx| {
                     if let Some(detail) = &detail {
-                        this.instance_file_detail_cache
+                        this.instance
+                            .file_detail_cache
                             .entry(key.clone())
                             .or_default()
                             .insert(file_name.clone(), detail.clone());
@@ -143,7 +146,8 @@ impl Shell {
 
     fn load_instance_detail_icons(&mut self, cx: &mut Context<Self>) {
         let urls: Vec<String> = self
-            .instance_file_details
+            .instance
+            .file_details
             .values()
             .filter_map(|detail| detail.icon_url.clone())
             .collect();

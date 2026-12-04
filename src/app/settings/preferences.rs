@@ -171,8 +171,9 @@ impl Shell {
             self.instance.detail_items.clear();
             self.instance.world_entries = versions::scan_world_entries(&dir);
         } else {
-            self.world_entries.clear();
-            self.detail_items = resources::scan_resources(&dir, self.launch_tab.dir_name());
+            self.instance.world_entries.clear();
+            self.instance.detail_items =
+                resources::scan_resources(&dir, self.launch_tab.dir_name());
         }
     }
 
@@ -192,8 +193,9 @@ impl Shell {
             self.instance.detail_items.clear();
             self.instance.world_entries = versions::scan_world_entries(&dir);
         } else {
-            self.world_entries.clear();
-            self.detail_items = resources::scan_resources(&dir, self.detail_tab.dir_name());
+            self.instance.world_entries.clear();
+            self.instance.detail_items =
+                resources::scan_resources(&dir, self.instance.detail_tab.dir_name());
         }
     }
 

@@ -210,8 +210,9 @@ impl Shell {
                                 ScrollDelta::Pixels(delta) => f32::from(delta.y),
                                 ScrollDelta::Lines(delta) => delta.y * 24.0,
                             };
-                            if this.dl_visible[index] < total {
-                                this.dl_visible[index] = (this.dl_visible[index] + 80).min(total);
+                            if this.download.visible[index] < total {
+                                this.download.visible[index] =
+                                    (this.download.visible[index] + 80).min(total);
                                 cx.notify();
                                 return;
                             }

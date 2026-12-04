@@ -321,7 +321,8 @@ impl Shell {
                 move |this, _, event: &InputEvent, _, cx| {
                     if matches!(event, InputEvent::PressEnter { .. }) {
                         if let Some(state) = this
-                            .community_searches
+                            .community
+                            .searches
                             .get_mut(tab.community_index().unwrap_or(0))
                         {
                             state.page = 1;

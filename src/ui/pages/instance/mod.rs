@@ -88,8 +88,8 @@ impl Shell {
             let path = dir.path.clone();
             let name = dir_display_name(&dir);
             let active = active_index == Some(index);
-            let menu_open =
-                self.dir_menu_open && self.dir_menu_target.as_deref() == Some(path.as_str());
+            let menu_open = self.instance.dir_menu_open
+                && self.instance.dir_menu_target.as_deref() == Some(path.as_str());
             let menu_items = self.dir_menu_items(cx, &path, &name);
             let shell = cx.entity();
             let menu_path = path.clone();
@@ -99,11 +99,13 @@ impl Shell {
                     shell.update(cx, |this, cx| {
                         if open {
                             this.close_other_transient_popups(cx);
-                            this.dir_menu_target = Some(menu_path.clone());
-                            this.dir_menu_open = true;
-                        } else if this.dir_menu_target.as_deref() == Some(menu_path.as_str()) {
-                            this.dir_menu_open = false;
-                            this.dir_menu_target = None;
+                            this.instance.dir_menu_target = Some(menu_path.clone());
+                            this.instance.dir_menu_open = true;
+                        } else if this.instance.dir_menu_target.as_deref()
+                            == Some(menu_path.as_str())
+                        {
+                            this.instance.dir_menu_open = false;
+                            this.instance.dir_menu_target = None;
                         }
                         cx.notify();
                     });
@@ -175,10 +177,11 @@ impl Shell {
                                         .file_name()
                                         .map(|name| name.to_string_lossy().into_owned())
                                         .unwrap_or_else(|| path.display().to_string());
-                                    this.add_path = path.display().to_string();
-                                    this.add_error = None;
-                                    this.dir_error = None;
-                                    this.add_state
+                                    this.instance.add_path = path.display().to_string();
+                                    this.instance.add_error = None;
+                                    this.instance.dir_error = None;
+                                    this.instance
+                                        .add_state
                                         .update(cx, |state, cx| state.set_value(name, window, cx));
                                     this.instance.add_open = true;
                                 }

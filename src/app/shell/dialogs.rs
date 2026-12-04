@@ -134,8 +134,14 @@ impl Shell {
                 t!("settings.version.setup.common.confirm").to_string(),
                 &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
-                    let name = this.rename_state.read(cx).value().trim().to_string();
-                    let Some(path) = this.rename_target.clone() else {
+                    let name = this
+                        .instance
+                        .rename_state
+                        .read(cx)
+                        .value()
+                        .trim()
+                        .to_string();
+                    let Some(path) = this.instance.rename_target.clone() else {
                         return;
                     };
                     // 默认目录预填的是译文；未改名时直接关闭，避免把展示值持久化成名字。
@@ -367,16 +373,21 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(spacing::N12))
-            .child(controls::text_field(self, &self.version_rename_state))
-            .child(if let Some(err) = self.version_rename_error.clone() {
-                div()
-                    .text_size(px(font::XS))
-                    .text_color(rgba(self.palette.danger))
-                    .child(err)
-                    .into_any_element()
-            } else {
-                div().into_any_element()
-            });
+            .child(controls::text_field(
+                self,
+                &self.instance.version_rename_state,
+            ))
+            .child(
+                if let Some(err) = self.instance.version_rename_error.clone() {
+                    div()
+                        .text_size(px(font::XS))
+                        .text_color(rgba(self.theme.palette.danger))
+                        .child(err)
+                        .into_any_element()
+                } else {
+                    div().into_any_element()
+                },
+            );
         let footer = vec![
             dialog::cancel_button(
                 t!("launch.version.cancel").to_string(),
@@ -390,6 +401,7 @@ impl Shell {
                 &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     let new_name = this
+                        .instance
                         .version_rename_state
                         .read(cx)
                         .value()
@@ -405,7 +417,8 @@ impl Shell {
                         return;
                     }
                     if new_name == old_name {
-                        this.version_rename_error = Some(t!("launch.version.nameSame").to_string());
+                        this.instance.version_rename_error =
+                            Some(t!("launch.version.nameSame").to_string());
                         cx.notify();
                         return;
                     }
@@ -455,7 +468,8 @@ impl Shell {
                             cx.notify();
                         }
                         Err(err) => {
-                            this.version_rename_error = Some(format_error_text(&err.to_string()));
+                            this.instance.version_rename_error =
+                                Some(format_error_text(&err.to_string()));
                             cx.notify();
                         }
                     }

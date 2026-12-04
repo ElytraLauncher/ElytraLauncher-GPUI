@@ -20,7 +20,8 @@ impl Shell {
         let detail = self.active.is_detail() || community_detail || theme_page;
         let detail_title = if theme_page {
             let editing = self
-                .theme_editor
+                .theme
+                .editor
                 .as_ref()
                 .is_some_and(|editor| editor.editing);
             if editing {

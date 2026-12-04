@@ -233,7 +233,8 @@ impl Shell {
         } else {
             let id = self.settings.next_custom_theme_id();
             let mut draft = self
-                .custom_theme_id
+                .theme
+                .custom_id
                 .as_deref()
                 .and_then(|active| self.settings.custom_theme(active))
                 .map(|source| CustomTheme::from_existing(id.clone(), source))
