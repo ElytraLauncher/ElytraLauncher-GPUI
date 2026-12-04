@@ -109,11 +109,11 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N6))
-                .child(
-                    Text::new(subtitle)
-                        .size(TextSize::Sm)
-                        .tone(TextTone::Tertiary),
-                )
+                .child(Text::new(subtitle).size(TextSize::Sm).tone(if failed {
+                    TextTone::Danger
+                } else {
+                    TextTone::Tertiary
+                }))
                 .children(if index <= 1 {
                     Some(
                         Text::new(t!("download.vanilla.compatibilityUnconfirmed").to_string())
@@ -291,20 +291,7 @@ impl Shell {
             .flex_col()
             .gap(px(spacing::N12))
             .child(header)
-            .children(error.map(|error| error_state(self, format_error_full(&error))))
-            .children(no_loaders.then(|| {
-                Surface::card()
-                    .px(px(spacing::N12))
-                    .py(px(spacing::N10))
-                    .rounded(px(radius::MD))
-                    .child(
-                        Text::new(t!("download.vanilla.noLoaderAvailable").to_string())
-                            .size(TextSize::Sm)
-                            .tone(TextTone::Tertiary),
-                    )
-            }))
-            .child(div().flex().flex_col().gap(px(spacing::N8)).children(cards));
-        let _ = &mut content;
-        content.into_any_element()
+            .child(body)
+            .into_any_element()
     }
 }
