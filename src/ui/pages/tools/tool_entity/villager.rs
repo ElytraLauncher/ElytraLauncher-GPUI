@@ -138,187 +138,19 @@ impl Shell {
                 ));
             }
 
-            // 交易列表 + 添加行
-            let trade_rows: Vec<AnyElement> = self
-                .tools
-                .entity_trades
-                .iter()
-                .enumerate()
-                .map(|(index, trade)| {
-                    page_container(format!("entity-trade-{index}"), cx)
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N8))
-                        .px(px(spacing::N8))
-                        .py(px(spacing::N4))
-                        .rounded(px(radius::SM))
-                        .child(
-                            Text::new(format!(
-                                "{} ×{}{} → {} ×{}",
-                                trade.buy_id,
-                                trade.buy_count,
-                                if trade.buy_b_id.is_empty() {
-                                    String::new()
-                                } else {
-                                    format!(" + {} ×{}", trade.buy_b_id, trade.buy_b_count)
-                                },
-                                trade.sell_id,
-                                trade.sell_count
-                            ))
-                            .size(TextSize::Sm)
-                            .tone(TextTone::Secondary),
-                        )
-                        .child(div().flex_1())
-                        .child(
-                            icon_action(
-                                self,
-                                SharedString::from(format!("entity-trade-del-{index}")),
-                                IconName::X,
-                                IconActionTone::Danger,
-                                size::ICON_BOX,
-                                cx,
-                            )
-                            .tip(t!("common.action.delete"))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.tools.entity_trades.remove(index);
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .into_any_element()
-                })
-                .collect();
-            let add_trade = action_button(
-                "entity-trade-add",
-                Some(IconName::Plus),
-                t!("tools.entity.addTrade").to_string(),
-                ButtonTone::Secondary,
-                ButtonSize::Sm,
-                false,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, window, cx| {
-                let buy_id = this.tools.entity_buy.read(cx).value().trim().to_string();
-                let sell_id = this.tools.entity_sell.read(cx).value().trim().to_string();
-                if buy_id.is_empty() || sell_id.is_empty() {
-                    return;
-                }
-                let buy_count = this
-                    .tools
-                    .entity_buy_count
-                    .read(cx)
-                    .value()
-                    .trim()
-                    .parse::<u32>()
-                    .unwrap_or(1);
-                let buy_b_id = this.tools.entity_buy_b.read(cx).value().trim().to_string();
-                let buy_b_count = this
-                    .tools
-                    .entity_buy_b_count
-                    .read(cx)
-                    .value()
-                    .trim()
-                    .parse::<u32>()
-                    .unwrap_or(1);
-                let sell_count = this
-                    .tools
-                    .entity_sell_count
-                    .read(cx)
-                    .value()
-                    .trim()
-                    .parse::<u32>()
-                    .unwrap_or(1);
-                let max_uses = this
-                    .tools
-                    .entity_max_uses
-                    .read(cx)
-                    .value()
-                    .trim()
-                    .parse::<u32>()
-                    .unwrap_or(8);
-                this.tools.entity_trades.push(VillagerTrade {
-                    buy_id,
-                    buy_count,
-                    buy_b_id,
-                    buy_b_count,
-                    sell_id,
-                    sell_count,
-                    max_uses,
-                    reward_exp: this.tools.entity_reward_exp,
-                });
-                this.tools
-                    .entity_buy
-                    .update(cx, |state, cx| state.set_value("", window, cx));
-                this.tools
-                    .entity_buy_b
-                    .update(cx, |state, cx| state.set_value("", window, cx));
-                this.tools
-                    .entity_sell
-                    .update(cx, |state, cx| state.set_value("", window, cx));
-                cx.notify();
-            }));
-            let reward_toggle = controls::check_toggle(
-                self,
-                SharedString::from("entity-reward"),
-                self.tools.entity_reward_exp,
-                t!("tools.entity.rewardExp").to_string(),
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.tools.entity_reward_exp = !this.tools.entity_reward_exp;
-                cx.notify();
-            }));
+            let trade_rows = self.entity_trade_rows(cx);
+            let trade_form = self.entity_trade_form(cx);
             villager_section = villager_section
+                .child(Divider::horizontal())
                 .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(spacing::N4))
-                        .children(trade_rows),
+                    Text::new(t!("tools.trade.title").to_string())
+                        .size(TextSize::Base)
+                        .weight(FontWeight::SEMIBOLD)
+                        .tone(TextTone::Primary)
+                        .mb(px(spacing::N2)),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(spacing::N8))
-                        .mb(px(spacing::N8))
-                        .flex_wrap()
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(90.))
-                                .child(Input::new(&self.tools.entity_buy).h(px(30.))),
-                        )
-                        .child(number_input(self, &self.tools.entity_buy_count, 56.))
-                        .child(
-                            Text::new("+".to_string())
-                                .size(TextSize::Sm)
-                                .tone(TextTone::Tertiary),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(90.))
-                                .child(Input::new(&self.tools.entity_buy_b).h(px(size::INPUT_H))),
-                        )
-                        .child(number_input(self, &self.tools.entity_buy_b_count, 56.))
-                        .child(
-                            Text::new("→".to_string())
-                                .size(TextSize::Sm)
-                                .tone(TextTone::Tertiary),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(90.))
-                                .child(Input::new(&self.tools.entity_sell).h(px(30.))),
-                        )
-                        .child(number_input(self, &self.tools.entity_sell_count, 56.))
-                        .child(number_input(self, &self.tools.entity_max_uses, 56.))
-                        .child(reward_toggle)
-                        .child(add_trade),
-                );
+                .child(trade_rows)
+                .child(trade_form);
             sections.push(villager_section.into_any_element());
         }
 

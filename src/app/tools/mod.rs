@@ -21,6 +21,8 @@ use crate::mc::{command, give_data, nbt, nbt_data};
 use crate::ui::components::color_picker::AuxColorPicker;
 use crate::ui::format::format_error_text;
 
+mod trade;
+
 /// 地图类页签下标；与 `src/ui/pages/tools` 的 `TOOLS` 顺序一致。
 pub(crate) const SEEDMAP_TAB: usize = 6;
 pub(crate) const WORLD_MAP_TAB: usize = 7;
@@ -132,6 +134,10 @@ pub(crate) struct ToolsState {
     pub(crate) entity_sell_count: Entity<InputState>,
     pub(crate) entity_max_uses: Entity<InputState>,
     pub(crate) entity_reward_exp: bool,
+    pub(crate) entity_trade_nbt: [trade::TradeNbtDraft; 3],
+    pub(crate) entity_trade_nbt_open: Option<usize>,
+    pub(crate) entity_trade_edit: Option<usize>,
+    pub(crate) entity_trade_preset: Option<usize>,
     pub(crate) entity_extra: Entity<TextareaState>,
     pub(crate) command_active: usize,
     pub(crate) command_inputs: HashMap<String, Entity<InputState>>,
@@ -360,6 +366,11 @@ impl ToolsState {
         let entity_sell = cx.new(|cx| InputState::new(window, cx).placeholder("emerald"));
         let entity_sell_count = cx.new(|cx| InputState::new(window, cx).default_value("1"));
         let entity_max_uses = cx.new(|cx| InputState::new(window, cx).default_value("8"));
+        let entity_trade_nbt = [
+            trade::TradeNbtDraft::new(window, cx),
+            trade::TradeNbtDraft::new(window, cx),
+            trade::TradeNbtDraft::new(window, cx),
+        ];
         let entity_extra =
             cx.new(|cx| {
                 TextareaState::new(window, cx).auto_grow(2, 8).placeholder(
@@ -505,6 +516,10 @@ impl ToolsState {
             entity_sell_count,
             entity_max_uses,
             entity_reward_exp: true,
+            entity_trade_nbt,
+            entity_trade_nbt_open: None,
+            entity_trade_edit: None,
+            entity_trade_preset: None,
             entity_extra,
             command_active: 0,
             command_inputs,

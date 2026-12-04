@@ -9,7 +9,7 @@ use crate::app::Shell;
 use crate::mc::give::{check_fragment, localized, max_version};
 use crate::mc::give_data::VERSION_OPTIONS;
 use crate::mc::nbt::{
-    EntityFlags, VillagerOptions, VillagerTrade, build_entity_command, build_entity_fragment,
+    EntityFlags, VillagerOptions, build_entity_command, build_entity_fragment,
     villager_profession_name, villager_type_name,
 };
 use crate::mc::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES};
@@ -28,6 +28,8 @@ use crate::ui::theme::*;
 mod helpers;
 mod output;
 mod villager;
+mod villager_form;
+mod villager_list;
 
 impl Shell {
     pub(crate) fn tool_entity_panel(&self, cx: &mut Context<Self>) -> AnyElement {

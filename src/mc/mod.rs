@@ -15,3 +15,4 @@ pub(crate) mod nbt_data;
 pub(crate) mod potion;
 pub(crate) mod potion_data;
 pub(crate) mod target;
+pub(crate) mod villager_trades;
