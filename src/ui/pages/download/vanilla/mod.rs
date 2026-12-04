@@ -1,6 +1,7 @@
 use super::*;
 
 mod detail;
+mod fabric_api;
 mod helpers;
 mod list;
 mod rows;
@@ -18,6 +19,8 @@ use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::{fmt_datetime, format_error_full};
 use elytra_domain::game::version::model::VersionMeta;
 use helpers::*;
+
+const LOADER_ICON_SIZE: f32 = 32.0;
 
 const LOADER_ICONS: [&str; 5] = [
     "assets/loader/fabric.png",

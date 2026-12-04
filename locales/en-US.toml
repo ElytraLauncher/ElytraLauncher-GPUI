@@ -1873,6 +1873,7 @@ walk = "Walk"
 
 [errors.loader]
 meta = "Failed to read ModLoader metadata"
+fabricApi = "Failed to read Fabric API versions"
 
 clientJarMissing = "client.jar not found"
 javaMissing = "No Java runtime detected"
@@ -1930,6 +1931,7 @@ directory = "Directory: %{name}"
 loaderLoading = "Loading..."
 loaderFailed = "Failed to load"
 loaderAvailable = "Available"
+fabricApi = "Fabric API"
 loaderUnavailable = "None"
 noLoaderAvailable = "No downloadable ModLoader is available for this version"
 compatibilityUnconfirmed = "Compatibility unconfirmed"

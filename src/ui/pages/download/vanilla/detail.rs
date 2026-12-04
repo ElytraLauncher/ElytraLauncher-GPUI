@@ -2,7 +2,6 @@ use super::*;
 
 const DIR_INPUT_MAX_W: f32 = 300.0;
 const HEADER_ICON_SIZE: f32 = 28.0;
-const LOADER_ICON_SIZE: f32 = 32.0;
 
 impl Shell {
     pub(crate) fn vanilla_detail(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -152,6 +151,9 @@ impl Shell {
                             move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.install.vd_loader_selected[index] = None;
+                                if index == 0 {
+                                    this.install.vd_fabric_api.reset_view();
+                                }
                                 this.update_vd_dir_name(window, cx);
                             },
                         )),
@@ -212,6 +214,15 @@ impl Shell {
                                             this.install.vd_loader_expanded[other] = false;
                                         }
                                     }
+                                    if !this.install.loader_visible(4, Some(index)) {
+                                        this.install.vd_loader_selected[4] = None;
+                                        this.install.vd_loader_expanded[4] = false;
+                                    }
+                                    if index == 0 {
+                                        this.fetch_fabric_api(cx);
+                                    } else {
+                                        this.install.vd_fabric_api.reset_view();
+                                    }
                                 }
                                 this.update_vd_dir_name(window, cx);
                             }))
@@ -266,6 +277,9 @@ impl Shell {
                 window,
                 cx,
             ));
+            if index == 0 && main_loader == Some(0) {
+                cards.push(super::fabric_api::fabric_api_card(self, window, cx));
+            }
         }
         let no_loaders = cards.is_empty();
         let body: AnyElement = if no_loaders {

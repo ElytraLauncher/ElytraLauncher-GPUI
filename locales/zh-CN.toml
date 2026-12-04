@@ -1874,6 +1874,7 @@ walk = "行走"
 
 [errors.loader]
 meta = "读取 ModLoader 元数据失败"
+fabricApi = "读取 Fabric API 版本失败"
 
 clientJarMissing = "未找到 client.jar"
 javaMissing = "未检测到 Java 环境"
@@ -1931,6 +1932,7 @@ directory = "目录: %{name}"
 loaderLoading = "正在加载..."
 loaderFailed = "加载失败"
 loaderAvailable = "可以添加"
+fabricApi = "Fabric API"
 loaderUnavailable = "无"
 noLoaderAvailable = "当前版本没有可下载的 ModLoader"
 compatibilityUnconfirmed = "兼容性需确认"

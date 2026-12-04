@@ -73,6 +73,7 @@ impl Shell {
 
     pub(crate) fn vanilla_start_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.install.vd_install_busy;
+        let disabled = busy || self.install.fabric_api_unready();
         DsButton::new("vd-install")
             .primary()
             .h(px(START_BUTTON_H))
@@ -80,7 +81,8 @@ impl Shell {
             .rounded(px(radius::LG))
             .text_size(px(font::MD))
             .font_weight(FontWeight::SEMIBOLD)
-            .opacity(if busy { 0.6 } else { 1.0 })
+            .disabled(disabled)
+            .opacity(if disabled { 0.6 } else { 1.0 })
             .on_click(cx.listener(|this, _, window, cx| this.install_vanilla(window, cx)))
             .label(if busy {
                 t!("settings.loader.installingShort").to_string()
