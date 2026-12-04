@@ -29,6 +29,7 @@ const DOWNLOAD_SEGMENTS: u32 = 8;
 
 mod check;
 mod download;
+mod manifest;
 mod state;
 
 pub(crate) use state::*;
