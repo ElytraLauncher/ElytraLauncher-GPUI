@@ -166,6 +166,65 @@ mod tests {
     }
 
     #[test]
+    fn no_raw_layout_dimensions_outside_pixel_assets() {
+        const ALLOWED: &[&str] = &[
+            "src/ui/pages/skins/wardrobe/cards.rs",
+            "src/ui/pages/tools/skinpaint/preview.rs",
+        ];
+
+        fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    scan(&path, root, hits);
+                    continue;
+                }
+                if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+                    continue;
+                }
+                let relative = path
+                    .strip_prefix(root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if ALLOWED.contains(&relative.as_str()) {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                for (index, line) in text.lines().enumerate() {
+                    let code = line.split("//").next().unwrap_or("");
+                    let fixed = [".w(px(", ".h(px("].iter().any(|needle| {
+                        code.match_indices(needle).any(|(offset, _)| {
+                            code[offset + needle.len()..]
+                                .chars()
+                                .next()
+                                .is_some_and(|ch| ch.is_ascii_digit() && ch != '0')
+                        })
+                    });
+                    if fixed {
+                        hits.push(format!("{relative}:{}: {}", index + 1, line.trim()));
+                    }
+                }
+            }
+        }
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut hits = Vec::new();
+        scan(&root.join("src/ui"), root, &mut hits);
+        scan(&root.join("src/app"), root, &mut hits);
+        assert!(
+            hits.is_empty(),
+            "布局宽高请改用 theme::size 或局部常量；纯像素资产文件加入 allowlist：\n{}",
+            hits.join("\n")
+        );
+    }
+
+    #[test]
     fn static_i18n_keys_exist_in_both_locales() {
         use std::collections::HashSet;
 
