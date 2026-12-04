@@ -1,5 +1,8 @@
 use super::*;
 
+const EDITION_MIN_W: f32 = 110.0;
+const EDITION_MAX_W: f32 = 170.0;
+
 impl Shell {
     pub(crate) fn tool_status_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let edition = self.tools.tool_status_edition.clone();
@@ -104,7 +107,7 @@ impl Shell {
                             .min_w(px(0.))
                             .children(favicon.map(|icon| {
                                 img(ImageSource::Render(icon))
-                                    .size(px(48.))
+                                    .size(px(size::ICON_2XL))
                                     .flex_none()
                                     .rounded(px(radius::SM))
                                     .into_any_element()
@@ -234,8 +237,8 @@ impl Shell {
                     .child(
                         div()
                             .w(relative(0.16))
-                            .min_w(px(110.))
-                            .max_w(px(170.))
+                            .min_w(px(EDITION_MIN_W))
+                            .max_w(px(EDITION_MAX_W))
                             .child(edition_select),
                     )
                     .child(check),

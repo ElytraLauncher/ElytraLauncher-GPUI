@@ -1,5 +1,9 @@
 use super::super::*;
 
+const CARD_MIN_H: f32 = 120.0;
+const CAPE_THUMB_H: f32 = 64.0;
+const CAPE_THUMB_W: f32 = 40.0;
+
 impl Shell {
     pub(crate) fn studio_skin_card(
         &self,
@@ -33,7 +37,7 @@ impl Shell {
         let thumb_area = div()
             .flex_1()
             .w_full()
-            .min_h(px(120.0))
+            .min_h(px(CARD_MIN_H))
             .flex()
             .items_center()
             .justify_center()
@@ -45,7 +49,7 @@ impl Shell {
                     .into_any_element()
             } else if let Some(fallback) = fallback {
                 img(ImageSource::Render(fallback))
-                    .size(px(96.0))
+                    .size(px(size::AVATAR))
                     .object_fit(ObjectFit::Contain)
                     .into_any_element()
             } else {
@@ -137,19 +141,19 @@ impl Shell {
             }))
             .child(
                 div()
-                    .h(px(64.0))
+                    .h(px(CAPE_THUMB_H))
                     .flex()
                     .items_center()
                     .justify_center()
                     .child(if let Some(thumb) = thumb {
                         img(ImageSource::Render(thumb))
-                            .h(px(64.0))
-                            .w(px(40.0))
+                            .h(px(CAPE_THUMB_H))
+                            .w(px(CAPE_THUMB_W))
                             .object_fit(ObjectFit::Contain)
                             .into_any_element()
                     } else if id.is_empty() {
                         Icon::new(IconName::X)
-                            .size(px(18.0))
+                            .size(px(size::ICON_XL))
                             .text_color(rgba(Tone::Neutral.color(cx)))
                             .into_any_element()
                     } else {

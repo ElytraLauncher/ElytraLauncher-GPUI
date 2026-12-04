@@ -7,9 +7,10 @@ use super::*;
 use crate::ui::components::activation::ActivateExt;
 use crate::ui::components::community_item::community_item;
 use crate::ui::components::controls;
-use crate::ui::ds::button::{ButtonTone, button as ui_button};
+use crate::ui::ds::button::{ButtonSize, ButtonTone, action_button, button as ui_button};
 use crate::ui::ds::feedback::{Alert, AlertTone, alert};
 use crate::ui::ds::field::{FieldRow, field_row};
+use crate::ui::ds::icon::IconName;
 use crate::ui::ds::scroll::{Scrollbar, ScrollbarAxis};
 use crate::ui::ds::state::{EmptyState, empty_state};
 use crate::ui::ds::state::{StateView, error_state};
@@ -22,6 +23,9 @@ mod pager;
 
 use filters::*;
 use pager::*;
+
+const FILTER_BUTTON_MIN_W: f32 = 88.0;
+const PAGER_MIN_H: f32 = 46.0;
 
 pub(crate) fn page(
     shell: &Shell,
@@ -166,7 +170,7 @@ pub(crate) fn page(
 
     let search_button = ui_button("cs-search", ButtonTone::Primary, state.searching, cx)
         .h(px(size::CONTROL_H))
-        .min_w(px(88.))
+        .min_w(px(FILTER_BUTTON_MIN_W))
         .px(px(spacing::N16))
         .justify_center()
         .flex_none()
@@ -188,7 +192,7 @@ pub(crate) fn page(
         });
     let reset_button = ui_button("cs-reset", ButtonTone::Secondary, false, cx)
         .h(px(size::CONTROL_H))
-        .min_w(px(88.))
+        .min_w(px(FILTER_BUTTON_MIN_W))
         .px(px(spacing::N16))
         .justify_center()
         .flex_none()
@@ -197,17 +201,24 @@ pub(crate) fn page(
         })
         .child(t!("download.search.reset").to_string());
     let import_button = (tab == DownloadTab::Modpack).then(|| {
-        ui_button("cs-import-local", ButtonTone::Secondary, false, cx)
-            .h(px(size::CONTROL_H))
-            .min_w(px(88.))
-            .px(px(spacing::N16))
-            .justify_center()
-            .flex_none()
-            .activate(cx, |this, window, cx| {
-                let game_dir = this.game_dir.clone();
-                this.import_modpack(game_dir, window, cx);
-            })
-            .child(t!("download.search.importLocal").to_string())
+        action_button(
+            "cs-import-local",
+            Some(IconName::FolderOpen),
+            t!("download.search.importLocal").to_string(),
+            ButtonTone::Secondary,
+            ButtonSize::Md,
+            false,
+            cx,
+        )
+        .h(px(size::CONTROL_H))
+        .min_w(px(FILTER_BUTTON_MIN_W))
+        .px(px(spacing::N16))
+        .justify_center()
+        .flex_none()
+        .activate(cx, |this, window, cx| {
+            let game_dir = this.game_dir.clone();
+            this.import_modpack(game_dir, window, cx);
+        })
     });
 
     let mut source_holder = Some(source_select);
@@ -319,10 +330,9 @@ pub(crate) fn page(
                         .w_full()
                         .min_w(px(0.))
                         .gap(px(spacing::N10));
+                    actions = actions.justify_end();
                     if let Some(import_button) = import_button {
-                        actions = actions.child(import_button).child(div().flex_1());
-                    } else {
-                        actions = actions.justify_end();
+                        actions = actions.child(import_button);
                     }
                     actions.child(search_button).child(reset_button)
                 }),
@@ -430,7 +440,7 @@ pub(crate) fn page(
             .items_center()
             .justify_center()
             .w_full()
-            .min_h(px(46.))
+            .min_h(px(PAGER_MIN_H))
             .px(px(spacing::N16))
             .py(px(spacing::N8))
             .border_t_1()

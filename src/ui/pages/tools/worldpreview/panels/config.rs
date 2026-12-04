@@ -1,6 +1,9 @@
 use super::super::widgets::*;
 use super::super::*;
 
+const COLOR_VALUE_W: f32 = 52.0;
+const COLOR_VALUE_H: f32 = 26.0;
+
 impl Shell {
     pub(crate) fn world_config_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
         let state = &self.maps.world;
@@ -55,15 +58,15 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(120.))
+                            .min_w(px(size::FIELD_MIN_W_SM))
                             .pr(px(spacing::N4))
                             .child(Slider::new(slider).w_full()),
                     )
                     .child(
                         Surface::page()
                             .flex_none()
-                            .w(px(52.))
-                            .h(px(26.))
+                            .w(px(COLOR_VALUE_W))
+                            .h(px(COLOR_VALUE_H))
                             .flex()
                             .items_center()
                             .justify_center()

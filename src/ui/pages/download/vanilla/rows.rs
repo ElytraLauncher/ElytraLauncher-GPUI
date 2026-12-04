@@ -1,5 +1,10 @@
 use super::*;
 
+const START_BUTTON_H: f32 = 40.0;
+const START_BUTTON_PX: f32 = 40.0;
+const ROW_MIN_H: f32 = 52.0;
+const ROW_ICON_SIZE: f32 = 36.0;
+
 impl Shell {
     pub(crate) fn vanilla_card_title(&self, title: String) -> AnyElement {
         Text::new(title)
@@ -29,7 +34,7 @@ impl Shell {
         )
         .flex()
         .w_full()
-        .min_h(px(52.))
+        .min_h(px(ROW_MIN_H))
         .mb(px(spacing::N2))
         .items_center()
         .gap(px(spacing::N12))
@@ -40,7 +45,7 @@ impl Shell {
         }))
         .child(
             img(icon)
-                .size(px(36.))
+                .size(px(ROW_ICON_SIZE))
                 .rounded(px(radius::XS))
                 .object_fit(ObjectFit::Contain),
         )
@@ -68,14 +73,16 @@ impl Shell {
 
     pub(crate) fn vanilla_start_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.install.vd_install_busy;
+        let disabled = busy || self.install.fabric_api_unready();
         DsButton::new("vd-install")
             .primary()
-            .h(px(40.))
-            .px(px(40.))
+            .h(px(START_BUTTON_H))
+            .px(px(START_BUTTON_PX))
             .rounded(px(radius::LG))
             .text_size(px(font::MD))
             .font_weight(FontWeight::SEMIBOLD)
-            .opacity(if busy { 0.6 } else { 1.0 })
+            .disabled(disabled)
+            .opacity(if disabled { 0.6 } else { 1.0 })
             .on_click(cx.listener(|this, _, window, cx| this.install_vanilla(window, cx)))
             .label(if busy {
                 t!("settings.loader.installingShort").to_string()

@@ -12,6 +12,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::*;
 use rust_i18n::t;
 
+const BADGE_SIZE: f32 = 16.0;
+const DETAIL_TITLE_MAX_W: f32 = 420.0;
+
 /// 标题栏坐在品牌色背景上，前景固定为白色系，不随正文色在明暗主题间翻转。
 impl Shell {
     pub(crate) fn titlebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -66,7 +69,7 @@ impl Shell {
                         .size(TextSize::Md)
                         .weight(FontWeight::MEDIUM)
                         .text_color(rgba(hover::titlebar_fg_dim(cx)))
-                        .max_w(px(420.))
+                        .max_w(px(DETAIL_TITLE_MAX_W))
                         .truncate(),
                 )
                 .into_any_element()
@@ -234,8 +237,8 @@ impl Shell {
                 .flex()
                 .items_center()
                 .justify_center()
-                .min_w(px(16.))
-                .h(px(16.))
+                .min_w(px(BADGE_SIZE))
+                .h(px(BADGE_SIZE))
                 .px(px(spacing::N4))
                 .rounded(px(radius::MD))
                 .border_color(rgba(color::TRANSPARENT))

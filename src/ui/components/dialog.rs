@@ -43,7 +43,7 @@ pub(crate) fn overlay_w(
             .absolute()
             .left(px(spacing::N20))
             .right(px(spacing::N20))
-            .h(px(1.))
+            .h(px(size::HAIRLINE))
             .child(Divider::horizontal());
         if top { line.top_0() } else { line.bottom_0() }
     };
@@ -107,7 +107,7 @@ pub(crate) fn overlay_w(
         Animation::new(motion::FAST).with_easing(motion::ease),
         move |el, delta| {
             let value = if closing { 1.0 - delta } else { delta };
-            el.opacity(value).mt(px(8.0 * (1.0 - value)))
+            el.opacity(value).mt(px(spacing::N8 * (1.0 - value)))
         },
     );
     deferred(

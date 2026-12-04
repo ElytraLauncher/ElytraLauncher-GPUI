@@ -1,5 +1,7 @@
 use super::*;
 
+const TAB_ROW_H: f32 = 30.0;
+
 pub(crate) fn online_popover(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement {
     let closing = shell.accounts.online_closing;
     let host_tab = shell.accounts.online_tab == 0;
@@ -39,7 +41,7 @@ pub(crate) fn online_popover(shell: &Shell, cx: &mut Context<Shell>) -> AnyEleme
             cx,
         )
         .flex_1()
-        .h(px(30.))
+        .h(px(TAB_ROW_H))
         .flex()
         .items_center()
         .justify_center()

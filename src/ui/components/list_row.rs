@@ -102,7 +102,7 @@ pub(crate) fn resource_row(
             .overflow_hidden()
             .flex()
             .flex_col()
-            .gap(px(2.))
+            .gap(px(spacing::N2))
             .child(
                 Text::new(spec.title)
                     .size(TextSize::Base)

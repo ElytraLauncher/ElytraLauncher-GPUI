@@ -4,6 +4,8 @@ use super::*;
 use elytra_domain::game::updates::UpgradeReport;
 use elytra_domain::game::version::upgrade::InstanceUpgradeInfo;
 
+const MOD_LIST_MAX_H: f32 = 300.0;
+
 impl Shell {
     pub(crate) fn upgrade_mods_card(
         &self,
@@ -88,7 +90,7 @@ impl Shell {
                         .flex()
                         .flex_col()
                         .gap(px(spacing::N4))
-                        .max_h(px(300.))
+                        .max_h(px(MOD_LIST_MAX_H))
                         .overflow_y_scrollbar()
                         .on_scroll(|_, _, cx| cx.stop_propagation())
                         .children(issue_rows)

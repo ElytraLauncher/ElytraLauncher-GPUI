@@ -27,6 +27,9 @@ mod rows;
 
 use rows::*;
 
+const DIALOG_MIN_W: f32 = 360.0;
+const DIALOG_MAX_W: f32 = 640.0;
+
 const RENDER_CAP: usize = 200;
 
 pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement {
@@ -398,8 +401,8 @@ pub(crate) fn community_download_dialog(shell: &Shell, cx: &mut Context<Shell>) 
         );
     let card = div()
         .w(relative(0.64))
-        .min_w(px(360.))
-        .max_w(px(640.))
+        .min_w(px(DIALOG_MIN_W))
+        .max_w(px(DIALOG_MAX_W))
         .max_h(relative(0.9))
         .flex()
         .flex_col()

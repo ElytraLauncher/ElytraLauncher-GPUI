@@ -12,12 +12,15 @@ use gpui_kit::*;
 use crate::app::Shell;
 use crate::ui::theme::*;
 
+const ALERT_DOT_TOP: f32 = -4.0;
+const ALERT_DOT_RIGHT: f32 = -7.0;
+
 /// 导航项右上角更新红点；绝对定位，不参与内容排版。
 pub(crate) fn nav_alert_dot(_shell: &Shell) -> AnyElement {
     div()
         .absolute()
-        .top(px(-4.))
-        .right(px(-7.))
+        .top(px(ALERT_DOT_TOP))
+        .right(px(ALERT_DOT_RIGHT))
         .size(px(size::STATUS_DOT))
         .child(StatusDot::new(Tone::Danger, size::STATUS_DOT))
         .into_any_element()

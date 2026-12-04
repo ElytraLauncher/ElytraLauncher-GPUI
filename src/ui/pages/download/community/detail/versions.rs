@@ -31,6 +31,10 @@ use crate::ui::format::{fmt_datetime, fmt_size};
 use crate::ui::pages::download::DownloadTab;
 use crate::ui::theme::*;
 
+const LOADER_FILTER_MAX_W: f32 = 180.0;
+const GAME_FILTER_MAX_W: f32 = 170.0;
+const VERSIONS_MIN_H: f32 = 160.0;
+
 pub(super) fn card(
     shell: &Shell,
     detail: &CommunityDetailState,
@@ -120,8 +124,8 @@ pub(super) fn card(
         loader_select = Some(
             div()
                 .w(relative(0.18))
-                .min_w(px(120.))
-                .max_w(px(180.))
+                .min_w(px(size::FIELD_MIN_W_SM))
+                .max_w(px(LOADER_FILTER_MAX_W))
                 .flex_none()
                 .child(select)
                 .into_any_element(),
@@ -163,8 +167,8 @@ pub(super) fn card(
     );
     let game_select = div()
         .w(relative(0.16))
-        .min_w(px(120.))
-        .max_w(px(170.))
+        .min_w(px(size::FIELD_MIN_W_SM))
+        .max_w(px(GAME_FILTER_MAX_W))
         .flex_none()
         .child(game_select)
         .into_any_element();
@@ -184,7 +188,7 @@ pub(super) fn card(
             .flex()
             .flex_col()
             .flex_1()
-            .min_h(px(160.))
+            .min_h(px(VERSIONS_MIN_H))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.load_community_detail_versions(true, cx);
@@ -198,7 +202,7 @@ pub(super) fn card(
                     .justify_center()
                     .gap(px(spacing::N8))
                     .flex_1()
-                    .min_h(px(160.))
+                    .min_h(px(VERSIONS_MIN_H))
                     .child(
                         Icon::new(IconName::CircleAlert)
                             .size(px(size::ICON_LG))
@@ -321,7 +325,7 @@ fn empty_text(text: String) -> AnyElement {
         .tone(TextTone::Tertiary)
         .flex()
         .flex_1()
-        .min_h(px(160.))
+        .min_h(px(VERSIONS_MIN_H))
         .items_center()
         .justify_center()
         .p(px(spacing::N24))

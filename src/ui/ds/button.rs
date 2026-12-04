@@ -15,7 +15,7 @@ use crate::ui::ds::surface::{hover_row, interactive_card};
 use crate::ui::ds::text::TextTone;
 use crate::ui::ds::tone::Tone;
 use crate::ui::ds::tooltip::TooltipExt;
-use crate::ui::theme::{color, font, radius, size, spacing};
+use crate::ui::theme::{ElytraTheme, color, font, radius, size, spacing};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ButtonTone {
@@ -137,7 +137,7 @@ impl RenderOnce for Button {
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(6.0))
+            .gap(px(spacing::N6))
             .h(px(size::BUTTON_H))
             .px(px(spacing::N14))
             .rounded(px(radius::SM))
@@ -224,7 +224,9 @@ pub(crate) fn button_sized(
         ButtonTone::Secondary if disabled => {
             hover::root(id, HoverStyle::static_card(cx), cx).text_color(rgba(neutral))
         }
-        ButtonTone::Secondary => interactive_card(id, cx).text_color(rgba(neutral)),
+        ButtonTone::Secondary => {
+            interactive_card(id, cx).text_color(rgba(ElytraTheme::global(cx).palette.text_primary))
+        }
         ButtonTone::Ghost if disabled => {
             hover::root(id, HoverStyle::static_ghost(cx), cx).text_color(rgba(neutral))
         }

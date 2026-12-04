@@ -1,5 +1,9 @@
 use super::*;
 
+const LABEL_W: f32 = 48.0;
+const TEXTAREA_MIN_H: f32 = 72.0;
+const PREVIEW_SIZE: f32 = 30.0;
+
 impl Shell {
     pub(crate) fn motd_preview(&self) -> AnyElement {
         self.motd_preview_text(&self.tools.motd_text)
@@ -269,7 +273,7 @@ impl Shell {
                 div()
                     .relative()
                     .id(id)
-                    .size(px(30.))
+                    .size(px(PREVIEW_SIZE))
                     .cursor_pointer()
                     .child(
                         Surface::outline()
@@ -355,7 +359,7 @@ impl Shell {
             .gap(px(spacing::N12))
             .child(
                 div()
-                    .min_h(px(72.))
+                    .min_h(px(TEXTAREA_MIN_H))
                     .child(Textarea::new(&self.tools.motd_input)),
             )
             .child(
@@ -367,7 +371,7 @@ impl Shell {
                         Text::new(t!("tools.motd.color").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .children(swatches),
             )
@@ -380,7 +384,7 @@ impl Shell {
                         Text::new(t!("tools.motd.style").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .children(style_buttons)
                     .child(div().flex_1())
@@ -395,7 +399,7 @@ impl Shell {
                         Text::new(t!("tools.motd.gradient").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .child(grad_swatch(
                         "motd-grad-from",
@@ -421,7 +425,7 @@ impl Shell {
                         Text::new(t!("tools.motd.gradientPreview").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .child(
                         div()

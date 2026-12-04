@@ -1,12 +1,20 @@
 use super::*;
 
+const ZOOM_LABEL_W: f32 = 38.0;
+const SEPARATOR_H: f32 = 20.0;
+const SIZE_SELECT_MIN_W: f32 = 80.0;
+const SIZE_SELECT_MAX_W: f32 = 100.0;
+const ALPHA_MAX_W: f32 = 200.0;
+
 impl Shell {
     pub(crate) fn paint_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let current_color = self.paint_current_color(cx);
         let scale = self.paint_scale();
         let size_select = div()
-            .w(px(88.))
-            .ml(px(spacing::N16))
+            .w(relative(0.08))
+            .min_w(px(SIZE_SELECT_MIN_W))
+            .max_w(px(SIZE_SELECT_MAX_W))
+            .ml(px(spacing::N8))
             .child(controls::select_field(
                 self,
                 "paint-size-select",
@@ -143,8 +151,8 @@ impl Shell {
         })
         .tone(TextTone::Secondary)
         .size(TextSize::Sm)
-        .w(px(38.));
-        let sep = || Divider::vertical().h(px(20.));
+        .w(px(ZOOM_LABEL_W));
+        let sep = || Divider::vertical().h(px(SEPARATOR_H)).self_center();
         let reset = flat(
             "reset",
             IconName::RotateCcw,
@@ -164,7 +172,9 @@ impl Shell {
             .flex()
             .items_center()
             .gap(px(spacing::N6))
-            .w(px(150.))
+            .w(relative(0.16))
+            .min_w(px(size::FIELD_MIN_W_SM))
+            .max_w(px(ALPHA_MAX_W))
             .child(
                 Text::new("A")
                     .tone(TextTone::Secondary)
@@ -188,12 +198,22 @@ impl Shell {
         .map(|(bit, label_key)| {
             let visible = self.skin.paint_hidden_parts & bit == 0;
             selectable_card(SharedString::from(format!("paint-part-{bit}")), visible, cx)
-                .px(px(spacing::N10))
+                .px(px(spacing::N8))
                 .py(px(spacing::N4))
                 .rounded(px(radius::SM))
                 .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.skin.paint_hidden_parts ^= bit;
+                .tip(t!("tools.skinpainter.altSolo"))
+                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                    let others = 0x3f & !bit;
+                    this.skin.paint_hidden_parts = if event.modifiers().alt {
+                        if this.skin.paint_hidden_parts == others {
+                            0
+                        } else {
+                            others
+                        }
+                    } else {
+                        this.skin.paint_hidden_parts ^ bit
+                    };
                     this.rerender_paint3d();
                     cx.notify();
                 }))
@@ -209,38 +229,35 @@ impl Shell {
                 .into_any_element()
         })
         .collect();
-        let show_all = ui_button(
-            "paint-parts-all",
-            ButtonTone::Secondary,
-            self.skin.paint_hidden_parts == 0,
-            cx,
-        )
-        .py(px(spacing::N2))
-        .px(px(spacing::N8))
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.skin.paint_hidden_parts = 0;
-            this.rerender_paint3d();
-            cx.notify();
-        }))
-        .child(t!("tools.skinpainter.allParts").to_string());
-        let parts_ui = div()
-            .flex()
-            .items_center()
-            .flex_wrap()
-            .gap(px(spacing::N4))
+        let show_all = selectable_card("paint-parts-all", self.skin.paint_hidden_parts == 0, cx)
+            .px(px(spacing::N8))
+            .py(px(spacing::N4))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .tip(t!("tools.skinpainter.allParts"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.skin.paint_hidden_parts = 0;
+                this.rerender_paint3d();
+                cx.notify();
+            }))
             .child(
-                Text::new(t!("tools.skinpainter.showParts").to_string())
-                    .tone(TextTone::Tertiary)
+                Text::new(t!("tools.skinpainter.allParts").to_string())
+                    .tone(if self.skin.paint_hidden_parts == 0 {
+                        TextTone::Brand
+                    } else {
+                        TextTone::Tertiary
+                    })
                     .size(TextSize::Xs),
-            )
-            .children(part_buttons)
-            .child(show_all);
-
-        let mut footer_bar = div()
+            );
+        let mut primary = div()
             .flex()
             .items_center()
             .gap(px(spacing::N8))
-            .h(px(64.))
+            .h(px(if self.skin.edit_mode == SkinEditMode::Flat {
+                64.
+            } else {
+                56.
+            }))
             .px(px(spacing::N8))
             .child(current_color)
             .child(alpha)
@@ -248,25 +265,55 @@ impl Shell {
             .child(sep());
         // 网格/标注只对展开图有意义，3D 直绘时隐藏。
         if self.skin.edit_mode == SkinEditMode::Flat {
-            footer_bar = footer_bar
+            primary = primary
                 .child(grid_toggle)
                 .child(regions_toggle)
-                .child(sep());
-        } else {
-            footer_bar = footer_bar.child(parts_ui).child(sep());
+                .child(sep())
+                .child(undo)
+                .child(redo)
+                .child(div().flex_1())
+                .child(zoom_out)
+                .child(zoom_label)
+                .child(zoom_in)
+                .child(fit);
+            return self.paint_card(primary.into_any_element());
         }
-        footer_bar = footer_bar
+        primary = primary
             .child(undo)
             .child(redo)
             .child(div().flex_1())
             .child(zoom_out)
             .child(zoom_label)
-            .child(zoom_in);
-        footer_bar = if self.skin.edit_mode == SkinEditMode::Flat {
-            footer_bar.child(fit)
-        } else {
-            footer_bar.child(reset)
-        };
-        self.paint_card(footer_bar.into_any_element())
+            .child(zoom_in)
+            .child(reset);
+        // 3D 部位较多，单独占一行，避免主控制栏被挤到换行。
+        let parts_row = div()
+            .flex()
+            .items_center()
+            .gap(px(spacing::N4))
+            .w_full()
+            .min_w(px(0.))
+            .px(px(spacing::N8))
+            .pt(px(spacing::N6))
+            .pb(px(spacing::N6))
+            .child(
+                Text::new(t!("tools.skinpainter.showParts").to_string())
+                    .tone(TextTone::Tertiary)
+                    .size(TextSize::Xs)
+                    .flex_none()
+                    .mr(px(spacing::N4)),
+            )
+            .children(part_buttons)
+            .child(div().flex_1())
+            .child(show_all);
+        self.paint_card(
+            div()
+                .flex()
+                .flex_col()
+                .child(primary)
+                .child(div().px(px(spacing::N8)).child(Divider::horizontal()))
+                .child(parts_row)
+                .into_any_element(),
+        )
     }
 }

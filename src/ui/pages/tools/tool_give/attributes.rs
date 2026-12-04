@@ -82,8 +82,8 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(140.))
-                            .max_w(px(220.))
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(size::FIELD_MAX_W))
                             .child(attr_select),
                     )
                     .child(number_input(self, &self.tools.give_attribute_amount, 80.))

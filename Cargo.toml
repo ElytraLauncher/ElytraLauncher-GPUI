@@ -1,6 +1,6 @@
 [package]
 name = "elytra-gpui"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 publish = false
 description = "Minecraft launcher built with Rust and GPUI"
@@ -21,6 +21,7 @@ elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = 
 gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets", "x11"] }
 # 只保留实际解码的格式；gpui-pre 已开启其余解码器，唯独 avif 会拖入 rav1e 编码器。
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+log = "0.4"
 rust-embed = "8"
 rust-i18n = "4.2.4"
 serde = { version = "1.0.229", features = ["derive"] }

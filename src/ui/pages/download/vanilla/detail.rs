@@ -1,5 +1,8 @@
 use super::*;
 
+const DIR_INPUT_MAX_W: f32 = 300.0;
+const HEADER_ICON_SIZE: f32 = 28.0;
+
 impl Shell {
     pub(crate) fn vanilla_detail(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(id) = self.install.vd_selected.clone() else {
@@ -41,7 +44,7 @@ impl Shell {
             )
             .child(
                 img(header_icon)
-                    .size(px(28.))
+                    .size(px(HEADER_ICON_SIZE))
                     .rounded(px(radius::XS))
                     .object_fit(ObjectFit::Contain),
             )
@@ -62,7 +65,7 @@ impl Shell {
                         div()
                             .flex_1()
                             .min_w(px(0.))
-                            .max_w(px(300.))
+                            .max_w(px(DIR_INPUT_MAX_W))
                             .child(controls::text_field(self, &self.install.vd_dir_input)),
                     ),
             )
@@ -78,23 +81,21 @@ impl Shell {
             .iter()
             .enumerate()
         {
-            if main_loader.is_some_and(|main| index < 4 && index != main) {
+            if !self.install.loader_visible(index, main_loader) {
                 continue;
             }
             let name = name.to_string();
             let list = self.install.vd_loaders[index].as_ref();
             let loading = self.install.vd_loader_loading[index];
+            let failed = self.install.vd_loader_failed[index];
             let selected = self.install.vd_loader_selected[index]
                 .and_then(|version_index| list.and_then(|list| list.get(version_index)).cloned());
             let has_versions = list.is_some_and(|list| !list.is_empty());
-            let empty = list.is_some_and(|list| list.is_empty());
-            // 已加载且无版本、也未选中的加载器直接隐藏；加载中保留占位，选中项即使列表为空也保留以便移除。
-            if empty && selected.is_none() {
-                continue;
-            }
             let expanded = self.install.vd_loader_expanded[index];
             let closing = self.install.vd_loader_closing == Some(index);
-            let subtitle = if let Some(version) = &selected {
+            let subtitle = if failed {
+                t!("download.vanilla.loaderFailed").to_string()
+            } else if let Some(version) = &selected {
                 format!("{name} {version}")
             } else if loading {
                 t!("download.vanilla.loaderLoading").to_string()
@@ -107,11 +108,11 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N6))
-                .child(
-                    Text::new(subtitle)
-                        .size(TextSize::Sm)
-                        .tone(TextTone::Tertiary),
-                )
+                .child(Text::new(subtitle).size(TextSize::Sm).tone(if failed {
+                    TextTone::Danger
+                } else {
+                    TextTone::Tertiary
+                }))
                 .children(if index <= 1 {
                     Some(
                         Text::new(t!("download.vanilla.compatibilityUnconfirmed").to_string())
@@ -132,7 +133,7 @@ impl Shell {
                 })
                 .into_any_element();
             let leading = img(LOADER_ICONS[index])
-                .size(px(32.))
+                .size(px(LOADER_ICON_SIZE))
                 .rounded(px(radius::XS))
                 .object_fit(ObjectFit::Contain)
                 .into_any_element();
@@ -150,12 +151,33 @@ impl Shell {
                             move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.install.vd_loader_selected[index] = None;
+                                if index == 0 {
+                                    this.install.vd_fabric_api.reset_view();
+                                }
                                 this.update_vd_dir_name(window, cx);
                             },
                         )),
                     )
                     .into_any_element()
             });
+            let refresh = failed.then(|| {
+                div()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        IconButton::new(
+                            SharedString::from(format!("vd-loader-refresh-{index}")),
+                            IconName::RefreshCw,
+                        )
+                        .size(24.)
+                        .tooltip(t!("common.action.refresh"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.fetch_vd_loader(index, cx);
+                        })),
+                    )
+                    .into_any_element()
+            });
+            let actions = if failed { refresh } else { clear };
             let body: AnyElement = if (expanded || closing) && has_versions {
                 let rows = list
                     .into_iter()
@@ -192,12 +214,21 @@ impl Shell {
                                             this.install.vd_loader_expanded[other] = false;
                                         }
                                     }
+                                    if !this.install.loader_visible(4, Some(index)) {
+                                        this.install.vd_loader_selected[4] = None;
+                                        this.install.vd_loader_expanded[4] = false;
+                                    }
+                                    if index == 0 {
+                                        this.fetch_fabric_api(cx);
+                                    } else {
+                                        this.install.vd_fabric_api.reset_view();
+                                    }
                                 }
                                 this.update_vd_dir_name(window, cx);
                             }))
                             .child(
                                 img(LOADER_ICONS[index])
-                                    .size(px(24.))
+                                    .size(px(size::ICON_BOX_LG))
                                     .rounded(px(radius::XS))
                                     .object_fit(ObjectFit::Contain),
                             )
@@ -223,7 +254,7 @@ impl Shell {
                     subtitle: Some(subtitle_row),
                     count: None,
                     leading: Some(leading),
-                    actions: clear,
+                    actions,
                     expanded,
                     closing,
                     show_chevron: has_versions,
@@ -234,11 +265,7 @@ impl Shell {
                     outer_scroll: Some(self.download.scroll.clone()),
                 },
                 move |this, _, cx| {
-                    if this.install.vd_loaders[index].is_none()
-                        && !this.install.vd_loader_loading[index]
-                    {
-                        this.fetch_vd_loader(index, cx);
-                    } else if this.install.vd_loaders[index]
+                    if this.install.vd_loaders[index]
                         .as_ref()
                         .is_some_and(|list| !list.is_empty())
                     {
@@ -250,31 +277,35 @@ impl Shell {
                 window,
                 cx,
             ));
+            if index == 0 && main_loader == Some(0) {
+                cards.push(super::fabric_api::fabric_api_card(self, window, cx));
+            }
         }
-
-        let error = self.install.vd_error.clone();
         let no_loaders = cards.is_empty();
-        let mut content = div()
+        let body: AnyElement = if no_loaders {
+            empty_state(
+                self,
+                EmptyState::page(t!("download.vanilla.noLoaderAvailable").to_string())
+                    .icon(IconName::Puzzle)
+                    .grow(),
+            )
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(spacing::N8))
+                .children(cards)
+                .into_any_element()
+        };
+        div()
             .w_full()
             .min_w(px(0.))
+            .min_h_full()
             .flex()
             .flex_col()
             .gap(px(spacing::N12))
             .child(header)
-            .children(error.map(|error| error_state(self, format_error_full(&error))))
-            .children(no_loaders.then(|| {
-                Surface::card()
-                    .px(px(spacing::N12))
-                    .py(px(spacing::N10))
-                    .rounded(px(radius::MD))
-                    .child(
-                        Text::new(t!("download.vanilla.noLoaderAvailable").to_string())
-                            .size(TextSize::Sm)
-                            .tone(TextTone::Tertiary),
-                    )
-            }))
-            .child(div().flex().flex_col().gap(px(spacing::N8)).children(cards));
-        let _ = &mut content;
-        content.into_any_element()
+            .child(body)
+            .into_any_element()
     }
 }

@@ -121,7 +121,7 @@ pub(crate) fn mod_row(item: &UpgradeModReport, cx: &App) -> AnyElement {
                 .tone(TextTone::Secondary)
                 .size(TextSize::Xs)
                 .flex_none()
-                .max_w(px(260.)),
+                .max_w(px(size::FIELD_MAX_W_MD)),
         )
         .into_any_element()
 }

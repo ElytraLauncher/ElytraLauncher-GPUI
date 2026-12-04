@@ -1,5 +1,10 @@
 use super::*;
 
+const INDENT_W: f32 = 13.0;
+const ROW_MIN_H: f32 = 34.0;
+const VERSION_CONTROL_MAX_W: f32 = 240.0;
+const DEPENDENCY_INDENT: f32 = 34.0;
+
 pub(crate) fn meta_row(_shell: &Shell, label: String, value: String) -> AnyElement {
     div()
         .flex()
@@ -148,11 +153,11 @@ pub(crate) fn dependency_row(
         .gap(px(spacing::N8))
         .w_full()
         .min_w(px(0.))
-        .min_h(px(34.))
+        .min_h(px(ROW_MIN_H))
         .px(px(spacing::N10))
         .py(px(spacing::N8));
     if optional && !is_root {
-        row = row.pl(px(34.));
+        row = row.pl(px(DEPENDENCY_INDENT));
     }
     if item.installed {
         row = row.bg(rgba(Tone::Neutral.color(cx) & 0xFFFFFF14));
@@ -183,7 +188,7 @@ pub(crate) fn dependency_row(
                 .size(TextSize::Sm)
                 .tone(TextTone::Tertiary)
                 .flex_none()
-                .w(px(13.)),
+                .w(px(INDENT_W)),
         );
     }
 
@@ -280,8 +285,8 @@ pub(crate) fn version_control(
         return div()
             .flex_none()
             .w(relative(0.3))
-            .min_w(px(140.))
-            .max_w(px(240.))
+            .min_w(px(size::FIELD_MIN_W))
+            .max_w(px(VERSION_CONTROL_MAX_W))
             .flex()
             .justify_end()
             .child(
@@ -330,8 +335,8 @@ pub(crate) fn version_control(
     div()
         .flex_none()
         .w(relative(0.3))
-        .min_w(px(140.))
-        .max_w(px(240.))
+        .min_w(px(size::FIELD_MIN_W))
+        .max_w(px(VERSION_CONTROL_MAX_W))
         .child(drop_select(
             shell,
             SharedString::from(format!("cd-dep-version-{}", item.project_id)),

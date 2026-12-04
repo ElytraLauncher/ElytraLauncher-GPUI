@@ -1,5 +1,9 @@
 use super::*;
 
+const COLOR_MIN_W: f32 = 100.0;
+const COLOR_MAX_W: f32 = 160.0;
+const FIELD_MAX_W: f32 = 240.0;
+
 impl Shell {
     pub(super) fn give_potion_editor(&self, version: &str, cx: &mut Context<Self>) -> AnyElement {
         if max_version(version) < 9.0 {
@@ -162,8 +166,8 @@ impl Shell {
         let color_input = self.tools.give_potion_custom.then(|| {
             div()
                 .w(relative(0.16))
-                .min_w(px(100.))
-                .max_w(px(160.))
+                .min_w(px(COLOR_MIN_W))
+                .max_w(px(COLOR_MAX_W))
                 .child(controls::text_field(self, &self.tools.give_potion_color))
                 .into_any_element()
         });
@@ -191,16 +195,28 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
-                    .child(div().flex_1().min_w(px(140.)).max_w(px(240.)).child(base)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(FIELD_MAX_W))
+                            .child(base),
+                    ),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(spacing::N8))
-                    .child(div().flex_1().min_w(px(140.)).max_w(px(240.)).child(effect))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(FIELD_MAX_W))
+                            .child(effect),
+                    )
                     .child(
                         Text::new(t!("tools.potion.level").to_string())
                             .tone(TextTone::Secondary)
@@ -235,7 +251,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(custom)
                     .children(color_input)

@@ -1,5 +1,9 @@
 use super::*;
 
+const LABEL_W: f32 = 90.0;
+const VERSION_MIN_W: f32 = 160.0;
+const VERSION_MAX_W: f32 = 300.0;
+
 impl Shell {
     pub(crate) fn install_loader_dialog(
         &self,
@@ -49,15 +53,15 @@ impl Shell {
         let mut body = div()
             .flex()
             .flex_col()
-            .gap(px(10.))
+            .gap(px(spacing::N10))
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
-                            .w(px(90.))
+                            .w(px(LABEL_W))
                             .text_size(px(font::SM))
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.mcVersion").to_string()),
@@ -72,29 +76,41 @@ impl Shell {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
-                            .w(px(90.))
+                            .w(px(LABEL_W))
                             .text_size(px(font::SM))
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.kind").to_string()),
                     )
-                    .child(div().w(px(160.)).child(kind_select)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(size::FIELD_MIN_W))
+                            .max_w(px(size::FIELD_MAX_W_MD))
+                            .child(kind_select),
+                    ),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(spacing::N8))
                     .child(
                         div()
-                            .w(px(90.))
+                            .w(px(LABEL_W))
                             .text_size(px(font::SM))
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.version").to_string()),
                     )
-                    .child(div().w(px(200.)).child(version_select)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(VERSION_MIN_W))
+                            .max_w(px(VERSION_MAX_W))
+                            .child(version_select),
+                    ),
             );
         if let Some(error) = self.install.loader_error.clone() {
             body = body.child(

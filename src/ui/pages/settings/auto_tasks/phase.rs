@@ -1,5 +1,7 @@
 use super::*;
 
+const KEEP_LABEL_MIN_W: f32 = 20.0;
+
 impl Shell {
     pub(crate) fn auto_tasks_phase_sections(
         &self,
@@ -129,7 +131,7 @@ impl Shell {
                                     div()
                                         .flex_1()
                                         .min_w(px(0.))
-                                        .child(Input::new(input).h(px(28.))),
+                                        .child(Input::new(input).h(px(size::INPUT_H_MD))),
                                 );
                             if let Some(timeout) =
                                 self.settings_ui.auto_timeout_inputs.get(&step_id)
@@ -146,7 +148,9 @@ impl Shell {
                                                 .size(TextSize::Sm),
                                         )
                                         .child(
-                                            div().w(px(56.)).child(Input::new(timeout).h(px(24.))),
+                                            div()
+                                                .w(px(size::COMPACT_INPUT_W))
+                                                .child(Input::new(timeout).h(px(size::INPUT_H_SM))),
                                         )
                                         .child(
                                             Text::new(t!("settings.autoTasks.seconds"))
@@ -301,7 +305,7 @@ impl Shell {
                                                 Text::new(keep.to_string())
                                                     .tone(TextTone::Primary)
                                                     .size(TextSize::Sm)
-                                                    .min_w(px(20.))
+                                                    .min_w(px(KEEP_LABEL_MIN_W))
                                                     .text_center(),
                                             )
                                             .child(
@@ -429,7 +433,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N4))
-                .h(px(24.))
+                .h(px(size::BUTTON_H_SM))
                 .px(px(spacing::N10))
                 .rounded(px(radius::SM))
                 .border_dashed()
@@ -487,7 +491,7 @@ impl Shell {
                     )))
                     .child(empty)
                     .children(step_cards)
-                    .child(add_menu)
+                    .child(div().mt(px(spacing::N8)).child(add_menu))
                     .into_any_element(),
             );
         }

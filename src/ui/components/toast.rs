@@ -13,6 +13,10 @@ use crate::app::Shell;
 use crate::app::toast::LEAVE_MS;
 use crate::ui::theme::*;
 
+const TOAST_ACCENT_W: f32 = 3.0;
+const TOAST_MIN_W: f32 = 260.0;
+const TOAST_MAX_W: f32 = 360.0;
+
 pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement {
     if shell.toast.visible.is_empty() {
         return div().into_any_element();
@@ -76,8 +80,8 @@ pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement 
                         .absolute()
                         .top(px(radius::MD - 2.0))
                         .bottom(px(radius::MD - 2.0))
-                        .left(px(1.0))
-                        .w(px(3.0))
+                        .left(px(size::HAIRLINE))
+                        .w(px(TOAST_ACCENT_W))
                         .rounded(px(radius::XS))
                         .bg(rgba(brand)),
                 )
@@ -125,11 +129,11 @@ pub(crate) fn toast_stack(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement 
     deferred(
         div()
             .absolute()
-            .top(px(size::TITLEBAR + 12.0))
-            .right(px(12.0))
+            .top(px(size::TITLEBAR + spacing::N12))
+            .right(px(spacing::N12))
             .w(relative(0.3))
-            .min_w(px(260.))
-            .max_w(px(360.))
+            .min_w(px(TOAST_MIN_W))
+            .max_w(px(TOAST_MAX_W))
             .flex()
             .flex_col()
             .children(items),

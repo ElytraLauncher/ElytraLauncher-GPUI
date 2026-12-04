@@ -169,7 +169,7 @@ pub(super) fn card(
 fn detail_action_button(_shell: &Shell, id: &'static str, cx: &Context<Shell>) -> HoverRoot {
     button_sized(id, ButtonTone::Secondary, ButtonSize::Md, false, cx)
         .flex_1()
-        .h(px(34.))
+        .h(px(size::CONTROL_H))
         .rounded(px(radius::MD))
         .text_size(px(font::BASE))
 }

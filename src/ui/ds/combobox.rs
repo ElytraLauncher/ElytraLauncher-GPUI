@@ -13,6 +13,8 @@ use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement as _;
 use crate::ui::theme::{ElytraTheme, color, font, radius, size, spacing};
 
+const LIST_MAX_H: f32 = 288.0;
+
 #[derive(Clone)]
 pub(crate) struct ComboboxOption {
     value: SharedString,
@@ -185,7 +187,7 @@ impl RenderOnce for Combobox {
             highlight: 0,
         });
         let width = window.use_keyed_state((self.id.clone(), "width"), cx, |_, _| Width {
-            width: px(220.0),
+            width: px(size::PANEL_MD_W),
         });
         let input_focus = self.input.read(cx).focus_handle(cx).clone();
         let open = state.read(cx).open;
@@ -394,10 +396,10 @@ impl RenderOnce for Combobox {
                     .flex_col()
                     .gap(px(spacing::N2))
                     .p(px(spacing::N4))
-                    .max_h(px(288.0))
+                    .max_h(px(LIST_MAX_H))
                     .overflow_y_scrollbar()
                     .children(rows);
-                let panel_width = width.read(cx).width.max(px(220.0));
+                let panel_width = width.read(cx).width.max(px(size::PANEL_MD_W));
 
                 div()
                     .w(panel_width)

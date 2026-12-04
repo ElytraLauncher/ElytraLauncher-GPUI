@@ -4,6 +4,7 @@
 
 mod app;
 mod assets;
+mod logging;
 mod mc;
 mod platform;
 mod ui;
@@ -88,7 +89,7 @@ fn main() {
         },
         ..Default::default()
     });
-    elytra_domain::logging::init();
+    logging::init();
     let core_runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -160,6 +161,97 @@ mod tests {
         assert!(
             hits.is_empty(),
             "发现裸中文文案，请改走 t!()：\n{}",
+            hits.join("\n")
+        );
+    }
+
+    #[test]
+    fn no_raw_layout_dimensions() {
+        const PROPS: &[&str] = &[
+            ".w(px(",
+            ".h(px(",
+            ".size(px(",
+            ".min_w(px(",
+            ".max_w(px(",
+            ".min_h(px(",
+            ".max_h(px(",
+            ".gap(px(",
+            ".gap_x(px(",
+            ".gap_y(px(",
+            ".p(px(",
+            ".px(px(",
+            ".py(px(",
+            ".pt(px(",
+            ".pb(px(",
+            ".pl(px(",
+            ".pr(px(",
+            ".m(px(",
+            ".mx(px(",
+            ".my(px(",
+            ".mt(px(",
+            ".mb(px(",
+            ".ml(px(",
+            ".mr(px(",
+            ".top(px(",
+            ".right(px(",
+            ".bottom(px(",
+            ".left(px(",
+            ".rounded(px(",
+            ".rounded_tl(px(",
+            ".rounded_tr(px(",
+            ".rounded_bl(px(",
+            ".rounded_br(px(",
+        ];
+
+        fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    scan(&path, root, hits);
+                    continue;
+                }
+                if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+                    continue;
+                }
+                let relative = path
+                    .strip_prefix(root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                for (index, line) in text.lines().enumerate() {
+                    let code = line.split("//").next().unwrap_or("");
+                    let fixed = PROPS.iter().any(|needle| {
+                        code.match_indices(needle).any(|(offset, _)| {
+                            let rest = &code[offset + needle.len()..];
+                            let Some(end) = rest.find(')') else {
+                                return false;
+                            };
+                            rest[..end]
+                                .trim()
+                                .parse::<f32>()
+                                .is_ok_and(|value| value != 0.0)
+                        })
+                    });
+                    if fixed {
+                        hits.push(format!("{relative}:{}: {}", index + 1, line.trim()));
+                    }
+                }
+            }
+        }
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut hits = Vec::new();
+        scan(&root.join("src/ui"), root, &mut hits);
+        scan(&root.join("src/app"), root, &mut hits);
+        assert!(
+            hits.is_empty(),
+            "布局尺寸/间距/偏移请改用 theme token 或局部常量：\n{}",
             hits.join("\n")
         );
     }

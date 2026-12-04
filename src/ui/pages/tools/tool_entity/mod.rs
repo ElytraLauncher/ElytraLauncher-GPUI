@@ -9,7 +9,7 @@ use crate::app::Shell;
 use crate::mc::give::{check_fragment, localized, max_version};
 use crate::mc::give_data::VERSION_OPTIONS;
 use crate::mc::nbt::{
-    EntityFlags, VillagerOptions, VillagerTrade, build_entity_command, build_entity_fragment,
+    EntityFlags, VillagerOptions, build_entity_command, build_entity_fragment,
     villager_profession_name, villager_type_name,
 };
 use crate::mc::nbt_data::{NamedEntry, SUMMON_ENTITIES, VILLAGER_PROFESSIONS, VILLAGER_TYPES};
@@ -25,9 +25,13 @@ use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
+const VERSION_MAX_W: f32 = 280.0;
+
 mod helpers;
 mod output;
 mod villager;
+mod villager_form;
+mod villager_list;
 
 impl Shell {
     pub(crate) fn tool_entity_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -83,7 +87,7 @@ impl Shell {
                     t!("tools.entity.entity").to_string(),
                     div()
                         .flex_1()
-                        .max_w(px(360.))
+                        .max_w(px(size::FIELD_MAX_W_XL))
                         .min_w(px(0.))
                         .child(entity_picker)
                         .into_any_element(),
@@ -190,7 +194,7 @@ impl Shell {
                     .child(
                         Text::new(t!("tools.entity.extraNbt").to_string())
                             .flex_none()
-                            .min_w(px(56.))
+                            .min_w(px(size::LABEL_W_XS))
                             .flex_none()
                             .whitespace_nowrap()
                             .size(TextSize::Base)
@@ -219,8 +223,8 @@ impl Shell {
                     t!("tools.entity.version").to_string(),
                     div()
                         .flex_1()
-                        .min_w(px(180.))
-                        .max_w(px(280.))
+                        .min_w(px(size::FIELD_MIN_W_MD))
+                        .max_w(px(VERSION_MAX_W))
                         .child(version_select)
                         .into_any_element(),
                 )

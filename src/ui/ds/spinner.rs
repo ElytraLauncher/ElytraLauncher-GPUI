@@ -8,6 +8,8 @@ use gpui_kit::*;
 use crate::ui::ds::text::TextTone;
 use crate::ui::theme::ElytraTheme;
 
+const DEFAULT_SIZE: f32 = 14.0;
+
 #[derive(IntoElement)]
 pub(crate) struct Spinner {
     size: Pixels,
@@ -17,7 +19,7 @@ pub(crate) struct Spinner {
 impl Spinner {
     pub(crate) fn new() -> Self {
         Self {
-            size: px(14.0),
+            size: px(DEFAULT_SIZE),
             tone: None,
         }
     }

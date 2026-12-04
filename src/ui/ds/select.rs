@@ -14,6 +14,8 @@ use crate::ui::ds::popover::Popover as AnimatedPopover;
 use crate::ui::ds::scroll::ScrollableElement as _;
 use crate::ui::theme::{ElytraTheme, color, font, radius, size, spacing};
 
+const LIST_MAX_H: f32 = 240.0;
+
 #[derive(Clone)]
 pub(crate) struct SelectOption {
     label: SharedString,
@@ -29,9 +31,10 @@ impl SelectOption {
     }
 
     pub(crate) fn with_desc(label: impl Into<SharedString>, desc: impl Into<SharedString>) -> Self {
+        let desc: SharedString = desc.into();
         Self {
             label: label.into(),
-            desc: Some(desc.into()),
+            desc: (!desc.is_empty()).then_some(desc),
         }
     }
 }
@@ -210,7 +213,7 @@ impl RenderOnce for Select {
             .read(cx)
             .clone();
         let width = window.use_keyed_state((self.id.clone(), "width"), cx, |_, _| SelectWidth {
-            width: px(220.0),
+            width: px(size::PANEL_MD_W),
         });
 
         let open = state.read(cx).open;
@@ -288,7 +291,7 @@ impl RenderOnce for Select {
                 let highlighted = state.read(cx).highlight;
                 let rows = options.iter().enumerate().map(|(index, option)| {
                     let is_selected = selected == Some(index);
-                    let active = is_selected || index == highlighted;
+                    let active = index == highlighted;
                     let move_state = state.clone();
                     let click_state = state.clone();
                     let on_select = on_select.clone();
@@ -372,11 +375,11 @@ impl RenderOnce for Select {
                     .flex_col()
                     .gap(px(spacing::N2))
                     .p(px(spacing::N4))
-                    .max_h(px(240.0))
+                    .max_h(px(LIST_MAX_H))
                     .overflow_y_scrollbar()
                     .children(rows);
 
-                let panel_width = width.read(cx).width.max(px(220.0));
+                let panel_width = width.read(cx).width.max(px(size::PANEL_MD_W));
 
                 div()
                     .w(panel_width)
@@ -446,4 +449,17 @@ pub(crate) fn drop_select(
             shell.update(cx, |shell, cx| on_pick(index, shell, cx));
         })
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SelectOption;
+
+    #[test]
+    fn empty_description_is_single_line() {
+        let option = SelectOption::with_desc("中文（简体）", "");
+        assert!(option.desc.is_none());
+        let option = SelectOption::with_desc("自动", "跟随系统");
+        assert!(option.desc.is_some());
+    }
 }

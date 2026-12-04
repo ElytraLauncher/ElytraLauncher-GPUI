@@ -75,7 +75,7 @@ impl Shell {
         let avatar_base = div()
             .id("avatar-open-skins-base")
             .size(px(size::AVATAR + 6.0))
-            .p(px(3.0))
+            .p(px(spacing::N3))
             .flex()
             .items_center()
             .justify_center()

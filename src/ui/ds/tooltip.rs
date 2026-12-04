@@ -3,6 +3,8 @@
 use gpui_kit::base::Tooltip as BaseTooltip;
 use gpui_kit::*;
 
+use crate::ui::theme::spacing;
+
 pub(crate) trait TooltipExt: StatefulInteractiveElement + Sized {
     fn tip(self, text: impl Into<SharedString>) -> Self {
         let text = text.into();
@@ -28,8 +30,8 @@ impl Render for Tooltip {
         let colors = theme.tokens.colors;
 
         BaseTooltip::new("ds-tooltip")
-            .px(px(8.0))
-            .py(px(4.0))
+            .px(px(spacing::N8))
+            .py(px(spacing::N4))
             .rounded(theme.tokens.radius.sm)
             .bg(colors.surface)
             .border_1()

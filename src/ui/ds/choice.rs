@@ -6,6 +6,8 @@ use gpui_kit::*;
 use crate::ui::ds::icon::Icon;
 use crate::ui::theme::{ElytraTheme, radius};
 
+const MARKER_DOT: f32 = 6.0;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MarkerStyle {
     Check,
@@ -38,7 +40,7 @@ pub(crate) fn marker(checked: bool, size: f32, style: MarkerStyle, cx: &App) -> 
                     .flex_none()
                     .rounded(px(radius::XS))
                     .border_1()
-                    .border_color(rgba(palette.border_default))
+                    .border_color(rgba(palette.border_strong))
                     .into_any_element()
             }
         }
@@ -57,7 +59,7 @@ pub(crate) fn marker(checked: bool, size: f32, style: MarkerStyle, cx: &App) -> 
             .justify_center()
             .child(if checked {
                 div()
-                    .size(px(6.))
+                    .size(px(MARKER_DOT))
                     .rounded(px(radius::XXS))
                     .bg(rgba(palette.brand))
                     .into_any_element()

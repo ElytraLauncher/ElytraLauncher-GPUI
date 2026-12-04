@@ -71,7 +71,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(
                         div()

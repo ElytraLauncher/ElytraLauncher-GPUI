@@ -132,9 +132,9 @@ pub(crate) fn expandable_card(
             Animation::new(motion::FAST).with_easing(motion::ease),
             move |el, delta| {
                 if expanded {
-                    el.opacity(delta).mt(px(6.0 * (1.0 - delta)))
+                    el.opacity(delta).mt(px(spacing::N6 * (1.0 - delta)))
                 } else {
-                    el.opacity(1.0 - delta).mt(px(6.0 * delta))
+                    el.opacity(1.0 - delta).mt(px(spacing::N6 * delta))
                 }
             },
         ));

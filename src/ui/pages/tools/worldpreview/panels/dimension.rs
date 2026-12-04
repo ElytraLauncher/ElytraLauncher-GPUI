@@ -1,5 +1,7 @@
 use super::super::*;
 
+const DIMENSION_MAX_W: f32 = 180.0;
+
 impl Shell {
     pub(crate) fn world_dimension_panel(
         &self,
@@ -123,7 +125,7 @@ impl Shell {
         let active = dimension == id;
         selectable_card(format!("world-dim-{index}"), active, cx)
             .flex_none()
-            .max_w(px(180.))
+            .max_w(px(DIMENSION_MAX_W))
             .px(px(spacing::N8))
             .py(px(spacing::N5))
             .rounded(px(radius::SM))

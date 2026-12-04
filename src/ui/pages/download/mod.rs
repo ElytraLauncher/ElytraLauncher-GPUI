@@ -14,6 +14,8 @@ use crate::app::Shell;
 use crate::ui::ds::state::{EmptyState, empty_state};
 use crate::ui::theme::{color, *};
 
+const TAB_ROW_H: f32 = 40.0;
+
 mod community;
 mod tab;
 mod vanilla;
@@ -178,7 +180,7 @@ impl Shell {
         row.flex()
             .items_center()
             .gap(px(spacing::N8))
-            .h(px(40.))
+            .h(px(TAB_ROW_H))
             .px(px(spacing::N12))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {

@@ -1,5 +1,7 @@
 use super::*;
 
+const TAB_INDICATOR_RADIUS: f32 = 1.0;
+
 impl Shell {
     pub(crate) fn settings_mods_page(
         &self,
@@ -49,13 +51,13 @@ impl Shell {
             .py(px(spacing::N10))
             .child(
                 Icon::new(IconName::Search)
-                    .size(px(14.))
+                    .size(px(size::ICON_SM))
                     .text_color(rgba(Tone::Neutral.color(cx))),
             )
             .child(
                 div()
                     .flex_1()
-                    .child(Input::new(&self.instance.detail_search).h(px(24.))),
+                    .child(Input::new(&self.instance.detail_search).h(px(size::INPUT_H_SM))),
             );
 
         let tab = |index: usize, label: String, cx: &mut Context<Self>| {
@@ -91,8 +93,8 @@ impl Shell {
                         .left(px(spacing::N12))
                         .right(px(spacing::N12))
                         .bottom_0()
-                        .h(px(2.))
-                        .rounded(px(1.))
+                        .h(px(size::FOCUS_LINE_H))
+                        .rounded(px(TAB_INDICATOR_RADIUS))
                         .bg(rgba(Tone::Brand.color(cx)))
                 }))
         };

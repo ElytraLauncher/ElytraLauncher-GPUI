@@ -20,13 +20,13 @@ impl Shell {
                 .rounded(px(radius::SM))
                 .child(
                     img(path)
-                        .size(px(48.))
+                        .size(px(size::ICON_2XL))
                         .rounded(px(radius::SM))
                         .object_fit(ObjectFit::Contain),
                 )
                 .into_any_element(),
             None => Surface::page()
-                .size(px(48.))
+                .size(px(size::ICON_2XL))
                 .flex()
                 .items_center()
                 .justify_center()

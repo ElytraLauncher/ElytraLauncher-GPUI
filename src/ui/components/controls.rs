@@ -17,6 +17,8 @@ pub(crate) use crate::ui::ds::input::{
     text_area, text_field, text_field_clear, text_field_masked, text_field_sized,
 };
 
+const SLIDER_MIN_W: f32 = 120.0;
+
 /// 无窗口的动作回调。
 pub(crate) type ActionHandler = Rc<dyn Fn(&mut Shell, &mut Context<Shell>)>;
 /// 需要窗口的动作回调（目录选择等）。
@@ -63,6 +65,7 @@ pub(crate) fn check_toggle(
 ) -> HoverRoot {
     let mark = marker(checked, size::ICON_MD, MarkerStyle::Check, cx);
     hover_row(id, cx)
+        .self_start()
         .flex()
         .items_center()
         .gap(px(spacing::N8))
@@ -81,7 +84,7 @@ pub(crate) fn slider(_shell: &Shell, state: &Entity<SliderState>, disabled: bool
     div()
         .w_full()
         .flex_1()
-        .min_w(px(120.))
+        .min_w(px(SLIDER_MIN_W))
         .child(Slider::new(state).disabled(disabled).w_full())
         .into_any_element()
 }

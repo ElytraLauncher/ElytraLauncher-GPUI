@@ -1,8 +1,13 @@
 use super::*;
+use std::collections::HashMap;
+
+const LOADER_CACHE_LIMIT: usize = 64;
 
 mod cleanup;
 pub(crate) mod community;
+mod fabric_api;
 mod loader;
+mod loader_policy;
 pub(crate) mod modpack;
 pub(crate) mod state;
 pub(crate) mod task_bridge;
@@ -18,7 +23,7 @@ use elytra_domain::game::loader::version_query::{
     fabric_versions, forge_versions, neoforge_versions, optifine_versions, quilt_versions,
 };
 use elytra_domain::game::version::model::VersionMeta;
-use elytra_domain::task::{DownloadTask, LoaderChoice, spawn_download};
+use elytra_domain::task::{DownloadTask, FabricApi, LoaderChoice, spawn_download};
 
 /// 原版、加载器、JDK 安装与版本详情状态。
 pub(crate) struct InstallState {
@@ -42,12 +47,24 @@ pub(crate) struct InstallState {
     pub(crate) vd_loader_expanded: [bool; 5],
     pub(crate) vd_loader_closing: Option<usize>,
     pub(crate) vd_loader_loading: [bool; 5],
-    pub(crate) vd_loader_busy: bool,
+    pub(crate) vd_loader_failed: [bool; 5],
+    pub(crate) vd_loader_cache: HashMap<(usize, String), Vec<String>>,
+    pub(crate) vd_loader_request: [u64; 5],
+    pub(crate) vd_fabric_api: fabric_api::FabricApiState,
     pub(crate) vd_install_busy: bool,
-    pub(crate) vd_error: Option<String>,
 }
 
 impl InstallState {
+    pub(crate) fn main_loader(&self) -> Option<usize> {
+        (0..4).find(|index| self.vd_loader_selected[*index].is_some())
+    }
+
+    pub(crate) fn loader_visible(&self, index: usize, main_loader: Option<usize>) -> bool {
+        self.vd_selected
+            .as_deref()
+            .is_some_and(|mc| loader_policy::loader_visible(index, mc, main_loader))
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
         let loader_mc_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("settings.loader.mcPlaceholder").to_string())
@@ -77,9 +94,11 @@ impl InstallState {
             vd_loader_expanded: std::array::from_fn(|_| false),
             vd_loader_closing: None,
             vd_loader_loading: std::array::from_fn(|_| false),
-            vd_loader_busy: false,
+            vd_loader_failed: std::array::from_fn(|_| false),
+            vd_loader_cache: HashMap::new(),
+            vd_loader_request: std::array::from_fn(|_| 0),
+            vd_fabric_api: fabric_api::FabricApiState::default(),
             vd_install_busy: false,
-            vd_error: None,
         }
     }
 }
@@ -87,12 +106,13 @@ impl InstallState {
 impl Shell {
     /// 安装所选原版版本（含已选 ModLoader）。
     pub(crate) fn install_vanilla(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.install.vd_install_busy {
+        if self.install.vd_install_busy || self.install.fabric_api_unready() {
             return;
         }
         let Some(mc) = self.install.vd_selected.clone() else {
             return;
         };
+        self.update_vd_dir_name(window, cx);
         let dir_name = self
             .install
             .vd_dir_input
@@ -105,6 +125,7 @@ impl Shell {
         } else {
             dir_name
         };
+        let main_loader = self.install.main_loader();
         let loader = self
             .install
             .vd_loader_selected
@@ -120,13 +141,30 @@ impl Shell {
                 .cloned()?;
             Some((kind.to_string(), version))
         });
-        let optifine = self.install.vd_loader_selected[4].and_then(|version_index| {
-            self.install.vd_loaders[4]
-                .as_ref()
-                .and_then(|list| list.get(version_index))
-                .cloned()
-        });
-        if self.start_domain_vanilla_install(mc, dir_name, loader_spec, optifine, cx) {
+        let optifine = self
+            .install
+            .loader_visible(4, main_loader)
+            .then(|| {
+                self.install.vd_loader_selected[4].and_then(|version_index| {
+                    self.install.vd_loaders[4]
+                        .as_ref()
+                        .and_then(|list| list.get(version_index))
+                        .cloned()
+                })
+            })
+            .flatten();
+        let fabric_api = if main_loader == Some(0) {
+            self.install
+                .vd_fabric_api
+                .selected_version()
+                .map(|api| FabricApi {
+                    url: api.download_url.clone(),
+                    version: api.version.clone(),
+                })
+        } else {
+            None
+        };
+        if self.start_domain_vanilla_install(mc, dir_name, loader_spec, optifine, fabric_api, cx) {
             self.show_toast(t!("download.vanilla.queued").to_string(), cx);
             self.reset_vanilla_detail(window, cx);
         }
@@ -176,10 +214,11 @@ impl Shell {
         self.install.vd_loader_expanded = std::array::from_fn(|_| false);
         self.install.vd_loader_closing = None;
         self.install.vd_loader_loading = std::array::from_fn(|_| false);
+        self.install.vd_loader_failed = std::array::from_fn(|_| false);
+        self.install.vd_fabric_api.reset_view();
         self.install
             .vd_dir_input
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.install.vd_error = None;
         cx.notify();
     }
 
@@ -190,6 +229,7 @@ impl Shell {
         dir_name: String,
         loader_spec: Option<(String, String)>,
         optifine: Option<String>,
+        fabric_api: Option<FabricApi>,
         cx: &mut Context<Self>,
     ) -> bool {
         if self.install.vd_install_busy {
@@ -203,7 +243,6 @@ impl Shell {
             .map(|version| version.url.clone())
         else {
             let message = t!("errors.versionInstall.notFound", version = mc).to_string();
-            self.install.vd_error = Some(message.clone());
             self.show_toast(message, cx);
             cx.notify();
             return false;
@@ -255,7 +294,7 @@ impl Shell {
             loader,
             optifine_patch: optifine,
             version_dir_name: Some(dir_name),
-            fabric_api: None,
+            fabric_api,
             display_name: Some(title.clone()),
         };
         self.start_download_task(task, title, cx)
@@ -270,7 +309,6 @@ impl Shell {
     ) -> bool {
         download::sync(&self.game_dir);
         self.install.vd_install_busy = true;
-        self.install.vd_error = None;
         let target = task
             .version_dir_name
             .clone()
@@ -292,7 +330,6 @@ impl Shell {
             Err(error) => {
                 self.install.vd_install_busy = false;
                 let message = format_error_text(&error.to_string());
-                self.install.vd_error = Some(message.clone());
                 self.show_toast(message, cx);
                 false
             }
@@ -345,16 +382,28 @@ impl Shell {
         self.install
             .vd_dir_input
             .update(cx, |state, cx| state.set_value(id.clone(), window, cx));
-        self.install.vd_selected = Some(id);
+        self.install.vd_selected = Some(id.clone());
         self.install.vd_loaders = std::array::from_fn(|_| None);
         self.install.vd_loader_selected = std::array::from_fn(|_| None);
         self.install.vd_loader_expanded = std::array::from_fn(|_| false);
         self.install.vd_loader_closing = None;
         self.install.vd_loader_loading = std::array::from_fn(|_| false);
-        self.install.vd_error = None;
+        self.install.vd_loader_failed = std::array::from_fn(|_| false);
+        self.install.vd_fabric_api.reset_view();
         self.update_vd_dir_name(window, cx);
         for index in 0..5 {
-            self.fetch_vd_loader(index, cx);
+            if let Some(list) = self
+                .install
+                .vd_loader_cache
+                .get(&(index, id.clone()))
+                .cloned()
+            {
+                self.install.vd_loader_request[index] =
+                    self.install.vd_loader_request[index].wrapping_add(1);
+                self.install.vd_loaders[index] = Some(list);
+            } else {
+                self.fetch_vd_loader(index, cx);
+            }
         }
         cx.notify();
     }
@@ -364,12 +413,18 @@ impl Shell {
         let Some(mc) = self.install.vd_selected.clone() else {
             return;
         };
+        if !loader_policy::loader_supported(index, &mc) {
+            return;
+        }
         if self.install.vd_loader_loading[index] {
             return;
         }
+        self.install.vd_loader_request[index] =
+            self.install.vd_loader_request[index].wrapping_add(1);
+        let request = self.install.vd_loader_request[index];
+        let callback_mc = mc.clone();
         self.install.vd_loader_loading[index] = true;
-        self.install.vd_loader_busy = true;
-        self.install.vd_error = None;
+        self.install.vd_loader_failed[index] = false;
         cx.notify();
         let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
@@ -410,16 +465,34 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(t!("errors.loader.meta").to_string()));
             this.update(cx, |this, cx| {
+                if this.install.vd_loader_request[index] != request
+                    || this.install.vd_selected.as_deref() != Some(callback_mc.as_str())
+                {
+                    return;
+                }
                 this.install.vd_loader_loading[index] = false;
-                this.install.vd_loader_busy = this.install.vd_loader_loading.iter().any(|v| *v);
                 match result {
                     Ok(list) => {
+                        if this.install.vd_loader_cache.len() >= LOADER_CACHE_LIMIT
+                            && !this
+                                .install
+                                .vd_loader_cache
+                                .contains_key(&(index, callback_mc.clone()))
+                            && let Some(key) = this.install.vd_loader_cache.keys().next().cloned()
+                        {
+                            this.install.vd_loader_cache.remove(&key);
+                        }
+                        this.install
+                            .vd_loader_cache
+                            .insert((index, callback_mc), list.clone());
                         this.install.vd_loaders[index] = Some(list);
+                        this.install.vd_loader_failed[index] = false;
                     }
-                    Err(error) => {
-                        // 与 Tauri 一致：失败落空列表，避免点击卡片意外触发隐式重试。
-                        this.install.vd_loaders[index] = Some(Vec::new());
-                        this.install.vd_error = Some(error);
+                    Err(_) => {
+                        // 保留卡片和继续操作入口，失败只提示 toast；重试必须点刷新按钮。
+                        this.install.vd_loaders[index] = None;
+                        this.install.vd_loader_failed[index] = true;
+                        this.show_toast(t!("errors.loader.meta").to_string(), cx);
                     }
                 }
                 cx.notify();

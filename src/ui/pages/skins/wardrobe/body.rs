@@ -1,5 +1,9 @@
 use super::super::*;
 
+const LOADING_MIN_H: f32 = 160.0;
+const EMPTY_MIN_H: f32 = 120.0;
+const ADD_SKIN_SIZE: f32 = 44.0;
+
 impl Shell {
     pub(crate) fn studio_wardrobe_body(&self, cx: &mut Context<Self>) -> AnyElement {
         let studio = &self.skin.studio;
@@ -22,7 +26,7 @@ impl Shell {
             div()
                 .flex_1()
                 .w_full()
-                .min_h(px(160.0))
+                .min_h(px(LOADING_MIN_H))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -76,7 +80,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| this.studio_pick_skin(cx)))
                     .child(
                         Surface::outline()
-                            .size(px(44.0))
+                            .size(px(ADD_SKIN_SIZE))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -142,7 +146,7 @@ impl Shell {
             if studio.capes.is_empty() {
                 div()
                     .flex_1()
-                    .min_h(px(120.0))
+                    .min_h(px(EMPTY_MIN_H))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -179,7 +183,7 @@ impl Shell {
         } else {
             div()
                 .flex_1()
-                .min_h(px(120.0))
+                .min_h(px(EMPTY_MIN_H))
                 .flex()
                 .items_center()
                 .justify_center()

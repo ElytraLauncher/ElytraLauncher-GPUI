@@ -106,7 +106,7 @@ impl Shell {
                             cx,
                         )
                         .flat()
-                        .h(px(24.))
+                        .h(px(size::BUTTON_H_SM))
                         .px(px(spacing::N8))
                         .border_1()
                         .border_color(rgba(Tone::Danger.color(cx)))

@@ -35,7 +35,7 @@ impl Shell {
         div()
             .flex_1()
             .min_w(px(0.))
-            .max_w(px(360.))
+            .max_w(px(size::FIELD_MAX_W_XL))
             .child(select)
             .into_any_element()
     }

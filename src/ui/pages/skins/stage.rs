@@ -1,5 +1,9 @@
 use super::*;
 
+const STAGE_MIN_W: f32 = 360.0;
+const STAGE_MAX_W: f32 = 520.0;
+const FAB_SIZE: f32 = 30.0;
+
 impl Shell {
     pub(crate) fn studio_stage(&self, cx: &mut Context<Self>) -> AnyElement {
         let studio = &self.skin.studio;
@@ -70,7 +74,7 @@ impl Shell {
         let fab = |id: &'static str, icon: IconName, tooltip: String, on_click: Box<FabHandler>| {
             Surface::card()
                 .flex_none()
-                .size(px(30.0))
+                .size(px(FAB_SIZE))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -378,8 +382,8 @@ impl Shell {
         ];
         let card = Surface::card()
             .w(relative(0.52))
-            .min_w(px(360.))
-            .max_w(px(520.))
+            .min_w(px(STAGE_MIN_W))
+            .max_w(px(STAGE_MAX_W))
             .rounded(px(radius::LG))
             .shadow_lg()
             .overflow_hidden()

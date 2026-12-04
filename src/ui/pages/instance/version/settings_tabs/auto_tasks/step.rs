@@ -85,7 +85,7 @@ impl Shell {
                 div()
                     .flex_1()
                     .min_w(px(0.))
-                    .child(Input::new(command).h(px(28.))),
+                    .child(Input::new(command).h(px(size::INPUT_H_MD))),
             );
             if let Some(timeout) = self.instance.auto_timeout_inputs.get(&(phase, index)) {
                 row = row.child(
@@ -98,7 +98,11 @@ impl Shell {
                                 .tone(TextTone::Tertiary)
                                 .size(TextSize::Sm),
                         )
-                        .child(div().w(px(56.)).child(Input::new(timeout).h(px(24.))))
+                        .child(
+                            div()
+                                .w(px(size::COMPACT_INPUT_W))
+                                .child(Input::new(timeout).h(px(size::INPUT_H_SM))),
+                        )
                         .child(
                             Text::new(t!("settings.autoTasks.seconds"))
                                 .tone(TextTone::Tertiary)
@@ -193,8 +197,8 @@ impl Shell {
                         )
                         .child(
                             div()
-                                .w(px(56.))
-                                .child(controls::text_field_sized(self, input, 24.)),
+                                .w(px(size::COMPACT_INPUT_W))
+                                .child(controls::text_field_sized(self, input, size::INPUT_H_SM)),
                         )
                         .child(
                             Text::new(t!("settings.autoTasks.copies"))

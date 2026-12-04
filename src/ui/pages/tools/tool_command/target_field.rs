@@ -1,5 +1,9 @@
 use super::*;
 
+const RATIO_INPUT_MIN_W: f32 = 64.0;
+const SELECT_MIN_W: f32 = 110.0;
+const SELECT_MAX_W: f32 = 190.0;
+
 impl Shell {
     pub(super) fn command_target_field(
         &self,
@@ -91,8 +95,8 @@ impl Shell {
                     .child(
                         div()
                             .w(relative(0.16))
-                            .min_w(px(110.))
-                            .max_w(px(190.))
+                            .min_w(px(SELECT_MIN_W))
+                            .max_w(px(SELECT_MAX_W))
                             .child(base_select),
                     )
                     .child(toggle)
@@ -115,8 +119,8 @@ impl Shell {
                 .get(&format!("{key}:{part}"))
                 .map(|entity| {
                     let wrapper = match ratio {
-                        Some(ratio) => div().w(relative(ratio)).min_w(px(64.)),
-                        None => div().flex_1().min_w(px(120.)),
+                        Some(ratio) => div().w(relative(ratio)).min_w(px(RATIO_INPUT_MIN_W)),
+                        None => div().flex_1().min_w(px(size::FIELD_MIN_W_SM)),
                     };
                     wrapper
                         .child(Input::new(entity).h(px(size::INPUT_H)))
@@ -141,7 +145,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("distance_min", Some(0.14)))
                     .child(Text::new("..".to_string()).tone(TextTone::Tertiary))
@@ -163,7 +167,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("type", None)),
             );
@@ -217,7 +221,7 @@ impl Shell {
                         .tone(TextTone::Secondary)
                         .size(TextSize::Sm)
                         .flex_none()
-                        .min_w(px(56.)),
+                        .min_w(px(size::LABEL_W_XS)),
                 )
                 .child(input("limit", Some(0.12)))
                 .child(
@@ -228,8 +232,8 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
-                        .min_w(px(110.))
-                        .max_w(px(190.))
+                        .min_w(px(SELECT_MIN_W))
+                        .max_w(px(SELECT_MAX_W))
                         .child(sort_select),
                 ),
         );
@@ -272,7 +276,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("name", None))
                     .child(exclude_name),
@@ -287,7 +291,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(input("tag", None))
                     .child(exclude_tag),
@@ -356,13 +360,13 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Sm)
                             .flex_none()
-                            .min_w(px(56.)),
+                            .min_w(px(size::LABEL_W_XS)),
                     )
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(110.))
-                            .max_w(px(190.))
+                            .min_w(px(SELECT_MIN_W))
+                            .max_w(px(SELECT_MAX_W))
                             .child(gamemode_select),
                     )
                     .child(exclude_gamemode),
@@ -385,7 +389,7 @@ impl Shell {
                         .tone(TextTone::Secondary)
                         .size(TextSize::Sm)
                         .flex_none()
-                        .min_w(px(56.))
+                        .min_w(px(size::LABEL_W_XS))
                         .flex_none(),
                 )
                 .children(extra_area),

@@ -256,7 +256,6 @@ impl Shell {
                                     .position(|version| version.id == target);
                                 this.ensure_launch_tab_for_selection();
                                 this.refresh_launch_items();
-                                this.install.vd_error = None;
                                 this.show_toast(t!("tasks.finished", name = title).to_string(), cx);
                                 this.notify_if_unfocused(
                                     t!("common.notify.downloadDone").to_string(),
@@ -264,7 +263,7 @@ impl Shell {
                                     cx,
                                 );
                             } else if let Some(error) = error.as_deref() {
-                                this.install.vd_error = Some(format_error_text(error));
+                                this.show_toast(format_error_text(error), cx);
                             }
                         }
                         cx.notify();

@@ -17,6 +17,8 @@ use crate::ui::format::format_error_text;
 
 use super::gc_label;
 
+const MAJOR_SELECT_W: f32 = 88.0;
+
 impl Shell {
     pub(crate) fn settings_jdk_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let jdk_options: Vec<(String, String)> = std::iter::once((
@@ -240,7 +242,7 @@ impl Shell {
                                 .flex()
                                 .items_center()
                                 .gap(px(spacing::N8))
-                                .child(div().w(px(88.)).child(major_select))
+                                .child(div().w(px(MAJOR_SELECT_W)).child(major_select))
                                 .child(download),
                         ),
                 )
@@ -301,8 +303,8 @@ impl Shell {
                         t!("settings.jdk.memoryManagement").to_string(),
                         div()
                             .flex_1()
-                            .min_w(px(180.))
-                            .max_w(px(300.))
+                            .min_w(px(size::FIELD_MIN_W_MD))
+                            .max_w(px(size::FIELD_MAX_W_LG))
                             .child(gc_select)
                             .into_any_element(),
                     ),
