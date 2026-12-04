@@ -130,4 +130,3 @@ fn list_scroll(id: &'static str, children: Vec<AnyElement>) -> AnyElement {
         .children(children)
         .into_any_element()
 }
-

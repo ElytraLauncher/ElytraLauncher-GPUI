@@ -131,7 +131,8 @@ impl Shell {
             if java_value == "__auto__" {
                 t!("settings.jdk.autoLabel").to_string()
             } else {
-                self.jdk_list
+                self.jdk
+                    .list
                     .iter()
                     .find(|jdk| jdk.path == java_value)
                     .map(|jdk| format!("{} · {}", jdk.version, jdk.vendor))

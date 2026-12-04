@@ -244,7 +244,8 @@ impl Shell {
                     if this.instance.upgrade_target_loader == value
                         || this.instance.upgrade_running
                         || this
-                            .instance_upgrade_info
+                            .instance
+                            .upgrade_info
                             .as_ref()
                             .is_some_and(|info| info.busy || info.pending.is_some())
                     {
@@ -299,7 +300,8 @@ impl Shell {
                 loader_version.clone()
             };
             let options: Vec<(String, String)> = self
-                .instance_upgrade_loader_versions
+                .instance
+                .upgrade_loader_versions
                 .iter()
                 .enumerate()
                 .map(|(index, version)| (index.to_string(), version.clone()))
