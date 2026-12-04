@@ -23,6 +23,8 @@ use crate::ui::theme::*;
 
 use super::panels::{map_empty, map_zoom_controls};
 
+const MAP_MIN_H: f32 = 300.0;
+
 mod panels;
 mod topbar;
 mod widgets;
@@ -45,7 +47,7 @@ impl Shell {
         let mut map_area = Surface::page()
             .relative()
             .flex_1()
-            .min_h(px(300.))
+            .min_h(px(MAP_MIN_H))
             .w_full()
             .overflow_hidden();
 

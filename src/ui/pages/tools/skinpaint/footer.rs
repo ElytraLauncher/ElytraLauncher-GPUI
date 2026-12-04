@@ -2,6 +2,9 @@ use super::*;
 
 const ZOOM_LABEL_W: f32 = 38.0;
 const SEPARATOR_H: f32 = 20.0;
+const SIZE_SELECT_MIN_W: f32 = 80.0;
+const SIZE_SELECT_MAX_W: f32 = 100.0;
+const ALPHA_MAX_W: f32 = 200.0;
 
 impl Shell {
     pub(crate) fn paint_footer(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -9,8 +12,8 @@ impl Shell {
         let scale = self.paint_scale();
         let size_select = div()
             .w(relative(0.08))
-            .min_w(px(80.))
-            .max_w(px(100.))
+            .min_w(px(SIZE_SELECT_MIN_W))
+            .max_w(px(SIZE_SELECT_MAX_W))
             .ml(px(spacing::N8))
             .child(controls::select_field(
                 self,
@@ -171,7 +174,7 @@ impl Shell {
             .gap(px(spacing::N6))
             .w(relative(0.16))
             .min_w(px(size::FIELD_MIN_W_SM))
-            .max_w(px(200.))
+            .max_w(px(ALPHA_MAX_W))
             .child(
                 Text::new("A")
                     .tone(TextTone::Secondary)

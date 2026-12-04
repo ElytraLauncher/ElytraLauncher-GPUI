@@ -19,6 +19,9 @@ use crate::ui::theme::*;
 use elytra_domain::jdk::model::JdkSelection;
 use elytra_domain::launcher::model::{GcType, MemoryMode, ProcessPriority, WindowSize};
 
+const WIN_FIELD_MIN_W: f32 = 76.0;
+const WIN_FIELD_MAX_W: f32 = 120.0;
+
 mod cards;
 
 impl Shell {
@@ -296,8 +299,8 @@ impl Shell {
                 .child(
                     div()
                         .w(relative(0.12))
-                        .min_w(px(76.))
-                        .max_w(px(120.))
+                        .min_w(px(WIN_FIELD_MIN_W))
+                        .max_w(px(WIN_FIELD_MAX_W))
                         .child(controls::text_field(
                             self,
                             &self.instance.launch_width_input,
@@ -307,8 +310,8 @@ impl Shell {
                 .child(
                     div()
                         .w(relative(0.12))
-                        .min_w(px(76.))
-                        .max_w(px(120.))
+                        .min_w(px(WIN_FIELD_MIN_W))
+                        .max_w(px(WIN_FIELD_MAX_W))
                         .child(controls::text_field(
                             self,
                             &self.instance.launch_height_input,

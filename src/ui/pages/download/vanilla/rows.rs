@@ -2,6 +2,7 @@ use super::*;
 
 const START_BUTTON_H: f32 = 40.0;
 const START_BUTTON_PX: f32 = 40.0;
+const ROW_MIN_H: f32 = 52.0;
 
 impl Shell {
     pub(crate) fn vanilla_card_title(&self, title: String) -> AnyElement {
@@ -32,7 +33,7 @@ impl Shell {
         )
         .flex()
         .w_full()
-        .min_h(px(52.))
+        .min_h(px(ROW_MIN_H))
         .mb(px(spacing::N2))
         .items_center()
         .gap(px(spacing::N12))

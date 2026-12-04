@@ -1,5 +1,7 @@
 use super::*;
 
+const GC_MIN_W: f32 = 160.0;
+
 impl Shell {
     pub(crate) fn launch_advanced_card(
         &self,
@@ -173,7 +175,7 @@ impl Shell {
                         t!("settings.jdk.memoryManagement").to_string(),
                         div()
                             .w(relative(0.2))
-                            .min_w(px(160.))
+                            .min_w(px(GC_MIN_W))
                             .max_w(px(size::FIELD_MAX_W_MD))
                             .child(gc_select)
                             .into_any_element(),

@@ -4,6 +4,12 @@ use super::*;
 use crate::mc::villager_trades::{PresetItem, TradePreset, VILLAGER_TRADE_PRESETS, presets_for};
 use crate::ui::ds::input::{InputState, TextareaState};
 
+const FORM_MIN_W: f32 = 220.0;
+const FIELD_LABEL_MIN_W: f32 = 72.0;
+const FIELD_MAX_W: f32 = 280.0;
+const PRESET_MIN_W: f32 = 220.0;
+const PRESET_MAX_W: f32 = 520.0;
+
 fn preset_side(items: &[PresetItem]) -> String {
     items
         .iter()
@@ -28,7 +34,7 @@ impl Shell {
             .flex_col()
             .gap(px(spacing::N4))
             .flex_1()
-            .min_w(px(220.))
+            .min_w(px(FORM_MIN_W))
             .child(Text::new(label).size(TextSize::Xs).tone(TextTone::Tertiary))
             .child(Textarea::new(input))
             .into_any_element()
@@ -106,13 +112,13 @@ impl Shell {
                     .size(TextSize::Sm)
                     .tone(TextTone::Secondary)
                     .flex_none()
-                    .min_w(px(72.)),
+                    .min_w(px(FIELD_LABEL_MIN_W)),
             )
             .child(
                 div()
                     .flex_1()
                     .min_w(px(size::FIELD_MIN_W_SM))
-                    .max_w(px(280.))
+                    .max_w(px(FIELD_MAX_W))
                     .child(Input::new(input).h(px(size::INPUT_H))),
             )
             .child(
@@ -203,13 +209,13 @@ impl Shell {
                         .size(TextSize::Sm)
                         .tone(TextTone::Secondary)
                         .flex_none()
-                        .min_w(px(72.)),
+                        .min_w(px(FIELD_LABEL_MIN_W)),
                 )
                 .child(
                     div()
                         .flex_1()
-                        .min_w(px(220.))
-                        .max_w(px(520.))
+                        .min_w(px(PRESET_MIN_W))
+                        .max_w(px(PRESET_MAX_W))
                         .child(preset_select),
                 )
                 .child(apply_preset)

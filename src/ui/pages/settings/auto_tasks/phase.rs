@@ -1,5 +1,7 @@
 use super::*;
 
+const KEEP_LABEL_MIN_W: f32 = 20.0;
+
 impl Shell {
     pub(crate) fn auto_tasks_phase_sections(
         &self,
@@ -303,7 +305,7 @@ impl Shell {
                                                 Text::new(keep.to_string())
                                                     .tone(TextTone::Primary)
                                                     .size(TextSize::Sm)
-                                                    .min_w(px(20.))
+                                                    .min_w(px(KEEP_LABEL_MIN_W))
                                                     .text_center(),
                                             )
                                             .child(

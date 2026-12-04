@@ -1,6 +1,7 @@
 use super::*;
 
 const LABEL_W: f32 = 48.0;
+const TEXTAREA_MIN_H: f32 = 72.0;
 
 impl Shell {
     pub(crate) fn motd_preview(&self) -> AnyElement {
@@ -357,7 +358,7 @@ impl Shell {
             .gap(px(spacing::N12))
             .child(
                 div()
-                    .min_h(px(72.))
+                    .min_h(px(TEXTAREA_MIN_H))
                     .child(Textarea::new(&self.tools.motd_input)),
             )
             .child(

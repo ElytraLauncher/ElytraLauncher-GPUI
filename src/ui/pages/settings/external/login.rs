@@ -17,6 +17,8 @@ use crate::ui::theme::*;
 
 use super::helpers::site_root;
 
+const ACCOUNT_NAME_MAX_W: f32 = 150.0;
+
 impl Shell {
     pub(crate) fn external_login_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let presets = self.settings.external.presets.clone();
@@ -159,7 +161,7 @@ impl Shell {
                         .tone(TextTone::Primary)
                         .size(TextSize::Base)
                         .weight(FontWeight::SEMIBOLD)
-                        .max_w(px(150.))
+                        .max_w(px(ACCOUNT_NAME_MAX_W))
                         .truncate()
                         .flex_none(),
                 )

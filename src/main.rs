@@ -198,7 +198,16 @@ mod tests {
                 };
                 for (index, line) in text.lines().enumerate() {
                     let code = line.split("//").next().unwrap_or("");
-                    let fixed = [".w(px(", ".h(px("].iter().any(|needle| {
+                    let fixed = [
+                        ".w(px(",
+                        ".h(px(",
+                        ".min_w(px(",
+                        ".max_w(px(",
+                        ".min_h(px(",
+                        ".max_h(px(",
+                    ]
+                    .iter()
+                    .any(|needle| {
                         code.match_indices(needle).any(|(offset, _)| {
                             code[offset + needle.len()..]
                                 .chars()
@@ -219,7 +228,7 @@ mod tests {
         scan(&root.join("src/app"), root, &mut hits);
         assert!(
             hits.is_empty(),
-            "布局宽高请改用 theme::size 或局部常量；纯像素资产文件加入 allowlist：\n{}",
+            "布局宽高（含 min/max）请改用 theme::size 或局部常量；纯像素资产文件加入 allowlist：\n{}",
             hits.join("\n")
         );
     }

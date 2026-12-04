@@ -1,5 +1,7 @@
 use super::*;
 
+const ASSETS_MAX_H: f32 = 264.0;
+
 pub(crate) fn plan_body(
     shell: &Shell,
     plan: &LauncherUpdatePlan,
@@ -66,7 +68,7 @@ pub(crate) fn plan_body(
                 .flex()
                 .flex_col()
                 .gap(px(spacing::N6))
-                .max_h(px(264.))
+                .max_h(px(ASSETS_MAX_H))
                 .overflow_y_scrollbar()
                 .children(rows),
         );

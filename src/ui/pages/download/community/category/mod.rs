@@ -24,6 +24,9 @@ mod pager;
 use filters::*;
 use pager::*;
 
+const FILTER_BUTTON_MIN_W: f32 = 88.0;
+const PAGER_MIN_H: f32 = 46.0;
+
 pub(crate) fn page(
     shell: &Shell,
     tab: DownloadTab,
@@ -167,7 +170,7 @@ pub(crate) fn page(
 
     let search_button = ui_button("cs-search", ButtonTone::Primary, state.searching, cx)
         .h(px(size::CONTROL_H))
-        .min_w(px(88.))
+        .min_w(px(FILTER_BUTTON_MIN_W))
         .px(px(spacing::N16))
         .justify_center()
         .flex_none()
@@ -189,7 +192,7 @@ pub(crate) fn page(
         });
     let reset_button = ui_button("cs-reset", ButtonTone::Secondary, false, cx)
         .h(px(size::CONTROL_H))
-        .min_w(px(88.))
+        .min_w(px(FILTER_BUTTON_MIN_W))
         .px(px(spacing::N16))
         .justify_center()
         .flex_none()
@@ -208,7 +211,7 @@ pub(crate) fn page(
             cx,
         )
         .h(px(size::CONTROL_H))
-        .min_w(px(88.))
+        .min_w(px(FILTER_BUTTON_MIN_W))
         .px(px(spacing::N16))
         .justify_center()
         .flex_none()
@@ -437,7 +440,7 @@ pub(crate) fn page(
             .items_center()
             .justify_center()
             .w_full()
-            .min_h(px(46.))
+            .min_h(px(PAGER_MIN_H))
             .px(px(spacing::N16))
             .py(px(spacing::N8))
             .border_t_1()

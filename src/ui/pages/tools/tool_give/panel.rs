@@ -1,6 +1,9 @@
 use super::helpers::*;
 use super::*;
 
+const LABEL_MIN_W: f32 = 64.0;
+const VERSION_MAX_W: f32 = 280.0;
+
 impl Shell {
     pub(crate) fn tool_give_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let version = VERSION_OPTIONS[self.tools.give_version].value;
@@ -156,7 +159,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Base)
                             .flex_none()
-                            .min_w(px(64.))
+                            .min_w(px(LABEL_MIN_W))
                             .flex_none(),
                     )
                     .child(
@@ -404,7 +407,7 @@ impl Shell {
                                     .tone(TextTone::Secondary)
                                     .size(TextSize::Base)
                                     .flex_none()
-                                    .min_w(px(64.))
+                                    .min_w(px(LABEL_MIN_W))
                                     .flex_none()
                                     .pt(px(spacing::N4)),
                             )
@@ -486,7 +489,7 @@ impl Shell {
                     div()
                         .flex_1()
                         .min_w(px(size::FIELD_MIN_W_MD))
-                        .max_w(px(280.))
+                        .max_w(px(VERSION_MAX_W))
                         .child(version_select)
                         .into_any_element(),
                 ),

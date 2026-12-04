@@ -20,6 +20,13 @@ use crate::ui::theme::*;
 
 use super::panels::{map_empty, map_zoom_controls};
 
+const SEED_MIN_W: f32 = 220.0;
+const MAP_MIN_H: f32 = 260.0;
+const COORDS_MIN_W: f32 = 88.0;
+const STATUS_MIN_W: f32 = 240.0;
+const STATUS_MAX_W: f32 = 340.0;
+const STATUS_MAX_H: f32 = 300.0;
+
 impl Shell {
     pub(crate) fn tool_seedmap_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let state = &self.maps.seedmap;
@@ -69,7 +76,7 @@ impl Shell {
                     .flex_col()
                     .gap(px(spacing::N4))
                     .flex_1()
-                    .min_w(px(220.))
+                    .min_w(px(SEED_MIN_W))
                     .child(
                         Text::new(t!("tools.seedmap.seedLabel").to_string())
                             .tone(TextTone::Tertiary)
@@ -278,7 +285,7 @@ impl Shell {
             Surface::outline()
                 .relative()
                 .flex_1()
-                .min_h(px(260.))
+                .min_h(px(MAP_MIN_H))
                 .w_full()
                 .overflow_hidden()
                 .child(canvas)
@@ -323,7 +330,7 @@ impl Shell {
         } else {
             Surface::outline()
                 .flex_1()
-                .min_h(px(260.))
+                .min_h(px(MAP_MIN_H))
                 .w_full()
                 .flex()
                 .items_center()
@@ -380,7 +387,7 @@ impl Shell {
                 Text::new(coords)
                     .tone(TextTone::Secondary)
                     .size(TextSize::Xs)
-                    .min_w(px(88.))
+                    .min_w(px(COORDS_MIN_W))
                     .font_family("Consolas"),
             )
             .child(
@@ -475,9 +482,9 @@ fn seed_results_panel(
             .top(px(spacing::N8))
             .right(px(spacing::N8))
             .w(relative(0.32))
-            .min_w(px(240.))
-            .max_w(px(340.))
-            .max_h(px(300.))
+            .min_w(px(STATUS_MIN_W))
+            .max_w(px(STATUS_MAX_W))
+            .max_h(px(STATUS_MAX_H))
             .shadow_lg()
             .p(px(spacing::N6))
             .flex()

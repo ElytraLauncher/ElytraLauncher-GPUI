@@ -25,6 +25,8 @@ use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tooltip::TooltipExt;
 use crate::ui::theme::*;
 
+const VERSION_MAX_W: f32 = 280.0;
+
 mod helpers;
 mod output;
 mod villager;
@@ -222,7 +224,7 @@ impl Shell {
                     div()
                         .flex_1()
                         .min_w(px(size::FIELD_MIN_W_MD))
-                        .max_w(px(280.))
+                        .max_w(px(VERSION_MAX_W))
                         .child(version_select)
                         .into_any_element(),
                 )

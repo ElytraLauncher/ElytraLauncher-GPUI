@@ -1,6 +1,8 @@
 use super::*;
 
 const INDENT_W: f32 = 13.0;
+const ROW_MIN_H: f32 = 34.0;
+const VERSION_CONTROL_MAX_W: f32 = 240.0;
 
 pub(crate) fn meta_row(_shell: &Shell, label: String, value: String) -> AnyElement {
     div()
@@ -150,7 +152,7 @@ pub(crate) fn dependency_row(
         .gap(px(spacing::N8))
         .w_full()
         .min_w(px(0.))
-        .min_h(px(34.))
+        .min_h(px(ROW_MIN_H))
         .px(px(spacing::N10))
         .py(px(spacing::N8));
     if optional && !is_root {
@@ -283,7 +285,7 @@ pub(crate) fn version_control(
             .flex_none()
             .w(relative(0.3))
             .min_w(px(size::FIELD_MIN_W))
-            .max_w(px(240.))
+            .max_w(px(VERSION_CONTROL_MAX_W))
             .flex()
             .justify_end()
             .child(
@@ -333,7 +335,7 @@ pub(crate) fn version_control(
         .flex_none()
         .w(relative(0.3))
         .min_w(px(size::FIELD_MIN_W))
-        .max_w(px(240.))
+        .max_w(px(VERSION_CONTROL_MAX_W))
         .child(drop_select(
             shell,
             SharedString::from(format!("cd-dep-version-{}", item.project_id)),

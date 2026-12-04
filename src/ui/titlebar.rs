@@ -13,6 +13,7 @@ use gpui_kit::*;
 use rust_i18n::t;
 
 const BADGE_SIZE: f32 = 16.0;
+const DETAIL_TITLE_MAX_W: f32 = 420.0;
 
 /// 标题栏坐在品牌色背景上，前景固定为白色系，不随正文色在明暗主题间翻转。
 impl Shell {
@@ -68,7 +69,7 @@ impl Shell {
                         .size(TextSize::Md)
                         .weight(FontWeight::MEDIUM)
                         .text_color(rgba(hover::titlebar_fg_dim(cx)))
-                        .max_w(px(420.))
+                        .max_w(px(DETAIL_TITLE_MAX_W))
                         .truncate(),
                 )
                 .into_any_element()

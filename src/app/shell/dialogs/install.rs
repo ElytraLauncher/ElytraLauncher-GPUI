@@ -1,6 +1,8 @@
 use super::*;
 
 const LABEL_W: f32 = 90.0;
+const VERSION_MIN_W: f32 = 160.0;
+const VERSION_MAX_W: f32 = 300.0;
 
 impl Shell {
     pub(crate) fn install_loader_dialog(
@@ -105,8 +107,8 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(160.))
-                            .max_w(px(300.))
+                            .min_w(px(VERSION_MIN_W))
+                            .max_w(px(VERSION_MAX_W))
                             .child(version_select),
                     ),
             );

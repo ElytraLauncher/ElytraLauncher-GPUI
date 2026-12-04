@@ -1,5 +1,9 @@
 use super::*;
 
+const ERA_MIN_W: f32 = 150.0;
+const PROFESSION_MAX_W: f32 = 180.0;
+const TYPE_MIN_W: f32 = 90.0;
+
 impl Shell {
     pub(super) fn entity_villager_section(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(entry) = self.entity_entry() else {
@@ -48,7 +52,7 @@ impl Shell {
                         t!("tools.entity.era").to_string(),
                         div()
                             .flex_1()
-                            .min_w(px(150.))
+                            .min_w(px(ERA_MIN_W))
                             .max_w(px(size::FIELD_MAX_W_MD))
                             .child(era_select)
                             .into_any_element(),
@@ -108,7 +112,7 @@ impl Shell {
                                 div()
                                     .flex_1()
                                     .min_w(px(size::FIELD_MIN_W_SM))
-                                    .max_w(px(180.))
+                                    .max_w(px(PROFESSION_MAX_W))
                                     .child(profession_select)
                                     .into_any_element(),
                             )
@@ -121,7 +125,7 @@ impl Shell {
                             .child(
                                 div()
                                     .flex_1()
-                                    .min_w(px(90.))
+                                    .min_w(px(TYPE_MIN_W))
                                     .child(type_select)
                                     .into_any_element(),
                             )

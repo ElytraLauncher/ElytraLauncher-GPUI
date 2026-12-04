@@ -19,6 +19,9 @@ use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::ds::tone::Tone;
 use crate::ui::theme::*;
 
+const DEPENDENCY_MIN_W: f32 = 210.0;
+const DEPENDENCY_MAX_W: f32 = 300.0;
+
 pub(super) fn card(
     shell: &Shell,
     detail: &CommunityDetailState,
@@ -192,8 +195,8 @@ pub(super) fn card(
         .flex_col()
         .flex_none()
         .w(relative(0.24))
-        .min_w(px(210.))
-        .max_w(px(300.))
+        .min_w(px(DEPENDENCY_MIN_W))
+        .max_w(px(DEPENDENCY_MAX_W))
         .min_h(px(0.))
         .p(px(spacing::N12))
         .gap(px(spacing::N8))

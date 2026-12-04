@@ -19,6 +19,8 @@ mod account;
 
 const EXHAUST_H: f32 = 3.0;
 const EXHAUST_RADIUS: f32 = 2.0;
+const ROCKET_MIN_H: f32 = 92.0;
+const ALERT_DETAIL_MAX_H: f32 = 240.0;
 
 impl Shell {
     pub(crate) fn launch_page(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -267,7 +269,7 @@ impl Shell {
                 .into_any_element()
         };
         div()
-            .min_h(px(92.0))
+            .min_h(px(ROCKET_MIN_H))
             .flex()
             .flex_col()
             .items_center()

@@ -24,6 +24,8 @@ use crate::ui::theme::*;
 
 use super::theme_copy;
 
+const LANGUAGE_MAX_W: f32 = 420.0;
+
 impl Shell {
     pub(crate) fn settings_appearance_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let themes: Vec<AnyElement> = ThemeKind::all()
@@ -277,7 +279,7 @@ impl Shell {
             t!("common.language.desc").to_string(),
             div()
                 .w_full()
-                .max_w(px(420.))
+                .max_w(px(LANGUAGE_MAX_W))
                 .min_w(px(0.))
                 .child(lang_select)
                 .into_any_element(),

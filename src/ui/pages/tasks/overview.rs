@@ -1,5 +1,7 @@
 use super::*;
 
+const PROGRESS_MIN_W: f32 = 60.0;
+
 impl Shell {
     pub(crate) fn tasks_overview(
         &self,
@@ -60,7 +62,7 @@ impl Shell {
                             ),
                     )
                     .child(
-                        div().flex().flex_1().min_w(px(60.)).child(
+                        div().flex().flex_1().min_w(px(PROGRESS_MIN_W)).child(
                             ProgressBar::new("tasks-overview-progress", total_percent, 8.0)
                                 .tone(ProgressTone::Brand),
                         ),

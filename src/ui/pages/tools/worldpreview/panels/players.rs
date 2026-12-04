@@ -1,5 +1,7 @@
 use super::super::*;
 
+const LIST_MAX_H: f32 = 280.0;
+
 impl Shell {
     pub(crate) fn world_players_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
         let state = &self.maps.world;
@@ -50,7 +52,7 @@ impl Shell {
             .p(px(spacing::N10))
             .pt(px(spacing::N2))
             .w_full()
-            .max_h(px(280.))
+            .max_h(px(LIST_MAX_H))
             .overflow_y_scroll()
             .child(controls::text_field(self, &state.player_search))
             .child(

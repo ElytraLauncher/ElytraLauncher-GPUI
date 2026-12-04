@@ -1,5 +1,8 @@
 use super::super::*;
 
+const CARD_MIN_W: f32 = 280.0;
+const CARD_MAX_W: f32 = 600.0;
+
 impl Shell {
     pub(crate) fn world_coordinate_panel(&self, open: bool, cx: &mut Context<Self>) -> AnyElement {
         let state = &self.maps.world;
@@ -25,10 +28,10 @@ impl Shell {
         let mut card = Surface::card()
             .flex()
             .flex_col()
-            .max_w(px(600.))
+            .max_w(px(CARD_MAX_W))
             .shadow_md();
         if open {
-            card = card.min_w(px(280.));
+            card = card.min_w(px(CARD_MIN_W));
         }
 
         let main: AnyElement = if !open {

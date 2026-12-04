@@ -1,5 +1,7 @@
 use super::*;
 
+const PREVIEW_MAX_W: f32 = 320.0;
+
 impl Shell {
     pub(crate) fn paint_preview(&self, cx: &mut Context<Self>) -> AnyElement {
         // ── 右侧预览卡（3D 预览 + 动画按钮） ──
@@ -266,7 +268,7 @@ impl Shell {
                 .flex_none()
                 .w(relative(0.24))
                 .min_w(px(size::FIELD_MIN_W_MD))
-                .max_w(px(320.))
+                .max_w(px(PREVIEW_MAX_W))
                 .h_full()
                 .child(self.paint_fill_card(preview_panel))
         };

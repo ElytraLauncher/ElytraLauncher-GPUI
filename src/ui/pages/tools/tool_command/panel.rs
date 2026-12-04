@@ -1,5 +1,7 @@
 use super::*;
 
+const FIELD_LABEL_MIN_W: f32 = 72.0;
+
 impl Shell {
     pub(crate) fn tool_command_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let def = &COMMANDS[self.tools.command_active];
@@ -140,7 +142,7 @@ impl Shell {
                             .tone(TextTone::Secondary)
                             .size(TextSize::Base)
                             .flex_none()
-                            .min_w(px(72.)),
+                            .min_w(px(FIELD_LABEL_MIN_W)),
                     )
                     .child(control)
                     .into_any_element()

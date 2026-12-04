@@ -1,5 +1,7 @@
 use super::super::*;
 
+const CARD_MIN_H: f32 = 120.0;
+
 impl Shell {
     pub(crate) fn studio_skin_card(
         &self,
@@ -33,7 +35,7 @@ impl Shell {
         let thumb_area = div()
             .flex_1()
             .w_full()
-            .min_h(px(120.0))
+            .min_h(px(CARD_MIN_H))
             .flex()
             .items_center()
             .justify_center()

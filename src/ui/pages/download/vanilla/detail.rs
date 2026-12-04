@@ -1,5 +1,7 @@
 use super::*;
 
+const DIR_INPUT_MAX_W: f32 = 300.0;
+
 impl Shell {
     pub(crate) fn vanilla_detail(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(id) = self.install.vd_selected.clone() else {
@@ -62,7 +64,7 @@ impl Shell {
                         div()
                             .flex_1()
                             .min_w(px(0.))
-                            .max_w(px(300.))
+                            .max_w(px(DIR_INPUT_MAX_W))
                             .child(controls::text_field(self, &self.install.vd_dir_input)),
                     ),
             )
