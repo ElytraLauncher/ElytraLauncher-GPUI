@@ -131,10 +131,10 @@ impl OnlineState {
 
 impl Shell {
     pub(crate) fn install_online_consumer(&mut self, cx: &mut Context<Self>) {
-        let Some(receiver) = self.online_session.receiver.take() else {
+        let Some(receiver) = self.online.session.receiver.take() else {
             return;
         };
-        let initial = self.online_session.events.clone();
+        let initial = self.online.session.events.clone();
         elytra_domain::util::spawn(async move {
             let snapshot = online::status().await;
             let mut view = OnlineView::default();
@@ -154,7 +154,7 @@ impl Shell {
                     continue;
                 }
                 this.update(cx, |this, cx| {
-                    let view = &mut this.online_session.view;
+                    let view = &mut this.online.session.view;
                     let mut changed = false;
                     let mut toast: Option<String> = None;
                     for event in events {
@@ -225,14 +225,14 @@ impl Shell {
     }
 
     pub(crate) fn online_start_host(&mut self, cx: &mut Context<Self>) {
-        let view = &mut self.online_session.view;
+        let view = &mut self.online.session.view;
         if view.busy || !view.is_idle() {
             return;
         }
         view.busy = true;
         view.error_host = None;
-        let sink = self.online_session.sink.clone();
-        let events = self.online_session.events.clone();
+        let sink = self.online.session.sink.clone();
+        let events = self.online.session.events.clone();
         cx.notify();
         elytra_domain::util::spawn(async move {
             let result = online::start_host(sink).await;
@@ -259,14 +259,14 @@ impl Shell {
         if room.is_empty() {
             return;
         }
-        let view = &mut self.online_session.view;
+        let view = &mut self.online.session.view;
         if view.busy || !view.is_idle() {
             return;
         }
         view.busy = true;
         view.error_guest = None;
-        let sink = self.online_session.sink.clone();
-        let events = self.online_session.events.clone();
+        let sink = self.online.session.sink.clone();
+        let events = self.online.session.events.clone();
         cx.notify();
         elytra_domain::util::spawn(async move {
             let result = online::join(sink, &room).await;
@@ -279,15 +279,15 @@ impl Shell {
     }
 
     pub(crate) fn online_stop(&mut self, cx: &mut Context<Self>) {
-        let view = &mut self.online_session.view;
+        let view = &mut self.online.session.view;
         if view.busy || view.is_idle() {
             return;
         }
         view.busy = true;
         view.error_host = None;
         view.error_guest = None;
-        let sink = self.online_session.sink.clone();
-        let events = self.online_session.events.clone();
+        let sink = self.online.session.sink.clone();
+        let events = self.online.session.events.clone();
         cx.notify();
         elytra_domain::util::spawn(async move {
             let result = online::stop(sink.as_ref()).await;
@@ -300,7 +300,7 @@ impl Shell {
     }
 
     pub(crate) fn online_copy_room(&mut self, cx: &mut Context<Self>) {
-        let room = self.online_session.view.room_code.clone();
+        let room = self.online.session.view.room_code.clone();
         if room.is_empty() {
             return;
         }

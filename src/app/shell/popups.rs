@@ -73,9 +73,9 @@ impl Shell {
             || self.accounts.relay_confirm_open
             || self.install.loader_open
             || self.community.download.is_some()
-            || self.update_download.open
+            || self.update.download.open
             || self.modpack_choice.is_some()
-            || self.dialog_closing.is_some()
+            || self.window.dialog_closing.is_some()
     }
 
     /// 打开临时浮层；已有其它浮层会先走各自的收起动画。

@@ -14,7 +14,7 @@ impl Shell {
     pub(crate) fn content(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         for image in self
             .maps
-            .release_hidden(self.active, self.tools_tab, self.tool_prev)
+            .release_hidden(self.active, self.tools_ui.tab, self.tools_ui.prev)
         {
             cx.drop_image(image, None);
         }
@@ -88,7 +88,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .size_full()
-            .track_focus(&self.focus_handle)
+            .track_focus(&self.window.focus_handle)
             .font_family(ui_font_family())
             .bg(rgba(self.theme.palette.surface_page))
             .rounded_tl(self.theme.window_corners.top_left)
@@ -152,7 +152,7 @@ impl Render for Shell {
             } else {
                 div().into_any_element()
             })
-            .child(if self.close_confirm_open {
+            .child(if self.window.close_confirm_open {
                 self.quit_confirm_dialog(window, cx)
             } else {
                 div().into_any_element()

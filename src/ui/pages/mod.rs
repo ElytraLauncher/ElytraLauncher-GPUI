@@ -5,3 +5,4 @@ pub(crate) mod settings;
 pub(crate) mod skins;
 pub(crate) mod tasks;
 pub(crate) mod tools;
+pub(crate) mod update;

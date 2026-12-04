@@ -19,7 +19,7 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
     let expanded = shell.accounts.online_expanded;
     let closing = shell.accounts.online_closing;
     let host_tab = shell.accounts.online_tab == 0;
-    let view = &shell.online_session.view;
+    let view = &shell.online.session.view;
     let status = view.status_label();
     let active = !view.is_idle();
     let trigger = hover_row("online-header", cx)
@@ -144,7 +144,7 @@ pub(crate) fn online_panel(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.active = crate::app::Nav::Settings;
-                this.settings_tab = crate::ui::pages::settings::SettingsTab::Online;
+                this.settings_ui.tab = crate::ui::pages::settings::SettingsTab::Online;
                 this.accounts.online_expanded = false;
                 cx.notify();
             }))

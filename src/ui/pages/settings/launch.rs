@@ -128,7 +128,7 @@ impl Shell {
             "ask".to_string(),
             t!("settings.launch.closeAsk").to_string(),
         )];
-        if self.tray_available {
+        if self.window.tray_available {
             close_options.push((
                 "tray".to_string(),
                 t!("settings.launch.closeTray").to_string(),

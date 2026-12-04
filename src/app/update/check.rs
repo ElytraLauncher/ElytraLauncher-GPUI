@@ -4,11 +4,11 @@ use super::manifest::*;
 
 impl Shell {
     pub(crate) fn check_launcher_update(&mut self, cx: &mut Context<Self>) {
-        if self.update_state == UpdateState::Checking {
+        if self.update.state == UpdateState::Checking {
             return;
         }
-        self.update_state = UpdateState::Checking;
-        self.update_error = None;
+        self.update.state = UpdateState::Checking;
+        self.update.error = None;
         cx.notify();
 
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -23,21 +23,21 @@ impl Shell {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(Some(info)) => {
-                        this.update_state = if info.update_available {
+                        this.update.state = if info.update_available {
                             UpdateState::Available
                         } else {
                             UpdateState::Latest
                         };
-                        this.update_info = Some(info);
+                        this.update.info = Some(info);
                     }
                     Ok(None) => {
-                        this.update_state = UpdateState::None;
-                        this.update_info = None;
+                        this.update.state = UpdateState::None;
+                        this.update.info = None;
                     }
                     Err(error) => {
-                        this.update_state = UpdateState::Error;
-                        this.update_info = None;
-                        this.update_error = Some(format_error_full(&error.to_string()));
+                        this.update.state = UpdateState::Error;
+                        this.update.info = None;
+                        this.update.error = Some(format_error_full(&error.to_string()));
                     }
                 }
                 cx.notify();
@@ -48,23 +48,25 @@ impl Shell {
     }
 
     pub(crate) fn open_update_download_dialog(&mut self, cx: &mut Context<Self>) {
-        if self.update_state != UpdateState::Available || self.update_info.is_none() {
+        if self.update.state != UpdateState::Available || self.update.info.is_none() {
             self.check_launcher_update(cx);
             return;
         }
-        self.update_download.open = true;
-        self.update_download.closing = false;
+        self.update.download.open = true;
+        self.update.download.closing = false;
         let latest = self
-            .update_info
+            .update
+            .info
             .as_ref()
             .map(|info| info.latest_version.clone())
             .unwrap_or_default();
         let needs_plan = self
-            .update_download
+            .update
+            .download
             .plan
             .as_ref()
             .is_none_or(|plan| plan.version != latest)
-            || self.update_download.plan_error.is_some();
+            || self.update.download.plan_error.is_some();
         if needs_plan {
             self.refresh_update_plan(cx);
         } else {
@@ -75,19 +77,19 @@ impl Shell {
     }
 
     pub(crate) fn close_update_download_dialog(&mut self, cx: &mut Context<Self>) {
-        if !self.update_download.open || self.update_download.closing {
+        if !self.update.download.open || self.update.download.closing {
             return;
         }
-        self.update_download.closing = true;
+        self.update.download.closing = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                if this.update_download.closing {
-                    this.update_download.open = false;
-                    this.update_download.closing = false;
+                if this.update.download.closing {
+                    this.update.download.open = false;
+                    this.update.download.closing = false;
                 }
                 cx.notify();
             })
@@ -97,11 +99,11 @@ impl Shell {
     }
 
     pub(crate) fn refresh_update_plan(&mut self, cx: &mut Context<Self>) {
-        if self.update_download.plan_loading {
+        if self.update.download.plan_loading {
             return;
         }
-        self.update_download.plan_loading = true;
-        self.update_download.plan_error = None;
+        self.update.download.plan_loading = true;
+        self.update.download.plan_error = None;
         cx.notify();
 
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -114,19 +116,19 @@ impl Shell {
                 .await
                 .unwrap_or_else(|_| Err(CoreError::new(t!("errors.update.failed").to_string())));
             this.update(cx, |this, cx| {
-                this.update_download.plan_loading = false;
+                this.update.download.plan_loading = false;
                 match result {
                     Ok(plan) => {
-                        this.update_download.plan = Some(plan);
-                        this.update_download.plan_error = None;
+                        this.update.download.plan = Some(plan);
+                        this.update.download.plan_error = None;
                         this.select_default_update_asset();
                         this.adopt_existing_update_task(cx);
                         this.ensure_update_download_polling(cx);
                     }
                     Err(error) => {
-                        this.update_download.plan = None;
-                        this.update_download.selected_url.clear();
-                        this.update_download.plan_error =
+                        this.update.download.plan = None;
+                        this.update.download.selected_url.clear();
+                        this.update.download.plan_error =
                             Some(format_error_full(&error.to_string()));
                     }
                 }
@@ -138,10 +140,10 @@ impl Shell {
     }
 
     pub(crate) fn set_show_all_update_platforms(&mut self, show_all: bool, cx: &mut Context<Self>) {
-        self.update_download.show_all_platforms = show_all;
+        self.update.download.show_all_platforms = show_all;
         if !show_all {
             let (keep, fallback) = {
-                let Some(plan) = self.update_download.plan.as_ref() else {
+                let Some(plan) = self.update.download.plan.as_ref() else {
                     cx.notify();
                     return;
                 };
@@ -152,7 +154,7 @@ impl Shell {
                     .collect();
                 let keep = current
                     .iter()
-                    .any(|asset| asset.url == self.update_download.selected_url);
+                    .any(|asset| asset.url == self.update.download.selected_url);
                 let fallback = current
                     .iter()
                     .find(|asset| asset.recommended)
@@ -161,30 +163,30 @@ impl Shell {
                 (keep, fallback)
             };
             if !keep {
-                self.update_download.selected_url = fallback.unwrap_or_default();
+                self.update.download.selected_url = fallback.unwrap_or_default();
             }
         }
         cx.notify();
     }
 
     pub(crate) fn select_update_asset(&mut self, url: String, cx: &mut Context<Self>) {
-        self.update_download.selected_url = url;
+        self.update.download.selected_url = url;
         cx.notify();
     }
 
     pub(crate) fn selected_update_asset(&self) -> Option<&LauncherUpdateAsset> {
-        let plan = self.update_download.plan.as_ref()?;
-        if self.update_download.selected_url.is_empty() {
+        let plan = self.update.download.plan.as_ref()?;
+        if self.update.download.selected_url.is_empty() {
             return plan.assets.first();
         }
         plan.assets
             .iter()
-            .find(|asset| asset.url == self.update_download.selected_url)
+            .find(|asset| asset.url == self.update.download.selected_url)
     }
 
     fn select_default_update_asset(&mut self) {
         let (show_all, selected) = {
-            let Some(plan) = self.update_download.plan.as_ref() else {
+            let Some(plan) = self.update.download.plan.as_ref() else {
                 return;
             };
             let current: Vec<&LauncherUpdateAsset> = plan
@@ -210,8 +212,8 @@ impl Shell {
                 preferred.map(|asset| asset.url.clone()).unwrap_or_default(),
             )
         };
-        self.update_download.show_all_platforms = show_all;
-        self.update_download.selected_url = selected;
+        self.update.download.show_all_platforms = show_all;
+        self.update.download.selected_url = selected;
     }
 }
 

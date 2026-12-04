@@ -168,11 +168,11 @@ use crate::app::Shell;
 
 impl Shell {
     pub(crate) fn check_online_nodes(&mut self, cx: &mut Context<Self>) {
-        if self.online_checking || self.settings.online.nodes.is_empty() {
+        if self.online.checking || self.settings.online.nodes.is_empty() {
             return;
         }
-        self.online_checking = true;
-        self.online_checks.clear();
+        self.online.checking = true;
+        self.online.checks.clear();
         cx.notify();
         let nodes = self.settings.online.nodes.clone();
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -182,8 +182,8 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let results = rx.await.unwrap_or_default();
             this.update(cx, |this, cx| {
-                this.online_checking = false;
-                this.online_checks = results;
+                this.online.checking = false;
+                this.online.checks = results;
                 cx.notify();
             })
             .ok();

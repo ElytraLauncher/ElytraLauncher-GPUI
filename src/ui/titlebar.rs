@@ -223,7 +223,7 @@ impl Shell {
             let mut label = div().relative().child(nav.label());
             if nav == Nav::Settings
                 && self.settings.update_notifications
-                && self.update_state == UpdateState::Available
+                && self.update.state == UpdateState::Available
             {
                 label = label.child(nav_alert_dot(self));
             }

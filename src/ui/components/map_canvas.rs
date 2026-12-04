@@ -64,7 +64,7 @@ pub(crate) fn map_canvas(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                window.focus(&this.focus_handle, cx);
+                window.focus(&this.window.focus_handle, cx);
                 view_down.set_drag_position(Some(event.position));
                 hover_down(this, None, cx);
                 cx.notify();

@@ -176,7 +176,7 @@ impl Shell {
                     );
                 match &step.action {
                     AutoTaskAction::Command { .. } => {
-                        if let Some(input) = self.auto_cmd_inputs.get(&step_id) {
+                        if let Some(input) = self.settings_ui.auto_cmd_inputs.get(&step_id) {
                             let mut row = div()
                                 .flex()
                                 .items_center()
@@ -188,7 +188,9 @@ impl Shell {
                                         .min_w(px(0.))
                                         .child(Input::new(input).h(px(28.))),
                                 );
-                            if let Some(timeout) = self.auto_timeout_inputs.get(&step_id) {
+                            if let Some(timeout) =
+                                self.settings_ui.auto_timeout_inputs.get(&step_id)
+                            {
                                 row = row.child(
                                     div()
                                         .flex()
@@ -219,7 +221,7 @@ impl Shell {
                             BackupScope::Selected { worlds } => worlds.clone(),
                             _ => Vec::new(),
                         };
-                        let worlds = self.auto_worlds.clone();
+                        let worlds = self.settings_ui.auto_worlds.clone();
                         let mut edit = div()
                             .flex()
                             .flex_col()

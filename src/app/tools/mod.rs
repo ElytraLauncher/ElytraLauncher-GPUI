@@ -1,8 +1,11 @@
 use super::*;
+
+mod ui_state;
 use crate::app::shell::popups::place_popup;
 use crate::mc::give::{enchant_name, hex_to_section_x, localized};
 use crate::mc::{command, give_data, nbt, nbt_data};
 use crate::ui::components::color_picker::AuxColorPicker;
+pub(crate) use ui_state::ToolsUiState;
 
 /// 地图类页签下标；与 `src/ui/pages/tools` 的 `TOOLS` 顺序一致。
 pub(crate) const SEEDMAP_TAB: usize = 6;

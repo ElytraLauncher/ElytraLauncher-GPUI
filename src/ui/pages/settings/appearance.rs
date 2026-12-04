@@ -544,7 +544,7 @@ impl Shell {
             .line_height(font::LH_NORMAL);
         dialog::overlay(
             "theme-delete",
-            self.dialog_closing == Some("theme-delete"),
+            self.window.dialog_closing == Some("theme-delete"),
             dialog::DialogSpec {
                 title: t!("common.action.delete").to_string().into(),
                 body: body.into_any_element(),

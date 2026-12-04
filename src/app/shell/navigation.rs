@@ -6,12 +6,13 @@ impl Shell {
     pub(crate) fn navigate_back(&mut self, cx: &mut Context<Self>) {
         let now = std::time::Instant::now();
         if self
+            .window
             .last_back
             .is_some_and(|last| now.duration_since(last).as_millis() < 120)
         {
             return;
         }
-        self.last_back = Some(now);
+        self.window.last_back = Some(now);
         if self
             .theme
             .editor
@@ -43,7 +44,7 @@ impl Shell {
             self.close_community_download(cx);
             return;
         }
-        if self.update_download.open {
+        if self.update.download.open {
             self.close_update_download_dialog(cx);
             return;
         }

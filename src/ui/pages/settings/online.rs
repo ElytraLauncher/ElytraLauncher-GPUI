@@ -66,7 +66,7 @@ impl Shell {
                     )
                     .child(
                         if let Some(check) =
-                            self.online_checks.iter().find(|check| &check.node == node)
+                            self.online.checks.iter().find(|check| &check.node == node)
                         {
                             let (label, tone) = match check.status {
                                 "ok" => (
@@ -117,7 +117,7 @@ impl Shell {
                         .tip(t!("common.action.delete"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.settings.online.nodes.remove(index);
-                            this.online_checks.clear();
+                            this.online.checks.clear();
                             this.settings.save();
                             this.persist_online_config();
                             cx.notify();
@@ -156,7 +156,7 @@ impl Shell {
                         return;
                     }
                     this.settings.online.nodes.push(value);
-                    this.online_checks.clear();
+                    this.online.checks.clear();
                     this.settings.save();
                     this.persist_online_config();
                     this.accounts
@@ -169,7 +169,7 @@ impl Shell {
         let check_nodes = online_btn(
             "check",
             Some(IconName::SearchCheck),
-            if self.online_checking {
+            if self.online.checking {
                 t!("settings.online.nodeChecking").to_string()
             } else {
                 t!("settings.online.nodeCheck").to_string()

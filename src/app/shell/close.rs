@@ -15,20 +15,20 @@ impl Shell {
     pub(crate) fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // 标题栏关闭不经过平台 close 回调；隐藏到托盘或退出前必须先落盘几何。
         window_state::save(window.window_bounds());
-        if self.allow_quit || !self.tray_available {
-            self.allow_quit = true;
+        if self.window.allow_quit || !self.window.tray_available {
+            self.window.allow_quit = true;
             cx.quit();
             return;
         }
         match self.settings.launch.close_action.as_str() {
             "tray" => tray::hide_main_window(window),
             "exit" => {
-                self.allow_quit = true;
+                self.window.allow_quit = true;
                 cx.quit();
             }
             _ => {
-                self.close_remember = false;
-                self.close_confirm_open = true;
+                self.window.close_remember = false;
+                self.window.close_confirm_open = true;
                 cx.notify();
             }
         }
@@ -40,12 +40,12 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.allow_quit || tray::take_quit_requested() {
-            self.allow_quit = true;
+        if self.window.allow_quit || tray::take_quit_requested() {
+            self.window.allow_quit = true;
             return true;
         }
-        if !self.tray_available {
-            self.allow_quit = true;
+        if !self.window.tray_available {
+            self.window.allow_quit = true;
             return true;
         }
         match self.settings.launch.close_action.as_str() {
@@ -54,12 +54,12 @@ impl Shell {
                 false
             }
             "exit" => {
-                self.allow_quit = true;
+                self.window.allow_quit = true;
                 true
             }
             _ => {
-                self.close_remember = false;
-                self.close_confirm_open = true;
+                self.window.close_remember = false;
+                self.window.close_confirm_open = true;
                 cx.notify();
                 false
             }
@@ -92,7 +92,7 @@ impl Shell {
                                 window_state::save(window.window_bounds());
                             });
                         }
-                        this.allow_quit = true;
+                        this.window.allow_quit = true;
                         cx.quit();
                     });
                     break;
@@ -114,16 +114,16 @@ impl Shell {
                 this.close_dialog("quit", cx);
             }),
         )];
-        if self.tray_available {
+        if self.window.tray_available {
             footer.push(dialog::cancel_button(
                 t!("common.closePrompt.tray").to_string(),
                 &self.theme.palette,
                 cx.listener(|this, _, window, cx| {
-                    if this.close_remember {
+                    if this.window.close_remember {
                         this.settings.launch.close_action = "tray".into();
                         this.settings.save();
                     }
-                    this.close_confirm_open = false;
+                    this.window.close_confirm_open = false;
                     tray::hide_main_window(window);
                     cx.notify();
                 }),
@@ -133,11 +133,11 @@ impl Shell {
             t!("common.closePrompt.exit").to_string(),
             &self.theme.palette,
             cx.listener(|this, _, _, cx| {
-                if this.close_remember {
+                if this.window.close_remember {
                     this.settings.launch.close_action = "exit".into();
                     this.settings.save();
                 }
-                this.allow_quit = true;
+                this.window.allow_quit = true;
                 cx.quit();
             }),
         ));
@@ -156,19 +156,19 @@ impl Shell {
                 controls::check_toggle(
                     self,
                     SharedString::from("close-remember"),
-                    self.close_remember,
+                    self.window.close_remember,
                     t!("common.closePrompt.dontAsk").to_string(),
                     cx,
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.close_remember = !this.close_remember;
+                    this.window.close_remember = !this.window.close_remember;
                     cx.notify();
                 })),
             )
             .into_any_element();
         dialog::overlay(
             "quit",
-            self.dialog_closing == Some("quit"),
+            self.window.dialog_closing == Some("quit"),
             dialog::DialogSpec {
                 title: t!("common.closePrompt.title").into(),
                 body,

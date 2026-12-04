@@ -87,7 +87,7 @@ pub(crate) fn open(cx: &mut App, settings: Settings, activation_rx: Option<Unbou
             let _ = back_target.update(cx, |shell, cx| shell.navigate_back(cx));
         });
         shell.update(cx, |shell, cx| {
-            window.focus(&shell.focus_handle, cx);
+            window.focus(&shell.window.focus_handle, cx);
             if shell.jdk.list.is_empty() {
                 shell.refresh_jdks(cx);
             }

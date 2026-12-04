@@ -128,7 +128,7 @@ impl Shell {
         .px(px(0.))
         .rounded(px(radius::MD))
         .activate(cx, move |this, window, cx| {
-            window.focus(&this.focus_handle, cx);
+            window.focus(&this.window.focus_handle, cx);
             this.skin.tool = tool;
             cx.notify();
         })
@@ -357,7 +357,7 @@ impl Shell {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    window.focus(&this.focus_handle, cx);
+                    window.focus(&this.window.focus_handle, cx);
                     if this.skin.tool == SkinTool::Hand {
                         return;
                     }
@@ -461,7 +461,7 @@ impl Shell {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    window.focus(&this.focus_handle, cx);
+                    window.focus(&this.window.focus_handle, cx);
                     let pos = (f32::from(event.position.x), f32::from(event.position.y));
                     // 3D 命中皮肤才落笔;空白处左键旋转。抓手工具改为平移。
                     if this.skin.edit_mode == SkinEditMode::Model
@@ -1181,7 +1181,7 @@ impl Shell {
             .min_w(px(0.))
             .min_h(px(0.))
             .gap(px(spacing::N10))
-            .track_focus(&self.focus_handle)
+            .track_focus(&self.window.focus_handle)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 let key = event.keystroke.key.to_ascii_lowercase();
                 if key == "space" {

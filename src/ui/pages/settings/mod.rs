@@ -24,7 +24,6 @@ mod jdk;
 mod launch;
 mod log;
 mod online;
-mod update_dialog;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettingsTab {
     Launch,
@@ -80,8 +79,8 @@ impl SettingsTab {
 
 impl Shell {
     pub(crate) fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let log_tab = self.settings_tab == SettingsTab::Log;
-        let panel = match self.settings_tab {
+        let log_tab = self.settings_ui.tab == SettingsTab::Log;
+        let panel = match self.settings_ui.tab {
             SettingsTab::Launch => self.settings_launch_panel(cx),
             SettingsTab::External => self.settings_external_panel(cx),
             SettingsTab::Download => self.settings_download_panel(cx),
@@ -100,7 +99,7 @@ impl Shell {
         if log_tab {
             panel_wrap = panel_wrap.flex_1().min_h(px(0.));
         }
-        let body_id = SharedString::from(format!("settings-body-{}", self.settings_tab.key()));
+        let body_id = SharedString::from(format!("settings-body-{}", self.settings_ui.tab.key()));
         let mut body = page_container(body_id, cx)
             .capture_any_mouse_down(|_, window, cx| {
                 window.blur(cx);
@@ -133,7 +132,7 @@ impl Shell {
             .h_full()
             .child(self.settings_nav(cx))
             .child(body.child(transition::switch_in(
-                SharedString::from(format!("settings-panel-{}", self.settings_tab.key())),
+                SharedString::from(format!("settings-panel-{}", self.settings_ui.tab.key())),
                 panel_wrap,
             )))
             .into_any_element()
@@ -143,7 +142,7 @@ impl Shell {
         let tabs: Vec<AnyElement> = SettingsTab::all()
             .into_iter()
             .map(|tab| {
-                let active = self.settings_tab == tab;
+                let active = self.settings_ui.tab == tab;
                 let mut spec = NavItemSpec::new(
                     SharedString::from(format!("settings-tab-{}", tab.key())),
                     tab.icon(),
@@ -152,14 +151,14 @@ impl Shell {
                 );
                 if tab == SettingsTab::About
                     && self.settings.update_notifications
-                    && self.update_state == UpdateState::Available
+                    && self.update.state == UpdateState::Available
                 {
                     spec = spec.dot();
                 }
                 let element = nav_item_spec(self, spec, cx);
                 on_activate(element, cx, move |this, _, cx| {
                     hover::reset_all(cx);
-                    this.settings_tab = tab;
+                    this.settings_ui.tab = tab;
                     if tab == SettingsTab::Launch {
                         this.refresh_mem_slider(cx);
                     }

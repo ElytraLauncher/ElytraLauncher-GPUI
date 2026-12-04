@@ -45,7 +45,7 @@ impl Shell {
             cx.notify();
         }));
 
-        let has_update = self.update_state == UpdateState::Available && self.update_info.is_some();
+        let has_update = self.update.state == UpdateState::Available && self.update.info.is_some();
         let version_text =
             Text::new(t!("settings.about.version", version = version)).size(TextSize::Sm);
         let mut version_label = Surface::muted()
@@ -60,7 +60,7 @@ impl Shell {
             version_label.child(version_text.tone(TextTone::Secondary))
         };
 
-        let checking = self.update_state == UpdateState::Checking;
+        let checking = self.update.state == UpdateState::Checking;
         let check_label = if checking {
             t!("settings.about.checkingUpdate")
         } else {
@@ -88,8 +88,8 @@ impl Shell {
         .child(check_label)
         .activate(cx, |this, _, cx| this.check_launcher_update(cx));
 
-        let update_status: AnyElement = match self.update_state {
-            UpdateState::Available => match self.update_info.as_ref() {
+        let update_status: AnyElement = match self.update.state {
+            UpdateState::Available => match self.update.info.as_ref() {
                 Some(info) => div()
                     .flex()
                     .items_center()
@@ -149,7 +149,8 @@ impl Shell {
                 .into_any_element(),
             UpdateState::Error => {
                 let detail = self
-                    .update_error
+                    .update
+                    .error
                     .clone()
                     .filter(|detail| !detail.is_empty())
                     .unwrap_or_else(|| t!("settings.about.updateHint").to_string());

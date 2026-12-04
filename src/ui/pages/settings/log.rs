@@ -63,14 +63,14 @@ impl Shell {
                 this.load_launcher_log(cx);
             }),
         );
-        let text = if self.log_loading {
+        let text = if self.log.loading {
             t!("settings.log.loading").to_string()
         } else {
-            self.log_text.clone().unwrap_or_else(|| {
-                if self.sys_log.is_empty() {
+            self.log.text.clone().unwrap_or_else(|| {
+                if self.log.sys_log.is_empty() {
                     t!("settings.log.empty").to_string()
                 } else {
-                    self.sys_log.join("\n")
+                    self.log.sys_log.join("\n")
                 }
             })
         };
@@ -136,10 +136,10 @@ impl Shell {
 
 impl Shell {
     pub(crate) fn load_launcher_log(&mut self, cx: &mut Context<Self>) {
-        if self.log_loading {
+        if self.log.loading {
             return;
         }
-        self.log_loading = true;
+        self.log.loading = true;
         cx.notify();
 
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -150,10 +150,10 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let text = rx.await.ok().flatten();
             this.update(cx, |this, cx| {
-                this.log_loading = false;
-                this.log_text = Some(match text {
+                this.log.loading = false;
+                this.log.text = Some(match text {
                     Some(text) if !text.trim().is_empty() => text,
-                    _ if !this.sys_log.is_empty() => this.sys_log.join("\n"),
+                    _ if !this.log.sys_log.is_empty() => this.log.sys_log.join("\n"),
                     _ => t!("settings.log.empty").to_string(),
                 });
                 cx.notify();

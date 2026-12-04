@@ -31,5 +31,7 @@ mod check;
 mod download;
 mod manifest;
 mod state;
+mod ui_state;
 
 pub(crate) use state::*;
+pub(crate) use ui_state::UpdateUiState;

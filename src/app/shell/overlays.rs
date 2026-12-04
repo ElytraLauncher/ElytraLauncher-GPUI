@@ -3,7 +3,7 @@ use crate::app::*;
 impl Shell {
     /// 收起对话框：先播放收起动画，160ms 后清理打开状态。
     pub(crate) fn close_dialog(&mut self, id: &'static str, cx: &mut Context<Self>) {
-        if self.dialog_closing.is_some() {
+        if self.window.dialog_closing.is_some() {
             return;
         }
         let open = match id {
@@ -15,20 +15,20 @@ impl Shell {
             "delete" => self.instance.pending_delete.is_some(),
             "theme-delete" => self.theme.delete_target.is_some(),
             "relay" => self.accounts.relay_confirm_open,
-            "quit" => self.close_confirm_open,
+            "quit" => self.window.close_confirm_open,
             _ => false,
         };
         if !open {
             return;
         }
-        self.dialog_closing = Some(id);
+        self.window.dialog_closing = Some(id);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                if this.dialog_closing == Some(id) {
+                if this.window.dialog_closing == Some(id) {
                     match id {
                         "rename" => this.instance.rename_open = false,
                         "add" => this.instance.add_open = false,
@@ -38,10 +38,10 @@ impl Shell {
                         "delete" => this.instance.pending_delete = None,
                         "theme-delete" => this.theme.delete_target = None,
                         "relay" => this.accounts.relay_confirm_open = false,
-                        "quit" => this.close_confirm_open = false,
+                        "quit" => this.window.close_confirm_open = false,
                         _ => {}
                     }
-                    this.dialog_closing = None;
+                    this.window.dialog_closing = None;
                 }
                 cx.notify();
             })

@@ -2,10 +2,13 @@
 
 pub(crate) mod appearance;
 pub(crate) mod download;
+pub(crate) mod jdk;
 mod jdk_state;
 mod theme_state;
+mod ui_state;
 pub(crate) use jdk_state::JdkState;
 pub(crate) use theme_state::ThemeState;
+pub(crate) use ui_state::SettingsUiState;
 mod auto_tasks;
 mod config;
 mod defaults;

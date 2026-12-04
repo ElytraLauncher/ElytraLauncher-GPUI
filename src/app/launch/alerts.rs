@@ -43,11 +43,11 @@ impl Shell {
             }
             LaunchAlertAction::OpenJavaSettings => {
                 self.active = Nav::Settings;
-                self.settings_tab = SettingsTab::Launch;
+                self.settings_ui.tab = SettingsTab::Launch;
             }
             LaunchAlertAction::OpenLoginSettings => {
                 self.active = Nav::Settings;
-                self.settings_tab = SettingsTab::External;
+                self.settings_ui.tab = SettingsTab::External;
             }
             LaunchAlertAction::RepairVersion(version) => {
                 self.repair_version(&version, cx);

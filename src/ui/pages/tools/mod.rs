@@ -75,14 +75,15 @@ const TOOLS: [ToolDef; 9] = [
 
 impl Shell {
     pub(crate) fn tools_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let index = self.tools_tab.min(TOOLS.len() - 1);
+        let index = self.tools_ui.tab.min(TOOLS.len() - 1);
         let body = self.tool_page_body(index, cx);
         let detail =
             transition::switch_in(SharedString::from(format!("tool-detail-{index}")), body)
                 .into_any_element();
 
         let previous = self
-            .tool_prev
+            .tools_ui
+            .prev
             .filter(|previous| *previous != index)
             .map(|previous| {
                 let previous = previous.min(TOOLS.len() - 1);
@@ -92,7 +93,7 @@ impl Shell {
                     .inset_0()
                     .child(body)
                     .with_animation(
-                        SharedString::from(format!("tool-exit-{}", self.tool_transition_gen)),
+                        SharedString::from(format!("tool-exit-{}", self.tools_ui.transition_gen)),
                         Animation::new(motion::NORMAL).with_easing(motion::ease),
                         move |el, delta| el.opacity(1.0 - delta),
                     )
@@ -177,7 +178,7 @@ impl Shell {
             .iter()
             .enumerate()
             .map(|(index, tool)| {
-                let active = self.tools_tab == index;
+                let active = self.tools_ui.tab == index;
                 let element = nav_item_spec(
                     self,
                     NavItemSpec::new(
@@ -191,18 +192,18 @@ impl Shell {
                 );
                 on_activate(element, cx, move |this, _, cx| {
                     this.close_all_transient_popups(cx);
-                    if this.tools_tab != index {
-                        this.tool_prev = Some(this.tools_tab);
-                        this.tools_tab = index;
-                        this.tool_transition_gen = this.tool_transition_gen.wrapping_add(1);
-                        let generation = this.tool_transition_gen;
+                    if this.tools_ui.tab != index {
+                        this.tools_ui.prev = Some(this.tools_ui.tab);
+                        this.tools_ui.tab = index;
+                        this.tools_ui.transition_gen = this.tools_ui.transition_gen.wrapping_add(1);
+                        let generation = this.tools_ui.transition_gen;
                         cx.spawn(async move |this, cx| {
                             cx.background_executor()
                                 .timer(std::time::Duration::from_millis(240))
                                 .await;
                             this.update(cx, |this, cx| {
-                                if this.tool_transition_gen == generation {
-                                    this.tool_prev = None;
+                                if this.tools_ui.transition_gen == generation {
+                                    this.tools_ui.prev = None;
                                     cx.notify();
                                 }
                             })

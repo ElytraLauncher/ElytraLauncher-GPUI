@@ -31,16 +31,17 @@ impl Shell {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if !self.update_download.open {
+        if !self.update.download.open {
             return div().into_any_element();
         }
-        let state = &self.update_download;
+        let state = &self.update.download;
         let version = state
             .plan
             .as_ref()
             .map(|plan| plan.version.clone())
             .or_else(|| {
-                self.update_info
+                self.update
+                    .info
                     .as_ref()
                     .map(|info| info.latest_version.clone())
             })
@@ -49,7 +50,7 @@ impl Shell {
             .plan
             .as_ref()
             .map(|plan| plan.release_url.clone())
-            .or_else(|| self.update_info.as_ref().map(|info| info.url.clone()))
+            .or_else(|| self.update.info.as_ref().map(|info| info.url.clone()))
             .unwrap_or_default();
         let has_task = state.task_id.is_some() || state.task.is_some();
         let selected_asset = state.plan.as_ref().and_then(|plan| {
@@ -204,7 +205,7 @@ impl Shell {
 
         dialog::overlay_w(
             "update-download",
-            self.update_download.closing,
+            self.update.download.closing,
             dialog::DialogSpec {
                 title: t!("settings.about.updateDialog.title", version = version)
                     .to_string()
@@ -243,7 +244,7 @@ fn plan_body(
         cx,
     )
     .on_click(cx.listener(|this, _, _, cx| {
-        let value = !this.update_download.show_all_platforms;
+        let value = !this.update.download.show_all_platforms;
         this.set_show_all_update_platforms(value, cx);
     }));
 

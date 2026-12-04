@@ -42,7 +42,7 @@ impl Shell {
         ];
         dialog::overlay(
             "delete",
-            self.dialog_closing == Some("delete"),
+            self.window.dialog_closing == Some("delete"),
             dialog::DialogSpec {
                 title: t!("settings.version.setup.deleteTitle").to_string().into(),
                 body: body.into_any_element(),
@@ -75,7 +75,7 @@ impl Shell {
             .into_any_element();
         dialog::overlay(
             "relay",
-            self.dialog_closing == Some("relay"),
+            self.window.dialog_closing == Some("relay"),
             dialog::DialogSpec {
                 title: t!("settings.online.relayConfirmTitle").into(),
                 body,
@@ -172,7 +172,7 @@ impl Shell {
         ];
         dialog::overlay(
             "rename",
-            self.dialog_closing == Some("rename"),
+            self.window.dialog_closing == Some("rename"),
             dialog::DialogSpec {
                 title: t!("settings.version.select.renameTitle").to_string().into(),
                 body: body.into_any_element(),
@@ -280,7 +280,7 @@ impl Shell {
         ];
         dialog::overlay(
             "instance-delete",
-            self.dialog_closing == Some("instance-delete"),
+            self.window.dialog_closing == Some("instance-delete"),
             dialog::DialogSpec {
                 title: title.into(),
                 body: body.into_any_element(),
@@ -350,7 +350,7 @@ impl Shell {
         ];
         dialog::overlay(
             "add",
-            self.dialog_closing == Some("add"),
+            self.window.dialog_closing == Some("add"),
             dialog::DialogSpec {
                 title: t!("settings.version.select.addTitle").to_string().into(),
                 body: body.into_any_element(),
@@ -478,7 +478,7 @@ impl Shell {
         ];
         dialog::overlay(
             "version-rename",
-            self.dialog_closing == Some("version-rename"),
+            self.window.dialog_closing == Some("version-rename"),
             dialog::DialogSpec {
                 title: t!("launch.version.renameTitle").to_string().into(),
                 body: body.into_any_element(),
@@ -517,7 +517,7 @@ impl Shell {
                 t!("settings.version.setup.delete").to_string(),
                 &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
-                    if this.dialog_closing.is_some() {
+                    if this.window.dialog_closing.is_some() {
                         return;
                     }
                     let Some(name) = this.instance.version_delete_target.clone() else {
@@ -579,7 +579,7 @@ impl Shell {
         ];
         dialog::overlay(
             "version-delete",
-            self.dialog_closing == Some("version-delete"),
+            self.window.dialog_closing == Some("version-delete"),
             dialog::DialogSpec {
                 title: t!("settings.version.select.deleteVersion")
                     .to_string()
@@ -721,7 +721,7 @@ impl Shell {
         ];
         dialog::overlay(
             "loader",
-            self.dialog_closing == Some("loader"),
+            self.window.dialog_closing == Some("loader"),
             dialog::DialogSpec {
                 title: t!("settings.loader.title").to_string().into(),
                 body: body.into_any_element(),

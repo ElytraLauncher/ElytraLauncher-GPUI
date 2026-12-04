@@ -1,6 +1,6 @@
-use crate::app::model::jdk;
 use crate::app::model::{resources, versions};
 use crate::app::settings::download;
+use crate::app::settings::jdk;
 use crate::app::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
 use crate::app::*;
 use crate::ui::pages::instance::{DetailTab, LaunchTab};
@@ -206,8 +206,8 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let id = self.auto_next_step_id;
-        self.auto_next_step_id += 1;
+        let id = self.settings_ui.auto_next_step_id;
+        self.settings_ui.auto_next_step_id += 1;
         let action = match kind {
             "backup_saves" => AutoTaskAction::BackupSaves {
                 scope: BackupScope::All,
@@ -221,9 +221,10 @@ impl Shell {
             },
         };
         if matches!(&action, AutoTaskAction::Command { .. }) {
-            self.auto_cmd_inputs
+            self.settings_ui
+                .auto_cmd_inputs
                 .insert(id, cx.new(|cx| InputState::new(window, cx)));
-            self.auto_timeout_inputs.insert(
+            self.settings_ui.auto_timeout_inputs.insert(
                 id,
                 cx.new(|cx| InputState::new(window, cx).default_value("120")),
             );
@@ -248,8 +249,8 @@ impl Shell {
             }
             steps.remove(index)
         };
-        self.auto_cmd_inputs.remove(&removed.id);
-        self.auto_timeout_inputs.remove(&removed.id);
+        self.settings_ui.auto_cmd_inputs.remove(&removed.id);
+        self.settings_ui.auto_timeout_inputs.remove(&removed.id);
         self.settings.save();
         cx.notify();
     }
@@ -257,11 +258,13 @@ impl Shell {
     /// 把各命令输入框的值写回任务配置并落盘。
     pub(crate) fn save_auto_tasks(&mut self, cx: &mut Context<Self>) {
         let commands: HashMap<u64, String> = self
+            .settings_ui
             .auto_cmd_inputs
             .iter()
             .map(|(id, input)| (*id, input.read(cx).value().to_string()))
             .collect();
         let timeouts: HashMap<u64, u32> = self
+            .settings_ui
             .auto_timeout_inputs
             .iter()
             .map(|(id, input)| (*id, input.read(cx).value().trim().parse().unwrap_or(120)))

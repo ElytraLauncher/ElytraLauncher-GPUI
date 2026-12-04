@@ -292,20 +292,20 @@ impl Shell {
 
     /// 选择框结果：update=true 复用现有实例，false 强制新建 `_n`；先播收起动画再提交。
     pub(crate) fn resolve_modpack_choice(&mut self, update: bool, cx: &mut Context<Self>) {
-        if self.modpack_choice.is_none() || self.dialog_closing.is_some() {
+        if self.modpack_choice.is_none() || self.window.dialog_closing.is_some() {
             return;
         }
-        self.dialog_closing = Some("modpack-choice");
+        self.window.dialog_closing = Some("modpack-choice");
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                if this.dialog_closing != Some("modpack-choice") {
+                if this.window.dialog_closing != Some("modpack-choice") {
                     return;
                 }
-                this.dialog_closing = None;
+                this.window.dialog_closing = None;
                 let Some(mut choice) = this.modpack_choice.take() else {
                     cx.notify();
                     return;
@@ -335,18 +335,18 @@ impl Shell {
 
     /// 取消选择：同样先播放收起动画。
     pub(crate) fn cancel_modpack_choice(&mut self, cx: &mut Context<Self>) {
-        if self.modpack_choice.is_none() || self.dialog_closing.is_some() {
+        if self.modpack_choice.is_none() || self.window.dialog_closing.is_some() {
             return;
         }
-        self.dialog_closing = Some("modpack-choice");
+        self.window.dialog_closing = Some("modpack-choice");
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(160))
                 .await;
             this.update(cx, |this, cx| {
-                if this.dialog_closing == Some("modpack-choice") {
-                    this.dialog_closing = None;
+                if this.window.dialog_closing == Some("modpack-choice") {
+                    this.window.dialog_closing = None;
                     this.modpack_choice = None;
                 }
                 cx.notify();
@@ -437,7 +437,7 @@ impl Shell {
         ];
         dialog::overlay(
             "modpack-choice",
-            self.dialog_closing == Some("modpack-choice"),
+            self.window.dialog_closing == Some("modpack-choice"),
             dialog::DialogSpec {
                 title: t!("download.modpackChoice.title").to_string().into(),
                 body,
