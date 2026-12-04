@@ -151,7 +151,7 @@ impl Shell {
                     Text::new(if is_active { "✓" } else { "" })
                         .tone(TextTone::Brand)
                         .size(TextSize::Base)
-                        .w(px(14.))
+                        .w(px(size::ICON_SM))
                         .flex_none(),
                 )
                 .child(

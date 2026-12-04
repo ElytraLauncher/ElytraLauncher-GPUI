@@ -1,5 +1,7 @@
 use super::*;
 
+const LABEL_W: f32 = 48.0;
+
 impl Shell {
     pub(crate) fn motd_preview(&self) -> AnyElement {
         self.motd_preview_text(&self.tools.motd_text)
@@ -367,7 +369,7 @@ impl Shell {
                         Text::new(t!("tools.motd.color").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .children(swatches),
             )
@@ -380,7 +382,7 @@ impl Shell {
                         Text::new(t!("tools.motd.style").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .children(style_buttons)
                     .child(div().flex_1())
@@ -395,7 +397,7 @@ impl Shell {
                         Text::new(t!("tools.motd.gradient").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .child(grad_swatch(
                         "motd-grad-from",
@@ -421,7 +423,7 @@ impl Shell {
                         Text::new(t!("tools.motd.gradientPreview").to_string())
                             .tone(TextTone::Tertiary)
                             .size(TextSize::Xs)
-                            .w(px(48.)),
+                            .w(px(LABEL_W)),
                     )
                     .child(
                         div()

@@ -1,5 +1,7 @@
 use super::*;
 
+const TAB_ROW_H: f32 = 36.0;
+
 impl Shell {
     pub(crate) fn instance_settings_shell(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(version) = self
@@ -69,7 +71,7 @@ impl Shell {
             }
             children.push(
                 nav_item_spec(self, spec, cx)
-                    .h(px(36.))
+                    .h(px(TAB_ROW_H))
                     .text_size(px(font::BASE))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.activate_detail_tab(tab, false, window, cx);

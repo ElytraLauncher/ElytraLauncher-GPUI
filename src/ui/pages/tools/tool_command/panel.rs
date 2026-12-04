@@ -40,7 +40,7 @@ impl Shell {
                         Some(input) => div()
                             .flex_1()
                             .min_w(px(0.))
-                            .child(Input::new(input).h(px(30.)))
+                            .child(Input::new(input).h(px(size::INPUT_H)))
                             .into_any_element(),
                         None => div().into_any_element(),
                     }

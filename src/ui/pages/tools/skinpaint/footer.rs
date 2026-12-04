@@ -1,5 +1,8 @@
 use super::*;
 
+const ZOOM_LABEL_W: f32 = 38.0;
+const SEPARATOR_H: f32 = 20.0;
+
 impl Shell {
     pub(crate) fn paint_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let current_color = self.paint_current_color(cx);
@@ -145,8 +148,8 @@ impl Shell {
         })
         .tone(TextTone::Secondary)
         .size(TextSize::Sm)
-        .w(px(38.));
-        let sep = || Divider::vertical().h(px(20.)).self_center();
+        .w(px(ZOOM_LABEL_W));
+        let sep = || Divider::vertical().h(px(SEPARATOR_H)).self_center();
         let reset = flat(
             "reset",
             IconName::RotateCcw,

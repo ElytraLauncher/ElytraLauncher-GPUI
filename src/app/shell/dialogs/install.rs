@@ -1,5 +1,7 @@
 use super::*;
 
+const LABEL_W: f32 = 90.0;
+
 impl Shell {
     pub(crate) fn install_loader_dialog(
         &self,
@@ -57,7 +59,7 @@ impl Shell {
                     .gap(px(8.))
                     .child(
                         div()
-                            .w(px(90.))
+                            .w(px(LABEL_W))
                             .text_size(px(font::SM))
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.mcVersion").to_string()),
@@ -75,7 +77,7 @@ impl Shell {
                     .gap(px(8.))
                     .child(
                         div()
-                            .w(px(90.))
+                            .w(px(LABEL_W))
                             .text_size(px(font::SM))
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.kind").to_string()),
@@ -95,7 +97,7 @@ impl Shell {
                     .gap(px(8.))
                     .child(
                         div()
-                            .w(px(90.))
+                            .w(px(LABEL_W))
                             .text_size(px(font::SM))
                             .text_color(rgba(self.theme.palette.text_secondary))
                             .child(t!("settings.loader.version").to_string()),

@@ -129,7 +129,7 @@ impl Shell {
                                     div()
                                         .flex_1()
                                         .min_w(px(0.))
-                                        .child(Input::new(input).h(px(28.))),
+                                        .child(Input::new(input).h(px(size::INPUT_H_MD))),
                                 );
                             if let Some(timeout) =
                                 self.settings_ui.auto_timeout_inputs.get(&step_id)
@@ -146,7 +146,9 @@ impl Shell {
                                                 .size(TextSize::Sm),
                                         )
                                         .child(
-                                            div().w(px(56.)).child(Input::new(timeout).h(px(24.))),
+                                            div()
+                                                .w(px(size::COMPACT_INPUT_W))
+                                                .child(Input::new(timeout).h(px(size::INPUT_H_SM))),
                                         )
                                         .child(
                                             Text::new(t!("settings.autoTasks.seconds"))
@@ -429,7 +431,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .gap(px(spacing::N4))
-                .h(px(24.))
+                .h(px(size::BUTTON_H_SM))
                 .px(px(spacing::N10))
                 .rounded(px(radius::SM))
                 .border_dashed()

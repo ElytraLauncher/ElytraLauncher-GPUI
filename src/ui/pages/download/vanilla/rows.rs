@@ -1,5 +1,8 @@
 use super::*;
 
+const START_BUTTON_H: f32 = 40.0;
+const START_BUTTON_PX: f32 = 40.0;
+
 impl Shell {
     pub(crate) fn vanilla_card_title(&self, title: String) -> AnyElement {
         Text::new(title)
@@ -70,8 +73,8 @@ impl Shell {
         let busy = self.install.vd_install_busy;
         DsButton::new("vd-install")
             .primary()
-            .h(px(40.))
-            .px(px(40.))
+            .h(px(START_BUTTON_H))
+            .px(px(START_BUTTON_PX))
             .rounded(px(radius::LG))
             .text_size(px(font::MD))
             .font_weight(FontWeight::SEMIBOLD)

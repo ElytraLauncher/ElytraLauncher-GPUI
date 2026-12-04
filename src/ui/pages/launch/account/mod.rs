@@ -50,8 +50,8 @@ fn focus_underline(focused: bool, key: u64, cx: &App) -> AnyElement {
     let brand = Tone::Brand.color(cx);
     div()
         .relative()
-        .h(px(2.))
-        .child(Divider::horizontal().h(px(2.0)))
+        .h(px(size::FOCUS_LINE_H))
+        .child(Divider::horizontal().h(px(size::FOCUS_LINE_H)))
         .child(
             div()
                 .absolute()

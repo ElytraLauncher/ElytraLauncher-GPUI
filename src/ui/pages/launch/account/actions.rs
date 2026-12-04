@@ -1,5 +1,7 @@
 use super::*;
 
+const ACTION_ROW_H: f32 = 30.0;
+
 impl Shell {
     pub(crate) fn account_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let premium_account = self.accounts.ms_account.clone();
@@ -237,10 +239,10 @@ impl Shell {
         let actions: AnyElement = if !has_actions {
             div().into_any_element()
         } else if !actions_visible {
-            div().h(px(30.0)).into_any_element()
+            div().h(px(ACTION_ROW_H)).into_any_element()
         } else if self.accounts.auth_mode == AuthMode::Premium {
             div()
-                .h(px(30.0))
+                .h(px(ACTION_ROW_H))
                 .flex()
                 .items_center()
                 .gap(px(spacing::N8))
@@ -315,7 +317,7 @@ impl Shell {
                 .into_any_element()
         } else {
             div()
-                .h(px(30.0))
+                .h(px(ACTION_ROW_H))
                 .flex()
                 .items_center()
                 .gap(px(spacing::N8))

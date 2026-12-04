@@ -17,6 +17,9 @@ use crate::ui::theme::*;
 
 mod account;
 
+const EXHAUST_H: f32 = 3.0;
+const EXHAUST_RADIUS: f32 = 2.0;
+
 impl Shell {
     pub(crate) fn launch_page(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let sidebar_w = (f32::from(window.viewport_size().width) * size::LAUNCH_SIDEBAR_RATIO)
@@ -277,9 +280,9 @@ impl Shell {
 
     fn exhaust_bar(&self, index: usize, width: f32, offset: f32, cx: &App) -> AnyElement {
         div()
-            .h(px(3.0))
+            .h(px(EXHAUST_H))
             .w(px(width))
-            .rounded(px(2.0))
+            .rounded(px(EXHAUST_RADIUS))
             .bg(rgba(Tone::Brand.color(cx)))
             .with_animation(
                 SharedString::from(format!("launch-exhaust-{index}")),

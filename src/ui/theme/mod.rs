@@ -449,6 +449,7 @@ pub mod radius {
 
 pub mod size {
     pub const HAIRLINE: f32 = 1.0;
+    pub const FOCUS_LINE_H: f32 = 2.0;
     pub const TITLEBAR: f32 = 48.0;
     pub const WINDOW_W: f32 = 1008.0;
     pub const WINDOW_H: f32 = 648.0;
@@ -497,8 +498,11 @@ pub mod size {
     pub const SERVER_SELECT_W: f32 = 220.0;
     pub const PRESET_LABEL_MAX_W: f32 = 160.0;
     pub const PRESET_LABEL_W: f32 = 140.0;
+    pub const INPUT_H_SM: f32 = 24.0;
+    pub const INPUT_H_MD: f32 = 28.0;
     pub const INPUT_H: f32 = 30.0;
     pub const INPUT_H_LG: f32 = 32.0;
+    pub const COMPACT_INPUT_W: f32 = 56.0;
     pub const STATUS_DOT: f32 = 8.0;
     pub const PAINT_TOOL: f32 = 32.0;
     pub const BUTTON_H: f32 = 32.0;

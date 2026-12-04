@@ -1,5 +1,7 @@
 use super::*;
 
+const INDENT_W: f32 = 13.0;
+
 pub(crate) fn meta_row(_shell: &Shell, label: String, value: String) -> AnyElement {
     div()
         .flex()
@@ -183,7 +185,7 @@ pub(crate) fn dependency_row(
                 .size(TextSize::Sm)
                 .tone(TextTone::Tertiary)
                 .flex_none()
-                .w(px(13.)),
+                .w(px(INDENT_W)),
         );
     }
 

@@ -55,7 +55,7 @@ impl Shell {
             .child(
                 div()
                     .flex_1()
-                    .child(Input::new(&self.instance.detail_search).h(px(24.))),
+                    .child(Input::new(&self.instance.detail_search).h(px(size::INPUT_H_SM))),
             );
 
         let tab = |index: usize, label: String, cx: &mut Context<Self>| {
@@ -91,7 +91,7 @@ impl Shell {
                         .left(px(spacing::N12))
                         .right(px(spacing::N12))
                         .bottom_0()
-                        .h(px(2.))
+                        .h(px(size::FOCUS_LINE_H))
                         .rounded(px(1.))
                         .bg(rgba(Tone::Brand.color(cx)))
                 }))

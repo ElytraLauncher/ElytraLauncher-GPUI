@@ -1,11 +1,13 @@
 use super::*;
 
+const COLOR_CHIP_H: f32 = 22.0;
+
 impl Shell {
     pub(super) fn give_color_section(&self, max: f32, cx: &mut Context<Self>) -> AnyElement {
         let no_color_active = self.tools.give_color.is_empty();
         let mut color_chips: Vec<AnyElement> = vec![
             selectable_card("give-color-none", no_color_active, cx)
-                .h(px(22.))
+                .h(px(COLOR_CHIP_H))
                 .px(px(spacing::N8))
                 .rounded(px(radius::SM))
                 .cursor_pointer()
