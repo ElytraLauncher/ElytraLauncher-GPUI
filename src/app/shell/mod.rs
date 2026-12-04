@@ -41,7 +41,6 @@ pub(crate) struct Shell {
     pub(crate) settings_ui: settings::SettingsUiState,
     pub(crate) window: WindowUiState,
     pub(crate) log: LogState,
-    pub(crate) tools_ui: tools::ToolsUiState,
     pub(crate) online: online::OnlineUiState,
     pub(crate) update: update::UpdateUiState,
     pub(crate) last_action: String,

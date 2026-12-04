@@ -14,7 +14,7 @@ impl Shell {
     pub(crate) fn content(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         for image in self
             .maps
-            .release_hidden(self.active, self.tools_ui.tab, self.tools_ui.prev)
+            .release_hidden(self.active, self.tools.tab, self.tools.prev)
         {
             cx.drop_image(image, None);
         }

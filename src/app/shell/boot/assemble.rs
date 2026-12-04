@@ -237,22 +237,6 @@ impl InitData {
                 text: None,
                 loading: false,
             },
-            tools_ui: tools::ToolsUiState {
-                tab: match std::env::var("ELY_TOOL").as_deref() {
-                    Ok("status") => 0,
-                    Ok("motd") => 1,
-                    Ok("give") => 2,
-                    Ok("entity") => 3,
-                    Ok("command") => 4,
-                    Ok("skinpaint") => 5,
-                    Ok("seedmap") => 6,
-                    Ok("worldpreview") => 7,
-                    Ok("download") => 8,
-                    _ => 0,
-                },
-                prev: None,
-                transition_gen: 0,
-            },
             online: online::OnlineUiState {
                 checks: Vec::new(),
                 session: online::OnlineState::new(),

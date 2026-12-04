@@ -675,7 +675,7 @@ impl Shell {
                 self.maps.world.roots = entries;
                 self.maps.world.selected = Some(0);
                 self.active = crate::app::Nav::Tools;
-                self.tools_ui.tab = WORLD_MAP_TAB;
+                self.tools.tab = WORLD_MAP_TAB;
                 self.worldmap_open_selected(cx);
             }
             Ok(_) => self.show_toast(t!("tools.worldpreview.noWorlds").to_string(), cx),

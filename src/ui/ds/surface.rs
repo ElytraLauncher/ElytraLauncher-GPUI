@@ -153,3 +153,8 @@ pub(crate) fn card_container(id: impl Into<ElementId>, cx: &App) -> Stateful<Div
 pub(crate) fn hover_row(id: impl Into<ElementId>, cx: &App) -> HoverRoot {
     hover::root(id, HoverStyle::row(cx), cx)
 }
+
+/// 主题边框色；页面层需要画分隔线时通过此入口取色，不直接读 `Palette`。
+pub(crate) fn border_color(cx: &App) -> Rgba {
+    rgba(ElytraTheme::global(cx).palette.border_default)
+}

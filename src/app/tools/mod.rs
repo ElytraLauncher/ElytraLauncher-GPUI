@@ -1,11 +1,9 @@
 use super::*;
 
-mod ui_state;
 use crate::app::shell::popups::place_popup;
 use crate::mc::give::{enchant_name, hex_to_section_x, localized};
 use crate::mc::{command, give_data, nbt, nbt_data};
 use crate::ui::components::color_picker::AuxColorPicker;
-pub(crate) use ui_state::ToolsUiState;
 
 /// 地图类页签下标；与 `src/ui/pages/tools` 的 `TOOLS` 顺序一致。
 pub(crate) const SEEDMAP_TAB: usize = 6;
@@ -65,6 +63,9 @@ pub(crate) enum AuxColorTarget {
 
 /// 工具箱：物品、实体、指令、MOTD、下载与种子面板状态。
 pub(crate) struct ToolsState {
+    pub(crate) tab: usize,
+    pub(crate) prev: Option<usize>,
+    pub(crate) transition_gen: u64,
     pub(crate) give_version: usize,
     pub(crate) give_item: Option<usize>,
     pub(crate) give_item_query: Entity<InputState>,
@@ -125,6 +126,21 @@ pub(crate) struct ToolsState {
     pub(crate) tool_seed_input: Entity<InputState>,
     /// 皮肤绘画器色板弹层是否展开。
     pub(crate) paint_palette_open: bool,
+}
+
+fn initial_tab() -> usize {
+    match std::env::var("ELY_TOOL").as_deref() {
+        Ok("status") => 0,
+        Ok("motd") => 1,
+        Ok("give") => 2,
+        Ok("entity") => 3,
+        Ok("command") => 4,
+        Ok("skinpaint") => 5,
+        Ok("seedmap") => 6,
+        Ok("worldpreview") => 7,
+        Ok("download") => 8,
+        _ => 0,
+    }
 }
 
 impl ToolsState {
@@ -310,6 +326,9 @@ impl ToolsState {
                 .placeholder(t!("tools.download.saveDirPlaceholder").to_string())
         });
         Self {
+            tab: initial_tab(),
+            prev: None,
+            transition_gen: 0,
             give_version: give_data::VERSION_OPTIONS.len() - 1,
             give_item: Some(give_default_item),
             give_item_query,

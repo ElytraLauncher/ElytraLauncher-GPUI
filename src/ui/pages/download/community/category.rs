@@ -13,10 +13,9 @@ use crate::ui::ds::field::{FieldRow, field_row};
 use crate::ui::ds::scroll::{Scrollbar, ScrollbarAxis};
 use crate::ui::ds::state::{EmptyState, empty_state};
 use crate::ui::ds::state::{StateView, error_state};
-use crate::ui::ds::surface::Surface;
+use crate::ui::ds::surface::{Surface, border_color};
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::format::{format_error_full, format_error_text};
-use crate::ui::theme::ElytraTheme;
 
 fn tag_supports(tag: &str, source: &str) -> bool {
     if tag.is_empty() || source == "all" {
@@ -374,7 +373,6 @@ pub(crate) fn page(
         ));
     }
 
-    let palette = ElytraTheme::global(cx).palette;
     let search_section = div()
         .flex()
         .flex_col()
@@ -382,7 +380,7 @@ pub(crate) fn page(
         .w_full()
         .min_w(px(0.))
         .border_b_1()
-        .border_color(rgba(palette.border_default))
+        .border_color(border_color(cx))
         .child(
             div().px(px(spacing::N16)).py(px(spacing::N12)).child(
                 Text::new(title)
@@ -520,7 +518,7 @@ pub(crate) fn page(
             .px(px(spacing::N16))
             .py(px(spacing::N8))
             .border_t_1()
-            .border_color(rgba(palette.border_default))
+            .border_color(border_color(cx))
             .child(pager_el)
             .child(
                 div().absolute().right(px(spacing::N16)).child(
