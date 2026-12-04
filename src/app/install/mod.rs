@@ -141,13 +141,30 @@ impl Shell {
                 .cloned()?;
             Some((kind.to_string(), version))
         });
-        let optifine = self.install.vd_loader_selected[4].and_then(|version_index| {
-            self.install.vd_loaders[4]
-                .as_ref()
-                .and_then(|list| list.get(version_index))
-                .cloned()
-        });
-        if self.start_domain_vanilla_install(mc, dir_name, loader_spec, optifine, cx) {
+        let optifine = self
+            .install
+            .loader_visible(4, main_loader)
+            .then(|| {
+                self.install.vd_loader_selected[4].and_then(|version_index| {
+                    self.install.vd_loaders[4]
+                        .as_ref()
+                        .and_then(|list| list.get(version_index))
+                        .cloned()
+                })
+            })
+            .flatten();
+        let fabric_api = if main_loader == Some(0) {
+            self.install
+                .vd_fabric_api
+                .selected_version()
+                .map(|api| FabricApi {
+                    url: api.download_url.clone(),
+                    version: api.version.clone(),
+                })
+        } else {
+            None
+        };
+        if self.start_domain_vanilla_install(mc, dir_name, loader_spec, optifine, fabric_api, cx) {
             self.show_toast(t!("download.vanilla.queued").to_string(), cx);
             self.reset_vanilla_detail(window, cx);
         }
@@ -402,6 +419,10 @@ impl Shell {
         if self.install.vd_loader_loading[index] {
             return;
         }
+        self.install.vd_loader_request[index] =
+            self.install.vd_loader_request[index].wrapping_add(1);
+        let request = self.install.vd_loader_request[index];
+        let callback_mc = mc.clone();
         self.install.vd_loader_loading[index] = true;
         self.install.vd_loader_failed[index] = false;
         cx.notify();
