@@ -1,5 +1,10 @@
 use super::*;
 
+use crate::ui::components::color_picker::{
+    COLOR_PICKER_DOT, COLOR_PICKER_DOT_CORE, COLOR_PICKER_HANDLE_W, COLOR_PICKER_POPUP_W,
+    COLOR_PICKER_SV_H, COLOR_PICKER_SWATCH, COLOR_PICKER_TRACK_H,
+};
+
 impl Shell {
     pub(crate) fn paint_palette_popup(&self, cx: &mut Context<Self>) -> AnyElement {
         // ── 底栏卡 ──
@@ -37,7 +42,7 @@ impl Shell {
         let sv_picker = div()
             .relative()
             .w_full()
-            .h(px(142.))
+            .h(px(COLOR_PICKER_SV_H))
             .rounded(px(radius::SM))
             .overflow_hidden()
             .cursor_pointer()
@@ -72,16 +77,21 @@ impl Shell {
                     .absolute()
                     .left(relative(saturation))
                     .top(relative(1.0 - value))
-                    .ml(px(-6.))
-                    .mt(px(-6.))
-                    .size(px(12.))
+                    .ml(px(-(COLOR_PICKER_DOT / 2.0)))
+                    .mt(px(-(COLOR_PICKER_DOT / 2.0)))
+                    .size(px(COLOR_PICKER_DOT))
                     .rounded_full()
                     .border_2()
                     .border_color(rgba(0xFFFFFFFF))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(div().size(px(4.)).rounded_full().bg(rgba(0x000000FF))),
+                    .child(
+                        div()
+                            .size(px(COLOR_PICKER_DOT_CORE))
+                            .rounded_full()
+                            .bg(rgba(0x000000FF)),
+                    ),
             )
             .on_mouse_down(
                 MouseButton::Left,
@@ -110,7 +120,7 @@ impl Shell {
         let hue_picker = div()
             .relative()
             .w_full()
-            .h(px(14.))
+            .h(px(COLOR_PICKER_TRACK_H))
             .rounded(px(radius::XS))
             .overflow_hidden()
             .cursor_pointer()
@@ -129,8 +139,8 @@ impl Shell {
                     .absolute()
                     .left(relative(hue))
                     .top_0()
-                    .ml(px(-1.5))
-                    .w(px(3.))
+                    .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
+                    .w(px(COLOR_PICKER_HANDLE_W))
                     .h_full()
                     .bg(rgba(0xFFFFFFFF))
                     .border_1()
@@ -167,7 +177,7 @@ impl Shell {
         let alpha_picker = div()
             .relative()
             .w_full()
-            .h(px(14.))
+            .h(px(COLOR_PICKER_TRACK_H))
             .rounded(px(radius::XS))
             .overflow_hidden()
             .cursor_pointer()
@@ -205,8 +215,8 @@ impl Shell {
                     .absolute()
                     .left(relative(alpha_fraction))
                     .top_0()
-                    .ml(px(-1.5))
-                    .w(px(3.))
+                    .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
+                    .w(px(COLOR_PICKER_HANDLE_W))
                     .h_full()
                     .bg(rgba(0xFFFFFFFF))
                     .border_1()
@@ -233,7 +243,7 @@ impl Shell {
             .absolute()
             .bottom(px(74.))
             .left(px(spacing::N10))
-            .w(px(252.))
+            .w(px(COLOR_PICKER_POPUP_W))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_skin_palette(cx)))
             .child(
                 Surface::card()
@@ -251,7 +261,11 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(spacing::N8))
-                            .child(color_swatch(rgb | u32::from(self.skin.alpha), 18., cx))
+                            .child(color_swatch(
+                                rgb | u32::from(self.skin.alpha),
+                                COLOR_PICKER_SWATCH,
+                                cx,
+                            ))
                             .child(Text::new(hex).tone(TextTone::Secondary).size(TextSize::Sm))
                             .child(div().flex_1())
                             .child(

@@ -18,9 +18,16 @@ pub enum PickerPart {
     Hue,
 }
 
-/// 取色器浮层尺寸（定位与自身宽度共用，避免两处硬编码）。
+/// 取色器尺寸：皮肤调色盘与通用取色器共用。
 pub const COLOR_PICKER_POPUP_W: f32 = 252.0;
 pub const COLOR_PICKER_POPUP_H: f32 = 320.0;
+pub const COLOR_PICKER_SV_H: f32 = 142.0;
+pub const COLOR_PICKER_TRACK_H: f32 = 14.0;
+pub const COLOR_PICKER_HANDLE_W: f32 = 3.0;
+pub const COLOR_PICKER_DOT: f32 = 12.0;
+pub const COLOR_PICKER_DOT_CORE: f32 = 4.0;
+pub const COLOR_PICKER_SWATCH: f32 = 18.0;
+pub const COLOR_PICKER_PREVIEW_H: f32 = 30.0;
 
 pub struct AuxColorPicker {
     hsv: (f32, f32, f32),
@@ -171,7 +178,7 @@ pub fn color_picker_popup(
                     div()
                         .relative()
                         .w_full()
-                        .h(px(142.))
+                        .h(px(COLOR_PICKER_SV_H))
                         .rounded(px(radius::SM))
                         .overflow_hidden()
                         .cursor_pointer()
@@ -200,16 +207,21 @@ pub fn color_picker_popup(
                                 .absolute()
                                 .left(relative(saturation))
                                 .top(relative(1.0 - value))
-                                .ml(px(-6.))
-                                .mt(px(-6.))
-                                .size(px(12.))
+                                .ml(px(-(COLOR_PICKER_DOT / 2.0)))
+                                .mt(px(-(COLOR_PICKER_DOT / 2.0)))
+                                .size(px(COLOR_PICKER_DOT))
                                 .rounded_full()
                                 .border_2()
                                 .border_color(rgba(0xFFFFFFFF))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(div().size(px(4.)).rounded_full().bg(rgba(0x000000FF))),
+                                .child(
+                                    div()
+                                        .size(px(COLOR_PICKER_DOT_CORE))
+                                        .rounded_full()
+                                        .bg(rgba(0x000000FF)),
+                                ),
                         )
                         .on_mouse_down(
                             MouseButton::Left,
@@ -243,7 +255,7 @@ pub fn color_picker_popup(
                     div()
                         .relative()
                         .w_full()
-                        .h(px(14.))
+                        .h(px(COLOR_PICKER_TRACK_H))
                         .rounded(px(radius::XS))
                         .overflow_hidden()
                         .cursor_pointer()
@@ -268,8 +280,8 @@ pub fn color_picker_popup(
                                 .absolute()
                                 .left(relative(hue))
                                 .top_0()
-                                .ml(px(-1.5))
-                                .w(px(3.))
+                                .ml(px(-(COLOR_PICKER_HANDLE_W / 2.0)))
+                                .w(px(COLOR_PICKER_HANDLE_W))
                                 .h_full()
                                 .bg(rgba(0xFFFFFFFF))
                                 .border_1()
@@ -319,7 +331,7 @@ pub fn color_picker_popup(
                 .child(
                     Surface::outline()
                         .w_full()
-                        .h(px(30.))
+                        .h(px(COLOR_PICKER_PREVIEW_H))
                         .rounded(px(radius::XS))
                         .bg(rgba(color)),
                 )
@@ -345,7 +357,7 @@ pub fn color_picker_popup(
                         .gap(px(spacing::N8))
                         .child(
                             Surface::outline()
-                                .size(px(18.))
+                                .size(px(COLOR_PICKER_SWATCH))
                                 .rounded(px(radius::XXS))
                                 .bg(rgba(color)),
                         )
