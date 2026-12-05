@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::ds::hover;
 
 const DIR_INPUT_MAX_W: f32 = 300.0;
 const HEADER_ICON_SIZE: f32 = 28.0;
@@ -38,6 +39,7 @@ impl Shell {
                     .size(32.)
                     .tooltip(t!("common.back"))
                     .on_click(cx.listener(|this, _, _, cx| {
+                        hover::reset_all(cx);
                         this.install.vd_selected = None;
                         cx.notify();
                     })),

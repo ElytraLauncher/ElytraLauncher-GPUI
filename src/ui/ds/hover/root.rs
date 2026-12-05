@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::*;
 
@@ -118,29 +120,119 @@ impl RenderOnce for HoverRoot {
             .children(std::mem::take(&mut self.children))
             .refine_style(&self.visual);
 
-        let style = self.style;
-        root.with_animation(
-            SharedString::from(format!("hover-root-{element}-{key}")),
-            Animation::new(motion::FAST).with_easing(motion::ease),
-            move |el, delta| {
-                let progress = if key == 0 {
+        HoverColors {
+            id: ElementId::from(format!("hover-colors-{element}")),
+            key,
+            hovered,
+            style: self.style,
+            element: Some(root),
+        }
+        .into_any_element()
+    }
+}
+
+/// 颜色过渡包装层：动画代际存进元素状态，而不是写进元素 ID。
+///
+/// 代际进 ID 会改变整棵子树的 global id，重建子元素状态；
+/// 可展开卡片的箭头动画会在 hover 时被重置成收起方向。
+struct HoverColors<E> {
+    id: ElementId,
+    key: u64,
+    hovered: bool,
+    style: HoverStyle,
+    element: Option<E>,
+}
+
+struct HoverColorsState {
+    key: u64,
+    start: Instant,
+}
+
+impl<E: Styled + IntoElement + 'static> Element for HoverColors<E> {
+    type RequestLayoutState = AnyElement;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        Some(self.id.clone())
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        global_id: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        window.with_element_state(
+            global_id.unwrap(),
+            |state: Option<HoverColorsState>, window| {
+                let now = cx.background_executor().now();
+                let mut state = state.unwrap_or(HoverColorsState {
+                    key: self.key,
+                    start: now,
+                });
+                if state.key != self.key {
+                    state.key = self.key;
+                    state.start = now;
+                }
+                let (delta, done) = if cx.reduce_motion() {
+                    (1.0, true)
+                } else {
+                    let elapsed = now.saturating_duration_since(state.start);
+                    let delta = elapsed.as_secs_f32() / motion::FAST.as_secs_f32();
+                    (delta, delta >= 1.0)
+                };
+                if !done {
+                    window.request_animation_frame();
+                }
+                let delta = motion::ease(delta.min(1.0));
+                let progress = if self.key == 0 {
                     0.0
-                } else if hovered {
+                } else if self.hovered {
                     delta
                 } else {
                     1.0 - delta
                 };
-                let mut el = el;
-                if let Some((base, hover)) = style.fg {
-                    el = el.text_color(rgba(lerp_color(base, hover, progress)));
+                let mut element = self.element.take().expect("should only be called once");
+                if let Some((base, hover)) = self.style.fg {
+                    element = element.text_color(rgba(lerp_color(base, hover, progress)));
                 }
-                if let Some((base, hover)) = style.border {
-                    el = el.border_color(rgba(lerp_color(base, hover, progress)));
+                if let Some((base, hover)) = self.style.border {
+                    element = element.border_color(rgba(lerp_color(base, hover, progress)));
                 }
-                el
+                let mut element = element.into_any_element();
+                ((element.request_layout(window, cx), element), state)
             },
         )
-        .into_any_element()
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        element: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        element.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        element: &mut Self::RequestLayoutState,
+        _: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        element.paint(window, cx);
     }
 }
 

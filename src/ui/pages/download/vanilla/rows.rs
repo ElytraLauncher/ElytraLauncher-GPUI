@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::ds::hover;
 
 const START_BUTTON_H: f32 = 40.0;
 const START_BUTTON_PX: f32 = 40.0;
@@ -41,6 +42,7 @@ impl Shell {
         .px(px(spacing::N16))
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, window, cx| {
+            hover::reset_all(cx);
             this.open_vanilla_detail(click_id.clone(), window, cx);
         }))
         .child(
