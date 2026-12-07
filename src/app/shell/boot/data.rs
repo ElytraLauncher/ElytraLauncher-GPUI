@@ -1,6 +1,6 @@
 use crate::app::account;
 use crate::app::community::CommunityCategoryState;
-use crate::app::model::versions::{self, scan_worlds};
+use crate::app::model::versions;
 use crate::app::settings::AutoTaskAction;
 use crate::app::settings::download;
 use crate::app::*;
@@ -61,13 +61,8 @@ impl InitData {
         cx: &mut Context<Shell>,
         mut settings: Settings,
     ) -> Self {
-        let default_dir = std::env::var_os("ELY_GAME_DIR")
-            .map(PathBuf::from)
-            .or_else(|| {
-                elytra_domain::config::game_dirs::default_dir().map(|dir| PathBuf::from(dir.path))
-            })
-            .unwrap_or_else(|| PathBuf::from(".minecraft"));
-        // 与旧版 loadDirs 一致：优先恢复持久化的激活目录，失效时退回列表首项。
+        // 与旧版 loadDirs 一致：优先恢复持久化的激活目录，失效时退回列表首项；
+        // 都没有时再走 core 的平台默认目录，最后才落到配置目录（相对路径绝不能留给 UI）。
         let active = settings
             .active_dir
             .as_deref()
@@ -75,7 +70,15 @@ impl InitData {
         let game_dir = active
             .or_else(|| settings.game_dirs.first().map(|dir| dir.path.as_str()))
             .map(PathBuf::from)
-            .unwrap_or(default_dir);
+            .or_else(|| std::env::var_os("ELY_GAME_DIR").map(PathBuf::from))
+            .or_else(|| {
+                elytra_domain::config::game_dirs::ensure_initialized()
+                    .into_iter()
+                    .next()
+                    .map(|dir| PathBuf::from(dir.path))
+            })
+            .map(|path| elytra_domain::util::resolve_game_dir(&path))
+            .unwrap_or_else(|| elytra_domain::util::config_dir().join(".minecraft"));
         let game_dir_text = game_dir.display().to_string();
         settings.ensure_dir(&game_dir_text);
         settings.activate_dir(&game_dir_text);
@@ -219,8 +222,12 @@ impl InitData {
         }
         settings.auto_tasks = auto_tasks;
         settings.save();
-        let auto_worlds = scan_worlds(&game_dir);
-        let (auto_min, auto_max) = auto_memory_range();
+        let auto_worlds = elytra_domain::launcher::auto_tasks::backup::all_worlds(&game_dir);
+        let memory_base = versions
+            .first()
+            .map(|version| game_dir.join("versions").join(&version.id))
+            .unwrap_or_else(|| game_dir.clone());
+        let (auto_min, auto_max) = auto_memory_range(&memory_base);
         let instance_launch_mem_slider = cx.new(|_| {
             SliderState::new()
                 .max(auto_max.max(1024) as f32)
@@ -228,7 +235,7 @@ impl InitData {
                 .step(256.)
                 .default_value((auto_min as f32, auto_max as f32))
         });
-        let launch = launch::LaunchState::new(window, cx, &settings);
+        let launch = launch::LaunchState::new(window, cx, &settings, &memory_base);
         let accounts = account::AccountState::new(window, cx, &settings);
         let tools = tools::ToolsState::new(window, cx);
         let skin = skin::SkinState::new(cx);

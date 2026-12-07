@@ -68,22 +68,6 @@ pub fn scan_versions(game_dir: &Path) -> Vec<VersionEntry> {
     out
 }
 
-/// 扫描存档目录名（`saves/*`），供自动任务备份范围使用。
-pub fn scan_worlds(game_dir: &Path) -> Vec<String> {
-    let dir = game_dir.join("saves");
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut worlds: Vec<String> = entries
-        .flatten()
-        .filter(|entry| entry.file_type().map(|t| t.is_dir()).unwrap_or(false))
-        .filter(|entry| entry.path().join("level.dat").is_file())
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
-    worlds.sort();
-    worlds
-}
-
 /// 存档条目：名称、最后修改时间与可选缩略图，列表按最近游玩排序。
 #[derive(Clone, Debug)]
 pub struct WorldEntry {
@@ -139,32 +123,11 @@ pub fn loader_title(loader: &str) -> &'static str {
 }
 
 fn classify(name: &str) -> (String, String, String) {
-    let base = strip_conflict_suffix(name);
-    let lower = base.to_lowercase();
-    for key in ["neoforge", "forge", "fabric", "quilt", "optifine"] {
-        let marker = format!("-{key}-");
-        if let Some(idx) = lower.find(&marker)
-            && idx > 0
-        {
-            return (
-                base[..idx].to_string(),
-                key.to_string(),
-                base[idx + marker.len()..].to_string(),
-            );
-        }
+    let mc_version = elytra_domain::util::mc_version_from_dir(name).to_string();
+    match elytra_domain::util::loader_from_dir(name) {
+        Some((loader, version)) => (mc_version, loader.to_string(), version.to_string()),
+        None => (mc_version, "vanilla".to_string(), String::new()),
     }
-    (base, "vanilla".to_string(), String::new())
-}
-
-/// 冲突重命名 `{id}_n` → `{id}`。
-fn strip_conflict_suffix(name: &str) -> String {
-    let Some(pos) = name.rfind('_') else {
-        return name.to_string();
-    };
-    if pos > 0 && name[pos + 1..].chars().all(|c| c.is_ascii_digit()) {
-        return name[..pos].to_string();
-    }
-    name.to_string()
 }
 
 /// 版本号排序键：按数字段比较，`26.3` 排在 `1.21.4` 之后。
@@ -196,9 +159,10 @@ mod tests {
     }
 
     #[test]
-    fn strips_conflict_suffix_only_for_numeric_tail() {
-        assert_eq!(strip_conflict_suffix("1.20.1_2"), "1.20.1");
-        assert_eq!(strip_conflict_suffix("my_world"), "my_world");
+    fn uses_core_conflict_suffix_rules() {
+        assert_eq!(classify("1.20.1_2").0, "1.20.1");
+        assert_eq!(classify("my_world").0, "my_world");
+        assert_eq!(classify("x_").0, "x_", "空尾段不是冲突后缀，core 不剥");
     }
 
     #[test]

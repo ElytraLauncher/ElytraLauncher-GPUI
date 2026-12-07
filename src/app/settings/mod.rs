@@ -17,8 +17,6 @@ mod defaults;
 mod directories;
 mod preferences;
 
-use std::path::Path;
-
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
@@ -33,7 +31,6 @@ pub(crate) use self::config::{
 use crate::mc::minecraft_languages_data;
 use crate::ui::theme::{Palette, ThemeKind, ThemeMode};
 use elytra_domain::auth::external::{ExternalConfig as DomainExternalConfig, ExternalServer};
-use elytra_domain::config::downloader::{DownloadSourceMode, JdkSourceMode, NetworkMode};
 use elytra_domain::config::game_dirs as game_dirs_config;
 use elytra_domain::config::online::OnlineConfig as DomainOnlineConfig;
 use elytra_domain::constants::SECT_EXTERNAL;
@@ -126,7 +123,7 @@ pub struct Settings {
 
 impl Settings {
     /// 从领域层共享配置读取启动器设置，写入统一 `Settings.toml` 的原生 section。
-    fn to_launch_options(&self) -> LaunchOptions {
+    pub(crate) fn to_launch_options(&self) -> LaunchOptions {
         let mut options = persist::launch_options();
         options.memory = if self.launch.mem_mode == "Auto" {
             MemoryMode::Auto
@@ -159,6 +156,8 @@ impl Settings {
             "PreferZgc" => GcType::PreferZgc,
             "PreferGenerationalZgc" => GcType::PreferGenerationalZgc,
             "StandardG1Gc" => GcType::StandardG1Gc,
+            "parallel" => GcType::Parallel,
+            "serial" => GcType::Serial,
             "Custom" => GcType::Custom,
             _ => GcType::TunedG1Gc,
         };

@@ -36,7 +36,7 @@ impl Shell {
         let Some(mut draft) = self.instance.launch_draft.clone() else {
             return;
         };
-        let (auto_min, auto_max) = auto_memory_range();
+        let (auto_min, auto_max) = auto_memory_range(&self.memory_base_dir());
         if matches!(draft.memory, MemoryMode::Auto) {
             draft.memory = MemoryMode::Custom(auto_max);
             draft.min_memory = Some(auto_min);
@@ -136,7 +136,7 @@ impl Shell {
         options: &InstanceLaunchOptions,
         cx: &mut Context<Self>,
     ) {
-        let (auto_min, auto_max) = auto_memory_range();
+        let (auto_min, auto_max) = auto_memory_range(&self.memory_base_dir());
         let (_, avail) = memory_info();
         let (min, max) = match options.memory {
             MemoryMode::Auto => (options.min_memory.unwrap_or(auto_min), auto_max),

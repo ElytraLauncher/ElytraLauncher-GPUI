@@ -315,7 +315,7 @@ impl Shell {
             .map(|account| format!("{}.png", account.name))
             .unwrap_or_else(|| "skin.png".to_string());
         let skin = self.skin.studio.official_skin.clone();
-        let directory = export_directory();
+        let directory = elytra_domain::util::downloads_dir();
         let rx = cx.prompt_for_new_path(&directory, Some(&name));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(path))) = rx.await else {

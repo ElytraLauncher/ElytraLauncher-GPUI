@@ -1,5 +1,7 @@
 use super::*;
 
+use std::path::Path;
+
 impl Settings {
     pub fn ensure_dir(&mut self, path: &str) {
         if self.game_dirs.iter().any(|d| d.path == path) {
@@ -38,6 +40,20 @@ impl Settings {
 
     pub fn activate_dir(&mut self, path: &str) {
         self.active_dir = Some(path.to_string());
+    }
+
+    /// 把历史配置里的相对目录统一解析成绝对路径；加载后调用一次，避免 UI 与领域层各按一套基准解析。
+    pub(crate) fn normalize_game_dir_paths(&mut self) {
+        for dir in &mut self.game_dirs {
+            dir.path = elytra_domain::util::resolve_game_dir(Path::new(&dir.path))
+                .display()
+                .to_string();
+        }
+        if let Some(active) = self.active_dir.as_mut() {
+            *active = elytra_domain::util::resolve_game_dir(Path::new(active))
+                .display()
+                .to_string();
+        }
     }
 
     pub fn dir_name_of(&self, path: &str) -> Option<&str> {
@@ -80,6 +96,7 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use crate::app::settings::Settings;
+    use std::path::Path;
 
     #[test]
     fn add_dir_appends_instead_of_replacing() {
@@ -107,5 +124,27 @@ mod tests {
         settings.add_dir("second", "dir-two").unwrap();
         settings.activate_dir("dir-two");
         assert_eq!(settings.active_dir.as_deref(), Some("dir-two"));
+    }
+
+    #[test]
+    fn relative_game_dirs_are_resolved_before_use() {
+        let mut settings = Settings::default();
+        settings.game_dirs.push(crate::app::settings::GameDir {
+            name: "legacy".into(),
+            path: ".minecraft".into(),
+        });
+        settings.active_dir = Some(".minecraft".into());
+
+        settings.normalize_game_dir_paths();
+
+        assert!(
+            Path::new(&settings.game_dirs[0].path).is_absolute(),
+            "相对路径必须解析成绝对路径"
+        );
+        assert_eq!(
+            settings.active_dir.as_deref(),
+            Some(settings.game_dirs[0].path.as_str()),
+            "激活目录应与列表条目保持一致"
+        );
     }
 }

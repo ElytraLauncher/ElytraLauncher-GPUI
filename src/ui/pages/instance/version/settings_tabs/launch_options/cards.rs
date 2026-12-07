@@ -30,6 +30,8 @@ impl Shell {
             GcType::PreferGenerationalZgc => "PreferGenerationalZgc",
             GcType::StandardG1Gc => "StandardG1Gc",
             GcType::TunedG1Gc => "TunedG1Gc",
+            GcType::Parallel => "parallel",
+            GcType::Serial => "serial",
             GcType::Custom => "Custom",
         };
         let gc_select = controls::select_field(
@@ -213,7 +215,7 @@ impl Shell {
             this.toggle_instance_launch_auto_memory(cx);
         }));
         let mem_slider = controls::slider(self, &self.instance.launch_mem_slider, mem_auto);
-        let (auto_min, auto_max) = auto_memory_range();
+        let (auto_min, auto_max) = auto_memory_range(&self.memory_base_dir());
         let (mem_total, mem_avail) = memory_info();
         let (mem_min, mem_max) = match draft.memory {
             MemoryMode::Auto => (draft.min_memory.unwrap_or(auto_min), auto_max),

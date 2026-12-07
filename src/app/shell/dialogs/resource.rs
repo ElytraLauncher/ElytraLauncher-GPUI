@@ -22,7 +22,7 @@ impl Shell {
                 &self.theme.palette,
                 cx.listener(|this, _, _, cx| {
                     if let Some((kind, name)) = this.instance.pending_delete.clone() {
-                        this.delete_resource(&kind, &name);
+                        this.delete_resource(&kind, &name, cx);
                     }
                     this.close_dialog("delete", cx);
                 }),

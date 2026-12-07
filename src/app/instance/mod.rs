@@ -3,10 +3,9 @@
 use super::*;
 
 use elytra_domain::game::version::dir::VersionServer;
-use futures::StreamExt;
 
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
-use crate::app::model::versions::{VersionEntry, scan_worlds};
+use crate::app::model::versions::VersionEntry;
 use crate::app::settings::download;
 use crate::mc::minecraft_languages_data::normalize_game_language;
 use crate::ui::format::format_error_text;
@@ -127,31 +126,29 @@ impl Shell {
                 let result = if kind_thread == "saves" {
                     let target = version_dir.join("saves").join(name);
                     if target.is_dir() {
-                        std::fs::remove_dir_all(&target)
+                        std::fs::remove_dir_all(&target).map_err(|error| error.to_string())
                     } else {
                         failed += 1;
                         continue;
                     }
+                } else if kind_thread == "mods" {
+                    elytra_domain::game::updates::delete_mod_file(&version_dir.join("mods"), name)
+                        .map_err(|error| format_error_text(&error.to_string()))
                 } else {
-                    let dir = version_dir.join(&kind_thread);
-                    let normal = dir.join(name);
-                    let disabled = dir.join(format!("{name}.disabled"));
-                    let target = if normal.exists() { normal } else { disabled };
-                    if !target.exists() {
-                        failed += 1;
-                        continue;
-                    }
-                    if target.is_dir() {
-                        std::fs::remove_dir_all(&target)
-                    } else {
-                        std::fs::remove_file(&target)
-                    }
+                    elytra_domain::util::block_on(
+                        elytra_domain::game::updates::delete_resource_entry(
+                            &version_dir,
+                            &kind_thread,
+                            name,
+                        ),
+                    )
+                    .map_err(|error| format_error_text(&error.to_string()))
                 };
                 match result {
                     Ok(()) => removed += 1,
                     Err(error) => {
                         failed += 1;
-                        errors.push(error.to_string());
+                        errors.push(error);
                     }
                 }
             }
@@ -307,15 +304,11 @@ impl Shell {
         kind: &str,
         cx: &mut Context<Self>,
     ) {
-        let mut target = self.game_dir.join("versions").join(version_id);
-        if !kind.is_empty() {
-            target = target.join(kind);
+        let kind = if kind.is_empty() { "version" } else { kind };
+        match elytra_domain::game::version::dir::ensure_kind_folder(kind, version_id) {
+            Ok(path) => cx.open_with_system(&PathBuf::from(path)),
+            Err(error) => self.show_toast(format_error_text(&error.to_string()), cx),
         }
-        if let Err(error) = std::fs::create_dir_all(&target) {
-            self.show_toast(format_error_text(&error.to_string()), cx);
-            return;
-        }
-        cx.open_with_system(&target);
     }
 
     pub(crate) fn current_version_id(&self) -> Option<String> {

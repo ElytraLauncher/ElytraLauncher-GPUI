@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::ui::format::format_error_text;
+
 impl Shell {
     pub(crate) fn import_skin_editor(&mut self, cx: &mut Context<Self>) {
         let rx = cx.prompt_for_paths(PathPromptOptions {
@@ -35,7 +37,7 @@ impl Shell {
     }
 
     pub(crate) fn export_skin_editor(&mut self, cx: &mut Context<Self>) {
-        let directory = export_directory();
+        let directory = elytra_domain::util::downloads_dir();
         let rx = cx.prompt_for_new_path(&directory, Some("custom-skin.png"));
         let pixels = self.skin.pixels.clone();
         cx.spawn(async move |this, cx| {
@@ -54,7 +56,21 @@ impl Shell {
         let Some(buffer) = image::RgbaImage::from_raw(64, 64, pixels) else {
             return;
         };
-        match buffer.save(&path) {
+        let mut bytes = Vec::new();
+        let result = image::DynamicImage::ImageRgba8(buffer)
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .map_err(|error| error.to_string())
+            .and_then(|_| {
+                elytra_domain::auth::skins::export_png_bytes(
+                    path.to_string_lossy().as_ref(),
+                    &bytes,
+                )
+                .map_err(|error| format_error_text(&error.to_string()))
+            });
+        match result {
             Ok(()) => {
                 let message = t!(
                     "tools.skinpainter.exported",
@@ -65,8 +81,7 @@ impl Shell {
                 self.show_toast(message, cx);
             }
             Err(error) => {
-                let message =
-                    t!("tools.skinpainter.exportFailed", error = error.to_string()).to_string();
+                let message = t!("tools.skinpainter.exportFailed", error = error).to_string();
                 self.push_sys_log(message.clone());
                 self.show_toast(message, cx);
             }

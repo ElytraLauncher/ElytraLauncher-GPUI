@@ -162,22 +162,19 @@ impl Shell {
         let mut changed = 0u32;
         let mut failed = 0u32;
         for (name, enabled) in &targets {
-            let normal = mods_dir.join(name);
-            let disabled = mods_dir.join(format!("{name}.disabled"));
-            let result = if enabling && !enabled {
-                std::fs::rename(&disabled, &normal)
-            } else if !enabling && *enabled {
-                std::fs::rename(&normal, &disabled)
-            } else {
-                continue;
-            };
-            match result {
-                Ok(()) => changed += 1,
-                Err(error) => {
-                    failed += 1;
-                    self.push_sys_log(
-                        t!("logs.toggleResourceFailed", error = error.to_string()).to_string(),
-                    );
+            if (enabling && !enabled) || (!enabling && *enabled) {
+                match elytra_domain::game::updates::toggle_mod_file(&mods_dir, name) {
+                    Ok(_) => changed += 1,
+                    Err(error) => {
+                        failed += 1;
+                        self.push_sys_log(
+                            t!(
+                                "logs.toggleResourceFailed",
+                                error = format_error_text(&error.to_string())
+                            )
+                            .to_string(),
+                        );
+                    }
                 }
             }
         }

@@ -22,6 +22,7 @@ impl Settings {
         let mut settings = Self::default();
         settings.load_ui();
         settings.import_domain();
+        settings.normalize_game_dir_paths();
         settings.settings_version = 1;
         if let Ok(server) = persist::read::<String>("external_server")
             && !server.is_empty()
@@ -70,10 +71,15 @@ impl Settings {
             settings.save();
         }
         let normalized_gc = match settings.launch.gc.as_str() {
-            "prefer_zgc" | "zgc" => "PreferZgc",
-            "prefer_gen_zgc" | "generation_zgc" => "PreferGenerationalZgc",
-            "standard_g1" | "g1" => "StandardG1Gc",
-            "custom" => "Custom",
+            "prefer_zgc" | "zgc" | "PreferZgc" => "PreferZgc",
+            "prefer_gen_zgc" | "generation_zgc" | "PreferGenerationalZgc" => {
+                "PreferGenerationalZgc"
+            }
+            "standard_g1" | "g1" | "StandardG1Gc" => "StandardG1Gc",
+            "tuned_g1" | "Auto" | "TunedG1Gc" => "TunedG1Gc",
+            "parallel" => "parallel",
+            "serial" => "serial",
+            "custom" | "Custom" => "Custom",
             _ => "TunedG1Gc",
         };
         if settings.launch.gc != normalized_gc {
@@ -189,6 +195,8 @@ impl Settings {
             GcType::PreferGenerationalZgc => "PreferGenerationalZgc",
             GcType::StandardG1Gc => "StandardG1Gc",
             GcType::TunedG1Gc => "TunedG1Gc",
+            GcType::Parallel => "parallel",
+            GcType::Serial => "serial",
             GcType::Custom => "Custom",
         }
         .into();
@@ -197,35 +205,20 @@ impl Settings {
         self.launch.high_gpu = launch.use_high_performance_gpu;
         self.auto_tasks = from_domain_auto_tasks(&launch.auto_tasks);
 
-        let download = persist::downloader_config();
-        self.download.source_mode = match download.game_source_mode {
-            DownloadSourceMode::OfficialOnly => "official_only",
-            DownloadSourceMode::MirrorOnly => "mirror_only",
-            DownloadSourceMode::Auto => "auto",
-        }
-        .into();
-        self.download.community_mode = match download.community_source_mode {
-            DownloadSourceMode::OfficialOnly => "official_only",
-            DownloadSourceMode::MirrorOnly => "mirror_only",
-            DownloadSourceMode::Auto => "auto",
-        }
-        .into();
-        self.download.jdk_mode = match download.jdk_source_mode {
-            JdkSourceMode::OfficialOnly => "official_only",
-            JdkSourceMode::MirrorOnly => "mirror_only",
-            JdkSourceMode::Auto => "auto",
-        }
-        .into();
-        self.download.network_mode = match download.network_mode {
-            NetworkMode::System => "system",
-            NetworkMode::Direct => "direct",
-            NetworkMode::Auto => "auto",
-        }
-        .into();
-        self.download.translate_mode = download.translate_display;
-        self.download.show_release_only = download.show_release_only;
-        self.download.concurrency = download.concurrency;
-        self.download.max_speed_kb = (download.max_speed / 1024) as u32;
+        let downloader = persist::downloader_config();
+        self.download.source_mode =
+            crate::app::settings::download::source_mode_label(downloader.game_source_mode).into();
+        self.download.community_mode =
+            crate::app::settings::download::source_mode_label(downloader.community_source_mode)
+                .into();
+        self.download.jdk_mode =
+            crate::app::settings::download::jdk_mode_label(downloader.jdk_source_mode).into();
+        self.download.network_mode =
+            crate::app::settings::download::network_mode_label(downloader.network_mode).into();
+        self.download.translate_mode = downloader.translate_display;
+        self.download.show_release_only = downloader.show_release_only;
+        self.download.concurrency = downloader.concurrency;
+        self.download.max_speed_kb = (downloader.max_speed / 1024) as u32;
 
         let online = persist::online_config();
         self.online.nodes = online.public_nodes;
@@ -298,36 +291,13 @@ impl Settings {
             .collect();
         let _ = game_dirs_config::save_dirs(dirs);
 
-        let mut download = persist::downloader_config();
-        download.concurrency = self.download.concurrency;
-        download.max_speed = u64::from(self.download.max_speed_kb) * 1024;
-        download.game_source_mode = match self.download.source_mode.as_str() {
-            "official_only" => DownloadSourceMode::OfficialOnly,
-            "mirror_only" => DownloadSourceMode::MirrorOnly,
-            _ => DownloadSourceMode::Auto,
-        };
-        download.community_source_mode = match self.download.community_mode.as_str() {
-            "official_only" => DownloadSourceMode::OfficialOnly,
-            "mirror_only" => DownloadSourceMode::MirrorOnly,
-            _ => DownloadSourceMode::Auto,
-        };
-        download.jdk_source_mode = match self.download.jdk_mode.as_str() {
-            "official_only" => JdkSourceMode::OfficialOnly,
-            "mirror_only" => JdkSourceMode::MirrorOnly,
-            _ => JdkSourceMode::Auto,
-        };
-        download.network_mode = match self.download.network_mode.as_str() {
-            "system" => NetworkMode::System,
-            "direct" => NetworkMode::Direct,
-            _ => NetworkMode::Auto,
-        };
-        download.translate_display = self.download.translate_mode.clone();
-        download.show_release_only = self.download.show_release_only;
+        let mut downloader = persist::downloader_config();
+        crate::app::settings::download::apply_downloader_settings(self, &mut downloader);
         if let Some(active) = self.active_dir.as_ref().filter(|path| !path.is_empty()) {
-            download.minecraft_dir = active.clone();
+            downloader.minecraft_dir = active.clone();
         }
-        let _ = persist::save_downloader_config(&download);
-        fetcher::set_speed_limit(download.max_speed);
+        let _ = persist::save_downloader_config(&downloader);
+        fetcher::set_speed_limit(downloader.max_speed);
 
         let _ = persist::save_online_config(&DomainOnlineConfig {
             public_nodes: self.online.nodes.clone(),
