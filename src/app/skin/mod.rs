@@ -152,16 +152,6 @@ impl SkinState {
     }
 }
 
-/// 导出对话框起始目录：优先用户主目录，避免从无写权限的程序目录开始。
-fn export_directory() -> PathBuf {
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .filter(|path| path.is_dir())
-        .or_else(|| std::env::current_dir().ok())
-        .unwrap_or_default()
-}
-
 /// 新保存对话框不会自动补扩展名；皮肤导出必须带 `.png`。
 fn png_export_path(path: PathBuf) -> PathBuf {
     let is_png = path

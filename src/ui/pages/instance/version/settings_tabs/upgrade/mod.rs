@@ -464,12 +464,8 @@ impl Shell {
             this.check_instance_upgrade_compat(&check_id, cx);
         }));
         if info.mod_count > 0 {
-            page = page.child(self.upgrade_mods_card(
-                &info,
-                report.as_ref(),
-                check.into_any_element(),
-                cx,
-            ));
+            page =
+                page.child(self.upgrade_mods_card(report.as_ref(), check.into_any_element(), cx));
         }
         page.id("instance-upgrade-scroll")
             .overflow_y_scrollbar()

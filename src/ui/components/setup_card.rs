@@ -42,7 +42,7 @@ pub(crate) fn setup_card(_shell: &Shell, spec: SetupCardSpec) -> AnyElement {
             .child(
                 Text::new(spec.title)
                     .size(TextSize::Sm)
-                    .tone(TextTone::Tertiary)
+                    .tone(TextTone::Primary)
                     .weight(FontWeight::SEMIBOLD)
                     .min_w(px(0.))
                     .overflow_hidden()

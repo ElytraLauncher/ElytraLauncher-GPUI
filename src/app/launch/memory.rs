@@ -1,41 +1,19 @@
 //! 系统内存查询与自动内存范围（启动参数使用）。
 
-/// 返回 (总内存 MB, 可用内存 MB)。
+use std::path::Path;
+
+use elytra_domain::launcher::memory;
+
+/// 系统物理内存（MB）：(总内存, 可用内存)。三平台统一由 core 探测。
 pub(crate) fn memory_info() -> (u32, u32) {
-    #[cfg(target_os = "windows")]
-    {
-        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-        let mut status = MEMORYSTATUSEX {
-            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-            ..Default::default()
-        };
-        unsafe {
-            if GlobalMemoryStatusEx(&mut status).is_ok() {
-                let mb = |bytes: u64| (bytes / 1024 / 1024).min(u32::MAX as u64) as u32;
-                return (mb(status.ullTotalPhys), mb(status.ullAvailPhys));
-            }
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let mut system = sysinfo::System::new();
-        system.refresh_memory();
-        let mb = |bytes: u64| (bytes / 1024 / 1024).min(u32::MAX as u64) as u32;
-        let total = mb(system.total_memory());
-        let available = mb(system.available_memory());
-        if total > 0 {
-            return (total, available);
-        }
-    }
-    (16384, 8192)
+    let (total, available) = memory::system_memory_mb();
+    (
+        total.min(u64::from(u32::MAX)) as u32,
+        available.min(u64::from(u32::MAX)) as u32,
+    )
 }
 
-/// 自动内存范围：从当前可用内存中取 60%（至少 2048 MB），上限不超过可用内存。
-pub(crate) fn auto_memory_range() -> (u32, u32) {
-    let (_, avail) = memory_info();
-    if avail == 0 {
-        return (1024, 4096);
-    }
-    let max = ((avail as f32 * 0.60) as u32).max(2048).min(avail);
-    (1024, max)
+/// 自动内存范围：下限固定 1024 MB；上限使用 core 的 Auto 公式（按版本目录内 Mod 数估算）。
+pub(crate) fn auto_memory_range(version_dir: &Path) -> (u32, u32) {
+    (1024, memory::guess_auto_memory(version_dir))
 }

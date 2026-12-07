@@ -1,13 +1,6 @@
 use super::*;
 
-fn normalize_mod_filename(name: &str) -> String {
-    name.to_ascii_lowercase()
-        .replace(['+', '_', ' '], "-")
-        .split('-')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
-}
+use elytra_domain::game::community::normalize_mod_filename;
 
 impl Shell {
     pub(crate) fn submit_community_download(&mut self, cx: &mut Context<Self>) {

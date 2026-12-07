@@ -50,7 +50,9 @@ impl Shell {
         self.instance.auto_custom = instance.is_some();
         self.instance.auto_draft = instance.unwrap_or(global);
         self.instance.auto_loaded_for = Some(version_id.to_string());
-        self.instance.auto_worlds = scan_worlds(&self.game_dir.join("versions").join(version_id));
+        self.instance.auto_worlds = elytra_domain::launcher::auto_tasks::backup::all_worlds(
+            &self.game_dir.join("versions").join(version_id),
+        );
         self.instance.auto_running = None;
         self.instance.auto_progress = None;
         self.instance.auto_saved = false;

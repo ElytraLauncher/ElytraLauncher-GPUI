@@ -1,6 +1,6 @@
 [package]
 name = "elytra-gpui"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 publish = false
 description = "Minecraft launcher built with Rust and GPUI"
@@ -14,10 +14,10 @@ path = "src/main.rs"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3.34"
-elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
-elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
-elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
-elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.4" }
+elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
+elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
+elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
+elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
 gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets", "x11"] }
 # 只保留实际解码的格式；gpui-pre 已开启其余解码器，唯独 avif 会拖入 rav1e 编码器。
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
@@ -31,12 +31,11 @@ toml = "1.2.1"
 tokio = { version = "1", features = ["full"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_SystemInformation", "Win32_System_Com", "Win32_UI_Shell", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi"] }
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_Com", "Win32_UI_Shell", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi"] }
 
 # Windows 继续使用 IFileOpenDialog；macOS/Linux 走系统原生对话框。
 [target.'cfg(not(windows))'.dependencies]
 rfd = "0.16"
-sysinfo = "0.31"
 
 # Linux 使用 KSNI（纯 D-Bus，不依赖 GTK/libappindicator）；macOS 使用 NSStatusBar。
 [target.'cfg(target_os = "linux")'.dependencies]

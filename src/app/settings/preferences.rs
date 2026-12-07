@@ -3,11 +3,13 @@ use crate::app::settings::download;
 use crate::app::settings::jdk;
 use crate::app::settings::{AutoTaskAction, AutoTaskStep, BackupScope};
 use crate::app::*;
+use crate::ui::format::format_error_text;
 use crate::ui::pages::instance::{DetailTab, LaunchTab};
 use elytra_domain::game::version::watch;
 
 impl Shell {
     pub(crate) fn set_game_dir(&mut self, path: PathBuf) {
+        let path = elytra_domain::util::resolve_game_dir(&path);
         let path_text = path.display().to_string();
         let previous = self
             .selected
@@ -134,25 +136,47 @@ impl Shell {
         Some(self.game_dir.join("versions").join(&version.id))
     }
 
-    pub(crate) fn delete_resource(&mut self, kind: &str, name: &str) {
-        let Some(dir) = self.current_version_dir().map(|dir| dir.join(kind)) else {
+    /// 自动内存估算基准：优先当前实例目录（按实例 Mod 数），无实例时退回游戏目录。
+    pub(crate) fn memory_base_dir(&self) -> PathBuf {
+        self.current_version_dir()
+            .unwrap_or_else(|| self.game_dir.clone())
+    }
+
+    pub(crate) fn delete_resource(&mut self, kind: &str, name: &str, cx: &mut Context<Self>) {
+        let Some(version_dir) = self.current_version_dir() else {
             return;
         };
-        let enabled = dir.join(name);
-        let target = if enabled.exists() {
-            enabled
-        } else {
-            dir.join(format!("{name}.disabled"))
-        };
-        let result = if target.is_dir() {
-            std::fs::remove_dir_all(&target)
-        } else {
-            std::fs::remove_file(&target)
-        };
-        if let Err(err) = result {
-            self.push_sys_log(t!("logs.deleteResourceFailed", error = err.to_string()).to_string());
-        }
-        self.refresh_detail_items();
+        let kind = kind.to_string();
+        let name = name.to_string();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            let result = if kind == "mods" {
+                elytra_domain::game::updates::delete_mod_file(&version_dir.join("mods"), &name)
+                    .map_err(|error| format_error_text(&error.to_string()))
+            } else {
+                elytra_domain::util::block_on(elytra_domain::game::updates::delete_resource_entry(
+                    &version_dir,
+                    &kind,
+                    &name,
+                ))
+                .map_err(|error| format_error_text(&error.to_string()))
+            };
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                if let Err(error) = result {
+                    this.push_sys_log(t!("logs.deleteResourceFailed", error = error).to_string());
+                }
+                this.refresh_detail_items();
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub(crate) fn refresh_launch_items(&mut self) {
@@ -435,7 +459,7 @@ impl Shell {
         let (_, avail) = memory_info();
         let auto = self.settings.launch.mem_mode == "Auto";
         let (min, max) = if auto {
-            auto_memory_range()
+            auto_memory_range(&self.memory_base_dir())
         } else {
             (
                 self.settings.launch.min_mem.unwrap_or(1024),

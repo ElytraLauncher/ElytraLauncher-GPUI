@@ -7,22 +7,20 @@ use super::*;
 mod alerts;
 mod options;
 mod process;
-use crate::app::settings::{download, to_domain_auto_tasks};
-use crate::mc::minecraft_languages_data;
+use crate::app::settings::download;
 use crate::ui::format::format_error_text;
 use elytra_domain::error::CoreError;
 use elytra_domain::jdk::model::JdkInfo;
 use elytra_domain::launcher::args::{LaunchRequest as DomainLaunchRequest, build_launch_command};
 use elytra_domain::launcher::compat::{self, JavaCompat};
 use elytra_domain::launcher::env;
-use elytra_domain::launcher::model::{
-    GcType, LaunchOptions, MemoryMode, ProcessPriority, WindowSize,
-};
+use elytra_domain::launcher::model::{LaunchOptions, MemoryMode};
 use elytra_domain::launcher::platform;
 use elytra_domain::launcher::process::{self as launch_process, SpawnRequest, spawn_and_watch};
 use elytra_domain::launcher::skin::{self, build_user_properties};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use std::path::Path;
 use std::time::Duration;
 
 /// 启动面板阶段：空闲 / 启动中 / 窗口已出现（短暂停留后回到空闲）。
@@ -130,7 +128,12 @@ pub(crate) struct LaunchState {
 }
 
 impl LaunchState {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>, settings: &Settings) -> Self {
+    pub(crate) fn new(
+        window: &mut Window,
+        cx: &mut Context<Shell>,
+        settings: &Settings,
+        memory_base: &Path,
+    ) -> Self {
         let title_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(settings.launch.window_title.clone())
@@ -168,7 +171,7 @@ impl LaunchState {
                 .default_value(settings.launch.win_h.to_string())
                 .placeholder(t!("settings.launch.height").to_string())
         });
-        let (auto_min, auto_max) = auto_memory_range();
+        let (auto_min, auto_max) = auto_memory_range(memory_base);
         let (_, avail_mb) = memory_info();
         let mem_auto = settings.launch.mem_mode == "Auto";
         let mem_range = if mem_auto {

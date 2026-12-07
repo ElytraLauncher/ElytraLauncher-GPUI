@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use elytra_domain::game::community::{CommunityDependencyItem, CommunityVersion};
+pub(crate) use elytra_domain::game::community::loader_accepts;
+use elytra_domain::game::community::{
+    CommunityDependencyItem, CommunityVersion, version_supports_loader,
+};
 
 use crate::ui::pages::download::DownloadTab;
 
@@ -226,23 +229,12 @@ pub(crate) fn is_mod_loader(loader: &str) -> bool {
     loader_family(loader) == Some("mod")
 }
 
-/// Quilt 实例兼容 Fabric 文件；其余精确匹配。
-pub(crate) fn loader_accepts(target: &str, file_loader: &str) -> bool {
-    let target = target.to_ascii_lowercase();
-    let file_loader = file_loader.to_ascii_lowercase();
-    file_loader == target || (target == "quilt" && file_loader == "fabric")
-}
-
 pub(crate) fn version_applies_to_target(
     version: &CommunityVersion,
     target_mc: &str,
     target_loader: &str,
 ) -> bool {
-    let loader_ok = version.loaders.is_empty()
-        || version
-            .loaders
-            .iter()
-            .any(|loader| loader_accepts(target_loader, loader));
+    let loader_ok = version.loaders.is_empty() || version_supports_loader(version, target_loader);
     let mc_ok =
         version.game_versions.is_empty() || version.game_versions.iter().any(|mc| mc == target_mc);
     loader_ok && mc_ok

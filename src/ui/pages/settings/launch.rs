@@ -265,11 +265,11 @@ impl Shell {
             let to_auto = this.settings.launch.mem_mode != "Auto";
             if to_auto {
                 this.settings.launch.mem_mode = "Auto".into();
-                let (start, end) = auto_memory_range();
+                let (start, end) = auto_memory_range(&this.memory_base_dir());
                 this.settings.launch.min_mem = Some(start);
                 this.settings.launch.mem_mb = end;
             } else {
-                let (_, end) = auto_memory_range();
+                let (_, end) = auto_memory_range(&this.memory_base_dir());
                 this.settings.launch.mem_mode = "Custom".into();
                 this.settings.launch.min_mem = Some(1024);
                 this.settings.launch.mem_mb = end;
@@ -279,7 +279,7 @@ impl Shell {
             cx.notify();
         }));
         let mem_slider = controls::slider(self, &self.launch.mem_slider, !mem_custom);
-        let (auto_min, auto_max) = auto_memory_range();
+        let (auto_min, auto_max) = auto_memory_range(&self.memory_base_dir());
         let (mem_total, mem_avail) = memory_info();
         let mem_min = self.settings.launch.min_mem.unwrap_or(auto_min);
         let mem_max = if mem_custom {

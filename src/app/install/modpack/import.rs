@@ -1,13 +1,14 @@
 use std::path::PathBuf;
 
 use elytra_domain::game::modpack::{
-    ModpackRequest, ModpackTarget, PackInspection, PackSource, cache_key, inspect_pack,
+    ModpackRequest, ModpackTarget, PackInspection, PackSource, cache_key, find_pack_dir,
+    inspect_pack,
 };
 use gpui_kit::*;
 use rust_i18n::t;
 
 use crate::app::Shell;
-use crate::app::install::modpack::files::{find_identity_version, find_pack_version};
+use crate::app::install::modpack::files::find_identity_version;
 use crate::app::install::modpack::{ModpackChoice, ModpackMatchKind};
 use crate::ui::format::format_error_text;
 
@@ -115,7 +116,7 @@ impl Shell {
             self.set_game_dir(game_dir.clone());
         }
         let versions_dir = game_dir.join("versions");
-        let by_source = find_pack_version(&game_dir, &cache_key(&request));
+        let by_source = find_pack_dir(&game_dir, &cache_key(&request));
         let by_name = versions_dir
             .join(&inspection.display_name)
             .is_dir()

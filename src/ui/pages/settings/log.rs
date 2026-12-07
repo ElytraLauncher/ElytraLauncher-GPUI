@@ -17,9 +17,8 @@ use crate::ui::ds::surface::Surface;
 use crate::ui::ds::text::{Text, TextSize, TextTone};
 use crate::ui::theme::*;
 
-/// 只读日志尾部：大日志不整体载入内存，UI 只展示最近 200 行。
+/// 只读日志尾部：大日志不整体载入内存，UI 只展示 core 截取的最近行。
 const LOG_TAIL_BYTES: u64 = 512 * 1024;
-const LOG_TAIL_LINES: usize = 200;
 
 impl Shell {
     pub(crate) fn settings_log_panel(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -164,7 +163,7 @@ impl Shell {
     }
 }
 
-/// 读取文件尾部并裁到最近 `LOG_TAIL_LINES` 行；路径缺失/不可读返回 None。
+/// 读取文件尾部并交给 core 裁到最近行；路径缺失/不可读返回 None。
 fn read_log_tail(path: &Path) -> Option<String> {
     let mut file = std::fs::File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
@@ -178,9 +177,7 @@ fn read_log_tail(path: &Path) -> Option<String> {
     {
         text = text[index + 1..].to_string();
     }
-    let lines: Vec<&str> = text.lines().collect();
-    let tail = lines.len().saturating_sub(LOG_TAIL_LINES);
-    Some(lines[tail..].join("\n"))
+    Some(elytra_domain::util::tail_lines(&text))
 }
 
 #[cfg(test)]

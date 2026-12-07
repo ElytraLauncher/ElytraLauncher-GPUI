@@ -1,6 +1,6 @@
 use std::sync::atomic::Ordering;
 
-use elytra_domain::game::modpack::{ModpackRequest, cache_key};
+use elytra_domain::game::modpack::{ModpackRequest, cache_key, find_pack_dir};
 use elytra_domain::task::modpack::{initial_step_specs, run_install};
 use elytra_domain::task::store::JobSpec;
 use elytra_domain::task::{ModpackInstallSpec, TaskText, spawn_task_with_sink};
@@ -8,7 +8,7 @@ use elytra_domain::util::sanitize_fs_name;
 use gpui_kit::*;
 use rust_i18n::t;
 
-use crate::app::install::modpack::files::{find_new_pack_version, find_pack_version, version_ids};
+use crate::app::install::modpack::files::version_ids;
 use crate::app::install::task_bridge::{DomainTaskUi, sink};
 use crate::app::model::versions::scan_versions;
 use crate::app::settings::download;
@@ -76,27 +76,26 @@ impl Shell {
                                         .is_some_and(|error| error.is_none())
                                 {
                                     this.versions = scan_versions(&this.game_dir);
-                                    // 更新复用同源目录；新建则取提交后新增的标记目录。
-                                    let selected = find_new_pack_version(
-                                        &this.game_dir,
-                                        &pack_key,
-                                        &existing_ids,
-                                    )
-                                    .or_else(|| find_pack_version(&this.game_dir, &pack_key))
-                                    .or_else(|| {
-                                        this.versions
-                                            .iter()
-                                            .find(|version| {
-                                                version.id == target_prefix
-                                                    || version
-                                                        .id
-                                                        .starts_with(&format!("{target_prefix}-"))
-                                                    || version
-                                                        .id
-                                                        .starts_with(&format!("{target_prefix}_"))
-                                            })
-                                            .map(|version| version.id.clone())
-                                    });
+                                    // 更新复用同源目录；新建则优先取提交后新增的标记目录。
+                                    let found = find_pack_dir(&this.game_dir, &pack_key);
+                                    let selected = found
+                                        .clone()
+                                        .filter(|id| !existing_ids.contains(id))
+                                        .or(found)
+                                        .or_else(|| {
+                                            this.versions
+                                                .iter()
+                                                .find(|version| {
+                                                    version.id == target_prefix
+                                                        || version.id.starts_with(&format!(
+                                                            "{target_prefix}-"
+                                                        ))
+                                                        || version.id.starts_with(&format!(
+                                                            "{target_prefix}_"
+                                                        ))
+                                                })
+                                                .map(|version| version.id.clone())
+                                        });
                                     this.selected = selected.and_then(|id| {
                                         this.versions.iter().position(|version| version.id == id)
                                     });

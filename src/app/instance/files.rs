@@ -1,5 +1,7 @@
 use super::*;
 
+use elytra_domain::game::updates::{ResourceListResult, ScanFilter, list_dir_detailed};
+
 impl Shell {
     pub(crate) fn load_instance_file_details(
         &mut self,
@@ -73,71 +75,57 @@ impl Shell {
         cx.notify();
 
         let dir = self.game_dir.join("versions").join(version_id).join(kind);
-        let (tx, mut rx) = futures::channel::mpsc::unbounded();
+        let filter = if kind == "mods" {
+            ScanFilter::Jar
+        } else {
+            ScanFilter::Zip
+        };
+        let (tx, rx) = futures::channel::oneshot::channel();
         std::thread::spawn(move || {
-            let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+            let result = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-            else {
-                return;
-            };
-            runtime.block_on(async move {
-                let fetches = futures::stream::iter(files.into_iter().map(|file_name| {
-                    let dir = dir.clone();
-                    let tx = tx.clone();
-                    async move {
-                        let detail =
-                            elytra_domain::game::updates::identify_one_file(&dir, &file_name).await;
-                        let _ = tx.unbounded_send((file_name, detail));
-                    }
-                }))
-                .buffer_unordered(6);
-                fetches.for_each(|_| async {}).await;
-            });
+                .map(|runtime| runtime.block_on(list_dir_detailed(&dir, filter)))
+                .unwrap_or(ResourceListResult {
+                    files: Vec::new(),
+                    network_error: true,
+                });
+            let _ = tx.send(result);
         });
 
         cx.spawn(async move |this, cx| {
-            while let Some((file_name, detail)) = rx.next().await {
-                this.update(cx, |this, cx| {
-                    if let Some(detail) = &detail {
-                        this.instance
-                            .file_detail_cache
-                            .entry(key.clone())
-                            .or_default()
-                            .insert(file_name.clone(), detail.clone());
-                    }
-                    if this.instance.file_detail_gen != generation
-                        || this.instance.file_details_for.as_deref() != Some(key.as_str())
-                    {
-                        return;
-                    }
-                    this.instance.file_identify_pending.remove(&file_name);
-                    match detail {
-                        Some(detail) => {
-                            if let Some(url) = detail.icon_url.clone() {
-                                this.load_community_icons(vec![url], cx);
-                            }
-                            this.instance.file_details.insert(file_name, detail);
-                        }
-                        None => {
-                            this.instance.file_identify_failed.insert(file_name);
-                        }
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
+            let result = rx.await.unwrap_or(ResourceListResult {
+                files: Vec::new(),
+                network_error: true,
+            });
             this.update(cx, |this, cx| {
                 if this.instance.file_detail_gen != generation {
                     return;
                 }
+                let details = result
+                    .files
+                    .into_iter()
+                    .map(|detail| (detail.file_name.clone(), detail))
+                    .collect::<HashMap<_, _>>();
+                let failed = details
+                    .values()
+                    .filter(|detail| detail.project_id.is_none())
+                    .map(|detail| detail.file_name.clone())
+                    .collect();
+                this.instance
+                    .file_detail_cache
+                    .insert(key.clone(), details.clone());
                 this.instance.file_detail_complete.insert(key.clone());
-                if this.instance.file_details_for.as_deref() == Some(key.as_str()) {
-                    this.instance.file_details_loading = false;
-                    this.instance.file_identify_pending.clear();
-                    this.load_instance_detail_icons(cx);
-                    cx.notify();
+                if this.instance.file_details_for.as_deref() != Some(key.as_str()) {
+                    return;
                 }
+                this.instance.file_details = details;
+                this.instance.file_details_loading = false;
+                this.instance.file_details_network_error = result.network_error;
+                this.instance.file_identify_pending.clear();
+                this.instance.file_identify_failed = failed;
+                this.load_instance_detail_icons(cx);
+                cx.notify();
             })
             .ok();
         })
