@@ -329,6 +329,7 @@ mod tests {
         flatten(&en, "", &mut en_keys);
         let mut used = HashSet::new();
         scan(&root.join("src"), &mut used);
+        used.extend(elytra_domain::i18n::keys().map(str::to_string));
         let mut missing: Vec<&String> = used
             .iter()
             .filter(|key| !zh_keys.contains(*key) || !en_keys.contains(*key))
@@ -338,6 +339,18 @@ mod tests {
             missing.is_empty(),
             "i18n keys missing from locales: {}",
             missing
+                .iter()
+                .map(|key| key.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+
+        let mut unbalanced: Vec<&String> = zh_keys.symmetric_difference(&en_keys).collect();
+        unbalanced.sort();
+        assert!(
+            unbalanced.is_empty(),
+            "i18n keys 在 zh-CN / en-US 不一致: {}",
+            unbalanced
                 .iter()
                 .map(|key| key.as_str())
                 .collect::<Vec<_>>()
