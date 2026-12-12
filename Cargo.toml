@@ -18,7 +18,7 @@ elytra-domain = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "
 elytra-map = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
 elytra-online = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
 elytra-seedmap = { git = "https://github.com/ElytraLauncher/elytra-core", tag = "v0.2.7" }
-gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets", "x11"] }
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["assets", "gpui-pre", "x11"] }
 # 只保留实际解码的格式；gpui-pre 已开启其余解码器，唯独 avif 会拖入 rav1e 编码器。
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 log = "0.4"
@@ -57,7 +57,7 @@ gpui-pre = { opt-level = 3 }
 gpui-kit = { opt-level = 3 }
 gpui-kit-assets = { opt-level = 3 }
 gpui-pre-platform = { opt-level = 3 }
-rustybuzz = { opt-level = 3 }
+harfrust = { opt-level = 3 }
 taffy = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
 
