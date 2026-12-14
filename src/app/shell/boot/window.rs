@@ -104,5 +104,5 @@ pub(crate) fn open(cx: &mut App, settings: Settings, activation_rx: Option<Unbou
         }
         cx.new(|cx| Root::new(shell, window, cx))
     })
-    .expect("Failed to open window");
+    .detach_and_log_err(cx);
 }
