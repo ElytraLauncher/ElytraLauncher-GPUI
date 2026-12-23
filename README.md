@@ -1,6 +1,6 @@
 # Elytra Launcher
 
-Elytra 启动器的 GPUI 重写：Rust 2024 + GPUI Kit（gpui-pre）。领域实现位于独立仓库 [`elytra-core`](https://github.com/ElytraLauncher/elytra-core)，本仓库负责 GPUI 外壳、页面与平台集成。
+Elytra 启动器的 GPUI 重写：Rust 2024 + GPUI Kit 1.1（官方 GPUI 0.3）。领域实现位于独立仓库 [`elytra-core`](https://github.com/ElytraLauncher/elytra-core)，本仓库负责 GPUI 外壳、页面与平台集成。
 
 > 当前在 Windows 上验证渲染、IME、系统集成与性能；功能随迁移持续承接旧仓库实现。
 

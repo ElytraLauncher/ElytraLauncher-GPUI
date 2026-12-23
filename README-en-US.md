@@ -1,6 +1,6 @@
 # Elytra Launcher
 
-The GPUI rewrite of Elytra Launcher: Rust 2024 + GPUI Kit (gpui-pre). Domain implementations live in the separate [`elytra-core`](https://github.com/ElytraLauncher/elytra-core) repository; this repository owns the GPUI shell, pages, and platform integration.
+The GPUI rewrite of Elytra Launcher: Rust 2024 + GPUI Kit 1.1 (official GPUI 0.3). Domain implementations live in the separate [`elytra-core`](https://github.com/ElytraLauncher/elytra-core) repository; this repository owns the GPUI shell, pages, and platform integration.
 
 > Rendering, IME, system integration, and performance are currently verified on Windows; features are migrated from the previous repository incrementally.
 

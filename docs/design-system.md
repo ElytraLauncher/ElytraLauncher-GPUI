@@ -2,7 +2,7 @@
 
 ## 原则
 
-- **只用 base**：`gpui-kit` 只启用 `base` 与 `assets`，禁止 `gpui_kit::component`。预制视觉层不再进入项目。
+- **只用 base**：`gpui-kit` 只启用 `assets` / `gpui-pre` / `x11`（`base` 随门面提供），禁止 `gpui_kit::component`。预制视觉层不再进入项目。
 - **token 先行**：颜色、间距、圆角、字号、动效一律引用 `src/ui/theme`，不在页面写裸值。
 - **比例布局**：页面结构列宽优先 `relative + min_w + max_w`，禁止用固定窗口宽度乘系数；固定像素只用于控件尺寸和最小可用宽度。
 - **行为归 Base，外观归 ds**：编辑、焦点、弹层定位、键盘导航由 `gpui_kit::base` 负责；`src/ui/ds` 只组合外观和部件。
@@ -13,7 +13,7 @@
 ## 依赖
 
 ```toml
-gpui-kit = { version = "=0.11.0", default-features = false, features = ["assets", "x11"] }
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["assets", "gpui-pre", "x11"] }
 ```
 
 `gpui_kit::base` 提供行为原语，`gpui_kit::assets` 提供 Lucide 图标。不要再引入 `gpui-component`；`cargo tree -e features -i gpui-component` 必须为空。
