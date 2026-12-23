@@ -14,14 +14,19 @@ pub(crate) fn muted_line(text: String) -> AnyElement {
 pub(crate) fn warning_line(text: String, cx: &App) -> AnyElement {
     div()
         .flex()
-        .items_start()
+        .items_center()
         .gap(px(spacing::N6))
         .child(
             Icon::new(IconName::CircleAlert)
                 .size(px(size::ICON_XS))
                 .text_color(rgba(Tone::Warning.color(cx))),
         )
-        .child(Text::new(text).tone(TextTone::Warning).size(TextSize::Xs))
+        .child(
+            Text::new(text)
+                .tone(TextTone::Warning)
+                .size(TextSize::Xs)
+                .line_height(font::LH_NORMAL),
+        )
         .into_any_element()
 }
 

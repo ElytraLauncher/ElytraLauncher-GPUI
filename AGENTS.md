@@ -4,7 +4,7 @@
 
 elytra-gpui — Elytra 启动器的 GPUI 重写。目标平台为 Windows、macOS、Linux；当前在 Windows 上验证渲染、IME、系统集成与性能，逐步承接旧仓库 `Elytra` 的 Rust 领域层。
 
-技术栈：Rust 2024 + GPUI Kit（gpui-pre）+ image。只启用 `gpui-kit` 的 `base` / `assets`，不引入 `gpui-component` 预制视觉层。
+技术栈：Rust 2024 + GPUI Kit 1.1（官方 GPUI 0.3）+ image。只启用 `gpui-kit` 的 `assets` / `gpui-pre` / `x11`（`base` 随门面提供），不引入 `gpui-component` 预制视觉层。
 
 领域实现不在本仓库，而在 sibling `elytra-core` Cargo workspace：
 
@@ -76,7 +76,7 @@ cargo test -p elytra-dto --test shape
 ### UI / GPUI
 
 - **UI 字符串**：统一 `t!("key")`（rust-i18n），禁止裸中文；文案在 `locales/` 的 zh-CN / en-US 同步
-- **依赖边界**：`gpui-kit` 只启用 `base` / `assets`；禁止 `gpui_kit::component`。控件外观统一在 `src/ui/ds` 组合 Base 行为
+- **依赖边界**：`gpui-kit` 只启用 `assets` / `gpui-pre` / `x11`（`base` 随门面提供）；禁止 `gpui_kit::component`。控件外观统一在 `src/ui/ds` 组合 Base 行为
 - **视觉 token**：颜色/间距对齐旧仓库 `src/App.vue` 的 Grass 主题；组件样式优先复用 `theme`
 - **状态**：Shell 字段为单一事实源；页面直接读 `Shell`，不要新增全局可变单例
 - **对话框**：
