@@ -23,6 +23,7 @@ impl Shell {
         div()
             .flex()
             .size_full()
+            .min_w(px(0.))
             .min_h_0()
             .child(self.instance_settings_nav(&version, cx))
             .child(self.instance_settings_body(&version, cx))

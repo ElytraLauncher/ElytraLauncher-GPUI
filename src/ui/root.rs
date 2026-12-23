@@ -41,9 +41,22 @@ impl Shell {
         };
         let page = transition::switch_in(
             SharedString::from(format!("page-{}-{view}", self.active as u8)),
-            div().flex().flex_1().min_h_0().child(page),
+            div()
+                .flex()
+                .flex_1()
+                .w_full()
+                .min_w(px(0.))
+                .min_h_0()
+                .child(page),
         );
-        div().relative().flex().flex_1().min_h_0().child(page)
+        div()
+            .relative()
+            .flex()
+            .flex_1()
+            .w_full()
+            .min_w(px(0.))
+            .min_h_0()
+            .child(page)
     }
 }
 

@@ -128,6 +128,8 @@ impl Shell {
         div()
             .flex()
             .flex_1()
+            .w_full()
+            .min_w(px(0.))
             .min_h_0()
             .h_full()
             .child(self.settings_nav(cx))

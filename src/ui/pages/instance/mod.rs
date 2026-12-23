@@ -41,6 +41,8 @@ impl Shell {
         div()
             .flex()
             .flex_1()
+            .w_full()
+            .min_w(px(0.))
             .min_h_0()
             .child(self.instance_sidebar(cx))
             .child(self.instance_version_list(window, cx))
