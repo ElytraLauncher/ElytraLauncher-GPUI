@@ -36,7 +36,7 @@ fn version_gte(version: &str, min: &str) -> bool {
 }
 
 fn version_tuple(version: &str) -> Vec<u64> {
-    let legacy = matches!(version.chars().next(), Some('a' | 'b' | 'c'))
+    let legacy = matches!(version.chars().next(), Some('a'..='c'))
         || version.starts_with("rd-")
         || version.starts_with("inf-");
     if legacy {
